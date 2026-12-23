@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * JPEG image viewer
 * (This is a real mess if it has to be coded in one single C file)
@@ -92,28 +91,29 @@ static void draw_image_rect(struct image_info *info,
 
 static int img_mem(int ds)
 {
-    int size;
+    /* in 64 bits: a huge image overflows an int and would seem to fit */
+    long long size;
     struct jpeg *p_jpg = &jpg;
 
-    size = (p_jpg->x_phys/ds/p_jpg->subsample_x[0])
+    size = (long long)(p_jpg->x_phys/ds/p_jpg->subsample_x[0])
          * (p_jpg->y_phys/ds/p_jpg->subsample_y[0]);
 #ifdef HAVE_LCD_COLOR
     if (p_jpg->blocks > 1) /* colour, add requirements for chroma */
     {
-        size += (p_jpg->x_phys/ds/p_jpg->subsample_x[1])
+        size += (long long)(p_jpg->x_phys/ds/p_jpg->subsample_x[1])
               * (p_jpg->y_phys/ds/p_jpg->subsample_y[1]);
-        size += (p_jpg->x_phys/ds/p_jpg->subsample_x[2])
+        size += (long long)(p_jpg->x_phys/ds/p_jpg->subsample_x[2])
               * (p_jpg->y_phys/ds/p_jpg->subsample_y[2]);
     }
 #endif
-    return size;
+    return size > INT_MAX ? INT_MAX : size;
 }
 
 static int load_image(char *filename, struct image_info *info,
-                      unsigned char *buf, ssize_t *buf_size)
+                      unsigned char *buf, ssize_t *buf_size,
+                      int offset, int filesize)
 {
     int fd;
-    int filesize;
     unsigned char* buf_jpeg; /* compressed JPEG image */
     int status;
     struct jpeg *p_jpg = &jpg;
@@ -127,7 +127,15 @@ static int load_image(char *filename, struct image_info *info,
         rb->splashf(HZ, "err opening %s: %d", filename, fd);
         return PLUGIN_ERROR;
     }
-    filesize = rb->filesize(fd);
+
+    if (offset)
+    {
+        rb->lseek(fd, offset, SEEK_SET);
+    }
+    else
+    {
+        filesize = rb->ffilesize(fd);
+    }
 
     /* allocate JPEG buffer */
     buf_jpeg = buf;
@@ -142,7 +150,8 @@ static int load_image(char *filename, struct image_info *info,
         return PLUGIN_OUTOFMEM;
     }
 
-    if(!iv->running_slideshow)
+    if(!iv->settings->hide_info &&
+       !iv->running_slideshow)
     {
         rb->lcd_puts(0, 0, rb->strrchr(filename,'/')+1);
         rb->lcd_putsf(0, 1, "loading %d bytes", filesize);
@@ -152,7 +161,8 @@ static int load_image(char *filename, struct image_info *info,
     rb->read(fd, buf_jpeg, filesize);
     rb->close(fd);
 
-    if(!iv->running_slideshow)
+    if(!iv->settings->hide_info &&
+       !iv->running_slideshow)
     {
         rb->lcd_puts(0, 2, "decoding markers");
         rb->lcd_update();
@@ -168,17 +178,22 @@ static int load_image(char *filename, struct image_info *info,
     /* process markers, unstuffing */
     status = process_markers(buf_jpeg, filesize, p_jpg);
 
-    if (status < 0 || (status & (DQT | SOF0)) != (DQT | SOF0))
+    if (status < 0 || (status & (DQT | SOF0 | SOS)) != (DQT | SOF0 | SOS))
     {   /* bad format or minimum components not contained */
+#ifndef HAVE_LCD_COLOR
         rb->splashf(HZ, "unsupported %d", status);
         return PLUGIN_ERROR;
+#else
+        return PLUGIN_JPEG_PROGRESSIVE;
+#endif
     }
 
     if (!(status & DHT)) /* if no Huffman table present: */
         default_huff_tbl(p_jpg); /* use default */
     build_lut(p_jpg); /* derive Huffman and other lookup-tables */
 
-    if(!iv->running_slideshow)
+    if(!iv->settings->hide_info &&
+       !iv->running_slideshow)
     {
         rb->lcd_putsf(0, 2, "image %dx%d", p_jpg->x_size, p_jpg->y_size);
         rb->lcd_update();
@@ -251,7 +266,8 @@ static int get_image(struct image_info *info, int frame, int ds)
     buf_images += size;
     buf_images_size -= size;
 
-    if(!iv->running_slideshow)
+    if(!iv->settings->hide_info &&
+       !iv->running_slideshow)
     {
         rb->lcd_putsf(0, 3, "decoding %d*%d", info->width, info->height);
         rb->lcd_update();
@@ -276,7 +292,8 @@ static int get_image(struct image_info *info, int frame, int ds)
     }
     time = *rb->current_tick - time;
 
-    if(!iv->running_slideshow)
+    if(!iv->settings->hide_info &&
+       !iv->running_slideshow)
     {
         rb->snprintf(print, sizeof(print), " %ld.%02ld sec ", time/HZ, time%HZ);
         rb->lcd_getstringsize(print, &w, &h); /* centered in progress bar */

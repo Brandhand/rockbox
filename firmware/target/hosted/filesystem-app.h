@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2014 by Michael Sevakis
  *
@@ -49,7 +48,11 @@ const char * handle_special_dirs(const char *dir, unsigned flags,
 #endif /* _FILESYSTEM_APP_H_ */
 
 #ifdef HAVE_SDL
+#ifdef RG_NANO
+#include "../sdl/filesystem-sdl.h"
+#else
 #include "filesystem-sdl.h"
+#endif /* RG_NANO */
 #endif /* HAVE_SDL */
 #ifdef WIN32
 #include "filesystem-win32.h"
@@ -82,7 +85,8 @@ ssize_t app_write(int fildes, const void *buf, size_t nbyte);
 #endif /* HAVE_SDL_THREADS */
 int     app_remove(const char *path);
 int     app_rename(const char *old, const char *new);
-#define app_filesize    os_filesize
+#define app_modtime     os_modtime
+#define app_ffilesize   os_ffilesize
 #define app_fsamefile   os_fsamefile
 int     app_relate(const char *path1, const char *path2);
 bool    app_file_exists(const char *path);
@@ -111,6 +115,8 @@ int   app_mkdir(const char *path);
 int   app_rmdir(const char *path);
 int   app_samedir(DIR *dirp1, DIR *dirp2);
 bool  app_dir_exists(const char *dirname);
+struct dirinfo app_dir_get_info(DIR *dirp, struct dirent *entry);
+const char *   app_root_realpath(void);
 #endif /* DIRFUNCTIONS_DECLARED */
 
 #endif /* _FILESYSTEM_APP__DIR_H_ */

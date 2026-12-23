@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2004 by Jörg Hohensohn
  *
@@ -17,7 +16,7 @@
  * This software is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
  * KIND, either express or implied.
  *
- * Details at http://www.rockbox.org/twiki/bin/view/Main/VoiceBuilding
+ * Details at http://www.rockbox.org/wiki/VoiceBuilding
  *
  ****************************************************************************/
 

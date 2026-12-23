@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2013 by Amaury Pouly
  *
@@ -40,6 +39,11 @@ static int hold_idx = -1; /* index of hold button in map */
 #endif
 #ifdef HAVE_HEADPHONE_DETECTION
 static int jack_idx = -1; /* index of jack detect in map */
+#endif
+
+/* LRADC margin for buttons */
+#ifndef IMX233_BUTTON_LRADC_MARGIN
+#define IMX233_BUTTON_LRADC_MARGIN  30
 #endif
 
 /* shortcut of button map */
@@ -89,7 +93,21 @@ static bool imx233_button_read_cooked(int idx)
         int rel = MAP[idx].u.lradc.relative;
         if(rel != -1)
             raw = (raw * MAP[rel].u.lradc.value) / imx233_button_read_raw(rel);
-        res = abs(raw - MAP[idx].u.lradc.value) <= 30;
+        switch(MAP[idx].u.lradc.op)
+        {
+            case IMX233_BUTTON_EQ:
+                res = abs(raw - MAP[idx].u.lradc.value) <= MAP[idx].u.lradc.margin;
+                break;
+            case IMX233_BUTTON_GT:
+                res = raw > MAP[idx].u.lradc.value;
+                break;
+            case IMX233_BUTTON_LT:
+                res = raw < MAP[idx].u.lradc.value;
+                break;
+            default:
+                res = false;
+                break;
+        }
     }
     else if(MAP[idx].periph == IMX233_BUTTON_PSWITCH)
     {
@@ -161,7 +179,7 @@ bool imx233_button_read_hold(void)
     return imx233_button_read_btn(hold_idx);
 }
 
-bool __attribute__((weak)) button_hold(void)
+bool button_hold(void)
 {
     bool hold_button = imx233_button_read_hold();
 #ifndef BOOTLOADER
@@ -183,7 +201,7 @@ bool imx233_button_read_jack(void)
     return imx233_button_read_btn(jack_idx);
 }
 
-bool __attribute__((weak)) headphones_inserted(void)
+bool headphones_inserted(void)
 {
     return imx233_button_read_jack();
 }
@@ -214,6 +232,9 @@ void imx233_button_init(void)
         }
         else if(MAP[i].periph == IMX233_BUTTON_LRADC)
         {
+            /* use default value for margin */
+            if(MAP[i].u.lradc.margin == 0)
+                MAP[i].u.lradc.margin = IMX233_BUTTON_LRADC_MARGIN;
             int src = MAP[i].u.lradc.src;
             /* if channel was already acquired, there is nothing to do */
             if(src_mask & (1 << src))

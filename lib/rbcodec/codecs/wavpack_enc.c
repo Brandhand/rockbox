@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Antonius Hellmann
  * Copyright (C) 2006-2013 Michael Sevakis
@@ -353,7 +352,7 @@ enum codec_status codec_run(void)
     /* main encoding loop */
     while (1)
     {
-        enum codec_command_action action = ci->get_command(NULL);
+        long action = ci->get_command(NULL);
 
         if (action != CODEC_ACTION_NULL)
             break;
@@ -365,6 +364,7 @@ enum codec_status codec_run(void)
             if (!(data = ci->enc_encbuf_get_buffer(out_reqsize)))
                 continue;
             getbuf = GETBUF_PCM;
+            /*fallthrough*/
         case GETBUF_PCM:
             if (!ci->enc_pcmbuf_read(input_buffer + PCM_SAMP_PER_CHUNK,
                                      PCM_SAMP_PER_CHUNK))

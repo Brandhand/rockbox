@@ -5,7 +5,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 # Copyright (C) 2007 Catalin Patulea <cat@vv.carleton.ca>
 #
@@ -39,7 +38,7 @@ def descendAll(root, tagname):
 
 
 def descend(root, tagname):
-    return descendAll(root, tagname).next()
+    return next(descendAll(root, tagname))
 
 
 def getTagText(root, tagname):

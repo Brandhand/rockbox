@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Linus Nielsen Feltzing
  * Copyright (C) 2006 Antonius Hellmann
@@ -89,6 +88,13 @@
 #define FLUSH_SECONDS           1
 #define FLUSH_MON_INTERVAL      1/6
 #define STREAM_BUF_SIZE     32768
+#elif MEMORYSIZE <= 4
+/* 512 KiB of PCM (3 s at 44.1 kHz); the defaults below need 2 MiB */
+#define PCM_NUM_CHUNKS        128
+#define PCM_CHUNK_SAMP       1024
+#define PCM_BOOST_SECONDS       1/2
+#define PANIC_SECONDS           1
+#define FLUSH_SECONDS           2
 #elif MEMORYSIZE <= 16
 #define PANIC_SECONDS           5
 #define FLUSH_SECONDS           7
@@ -249,7 +255,7 @@ static enc_callback_t enc_cb;           /* Encoder's recording callback    */
 
 /** File flushing **/
 static unsigned long  encbuf_datarate;  /* Rate of data per second         */
-#if (CONFIG_STORAGE & STORAGE_ATA)
+#if CONFIG_STORAGE_HAS(ATA)
 static int            spinup_time;      /* Last spinup time                */
 #endif
 static size_t         high_watermark;   /* Max limit for data flush        */
@@ -539,6 +545,15 @@ static void init_rec_buffers(void)
 
     /* PCMBUF */
     pcm_buffer = CACHEALIGN_UP(buf); /* Line align */
+
+    size_t fixed = pcm_buffer - buf + PCM_BUF_SIZE + STREAM_BUF_SIZE +
+                   CHUNK_FILE_COUNT(MAX_PATH)*ENC_HDR_SIZE;
+    if (size <= fixed)
+    {
+        panicf("%s(): %lu bytes, need more than %lu", __func__,
+               (unsigned long)size, (unsigned long)fixed);
+    }
+
     size -= pcm_buffer + PCM_BUF_SIZE - buf;
     buf = pcm_buffer + PCM_BUF_SIZE;
 
@@ -616,6 +631,10 @@ static void init_state(void)
     record_status = RECORD_STOPPED;
 }
 
+/* To avoid having to pull in all of pcm-internal.h */
+void pcm_set_frequency(unsigned int samplerate);
+void pcm_apply_settings(void);
+
 /* Set hardware samplerate and save it */
 static void update_samplerate_config(unsigned long sampr)
 {
@@ -666,7 +685,7 @@ static int get_spinup_time(void)
 {
     int spin = storage_spinup_time();
 
-#if (CONFIG_STORAGE & STORAGE_ATA)
+#if CONFIG_STORAGE_HAS(ATA)
     /* Write at FLUSH_SECONDS + st remaining in enc_buffer - range fs+2s to
        fs+10s total - default to 3.5s spinup. */
     if (spin == 0)
@@ -675,7 +694,7 @@ static int get_spinup_time(void)
         spin = 2*HZ;      /* ludicrous - ramdisk?          */
     else if (spin > 10*HZ)
         spin = 10*HZ;     /* do you have a functioning HD? */
-#endif /* (CONFIG_STORAGE & STORAGE_ATA) */
+#endif /* CONFIG_STORAGE_HAS(ATA) */
 
     return spin;
 }
@@ -684,7 +703,7 @@ static int get_spinup_time(void)
    change */
 static inline bool monitor_spinup_time(void)
 {
-#if (CONFIG_STORAGE & STORAGE_ATA)
+#if CONFIG_STORAGE_HAS(ATA)
     return get_spinup_time() != spinup_time;
 #else
     return false;
@@ -695,7 +714,7 @@ static inline bool monitor_spinup_time(void)
 static void refresh_watermarks(void)
 {
     int spin = get_spinup_time();
-#if (CONFIG_STORAGE & STORAGE_ATA)
+#if CONFIG_STORAGE_HAS(ATA)
     logf("ata spinup: %d", spin);
     spinup_time = spin;
 #endif
@@ -873,45 +892,41 @@ static bool open_rec_file(bool create)
 static void * ICODE_ATTR
 copy_buffer_mono_lr(void *dst, const void *src, size_t src_size)
 {
-    int16_t *d = dst;
-    int16_t const *s = src;
+    int16_t *d = (int16_t*) dst;
+    int16_t const *s = (int16_t const*) src;
+    ssize_t copy_size = src_size;
 
-    /* mono = (L + R) / 2 */
-    do
-        *d++ = ((int32_t){ *s++ } + *s++ + 1) >> 1;
-    while (src_size -= PCM_SAMP_SIZE);
+     /* mono = (L + R) / 2 */
+    while(copy_size > 0) {
+        *d++ = ((int32_t)s[0] + (int32_t)s[1] + 1) >> 1;
+        s += 2;
+        copy_size -= PCM_SAMP_SIZE;
+    }
 
     return dst;
 }
 
-/* Copy with mono conversion - output 1/2 size of input */
 static void * ICODE_ATTR
 copy_buffer_mono_l(void *dst, const void *src, size_t src_size)
 {
-    int16_t *d = dst;
-    int16_t const *s = (int16_t *)src - 2;
+    int16_t *d = (int16_t*) dst;
+    int16_t const *s = (int16_t const*) src;
+    ssize_t copy_size = src_size;
 
     /* mono = L */
-    do
-        *d++ = *(s += 2);
-    while (src_size -= PCM_SAMP_SIZE);
+    while(copy_size > 0) {
+        *d++ = *s;
+        s += 2;
+        copy_size -= PCM_SAMP_SIZE;
+    }
 
     return dst;
 }
 
-/* Copy with mono conversion - output 1/2 size of input */
 static void * ICODE_ATTR
 copy_buffer_mono_r(void *dst, const void *src, size_t src_size)
 {
-    int16_t *d = dst;
-    int16_t const *s = (int16_t *)src - 1;
-
-    /* mono = R */
-    do
-        *d++ = *(s += 2);
-    while (src_size -= PCM_SAMP_SIZE);
-
-    return dst;
+    return copy_buffer_mono_l(dst, src + 2, src_size);
 }
 
 
@@ -982,10 +997,6 @@ void audio_record(const char *filename)
     LOGFQUEUE("audio >| pcmrec Q_AUDIO_RECORD: %s", filename);
     audio_queue_send(Q_AUDIO_RECORD, (intptr_t)filename);
 }
-
-/* audio_record alias for API compatibility with HW codec */
-void audio_new_file(const char *filename)
-    __attribute__((alias("audio_record")));
 
 /* Stop current recording if recording */
 void audio_stop_recording(void)
@@ -1193,7 +1204,7 @@ static enum record_state flush_chunk(enum record_state state, size_t margin)
 
 #ifdef HAVE_PRIORITY_SCHEDULING
         prio_tick = current_tick + PRIO_SECONDS*HZ;
-#if (CONFIG_STORAGE & STORAGE_ATA)
+#if CONFIG_STORAGE_HAS(ATA)
         prio_tick += spinup_time;
 #endif
 #endif /* HAVE_PRIORITY_SCHEDULING */
@@ -1356,7 +1367,7 @@ static void mark_stream(const char *path, enum mark_stream_action action)
 
         file->hdr.type = CHUNK_T_STREAM_START;
         file->hdr.size = count;
-        strlcpy(file->path, path, MAX_PATH);
+        strmemccpy(file->path, path, MAX_PATH);
     }
 }
 
@@ -1410,12 +1421,9 @@ static int pcmrec_handle;
 static void on_init_recording(void)
 {
     send_event(RECORDING_EVENT_START, NULL);
-    /* dummy ops with no callbacks, needed because by
-     * default buflib buffers can be moved around which must be avoided
-     * FIXME: This buffer should play nicer and be shrinkable/movable */
-    static struct buflib_callbacks dummy_ops;
+    /* FIXME: This buffer should play nicer and be shrinkable/movable */
     talk_buffer_set_policy(TALK_BUFFER_LOOSE);
-    pcmrec_handle = core_alloc_maximum("pcmrec", &rec_buffer_size, &dummy_ops);
+    pcmrec_handle = core_alloc_maximum(&rec_buffer_size, &buflib_ops_locked);
     if (pcmrec_handle <= 0)
     /* someone is abusing core_alloc_maximum(). Fix this evil guy instead of
      * trying to handle OOM without hope */
@@ -1444,8 +1452,7 @@ static void on_close_recording(void)
     audio_set_output_source(AUDIO_SRC_PLAYBACK);
     pcm_apply_settings();
 
-    if (pcmrec_handle > 0)
-        pcmrec_handle = core_free(pcmrec_handle);
+    pcmrec_handle = core_free(pcmrec_handle);
     talk_buffer_set_policy(TALK_BUFFER_DEFAULT);
 
     send_event(RECORDING_EVENT_STOP, NULL);
@@ -1590,7 +1597,7 @@ static void on_record(const char *filename)
 
     /* Copy path and let caller go */
     char path[MAX_PATH];
-    strlcpy(path, filename, MAX_PATH);
+    strmemccpy(path, filename, MAX_PATH);
 
     queue_reply(&audio_queue, 0);
 

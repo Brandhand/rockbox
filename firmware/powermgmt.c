@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Heikki Hannikainen, Uwe Freese
  * Revisions copyright (C) 2005 by Gerald Van Baren
@@ -19,19 +18,18 @@
  * KIND, either express or implied.
  *
  ****************************************************************************/
+#include <stdio.h>
+#include <ctype.h>
 #include "config.h"
 #include "system.h"
 #include "kernel.h"
 #include "thread.h"
 #include "debug.h"
-#if !defined(DX50) && !defined(DX90)
 #include "adc.h"
-#endif
 #include "string.h"
 #include "storage.h"
 #include "power.h"
 #include "audio.h"
-#include "mp3_playback.h"
 #include "usb.h"
 #include "powermgmt.h"
 #include "backlight.h"
@@ -41,9 +39,7 @@
 #include "fmradio.h"
 #endif
 #include "sound.h"
-#ifdef HAVE_LCD_BITMAP
 #include "font.h"
-#endif
 #include "logf.h"
 #ifdef HAVE_REMOTE_LCD
 #include "lcd-remote.h"
@@ -57,11 +53,37 @@
 #include "pcf50606.h"
 #endif
 
-/** Shared by sim **/
+#if (BATTERY_CAPACITY_DEFAULT > 0)
+extern unsigned short power_history[POWER_HISTORY_LEN];
+extern unsigned short battery_level_disksafe;
+extern unsigned short battery_level_shutoff;
+extern unsigned short percent_to_volt_discharge[11];
+#endif
+#if CONFIG_CHARGING
+extern unsigned short percent_to_volt_charge[11];
+#endif
+
+#ifndef BOOTLOADER
+#include "misc.h"
+#include "splash.h"
+
+struct battery_tables_t device_battery_tables =
+{
+#if (BATTERY_CAPACITY_DEFAULT > 0)
+    .history = power_history,
+    .disksafe = &battery_level_disksafe,
+    .shutoff = &battery_level_shutoff,
+    .discharge = percent_to_volt_discharge,
+#if CONFIG_CHARGING
+    .charge = percent_to_volt_charge,
+#endif
+    .elems = ARRAYLEN(percent_to_volt_discharge),
+#endif
+    .isdefault = true,
+};
+#endif
+
 static int last_sent_battery_level = 100;
-/* battery level (0-100%) */
-int battery_percent = -1;
-void send_battery_level_event(void);
 static void set_sleep_timer(int seconds);
 
 static bool sleeptimer_active = false;
@@ -88,151 +110,225 @@ void handle_auto_poweroff(void);
 static int poweroff_timeout = 0;
 static long last_event_tick = 0;
 
-#if (CONFIG_BATTERY_MEASURE & PERCENTAGE_MEASURE) == PERCENTAGE_MEASURE
-int _battery_voltage(void) { return -1; }
-
-const unsigned short percent_to_volt_discharge[BATTERY_TYPES_COUNT][11];
-const unsigned short percent_to_volt_charge[11];
-
-#elif (CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE) == VOLTAGE_MEASURE
-int _battery_level(void) { return -1; }
-/*
- * Average battery voltage and charger voltage, filtered via a digital
- * exponential filter (aka. exponential moving average, scaled):
- * avgbat = y[n] = (N-1)/N*y[n-1] + x[n]. battery_millivolts = y[n] / N.
- */
-static unsigned int avgbat;
-/* filtered battery voltage, millivolts */
-static unsigned int battery_millivolts;
-#elif (CONFIG_BATTERY_MEASURE == 0)
-int _battery_voltage(void) { return -1; }
-int _battery_level(void) { return -1; }
-
-const unsigned short percent_to_volt_discharge[BATTERY_TYPES_COUNT][11];
-const unsigned short percent_to_volt_charge[11];
-#endif
-
-#if !(CONFIG_BATTERY_MEASURE & TIME_MEASURE)
-static int powermgmt_est_runningtime_min;
-int _battery_time(void) { return powermgmt_est_runningtime_min; }
-#endif
-
-/* default value, mAh */
+#if BATTERY_CAPACITY_INC > 0
 static int battery_capacity = BATTERY_CAPACITY_DEFAULT;
-
-#if BATTERY_TYPES_COUNT > 1
-static int battery_type = 0;
 #else
-#define battery_type 0
+# define battery_capacity BATTERY_CAPACITY_DEFAULT
 #endif
 
 /* Power history: power_history[0] is the newest sample */
 unsigned short power_history[POWER_HISTORY_LEN] = {0};
 
-#if CONFIG_CPU == JZ4732 /* FIXME! */ || (CONFIG_PLATFORM & PLATFORM_HOSTED)
-static char power_stack[DEFAULT_STACK_SIZE + POWERMGMT_DEBUG_STACK];
+#if defined(CPU_MIPS) || (CONFIG_PLATFORM & PLATFORM_HOSTED)
+static long power_stack[DEFAULT_STACK_SIZE/sizeof(long)];
 #else
-static char power_stack[DEFAULT_STACK_SIZE/2 + POWERMGMT_DEBUG_STACK];
+static long power_stack[DEFAULT_STACK_SIZE/2/sizeof(long)];
 #endif
 static const char power_thread_name[] = "power";
 
-
-static int voltage_to_battery_level(int battery_millivolts);
-static void battery_status_update(void);
-
-#ifdef CURRENT_NORMAL   /*only used if we have run current*/
-static int runcurrent(void);
+/* Time estimation requires 64 bit math so don't use it in the bootloader.
+ * Also we need to be able to measure current, and not have a better time
+ * estimate source available. */
+#if (!defined(BOOTLOADER) && !(CONFIG_BATTERY_MEASURE & TIME_MEASURE) && \
+     (defined(CURRENT_NORMAL) || (CONFIG_BATTERY_MEASURE & CURRENT_MEASURE)))
+#define HAVE_TIME_ESTIMATION
 #endif
 
-void battery_read_info(int *voltage, int *level)
-{
-    int millivolts = _battery_voltage();
-    int percent;
+#if !(CONFIG_BATTERY_MEASURE & PERCENTAGE_MEASURE)
+int _battery_level(void) { return -1; }
+#endif
+static int percent_now; /* Cached to avoid polling too often */
 
-    if (voltage)
-        *voltage = millivolts;
-
-    if (level)  {
-        percent = voltage_to_battery_level(millivolts);
-        if (percent < 0)
-            percent = _battery_level();
-        *level = percent;
-    }
-}
-
-#if BATTERY_TYPES_COUNT > 1
-void set_battery_type(int type)
-{
-    if (type != battery_type) {
-        if ((unsigned)type >= BATTERY_TYPES_COUNT)
-            type = 0;
-
-        battery_type = type;
-        battery_status_update(); /* recalculate the battery status */
-    }
-}
+#if !(CONFIG_BATTERY_MEASURE & TIME_MEASURE)
+int _battery_time(void) { return -1; }
+#else
+static int time_now; /* Cached to avoid polling too often */
 #endif
 
-#ifdef BATTERY_CAPACITY_MIN
-void set_battery_capacity(int capacity)
-{
-    if (capacity > BATTERY_CAPACITY_MAX)
-        capacity = BATTERY_CAPACITY_MAX;
-    if (capacity < BATTERY_CAPACITY_MIN)
-        capacity = BATTERY_CAPACITY_MIN;
-
-    battery_capacity = capacity;
-
-    battery_status_update(); /* recalculate the battery status */
-}
+#ifdef HAVE_TIME_ESTIMATION
+static int time_now;     /* reported time in minutes */
+static int64_t time_cnt; /* reported time in seconds */
+static int64_t time_err; /* error... it's complicated */
 #endif
 
-int get_battery_capacity(void)
-{
-    return battery_capacity;
-}
-
-int battery_time(void)
-{
-#if ((CONFIG_BATTERY_MEASURE & TIME_MEASURE) == 0)
-
-#ifndef CURRENT_NORMAL /* no estimation without current */
-    return -1;
+#if !(CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE)
+int _battery_voltage(void) { return -1; }
+#else
+/* Data for the digital exponential filter */
+static int voltage_avg, voltage_now;
 #endif
-    if (battery_capacity <= 0) /* nor without capacity */
-        return -1;
 
+#if !(CONFIG_BATTERY_MEASURE & CURRENT_MEASURE)
+int _battery_current(void) { return -1; }
+#else
+static int current_avg, current_now;
 #endif
-    return _battery_time();
-}
 
-/* Returns battery level in percent */
+/* The battery level can be obtained in two ways. If the target reports
+ * voltage, the battery level can be estminated using percent_to_volt_*
+ * curves. If the target can report the percentage directly, then that
+ * will be used instead of voltage-based estimation. */
 int battery_level(void)
 {
 #ifdef HAVE_BATTERY_SWITCH
     if ((power_input_status() & POWER_INPUT_BATTERY) == 0)
         return -1;
 #endif
-    return battery_percent;
+
+    return percent_now;
 }
 
-/* Tells if the battery level is safe for disk writes */
-bool battery_level_safe(void)
+/* The time remaining to full charge/discharge can be provided by the
+ * target if it has an accurate way of doing this. Otherwise, if the
+ * target defines a valid battery capacity and can report the charging
+ * and discharging current, the time remaining will be estimated based
+ * on the battery level and the actual current usage. */
+int battery_time(void)
 {
-#if defined(NO_LOW_BATTERY_SHUTDOWN)
-    return true;
-#elif (CONFIG_BATTERY_MEASURE & PERCENTAGE_MEASURE)
-    return (battery_percent > 0);
-#elif defined(HAVE_BATTERY_SWITCH)
-    /* Cannot rely upon the battery reading to be valid and the
-     * device could be powered externally. */
-    return input_millivolts() > battery_level_dangerous[battery_type];
+#if (CONFIG_BATTERY_MEASURE & TIME_MEASURE) || defined(HAVE_TIME_ESTIMATION)
+    return time_now;
 #else
-    return battery_millivolts > battery_level_dangerous[battery_type];
+    return -1;
 #endif
 }
 
-/* look into the percent_to_volt_* table and get a realistic battery level */
+/* Battery voltage should always be reported if available, but it is
+ * optional if the the target reports battery percentage directly. */
+int battery_voltage(void)
+{
+#if CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE
+    return voltage_now;
+#else
+    return -1;
+#endif
+}
+
+/* Battery current can be estimated if the target defines CURRENT_NORMAL
+ * as the number of milliamps usually consumed by the device in a normal
+ * state. The target can also define other CURRENT_* values to estimate
+ * the power consumed by the backlight, remote display, SPDIF, etc. */
+int battery_current(void)
+{
+#if CONFIG_BATTERY_MEASURE & CURRENT_MEASURE
+    return current_now;
+#elif defined(CURRENT_NORMAL)
+    int current = CURRENT_NORMAL;
+
+#ifndef BOOTLOADER
+#if defined(HAVE_BACKLIGHT) && defined(CURRENT_BACKLIGHT)
+    if (backlight_get_current_timeout() == 0) /* LED always on */
+        current += CURRENT_BACKLIGHT;
+#endif
+
+#if defined(HAVE_RECORDING) && defined(CURRENT_RECORD)
+    if (audio_status() & AUDIO_STATUS_RECORD)
+        current += CURRENT_RECORD;
+#endif
+
+#if defined(HAVE_SPDIF_POWER) && defined(CURRENT_SPDIF_OUT)
+    if (spdif_powered())
+        current += CURRENT_SPDIF_OUT;
+#endif
+
+#if defined(HAVE_REMOTE_LCD) && defined(CURRENT_REMOTE)
+    if (remote_detect())
+        current += CURRENT_REMOTE;
+#endif
+
+#if defined(HAVE_ATA_POWER_OFF) && defined(CURRENT_ATA)
+    if (ide_powered())
+        current += CURRENT_ATA;
+#endif
+
+#if CONFIG_CHARGING >= CHARGING_MONITOR
+    /* While charging we must report the charging current. */
+    if (charging_state()) {
+        current = CURRENT_MAX_CHG - current;
+        current = MIN(current, 1);
+    }
+#endif
+
+#endif /* BOOTLOADER */
+
+    return current;
+#else
+    return -1;
+#endif
+}
+
+/* Initialize the battery voltage/current filters. This is called
+ * once by the power thread before entering the main polling loop. */
+static void average_init(void)
+{
+#if CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE
+    voltage_now = _battery_voltage() + 15;
+
+    /* The battery voltage is usually a little lower directly after
+       turning on, because the disk was used heavily. Raise it by 5% */
+#ifdef HAVE_DISK_STORAGE
+#if CONFIG_CHARGING
+    if(!charger_inserted())
+#endif
+    {
+        voltage_now += (percent_to_volt_discharge[6] -
+                        percent_to_volt_discharge[5]) / 2;
+    }
+#endif /* HAVE_DISK_STORAGE */
+
+    voltage_avg = voltage_now * BATT_AVE_SAMPLES;
+#endif /* CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE */
+
+#if CONFIG_BATTERY_MEASURE & CURRENT_MEASURE
+    current_now = _battery_current();
+    current_avg = current_now * BATT_CURRENT_AVE_SAMPLES;
+#endif
+}
+
+/* Sample the battery voltage/current and update the filters.
+ * Updated once every POWER_THREAD_STEP_TICKS. */
+static void average_step(bool low_battery)
+{
+#if CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE
+    int millivolts = _battery_voltage();
+    if(low_battery) {
+        voltage_now = (millivolts + voltage_now + 1) / 2;
+        voltage_avg += voltage_now - voltage_avg / BATT_AVE_SAMPLES;
+    } else {
+        voltage_avg += millivolts - voltage_avg / BATT_AVE_SAMPLES;
+        voltage_now = voltage_avg / BATT_AVE_SAMPLES;
+    }
+#else
+    (void)low_battery;
+#endif
+
+#if CONFIG_BATTERY_MEASURE & CURRENT_MEASURE
+    current_avg += _battery_current() - current_avg / BATT_CURRENT_AVE_SAMPLES;
+    current_now = current_avg / BATT_CURRENT_AVE_SAMPLES;
+#endif
+}
+
+/* Send system battery level update events on reaching certain significant
+ * levels. This is called by battery_status_update() and does not have to
+ * be called separately. */
+static void send_battery_level_event(int percent)
+{
+    static const int levels[] = { 5, 15, 30, 50, 0 };
+    const int *level = levels;
+
+    while (*level)
+    {
+        if (percent <= *level && last_sent_battery_level > *level) {
+            last_sent_battery_level = *level;
+            queue_broadcast(SYS_BATTERY_UPDATE, last_sent_battery_level);
+            break;
+        }
+
+        level++;
+    }
+}
+
+#if CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE
+/* Look into the percent_to_volt_* table and estimate the battery level. */
 static int voltage_to_percent(int voltage, const short* table)
 {
     if (voltage <= table[0]) {
@@ -254,20 +350,19 @@ static int voltage_to_percent(int voltage, const short* table)
     }
 }
 
-/* update battery level and estimated runtime, called once per minute or
- * when battery capacity / type settings are changed */
-static int voltage_to_battery_level(int battery_millivolts)
+/* Convert voltage to a battery level percentage using the appropriate
+ * percent_to_volt_* lookup table. */
+static int voltage_to_battery_level(int millivolts)
 {
     int level;
 
-    if (battery_millivolts < 0)
+    if (millivolts < 0)
         return -1;
 
 #if CONFIG_CHARGING >= CHARGING_MONITOR
     if (charging_state()) {
         /* battery level is defined to be < 100% until charging is finished */
-        level = voltage_to_percent(battery_millivolts,
-                                   percent_to_volt_charge);
+        level = voltage_to_percent(millivolts, percent_to_volt_charge);
         if (level > 99)
             level = 99;
     }
@@ -275,102 +370,146 @@ static int voltage_to_battery_level(int battery_millivolts)
 #endif /* CONFIG_CHARGING >= CHARGING_MONITOR */
     {
         /* DISCHARGING or error state */
-        level = voltage_to_percent(battery_millivolts,
-                                   percent_to_volt_discharge[battery_type]);
+        level = voltage_to_percent(millivolts, percent_to_volt_discharge);
     }
 
     return level;
 }
+#endif /* CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE */
 
+/* Update battery percentage and time remaining information.
+ *
+ * This will be called by the power thread after polling new battery data.
+ * It must also be called if the battery type or capacity changes.
+ */
 static void battery_status_update(void)
 {
-    int millivolt = battery_voltage();
+#if ((CONFIG_BATTERY_MEASURE & PERCENTAGE_MEASURE) && (CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE))
     int level = _battery_level();
+    if (level == -1) {
+        level = voltage_to_battery_level(voltage_now);
+    }
+#elif CONFIG_BATTERY_MEASURE & PERCENTAGE_MEASURE
+    int level = _battery_level();
+#elif CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE
+    int level = voltage_to_battery_level(voltage_now);
+#else
+    /* This should be a compile time error? */
+    int level = -1;
+#endif
 
-    if (level < 0)
-        level = voltage_to_battery_level(millivolt);
+#if CONFIG_BATTERY_MEASURE & TIME_MEASURE
+    time_now = _battery_time();
+#elif defined(HAVE_TIME_ESTIMATION)
+    /* TODO: This is essentially a bad version of coloumb counting,
+     * so in theory using coloumb counters when they are available
+     * should provide a more accurate result. Also note that this
+     * is hard-coded with a HZ/2 update rate to simplify arithmetic. */
 
-#ifdef CURRENT_NORMAL  /*don't try to estimate run or charge
-                        time without normal current defined*/
-    /* calculate estimated remaining running time */
+    int current = battery_current();
+    int resolution = battery_capacity * 36;
+
+    int time_est = 0;
+    if(level >= 0 && current > 0) {
 #if CONFIG_CHARGING >= CHARGING_MONITOR
-    if (charging_state()) {
-        /* charging: remaining charging time */
-        powermgmt_est_runningtime_min = (100 - level)*battery_capacity*60
-                / 100 / (CURRENT_MAX_CHG - runcurrent());
+        if (charging_state())
+            time_est = (100 - level) * battery_capacity * 36 / current;
+        else
+#endif
+            time_est = level * battery_capacity * 36 / current;
+
+        /* The first term nudges the counter toward the estimate. */
+        time_err += current * (time_est - time_cnt);
     }
-    else
+
+    /* The second term decrements the counter due to elapsed time. */
+    time_err -= resolution;
+
+    /* Arbitrary cutoff to ensure we don't get too far out
+     * of sync. Seems to work well on synthetic tests. */
+    if(time_err >  resolution * 12 ||
+       time_err < -resolution * 13) {
+        time_cnt = time_est;
+        time_err = 0;
+    }
+
+    if(resolution > 0) {
+        /* Convert the error into a time and adjust the counter. */
+        int64_t adjustment = time_err / (2 * resolution);
+        time_cnt += adjustment;
+        time_err -= adjustment * (2 * resolution);
+    }
+
+    /* Update the reported time based on the counter. */
+    time_now = (time_cnt + 30) / 60;
+    if(time_now < 0)
+        time_now = 0;
 #endif
 
-    /* discharging: remaining running time */
-    if (level > 0 && (millivolt > percent_to_volt_discharge[battery_type][0]
-        || millivolt < 0)) {
-        /* linear extrapolation */
-        powermgmt_est_runningtime_min = (level + battery_percent)*60
-                * battery_capacity / 200 / runcurrent();
-    }
-    if (0 > powermgmt_est_runningtime_min) {
-        powermgmt_est_runningtime_min = 0;
-    }
-#endif
-
-    battery_percent = level;
-    send_battery_level_event();
+    percent_now = level;
+    send_battery_level_event(level);
 }
 
-#ifdef CURRENT_NORMAL /*check that we have a current defined in a config file*/
-
-/*
- * Estimate how much current we are drawing just to run.
- */
-static int runcurrent(void)
+void battery_read_info(int *voltage, int *level)
 {
-    int current = CURRENT_NORMAL;
+    int millivolts = _battery_voltage();
 
-#ifndef BOOTLOADER
-    if (usb_inserted()
-#ifdef HAVE_USB_POWER
-    #if (CURRENT_USB < CURRENT_NORMAL)
-       || usb_powered_only()
-    #else
-       && !usb_powered_only()
-    #endif
+    if (voltage)
+        *voltage = millivolts;
+
+    if (level)  {
+#if ((CONFIG_BATTERY_MEASURE & PERCENTAGE_MEASURE) && (CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE))
+        *level = _battery_level();
+        if (*level == -1) {
+            *level = voltage_to_battery_level(millivolts);
+        }
+#elif (CONFIG_BATTERY_MEASURE & PERCENTAGE_MEASURE)
+        *level = _battery_level();
+#elif (CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE)
+        *level = voltage_to_battery_level(millivolts);
+#else
+        *level = -1;
 #endif
-    ) {
-        current = CURRENT_USB;
     }
-
-#if defined(HAVE_BACKLIGHT)
-    if (backlight_get_current_timeout() == 0) /* LED always on */
-        current += CURRENT_BACKLIGHT;
-#endif
-
-#if defined(HAVE_RECORDING) && defined(CURRENT_RECORD)
-    if (audio_status() & AUDIO_STATUS_RECORD)
-        current += CURRENT_RECORD;
-#endif
-
-#ifdef HAVE_SPDIF_POWER
-    if (spdif_powered())
-        current += CURRENT_SPDIF_OUT;
-#endif
-
-#ifdef HAVE_REMOTE_LCD
-    if (remote_detect())
-        current += CURRENT_REMOTE;
-#endif
-
-#if defined(HAVE_ATA_POWER_OFF) && defined(CURRENT_ATA)
-    if (ide_powered())
-        current += CURRENT_ATA;
-#endif
-
-#endif /* BOOTLOADER */
-    
-    return current;
 }
 
-#endif  /* CURRENT_NORMAL */
+#if BATTERY_CAPACITY_INC > 0
+void set_battery_capacity(int capacity)
+{
+    if (capacity > BATTERY_CAPACITY_MAX)
+        capacity = BATTERY_CAPACITY_MAX;
+    if (capacity < BATTERY_CAPACITY_MIN)
+        capacity = BATTERY_CAPACITY_MIN;
+
+    if (capacity != battery_capacity) {
+        battery_capacity = capacity;
+        battery_status_update(); /* recalculate the battery status */
+    }
+}
+#endif
+
+int get_battery_capacity(void)
+{
+    return battery_capacity;
+}
+
+/* Tells if the battery level is safe for disk writes */
+bool battery_level_safe(void)
+{
+#if defined(NO_LOW_BATTERY_SHUTDOWN)
+    return true;
+#elif ((CONFIG_BATTERY_MEASURE & PERCENTAGE_MEASURE) && (CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE))
+    return voltage_now > battery_level_disksafe;
+#elif CONFIG_BATTERY_MEASURE & PERCENTAGE_MEASURE
+    return percent_now > 0;
+#elif defined(HAVE_BATTERY_SWITCH)
+    /* Cannot rely upon the battery reading to be valid and the
+     * device could be powered externally. */
+    return input_millivolts() > battery_level_disksafe;
+#else
+    return voltage_now > battery_level_disksafe;
+#endif
+}
 
 /* Check to see whether or not we've received an alarm in the last second */
 #ifdef HAVE_RTC_ALARM
@@ -384,16 +523,25 @@ static void power_thread_rtc_process(void)
 /* switch off unit if battery level is too low for reliable operation */
 bool query_force_shutdown(void)
 {
+#if CONFIG_CHARGING
+    /* It doesn't make sense to force shutdown when externally powered. */
+    if (power_input_present())
+        return false;
+#endif
+
 #if defined(NO_LOW_BATTERY_SHUTDOWN)
     return false;
+#elif ((CONFIG_BATTERY_MEASURE & PERCENTAGE_MEASURE) && (CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE))
+    /* If we have both, prefer voltage */
+    return voltage_now < battery_level_shutoff;
 #elif CONFIG_BATTERY_MEASURE & PERCENTAGE_MEASURE
-    return battery_percent == 0;
+    return percent_now == 0;
 #elif defined(HAVE_BATTERY_SWITCH)
     /* Cannot rely upon the battery reading to be valid and the
      * device could be powered externally. */
-    return input_millivolts() < battery_level_shutoff[battery_type];
+    return input_millivolts() < battery_level_shutoff;
 #else
-    return battery_millivolts < battery_level_shutoff[battery_type];
+    return voltage_now < battery_level_shutoff;
 #endif
 }
 
@@ -404,8 +552,13 @@ bool query_force_shutdown(void)
  */
 void reset_battery_filter(int millivolts)
 {
-    avgbat = millivolts * BATT_AVE_SAMPLES;
-    battery_millivolts = millivolts;
+    voltage_avg = millivolts * BATT_AVE_SAMPLES;
+    voltage_now = millivolts;
+#if CONFIG_BATTERY_MEASURE & CURRENT_MEASURE
+    /* current would probably be inaccurate too */
+    current_now = _battery_current();
+    current_avg = current_now * BATT_CURRENT_AVE_SAMPLES;
+#endif
     battery_status_update();
 }
 #endif /* HAVE_BATTERY_SWITCH */
@@ -465,14 +618,24 @@ static inline void charging_algorithm_close(void)
 /* Returns true if any power input is capable of charging. */
 bool charger_inserted(void)
 {
-    return power_thread_inputs & POWER_INPUT_CHARGER;
+#ifndef BOOTLOADER
+    unsigned int data = power_thread_inputs;
+#else
+    unsigned int data = power_input_status();
+#endif
+    return data & POWER_INPUT_CHARGER;
 }
 
 /* Returns true if any power input is connected - charging-capable
  * or not. */
 bool power_input_present(void)
 {
-    return power_thread_inputs & POWER_INPUT;
+#ifndef BOOTLOADER
+    unsigned int data = power_thread_inputs;
+#else
+    unsigned int data = power_input_status();
+#endif
+    return data & POWER_INPUT;
 }
 
 /*
@@ -530,90 +693,15 @@ static inline bool detect_charger(unsigned int pwr)
 }
 #endif /* CONFIG_CHARGING */
 
-
 #if CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE
-/* Returns filtered battery voltage [millivolts] */
-int battery_voltage(void)
-{
-    return battery_millivolts;
-}
-
-static void average_init(void)
-{
-    /* initialize the voltages for the exponential filter */
-    avgbat = _battery_voltage() + 15;
-
-#ifdef HAVE_DISK_STORAGE /* this adjustment is only needed for HD based */
-    /* The battery voltage is usually a little lower directly after
-       turning on, because the disk was used heavily. Raise it by 5% */
-#if CONFIG_CHARGING
-    if (!charger_inserted()) /* only if charger not connected */
-#endif
-    {
-        avgbat += (percent_to_volt_discharge[battery_type][6] -
-                   percent_to_volt_discharge[battery_type][5]) / 2;
-    }
-#endif /* HAVE_DISK_STORAGE */
-
-    avgbat = avgbat * BATT_AVE_SAMPLES;
-    battery_millivolts = power_history[0] = avgbat / BATT_AVE_SAMPLES;
-}
-
-static void average_step(void)
-{
-    avgbat += _battery_voltage() - avgbat / BATT_AVE_SAMPLES;
-    /*
-     * battery_millivolts is the millivolt-scaled filtered battery value.
-     */
-    battery_millivolts = avgbat / BATT_AVE_SAMPLES;
-}
-
-static void average_step_low(void)
-{
-    battery_millivolts = (_battery_voltage() + battery_millivolts + 1) / 2;
-    avgbat += battery_millivolts - avgbat / BATT_AVE_SAMPLES;
-}
-
-static void init_battery_percent(void)
-{
-#if CONFIG_CHARGING
-    if (charger_inserted()) {
-        battery_percent = voltage_to_percent(battery_millivolts,
-                            percent_to_volt_charge);
-    }
-    else
-#endif
-    {
-        battery_percent = voltage_to_percent(battery_millivolts,
-                            percent_to_volt_discharge[battery_type]);
-        battery_percent += battery_percent < 100;
-    }
-
-}
-
 static int power_hist_item(void)
 {
-    return battery_millivolts;
+    return voltage_now;
 }
-#define power_history_unit() battery_millivolts
-
 #else
-int battery_voltage(void)
-{
-    return -1;
-}
-
-static void average_init(void) {}
-static void average_step(void) {}
-static void average_step_low(void) {}
-static void init_battery_percent(void)
-{
-    battery_percent = _battery_level();
-}
-
 static int power_hist_item(void)
 {
-    return battery_percent;
+    return percent_now;
 }
 #endif
 
@@ -654,15 +742,13 @@ static inline void power_thread_step(void)
             || charger_input_state == CHARGER
 #endif
     ) {
-        average_step();
-        /* update battery status every time an update is available */
+        average_step(false);
         battery_status_update();
     }
-    else if (battery_percent < 8) {
-        average_step_low();
-        /* update battery status every time an update is available */
+    else if (percent_now < 8) {
+        average_step(true);
         battery_status_update();
-        
+
         /*
          * If battery is low, observe voltage during disk activity.
          * Shut down if voltage drops below shutoff level and we are not
@@ -681,10 +767,19 @@ static void power_thread(void)
     /* Delay reading the first battery level */
 #ifdef MROBE_100
     while (_battery_voltage() > 4200) /* gives false readings initially */
+    {
 #elif defined(DX50) || defined(DX90)
     while (_battery_voltage() < 1) /* can give false readings initially */
-#endif
     {
+#elif defined(EROS_QN) || defined(FIIO_M3K) || defined(SHANLING_Q1) || \
+      defined(AGPTEK_ROCKER_NATIVE)
+
+    /* wait until the first battery read is ready */
+    while (_battery_voltage() <= 0)
+    {
+#else
+    {
+#endif
         sleep(HZ/100);
     }
 
@@ -693,14 +788,14 @@ static void power_thread(void)
     power_thread_inputs = power_input_status();
 #endif
 
+    /* call target specific init now */
+    powermgmt_init_target();
     /* initialize voltage averaging (if available) */
     average_init();
     /* get initial battery level value (in %) */
-    init_battery_percent();
+    battery_status_update();
     /* get some initial data for the power curve */
     collect_power_history();
-    /* call target specific init now */
-    powermgmt_init_target();
 
     next_power_hist = current_tick + HZ*60;
 
@@ -741,6 +836,185 @@ static void power_thread(void)
     }
 } /* power_thread */
 
+#if (BATTERY_CAPACITY_DEFAULT > 0) && !defined(BOOTLOADER)
+static bool battery_table_readln(int fd, char * buf, size_t bufsz,
+                        const char *name, char **value, int* linect) INIT_ATTR;
+static bool battery_table_readln(int fd, char * buf, size_t bufsz,
+                                    const char *name, char **value, int* linect)
+{
+    /* reads a line from user battery level file skips comments
+    * if name is NULL and the line is a continuation (no setting:)
+    * or name matches the found setting then remaining line contents are returned in value
+    * name if supplied should contain the name of the setting you are searching for */
+    int rd;
+    char *setting;
+    if (name)
+    {
+        /* DEBUGF("%s Searching for '%s'\n", __func__, name); */
+        lseek(fd, 0, SEEK_SET);
+        *linect = 0;
+    }
+
+    while(1)
+    {
+        rd = read_line(fd, buf, bufsz);
+        if (rd > 0)
+        {
+            /*DEBUGF("\nREAD '%s'\n", buf);*/
+            *linect = *linect + 1;
+            if (buf[0] == '#' || buf[0] == '\0')
+                continue; /* skip empty lines and comments to EOL */
+
+            bool found = settings_parseline(buf, &setting, value);
+
+            if (!name) /* if name is not supplied just return value */
+            {
+                *value = buf;
+                if(found) /* expected more values but got a new setting instead */
+                    return false; /* error */
+            }
+            else if (strcasecmp(name, setting) != 0)
+                continue; /* not the correct setting */
+        }
+        break;
+    }
+    return rd > 0;
+}
+#endif
+
+void init_battery_tables(void)
+{
+#if (BATTERY_CAPACITY_DEFAULT > 0) && !defined(BOOTLOADER)
+    /* parse and load user battery levels file */
+#define PWRELEMS (ARRAYLEN(percent_to_volt_discharge))
+
+
+    unsigned short tmparr[PWRELEMS];
+    char buf[MAX_PATH];
+    unsigned int i, bl_op;
+
+    enum { eSHUTOFF = 0, eDISKSAFE, eDISCHARGE, eCHARGE };
+    static const char * const bl_options[4] = {
+        [eSHUTOFF] = "shutoff",
+        [eDISKSAFE] = "disksafe",
+        [eDISCHARGE] = "discharge",
+        [eCHARGE] = "charge"
+    };
+
+    int fd = open(BATTERY_LEVELS_USER, O_RDONLY);
+    int line_num = 0;
+
+    unsigned short val;
+    unsigned short disksafe = *device_battery_tables.disksafe;
+    unsigned short shutoff = *device_battery_tables.shutoff;
+    char *value;
+
+    if (fd < 0)
+        return;
+
+    DEBUGF("%s  %s\n", __func__, BATTERY_LEVELS_USER);
+    /* force order of reads to do error checking of values */
+    for(bl_op = 0; bl_op < ARRAYLEN(bl_options); bl_op++)
+    {
+        if(!battery_table_readln(fd, buf, sizeof(buf),
+           bl_options[bl_op], &value, &line_num))
+        {
+            continue;
+        }
+
+        switch(bl_op)
+        {
+        default:
+            goto error_loading;
+        case eSHUTOFF:
+            /*fall-through*/
+        case eDISKSAFE:
+            /* parse single short */
+            DEBUGF("%s ", bl_options[bl_op]);
+
+            while (*value != '\0' && !isdigit(*value))
+                value++;
+            if (*value)
+            {
+                val = atoi(value);
+                DEBUGF("value = %u\n", val);
+                if (bl_op == eDISKSAFE)
+                {
+                    if (val < shutoff)
+                    {
+                        goto error_loading;
+                    }
+                    disksafe = val;
+                    break;
+                }
+                /* shutoff */
+                shutoff = val;
+                break;
+            }
+            goto error_loading;
+        case eDISCHARGE:
+            /*fall-through*/
+        case eCHARGE:
+            /* parse array of short */
+            DEBUGF("%s = { ", bl_options[bl_op]);
+            val = shutoff; /* don't allow a value lower than shutoff */
+            i = 0;
+            while(i < PWRELEMS)
+            {
+                while (*value != '\0' && !isdigit(*value))
+                    {value++;}
+                if (*value)
+                {
+                    tmparr[i] = atoi(value);
+                    while (isdigit(*value)) /* skip digits just read */
+                        {value++;}
+                    if (tmparr[i] < val)
+                    {
+                        goto error_loading; /* value is not >= previous */
+                    }
+                    val = tmparr[i];
+                    DEBUGF("%u, ", val);
+                    i++;
+                }
+                else if (!battery_table_readln(fd, buf, sizeof(buf),
+                                            NULL, &value, &line_num))
+                {
+                    goto error_loading; /* failed to get another line */
+                }
+
+            } /* while */
+            DEBUGF("}\n");
+
+            /* if we made it here, the values should be OK to use */
+            if (bl_op == eCHARGE)
+            {
+#if CONFIG_CHARGING
+                memcpy(device_battery_tables.charge, &tmparr, PWRELEMS * sizeof(tmparr[0]));
+#endif
+                break;
+            }
+            memcpy(device_battery_tables.discharge, &tmparr, PWRELEMS * sizeof(tmparr[0]));
+            break;
+        } /* switch */
+    } /* for */
+    close(fd);
+
+    *device_battery_tables.disksafe = disksafe;
+    *device_battery_tables.shutoff = shutoff;
+    device_battery_tables.isdefault = false;
+    battery_status_update();
+
+    return;
+
+error_loading:
+    if (fd >= 0)
+         close(fd);
+    splashf(HZ * 2, "Error line:(%d) loading %s", line_num, BATTERY_LEVELS_USER);
+    DEBUGF("Error line:(%d) loading %s\n", line_num, BATTERY_LEVELS_USER);
+#undef PWRELEMS
+#endif /* ndef BOOTLOADER*/
+}
+
 void powermgmt_init(void)
 {
     create_thread(power_thread, power_stack, sizeof(power_stack), 0,
@@ -749,19 +1023,17 @@ void powermgmt_init(void)
 }
 
 /* Various hardware housekeeping tasks relating to shutting down the player */
-void shutdown_hw(void)
+void shutdown_hw(enum shutdown_type sd_type)
 {
     charging_algorithm_close();
     audio_stop();
 
     if (battery_level_safe()) { /* do not save on critical battery */
-#ifdef HAVE_LCD_BITMAP
         font_unload_all();
-#endif
 
 /* Commit pending writes if needed. Even though we don't do write caching,
    things like flash translation layers may need this to commit scattered
-   pages to there final locations. So far only used for iPod Nano 2G. */
+   pages to their final locations. So far only used for iPod Nano 2G. */
 #ifdef HAVE_STORAGE_FLUSH
         storage_flush();
 #endif
@@ -770,11 +1042,7 @@ void shutdown_hw(void)
             storage_spindown(1);
     }
 
-#if CONFIG_CODEC == SWCODEC
     audiohw_close();
-#else
-    mp3_shutdown();
-#endif
 
     /* If HD is still active we try to wait for spindown, otherwise the
        shutdown_timeout in power_thread_step will force a power off */
@@ -795,7 +1063,17 @@ void shutdown_hw(void)
        eeprom chips are quite slow and might be still writing the last
        byte. */
     sleep(HZ/4);
-    power_off();
+
+    switch (sd_type) {
+    case SHUTDOWN_POWER_OFF:
+    default:
+        power_off();
+        break;
+
+    case SHUTDOWN_REBOOT:
+        system_reboot();
+        break;
+    }
 }
 
 void set_poweroff_timeout(int timeout)
@@ -810,10 +1088,9 @@ void reset_poweroff_timer(void)
         set_sleep_timer(sleeptimer_duration);
 }
 
-void sys_poweroff(void)
-{
 #ifndef BOOTLOADER
-    logf("sys_poweroff()");
+static void sys_shutdown_common(void)
+{
     /* If the main thread fails to shut down the system, we will force a
        power off after an 20 second timeout - 28 seconds if recording */
     if (shutdown_timeout == 0) {
@@ -831,9 +1108,26 @@ void sys_poweroff(void)
         shutdown_timeout += HZ*20;
 #endif
     }
-
-    queue_broadcast(SYS_POWEROFF, 0);
+}
 #endif /* BOOTLOADER */
+
+void sys_poweroff(void)
+{
+#ifndef BOOTLOADER
+    logf("sys_poweroff()");
+    sys_shutdown_common();
+    queue_broadcast(SYS_POWEROFF, 0);
+#endif
+}
+
+/* not to be confused with system_reboot... :( */
+void sys_reboot(void)
+{
+#ifndef BOOTLOADER
+    logf("sys_reboot()");
+    sys_shutdown_common();
+    queue_broadcast(SYS_REBOOT, 0);
+#endif
 }
 
 void cancel_shutdown(void)
@@ -847,25 +1141,6 @@ void cancel_shutdown(void)
 #endif
 
     shutdown_timeout = 0;
-}
-
-/* Send system battery level update events on reaching certain significant
-   levels. This must be called after battery_percent has been updated. */
-void send_battery_level_event(void)
-{
-    static const int levels[] = { 5, 15, 30, 50, 0 };
-    const int *level = levels;
-
-    while (*level)
-    {
-        if (battery_percent <= *level && last_sent_battery_level > *level) {
-            last_sent_battery_level = *level;
-            queue_broadcast(SYS_BATTERY_UPDATE, last_sent_battery_level);
-            break;
-        }
-
-        level++;
-    }
 }
 
 void set_sleeptimer_duration(int minutes)
@@ -886,6 +1161,11 @@ static void set_sleep_timer(int seconds)
     sleeptimer_duration = seconds;
 }
 
+bool get_sleep_timer_active(void)
+{
+    return sleeptimer_active;
+}
+
 int get_sleep_timer(void)
 {
     if (sleeptimer_active && (sleeptimer_endtick >= current_tick))
@@ -902,13 +1182,9 @@ void set_keypress_restarts_sleep_timer(bool enable)
 #ifndef BOOTLOADER
 static void handle_sleep_timer(void)
 {
-    if (!sleeptimer_active)
-      return;
-
-    /* Handle sleeptimer */
     if (TIME_AFTER(current_tick, sleeptimer_endtick)) {
         if (usb_inserted()
-#if CONFIG_CHARGING && !defined(HAVE_POWEROFF_WHILE_CHARGING)
+#if CONFIG_CHARGING
             || charger_input_state != NO_CHARGER
 #endif
         ) {
@@ -967,9 +1243,8 @@ void handle_auto_poweroff(void)
 #endif
         !usb_inserted() &&
         (audio_stat == 0 ||
-         (audio_stat == (AUDIO_STATUS_PLAY | AUDIO_STATUS_PAUSE) &&
-          !sleeptimer_active))) {
-
+         audio_stat == (AUDIO_STATUS_PLAY | AUDIO_STATUS_PAUSE)))
+    {
         if (TIME_AFTER(tick, last_event_tick + timeout)
 #if !(CONFIG_PLATFORM & PLATFORM_HOSTED)
             && TIME_AFTER(tick, storage_last_disk_activity() + timeout)
@@ -977,7 +1252,9 @@ void handle_auto_poweroff(void)
         ) {
             sys_poweroff();
         }
-    } else
+    }
+
+    if (sleeptimer_active)
         handle_sleep_timer();
 #endif
 }

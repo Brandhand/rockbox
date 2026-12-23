@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2013 by Amaury Pouly
  *
@@ -28,5 +27,9 @@
 #define IMX233_AUDIO_SPKR_GATE_PIN  22
 
 #define IMX233_AUDIO_COUPLING_MODE ACM_CAPLESS
+
+#define IMX233_AUDIO_MIC_SELECT 1 /* lradc1 */
+#define IMX233_AUDIO_MIC_BIAS   0 /* 1.21V */
+#define IMX233_AUDIO_MIC_RESISTOR   2KOhm
 
 #endif /* __audio_target__ */

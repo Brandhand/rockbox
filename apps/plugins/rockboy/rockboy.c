@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Gameboy emulator based on gnuboy
  *
@@ -75,7 +74,7 @@ static void setoptions (void)
     int optionssize = sizeof(options);
     int filesize = 0;
     if(fd >= 0)
-        filesize = rb->filesize(fd);
+        filesize = rb->ffilesize(fd);
 
     /* don't read the option file if the size
      * is not as expected to avoid crash */
@@ -85,9 +84,11 @@ static void setoptions (void)
 #ifdef HAVE_TOUCHSCREEN
         options.LEFT    = BUTTON_MIDLEFT;
         options.RIGHT   = BUTTON_MIDRIGHT;
-#else
+#elif defined(BUTTON_LEFT) && defined(BUTTON_RIGHT)
         options.LEFT    = BUTTON_LEFT;
         options.RIGHT   = BUTTON_RIGHT;
+#else
+#warning "LEFT/RIGHT not defined!"
 #endif
 
 #if CONFIG_KEYPAD == IRIVER_H100_PAD
@@ -110,16 +111,6 @@ static void setoptions (void)
         options.SELECT  = BUTTON_SELECT;
         options.MENU    = BUTTON_OFF;
 
-#elif CONFIG_KEYPAD == RECORDER_PAD
-        options.UP      = BUTTON_UP;
-        options.DOWN    = BUTTON_DOWN;
-
-        options.A       = BUTTON_F1;
-        options.B       = BUTTON_F2;
-        options.START   = BUTTON_F3;
-        options.SELECT  = BUTTON_PLAY;
-        options.MENU    = BUTTON_OFF;
-
 #elif CONFIG_KEYPAD == IPOD_4G_PAD
         options.UP      = BUTTON_MENU;
         options.DOWN    = BUTTON_PLAY;
@@ -128,16 +119,6 @@ static void setoptions (void)
         options.B       = BUTTON_NONE;
         options.START   = BUTTON_SELECT;
         options.SELECT  = BUTTON_NONE;
-        options.MENU    = (BUTTON_SELECT | BUTTON_REPEAT);
-
-#elif CONFIG_KEYPAD == IRIVER_IFP7XX_PAD
-        options.UP      = BUTTON_UP;
-        options.DOWN    = BUTTON_DOWN;
-
-        options.A       = BUTTON_PLAY;
-        options.B       = BUTTON_EQ;
-        options.START   = BUTTON_MODE;
-        options.SELECT  = (BUTTON_SELECT | BUTTON_REL);
         options.MENU    = (BUTTON_SELECT | BUTTON_REPEAT);
 
 #elif CONFIG_KEYPAD == GIGABEAT_PAD
@@ -285,8 +266,17 @@ static void setoptions (void)
 #elif CONFIG_KEYPAD == ONDAVX777_PAD
         options.MENU    = BUTTON_POWER;
 
-#elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
+#elif CONFIG_KEYPAD == SAMSUNG_YH92X_PAD
+        options.UP      = BUTTON_UP;
+        options.DOWN    = BUTTON_DOWN;
+
+        options.A       = BUTTON_PLAY;
+        options.B       = BUTTON_FFWD;
+        options.START   = BUTTON_REW;
+        options.SELECT  = BUTTON_NONE;
+        options.MENU    = BUTTON_REC_SW_ON;
+
+#elif CONFIG_KEYPAD == SAMSUNG_YH820_PAD
         options.UP      = BUTTON_UP;
         options.DOWN    = BUTTON_DOWN;
 
@@ -399,11 +389,140 @@ static void setoptions (void)
         options.START   = BUTTON_LEFT;
         options.SELECT  = BUTTON_RIGHT;
 
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+        options.MENU    = BUTTON_POWER;
+
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+        options.UP     = BUTTON_UP;
+        options.DOWN   = BUTTON_DOWN;
+        options.LEFT   = BUTTON_LEFT;
+        options.RIGHT  = BUTTON_RIGHT;
+
+        options.START  = BUTTON_SELECT;
+        options.MENU   = BUTTON_POWER;
+        options.SELECT = BUTTON_SELECT|BUTTON_REPEAT;
+        options.A      = BUTTON_VOLDOWN;
+        options.B      = BUTTON_VOLUP;
+
+#elif CONFIG_KEYPAD == XDUOO_X3_PAD
+        options.UP      = BUTTON_PREV;
+        options.DOWN    = BUTTON_NEXT;
+
+        options.A       = BUTTON_HOME;
+        options.B       = BUTTON_OPTION;
+        options.START   = BUTTON_VOL_DOWN;
+        options.SELECT  = BUTTON_VOL_UP;
+        options.MENU    = BUTTON_POWER;
+
+#elif CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
+        options.UP      = BUTTON_PREV;
+        options.DOWN    = BUTTON_NEXT;
+
+        options.A       = BUTTON_HOME;
+        options.B       = BUTTON_OPTION;
+        options.START   = BUTTON_VOL_DOWN;
+        options.SELECT  = BUTTON_VOL_UP;
+        options.MENU    = BUTTON_POWER;
+
+#elif CONFIG_KEYPAD == IHIFI_770_PAD || CONFIG_KEYPAD == IHIFI_800_PAD
+        options.UP      = BUTTON_PREV;
+        options.DOWN    = BUTTON_NEXT;
+
+        options.A       = BUTTON_VOL_UP;
+        options.B       = BUTTON_VOL_DOWN;
+        options.START   = BUTTON_PLAY;
+        options.SELECT  = BUTTON_HOME;
+        options.MENU    = BUTTON_POWER;
+
+#elif CONFIG_KEYPAD == EROSQ_PAD
+        options.UP     = BUTTON_PREV;
+        options.DOWN   = BUTTON_NEXT;
+        options.LEFT   = BUTTON_SCROLL_BACK;
+        options.RIGHT  = BUTTON_SCROLL_FWD;
+
+        options.A       = BUTTON_MENU;
+        options.B       = BUTTON_BACK;
+        options.START   = BUTTON_VOL_DOWN;
+        options.SELECT  = BUTTON_VOL_UP;
+        options.MENU    = BUTTON_POWER;
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+        options.UP      = BUTTON_UP;
+        options.DOWN    = BUTTON_DOWN;
+        options.LEFT    = BUTTON_LEFT;
+        options.RIGHT   = BUTTON_RIGHT;
+        options.A       = BUTTON_MENU;
+        options.B       = BUTTON_BACK;
+        options.START   = BUTTON_VOL_DOWN;
+        options.SELECT  = BUTTON_VOL_UP;
+        options.MENU    = BUTTON_POWER;
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+        /* use touchscreen */
+
+#elif CONFIG_KEYPAD == MA_PAD
+        options.UP      = BUTTON_UP;
+        options.DOWN    = BUTTON_DOWN;
+        options.LEFT    = BUTTON_LEFT;
+        options.RIGHT   = BUTTON_RIGHT;
+
+        options.A       = BUTTON_PLAY;
+        options.B       = BUTTON_BACK;
+
+        options.START   = (BUTTON_PLAY|BUTTON_BACK);
+        options.SELECT  = (BUTTON_PLAY|BUTTON_MENU);
+        options.MENU    = BUTTON_MENU;
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+        options.UP      = BUTTON_UP;
+        options.DOWN    = BUTTON_DOWN;
+        options.A       = BUTTON_A;
+        options.B       = BUTTON_B;
+        options.START   = BUTTON_START;
+        options.SELECT  = BUTTON_FN;
+        options.MENU    = BUTTON_X;
+
+#elif CONFIG_KEYPAD == N3DS_PAD
+        options.UP     = BUTTON_UP;
+        options.DOWN   = BUTTON_DOWN;
+        options.LEFT   = BUTTON_LEFT;
+        options.RIGHT  = BUTTON_RIGHT;
+
+        options.A      = BUTTON_SELECT;
+        options.B      = BUTTON_BACK;
+        options.START  = BUTTON_POWER;
+        options.SELECT = BUTTON_USER;
+        options.MENU   = BUTTON_MENU;
+
+#elif CONFIG_KEYPAD == ECHO_R1_PAD
+        options.UP     = BUTTON_UP;
+        options.DOWN   = BUTTON_DOWN;
+        options.LEFT   = BUTTON_LEFT;
+        options.RIGHT  = BUTTON_RIGHT;
+
+        options.A      = BUTTON_A;
+        options.B      = BUTTON_B;
+        options.START  = BUTTON_START;
+        options.SELECT = BUTTON_SELECT;
+        options.MENU   = BUTTON_POWER;
+
+#elif CONFIG_KEYPAD == PSP_PAD
+        options.UP     = BUTTON_UP;
+        options.DOWN   = BUTTON_DOWN;
+        options.LEFT   = BUTTON_LEFT;
+        options.RIGHT  = BUTTON_RIGHT;
+
+        options.A      = BUTTON_SELECT;
+        options.B      = BUTTON_BACK;
+        options.START  = BUTTON_POWER;
+        options.SELECT = BUTTON_USER;
+        options.MENU   = BUTTON_MENU;
+
 #else
 #error No Keymap Defined!
 #endif
 
-#ifdef HAVE_TOUCHSCREEN
+#if defined(HAVE_TOUCHSCREEN) && (CONFIG_KEYPAD != N3DS_PAD)
         options.UP      = BUTTON_TOPMIDDLE;
         options.DOWN    = BUTTON_BOTTOMMIDDLE;
         options.START   = BUTTON_TOPRIGHT;

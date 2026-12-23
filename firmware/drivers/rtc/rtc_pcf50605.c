@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing, Uwe Freese, Laurent Baum
  *
@@ -24,7 +23,7 @@
 #include "kernel.h"
 #include "system.h"
 #include "pcf50605.h"
-#include <stdbool.h>
+#include "timefuncs.h"
 
 /* Values which each disable one alarm time register */
 static const char alarm_disable[] = {
@@ -49,10 +48,12 @@ int rtc_read_datetime(struct tm *tm)
     tm->tm_sec  = buf[0];
     tm->tm_min  = buf[1];
     tm->tm_hour = buf[2];
-    tm->tm_wday = buf[3];
     tm->tm_mday = buf[4];
     tm->tm_mon  = buf[5] - 1;
     tm->tm_year = buf[6] + 100;
+
+    set_day_of_week(tm);
+    set_day_of_year(tm);
 
     return rc;
 }
@@ -82,7 +83,7 @@ int rtc_write_datetime(const struct tm *tm)
  * Checks the PCF interrupt 1 register bit 7 to see if an alarm interrupt has
  * triggered since last we checked.
  */
-bool rtc_check_alarm_flag(void) 
+bool rtc_check_alarm_flag(void)
 {
     return pcf50605_read(0x02) & 0x80;
 }
@@ -123,9 +124,9 @@ bool rtc_check_alarm_started(bool release_alarm)
     static bool run_before = false, alarm_state;
     bool rc;
 
-    if (run_before) { 
+    if (run_before) {
         rc = alarm_state;
-        alarm_state &= ~release_alarm;
+        alarm_state &= !release_alarm;
     } else {
         char rt[3], at[3];
         /* The Ipod bootloader seems to read (and thus clear) the PCF interrupt
@@ -163,4 +164,3 @@ void rtc_get_alarm(int *h, int *m)
     *m = BCD2DEC(buf[0]);
     *h = BCD2DEC(buf[1]);
 }
-

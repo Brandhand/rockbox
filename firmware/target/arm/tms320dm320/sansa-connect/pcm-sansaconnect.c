@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id: $
  *
  * Copyright (C) 2011 by Tomasz Moń
  *
@@ -27,9 +26,9 @@
 #include "file.h"
 #include "dsp-target.h"
 #include "dsp/ipc.h"
-#include "mmu-arm.h"
 #include "pcm-internal.h"
 #include "dma-target.h"
+#include "pcm_sink.h"
 
 /* This is global to save some latency when pcm_play_dma_get_peak_buffer is 
  *  called.
@@ -37,28 +36,7 @@
 static const void *start;
 static int dma_channel;
 
-void pcm_play_dma_postinit(void)
-{
-    audiohw_postinit();
-}
-
-/* Return the current location in the SDRAM to SARAM transfer along with the
- *  number of bytes read in the current buffer (count).  There is latency with
- *  this method equivalent to ~ the size of the SARAM buffer since there is
- *  another buffer between your ears and this calculation, but this works for
- *  key clicks and an approximate peak meter.
- */
-const void * pcm_play_dma_get_peak_buffer(int *count)
-{
-    int cnt = DSP_(_sdem_level);
-
-    unsigned long addr = (unsigned long) start + cnt;
-    
-    *count = (cnt & 0xFFFFF) >> 1;
-    return (void *)((addr + 2) & ~3);
-}
-
-void pcm_play_dma_init(void)
+static void sink_dma_init(void)
 {
     /* GIO16 is DSP/AIC3X CLK */
     IO_GIO_FSEL0 &= 0x3FFF;
@@ -91,15 +69,15 @@ void pcm_play_dma_init(void)
     dsp_wake();
 }
 
-void pcm_dma_apply_settings(void)
+static void sink_set_freq(uint16_t freq)
 {
-    audiohw_set_frequency(pcm_fsel);
+    audiohw_set_frequency(freq);
 }
 
 /* Note that size is actually limited to the size of a short right now due to
  *  the implementation on the DSP side (and the way that we access it)
  */
-void pcm_play_dma_start(const void *addr, size_t size)
+static void sink_dma_start(const void *addr, size_t size)
 {
     unsigned long sdem_addr=(unsigned long)addr - CONFIG_SDRAM_START;
     /* Initialize codec. */
@@ -111,39 +89,20 @@ void pcm_play_dma_start(const void *addr, size_t size)
     dsp_wake();
 }
 
-void pcm_play_dma_stop(void)
+static void sink_dma_stop(void)
 {
     DSP_(_dma0_stopped)=1;
     dsp_wake();
 }
 
-void pcm_play_lock(void)
+static void sink_lock(void)
 {
 
 }
 
-void pcm_play_unlock(void)
+static void sink_unlock(void)
 {
 
-}
-
-void pcm_play_dma_pause(bool pause)
-{
-    if (pause)
-    {
-        DSP_(_dma0_stopped)=2;
-        dsp_wake();
-    }
-    else
-    {
-        DSP_(_dma0_stopped)=0;
-        dsp_wake();
-    }
-}
-
-size_t pcm_get_bytes_waiting(void)
-{
-    return DSP_(_sdem_dsp_size)-DSP_(_sdem_level);
 }
 
 /* Only used when debugging */
@@ -199,4 +158,21 @@ void DSPHINT(void)
     
     DEBUGF("DSP: %s", buffer);
 }
-    
+
+struct pcm_sink builtin_pcm_sink = {
+    .caps = {
+        .samprs       = hw_freq_sampr,
+        .num_samprs   = HW_NUM_FREQ,
+        .default_freq = HW_FREQ_DEFAULT,
+        .volume_type  = PCM_NATIVE_VOLUME_TYPE,
+    },
+    .ops = {
+        .init     = sink_dma_init,
+        .postinit = audiohw_postinit,
+        .set_freq = sink_set_freq,
+        .lock     = sink_lock,
+        .unlock   = sink_unlock,
+        .play     = sink_dma_start,
+        .stop     = sink_dma_stop,
+    },
+};

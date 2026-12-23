@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by James Espinoza
  *
@@ -34,6 +33,8 @@
 #include "ccm-imx31.h"
 #include "mc13783.h"
 #include "dvfs_dptc-imx31.h"
+
+struct ARM_REGS regs;
 
 static unsigned long product_rev;
 static unsigned long system_rev;
@@ -173,12 +174,6 @@ void gpt_stop(void)
     restore_interrupt(status);
 }
 
-int system_memory_guard(int newmode)
-{
-    (void)newmode;
-    return 0;
-}
-
 void system_halt(void)
 {
     disable_interrupt(IRQ_FIQ_STATUS);
@@ -199,7 +194,7 @@ void system_exception_wait(void)
     system_halt();
 }
 
-void INIT_ATTR system_init(void)
+void system_init(void)
 {
     static const enum IMX31_CG_LIST disable_clocks[] INITDATA_ATTR =
     {

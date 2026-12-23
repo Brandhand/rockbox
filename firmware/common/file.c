@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Björn Stenberg
  * Copyright (C) 2014 by Michael Sevakis
@@ -28,8 +27,17 @@
 #include "file.h"
 #include "fileobj_mgr.h"
 #include "disk_cache.h"
-#include "dircache_redirect.h"
+#include "rb_namespace.h"
 #include "string-extra.h"
+
+/* Define LOGF_ENABLE to enable logf output in this file */
+//#define LOGF_ENABLE
+#ifdef LOGF_ENABLE
+#include "logf.h"
+#undef DEBUGF
+#define DEBUGF logf
+#endif
+
 
 /**
  * These functions provide a roughly POSIX-compatible file I/O API.
@@ -54,7 +62,7 @@ static struct filestr_desc * get_filestr(int fildes)
         return file;
 
     DEBUGF("fildes %d: bad file number\n", fildes);
-    errno = (file && file->stream.flags == FV_NONEXIST) ? ENXIO : EBADF;
+    errno = (file && (file->stream.flags & FD_NONEXIST)) ? ENXIO : EBADF;
     return NULL;
 }
 
@@ -94,12 +102,12 @@ static int alloc_filestr(struct filestr_desc **filep)
 }
 
 /* return the file size in sectors */
-static inline unsigned long filesize_sectors(file_size_t size)
+static inline unsigned long filesize_sectors(uint16_t sector_size, file_size_t size)
 {
     /* overflow proof whereas "(x + y - 1) / y" is not */
-    unsigned long numsectors = size / SECTOR_SIZE;
+    unsigned long numsectors = size / sector_size;
 
-    if (size % SECTOR_SIZE)
+    if (size % sector_size)
         numsectors++;
 
     return numsectors;
@@ -111,7 +119,7 @@ static int flush_cache(struct filestr_desc *file)
     int rc;
     struct filestr_cache *cachep = file->stream.cachep;
 
-    DEBUGF("Flushing dirty sector cache (%lu)\n", cachep->sector);
+    DEBUGF("Flushing dirty sector cache (%llu)\n", (uint64_t)cachep->sector);
 
     if (fat_query_sectornum(&file->stream.fatstr) != cachep->sector)
     {
@@ -187,24 +195,29 @@ file_error:
     return rc;
 }
 
-/* callback for each file stream to make sure all data is in sync with new
-   size */
-void ftruncate_internal_callback(struct filestr_base *stream,
-                                 struct filestr_base *s)
+/* Handle syncing all file's streams to the truncation */
+static void handle_truncate(struct filestr_desc * const file, file_size_t size)
 {
-    struct filestr_desc *file = (struct filestr_desc *)s;
-    file_size_t size = *file->sizep;
+    uint16_t sector_size = fat_file_sector_size(IF_MV(file->stream.fatstr.fatfilep));
+    unsigned long filesectors = filesize_sectors(sector_size, size);
 
-    /* caches with data beyond new extents are invalid */
-    unsigned long sector = file->stream.cachep->sector;
-    if (sector != INVALID_SECNUM && sector >= filesize_sectors(size))
-        filestr_discard_cache(&file->stream);
+    struct filestr_base *s = NULL;
+    while ((s = fileobj_get_next_stream(&file->stream, s)))
+    {
+        /* caches with data beyond new extents are invalid */
+        sector_t sector = s->cachep->sector;
+        if (sector != INVALID_SECNUM && sector >= filesectors)
+            filestr_discard_cache(s);
 
-    /* keep all positions within bounds */
-    if (file->offset > size)
-        file->offset = size;
+        /* files outside bounds must be rewound */
+        if (fat_query_sectornum(&s->fatstr) > filesectors)
+            fat_seek_to_stream(&s->fatstr, &file->stream.fatstr);
 
-    (void)stream;
+        /* clip file offset too if needed */
+        struct filestr_desc *f = (struct filestr_desc *)s;
+        if (f->offset > size)
+            f->offset = size;
+    }
 }
 
 /* truncate the file to the specified length */
@@ -216,9 +229,11 @@ static int ftruncate_internal(struct filestr_desc *file, file_size_t size,
     file_size_t cursize = *file->sizep;
     file_size_t truncsize = MIN(size, cursize);
 
+    uint16_t sector_size = fat_file_sector_size(IF_MV(file->stream.fatstr.fatfilep));
+
     if (write_now)
     {
-        unsigned long sector = filesize_sectors(truncsize);
+        unsigned long sector = filesize_sectors(sector_size, truncsize);
         struct filestr_cache *const cachep = file->stream.cachep;
 
         if (cachep->flags == (FSC_NEW|FSC_DIRTY) &&
@@ -231,7 +246,7 @@ static int ftruncate_internal(struct filestr_desc *file, file_size_t size,
             {
                 /* no space left on device; further truncation needed */
                 discard_cache(file);
-                truncsize = ALIGN_DOWN(truncsize - 1, SECTOR_SIZE);
+                truncsize = ALIGN_DOWN(truncsize - 1, sector_size);
                 sector--;
                 rc = rc2;
             }
@@ -246,13 +261,17 @@ static int ftruncate_internal(struct filestr_desc *file, file_size_t size,
         rc2 = fat_truncate(&file->stream.fatstr);
         if (rc2 < 0)
             FILE_ERROR(EIO, rc2 * 10 - 3);
+
+        /* never needs to be done this way again since any data beyond the
+           cached size is now gone */
+        fileobj_change_flags(&file->stream, 0, FO_TRUNC);
     }
     /* else just change the cached file size */
 
     if (truncsize < cursize)
     {
         *file->sizep = truncsize;
-        fileop_ontruncate_internal(&file->stream);
+        handle_truncate(file, truncsize);
     }
 
     /* if truncation was partially successful, it effectively destroyed
@@ -275,6 +294,7 @@ static int fsync_internal(struct filestr_desc *file)
 
     file_size_t size = *file->sizep;
     unsigned int foflags = fileobj_get_flags(&file->stream);
+    uint16_t sector_size = fat_file_sector_size(IF_MV(file->stream.fatstr.fatfilep));
 
     /* flush sector cache? */
     struct filestr_cache *const cachep = file->stream.cachep;
@@ -285,7 +305,7 @@ static int fsync_internal(struct filestr_desc *file)
         {
             /* no space left on device so this must be dropped */
             discard_cache(file);
-            size = ALIGN_DOWN(size - 1, SECTOR_SIZE);
+            size = ALIGN_DOWN(size - 1, sector_size);
             foflags |= FO_TRUNC;
             rc = rc2;
         }
@@ -299,10 +319,6 @@ static int fsync_internal(struct filestr_desc *file)
         int rc2 = ftruncate_internal(file, size, rc == 0);
         if (rc2 < 0)
             FILE_ERROR(ERRNO, rc2 * 10 - 2);
-
-        /* never needs to be done this way again since any data beyond the
-           cached size is now gone */
-        fileobj_change_flags(&file->stream, 0, FO_TRUNC);
     }
 
 file_error:;
@@ -327,8 +343,7 @@ static int close_internal(struct filestr_desc *file)
     /* call only when holding WRITER lock (updates directory entries) */
     int rc;
 
-    if ((file->stream.flags & FD_WRITE) &&
-        !(fileobj_get_flags(&file->stream) & FO_REMOVED))
+    if ((file->stream.flags & (FD_WRITE|FD_NONEXIST)) == FD_WRITE)
     {
         rc = fsync_internal(file);
         if (rc < 0)
@@ -346,11 +361,16 @@ file_error:;
 /* actually do the open gruntwork */
 static int open_internal_inner2(const char *path,
                                 struct filestr_desc *file,
-                                unsigned int callflags)
+                                unsigned int callflags,
+                                int oflag)
 {
     int rc;
 
     struct path_component_info compinfo;
+
+    if (oflag & O_CREAT)
+        callflags |= FF_PARENTINFO;
+
     rc = open_stream_internal(path, callflags, &file->stream, &compinfo);
     if (rc < 0)
     {
@@ -362,7 +382,7 @@ static int open_internal_inner2(const char *path,
 
     if (rc > 0)
     {
-        if (callflags & FF_EXCL)
+        if (oflag & O_EXCL)
         {
             DEBUGF("File exists\n");
             FILE_ERROR(EEXIST, -2);
@@ -379,7 +399,7 @@ static int open_internal_inner2(const char *path,
             compinfo.filesize = MAX_DIRECTORY_SIZE; /* allow file ops */
         }
     }
-    else if (callflags & FF_CREAT)
+    else if (oflag & O_CREAT)
     {
         if (compinfo.attr & ATTR_DIRECTORY)
         {
@@ -390,7 +410,7 @@ static int open_internal_inner2(const char *path,
         /* not found; try to create it */
 
         callflags &= ~FO_TRUNC;
-        rc = create_stream_internal(&compinfo.parentinfo, compinfo.name, 
+        rc = create_stream_internal(&compinfo.parentinfo, compinfo.name,
                                     compinfo.length, ATTR_NEW_FILE, callflags,
                                     &file->stream);
         if (rc < 0)
@@ -476,21 +496,25 @@ static int open_internal_inner1(const char *path, int oflag,
     /* O_CREAT and O_APPEND are fine without write mode
      * for the former, an empty file is created but no data may be written
      * for the latter, no append will be allowed anyway */
-    if (oflag & O_CREAT)
-    {
-        callflags |= FF_CREAT;
+    if (!(oflag & O_CREAT))
+        oflag &= ~O_EXCL; /* result is undefined: we choose "ignore" */
 
-        if (oflag & O_EXCL)
-            callflags |= FF_EXCL;
-    }
-
-    rc = open_internal_inner2(path, file, callflags);
+    rc = open_internal_inner2(path, file, callflags, oflag);
     if (rc < 0)
         FILE_ERROR(ERRNO, rc * 10 - 3);
 
     return fildes;
 
 file_error:
+    if (fildes >= 0)
+    {
+        /* inner2 may already have released the stream. Closing the allocated
+         * slot can then report EBADF, or cleanup can fail independently.
+         * Neither error may replace the reason the open itself failed. */
+        int open_errno = errno;
+        rbfs_close(fildes);
+        errno = open_errno;
+    }
     return rc;
 }
 
@@ -595,8 +619,10 @@ static inline ssize_t readwrite_partial(struct filestr_desc *file,
 static ssize_t readwrite(struct filestr_desc *file, void *buf, size_t nbyte,
                          bool write)
 {
-    DEBUGF("readwrite(%p,%lx,%ld,%s)\n",
-           file, (long)buf, nbyte, write ? "write" : "read");
+#ifndef LOGF_ENABLE /* wipes out log before you can save it */
+    DEBUGF("readwrite(%p,%lx,%lu,%s)\n",
+           file, (long)buf, (unsigned long)nbyte, write ? "write" : "read");
+#endif
 
     const file_size_t size = *file->sizep;
     file_size_t filerem;
@@ -633,15 +659,16 @@ static ssize_t readwrite(struct filestr_desc *file, void *buf, size_t nbyte,
 
     struct filestr_cache * const cachep = file->stream.cachep;
     void * const bufstart = buf;
+    uint16_t sector_size = fat_file_sector_size(IF_MV(file->stream.fatstr.fatfilep));
 
-    const unsigned long filesectors = filesize_sectors(size);
-    unsigned long sector = file->offset / SECTOR_SIZE;
-    unsigned long sectoroffs = file->offset % SECTOR_SIZE;
+    const unsigned long filesectors = filesize_sectors(sector_size, size);
+    unsigned long sector = file->offset / sector_size;
+    unsigned long sectoroffs = file->offset % sector_size;
 
     /* any head bytes? */
     if (sectoroffs)
     {
-        size_t headbytes = MIN(nbyte, SECTOR_SIZE - sectoroffs);
+        size_t headbytes = MIN(nbyte, sector_size - sectoroffs);
         rc = readwrite_partial(file, cachep, sector, sectoroffs, buf, headbytes,
                                filesectors, write);
         if (rc <= 0)
@@ -660,7 +687,7 @@ static ssize_t readwrite(struct filestr_desc *file, void *buf, size_t nbyte,
     }
 
     /* read/write whole sectors right into/from the supplied buffer */
-    unsigned long sectorcount = nbyte / SECTOR_SIZE;
+    unsigned long sectorcount = nbyte / sector_size;
 
     while (sectorcount)
     {
@@ -705,15 +732,15 @@ static ssize_t readwrite(struct filestr_desc *file, void *buf, size_t nbyte,
             rc = fat_readwrite(&file->stream.fatstr, runlen, buf, write);
             if (rc < 0)
             {
-                DEBUGF("I/O error %sing %ld sectors\n", sectors,
-                       write ? "writ" : "read");
+                DEBUGF("I/O error %sing %ld sectors\n",
+                       write ? "writ" : "read", runlen);
                 FILE_ERROR(rc == FAT_RC_ENOSPC ? ENOSPC : EIO,
                            rc * 10 - 6);
             }
             else
             {
-                buf += rc * SECTOR_SIZE;
-                nbyte -= rc * SECTOR_SIZE;
+                buf += rc * sector_size;
+                nbyte -= rc * sector_size;
                 sector += rc;
                 sectorcount -= rc;
 
@@ -729,9 +756,9 @@ static ssize_t readwrite(struct filestr_desc *file, void *buf, size_t nbyte,
         if (UNLIKELY(sectorcount && sector == cachep->sector))
         {
             /* do this one sector with the cache */
-            readwrite_cache(cachep, buf, 0, SECTOR_SIZE, write);
-            buf += SECTOR_SIZE;
-            nbyte -= SECTOR_SIZE;
+            readwrite_cache(cachep, buf, 0, sector_size, write);
+            buf += sector_size;
+            nbyte -= sector_size;
             sector++;
             sectorcount--;
         }
@@ -761,8 +788,9 @@ file_error:;
         /* error or not, update the file offset and size if anything was
            transferred */
         file->offset += done;
+#ifndef LOGF_ENABLE /* wipes out log before you can save it */
         DEBUGF("file offset: %ld\n", file->offset);
-
+#endif
         /* adjust file size to length written */
         if (write && file->offset > size)
             *file->sizep = file->offset;
@@ -786,25 +814,31 @@ int open_noiso_internal(const char *path, int oflag)
     return open_internal_locked(path, oflag, FF_ANYTYPE | FF_NOISO);
 }
 
+void force_close_writer_internal(struct filestr_base *stream)
+{
+    /* only we do writers so we know this is our guy */
+    close_internal((struct filestr_desc *)stream);
+}
+
 
 /** POSIX **/
 
 /* open a file */
-int open(const char *path, int oflag)
+int rbfs_open(const char *path, int oflag)
 {
     DEBUGF("open(path=\"%s\",oflag=%X)\n", path, (unsigned)oflag);
     return open_internal_locked(path, oflag, FF_ANYTYPE);
 }
 
 /* create a new file or rewrite an existing one */
-int creat(const char *path)
+int rbfs_creat(const char *path)
 {
     DEBUGF("creat(path=\"%s\")\n", path);
     return open_internal_locked(path, O_WRONLY|O_CREAT|O_TRUNC, FF_ANYTYPE);
 }
 
 /* close a file descriptor */
-int close(int fildes)
+int rbfs_close(int fildes)
 {
     DEBUGF("close(fd=%d)\n", fildes);
 
@@ -830,7 +864,7 @@ file_error:
 }
 
 /* truncate a file to a specified length */
-int ftruncate(int fildes, off_t length)
+int rbfs_ftruncate(int fildes, off_t length)
 {
     DEBUGF("ftruncate(fd=%d,len=%ld)\n", fildes, (long)length);
 
@@ -862,7 +896,7 @@ file_error:
 }
 
 /* synchronize changes to a file */
-int fsync(int fildes)
+int rbfs_fsync(int fildes)
 {
     DEBUGF("fsync(fd=%d)\n", fildes);
 
@@ -874,7 +908,7 @@ int fsync(int fildes)
 
     if (!(file->stream.flags & FD_WRITE))
     {
-        DEBUGF("Descriptor is read-only mode\n", fd);
+        DEBUGF("Descriptor is read-only mode\n");
         FILE_ERROR(EINVAL, -2);
     }
 
@@ -888,10 +922,11 @@ file_error:
 }
 
 /* move the read/write file offset */
-off_t lseek(int fildes, off_t offset, int whence)
+off_t rbfs_lseek(int fildes, off_t offset, int whence)
 {
+#ifndef LOGF_ENABLE /* wipes out log before you can save it */
     DEBUGF("lseek(fd=%d,ofs=%ld,wh=%d)\n", fildes, (long)offset, whence);
-
+#endif
     struct filestr_desc * const file = GET_FILESTR(READER, fildes);
     if (!file)
         FILE_ERROR_RETURN(ERRNO, -1);
@@ -906,7 +941,7 @@ file_error:
 }
 
 /* read from a file */
-ssize_t read(int fildes, void *buf, size_t nbyte)
+ssize_t rbfs_read(int fildes, void *buf, size_t nbyte)
 {
     struct filestr_desc * const file = GET_FILESTR(READER, fildes);
     if (!file)
@@ -917,7 +952,8 @@ ssize_t read(int fildes, void *buf, size_t nbyte)
     if (file->stream.flags & FD_WRONLY)
     {
         DEBUGF("read(fd=%d,buf=%p,nb=%lu) - "
-               "descriptor is write-only mode\n", fildes, buf, nbyte);
+               "descriptor is write-only mode\n",
+               fildes, buf, (unsigned long)nbyte);
         FILE_ERROR(EBADF, -2);
     }
 
@@ -931,7 +967,7 @@ file_error:
 }
 
 /* write on a file */
-ssize_t write(int fildes, const void *buf, size_t nbyte)
+ssize_t rbfs_write(int fildes, const void *buf, size_t nbyte)
 {
     struct filestr_desc * const file = GET_FILESTR(READER, fildes);
     if (!file)
@@ -942,7 +978,8 @@ ssize_t write(int fildes, const void *buf, size_t nbyte)
     if (!(file->stream.flags & FD_WRITE))
     {
         DEBUGF("write(fd=%d,buf=%p,nb=%lu) - "
-               "descriptor is read-only mode\n", fildes, buf, nbyte);
+               "descriptor is read-only mode\n",
+               fildes, buf, (unsigned long)nbyte);
         FILE_ERROR(EBADF, -2);
     }
 
@@ -956,7 +993,7 @@ file_error:
 }
 
 /* remove a file */
-int remove(const char *path)
+int rbfs_remove(const char *path)
 {
     DEBUGF("remove(path=\"%s\")\n", path);
 
@@ -967,7 +1004,7 @@ int remove(const char *path)
 }
 
 /* rename a file */
-int rename(const char *old, const char *new)
+int rbfs_rename(const char *old, const char *new)
 {
     DEBUGF("rename(old=\"%s\",new=\"%s\")\n", old, new);
 
@@ -978,10 +1015,11 @@ int rename(const char *old, const char *new)
     file_internal_lock_WRITER();
 
     /* open 'old'; it must exist */
-    open1rc = open_stream_internal(old, FF_ANYTYPE, &oldstr, &oldinfo);
+    open1rc = open_stream_internal(old, FF_ANYTYPE | FF_PARENTINFO, &oldstr,
+                                   &oldinfo);
     if (open1rc <= 0)
     {
-        DEBUGF("Failed opening old: %d\n", rc);
+        DEBUGF("Failed opening old: %d\n", open1rc);
         if (open1rc == 0)
             FILE_ERROR(ENOENT, -1);
         else
@@ -1003,10 +1041,11 @@ int rename(const char *old, const char *new)
         newinfo.prefixp = oldstr.infop;
     }
 
-    open2rc = open_stream_internal(new, callflags, &newstr, &newinfo);
+    open2rc = open_stream_internal(new, callflags | FF_PARENTINFO, &newstr,
+                                   &newinfo);
     if (open2rc < 0)
     {
-        DEBUGF("Failed opening new file: %d\n", rc);
+        DEBUGF("Failed opening new file: %d\n", open2rc);
         FILE_ERROR(ERRNO, open2rc * 10 - 2);
     }
 
@@ -1110,11 +1149,46 @@ file_error:
     return rc;
 }
 
-
 /** Extensions **/
 
+int rbfs_modtime(const char *path, time_t modtime)
+{
+    DEBUGF("modtime(path=\"%s\",modtime=%d)\n", path, (int) modtime);
+
+    int rc, open1rc = -1;
+    struct filestr_base pathstr;
+    struct path_component_info pathinfo;
+
+    file_internal_lock_WRITER();
+
+    open1rc = open_stream_internal(path, FF_ANYTYPE | FF_PARENTINFO,
+                                   &pathstr, &pathinfo);
+    if (open1rc <= 0)
+    {
+        DEBUGF("Failed opening path: %d\n", open1rc);
+        if (open1rc == 0)
+            FILE_ERROR(ENOENT, -1);
+        else
+            FILE_ERROR(ERRNO, open1rc * 10 - 1);
+    }
+
+    rc = fat_modtime(&pathinfo.parentinfo.fatfile, pathstr.fatstr.fatfilep,
+                     modtime);
+    if (rc < 0)
+    {
+        DEBUGF("I/O error during modtime: %d\n", rc);
+        FILE_ERROR(ERRNO, rc * 10 - 2);
+    }
+
+file_error:
+    if (open1rc >= 0)
+        close_stream_internal(&pathstr);
+    file_internal_unlock_WRITER();
+    return rc;
+}
+
 /* get the binary size of a file (in bytes) */
-off_t filesize(int fildes)
+off_t rbfs_ffilesize(int fildes)
 {
     struct filestr_desc * const file = GET_FILESTR(READER, fildes);
     if (!file)
@@ -1133,7 +1207,7 @@ file_error:
 }
 
 /* test if two file descriptors refer to the same file */
-int fsamefile(int fildes1, int fildes2)
+int rbfs_fsamefile(int fildes1, int fildes2)
 {
     struct filestr_desc * const file1 = GET_FILESTR(WRITER, fildes1);
     if (!file1)
@@ -1150,7 +1224,7 @@ int fsamefile(int fildes1, int fildes2)
 }
 
 /* tell the relationship of path1 to path2 */
-int relate(const char *path1, const char *path2)
+int rbfs_relate(const char *path1, const char *path2)
 {
     /* this is basically what rename() does but reduced to the relationship
        determination */
@@ -1165,7 +1239,7 @@ int relate(const char *path1, const char *path2)
     open1rc = open_stream_internal(path1, FF_ANYTYPE, &str1, &info1);
     if (open1rc <= 0)
     {
-        DEBUGF("Failed opening path1: %d\n", rc);
+        DEBUGF("Failed opening path1: %d\n", open1rc);
         if (open1rc < 0)
             FILE_ERROR(ERRNO, open1rc * 10 - 1);
         else
@@ -1177,7 +1251,7 @@ int relate(const char *path1, const char *path2)
                                    &str2, &info2);
     if (open2rc < 0)
     {
-        DEBUGF("Failed opening path2: %d\n", rc);
+        DEBUGF("Failed opening path2: %d\n", open2rc);
         FILE_ERROR(ERRNO, open2rc * 10 - 2);
     }
 
@@ -1210,7 +1284,7 @@ file_error:
 }
 
 /* test file or directory existence */
-bool file_exists(const char *path)
+bool rbfs_file_exists(const char *path)
 {
     file_internal_lock_WRITER();
     bool rc = test_stream_exists_internal(path, FF_ANYTYPE) > 0;

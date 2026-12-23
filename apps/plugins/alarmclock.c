@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Clément Pit-Claudel
  *
@@ -136,14 +135,20 @@ enum plugin_status plugin_start(const void* parameter)
     pause_audio();
 
     while(!quit) {
-        button = get_button();
-
-        if (button == PLA_EXIT || button == PLA_CANCEL)
-            quit = true;
-
         FOR_NB_SCREENS(i) {
             draw(rb->screens[i]);
         }
+        button = get_button();
+
+#if (CONFIG_KEYPAD == IPOD_1G2G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_3G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_4G_PAD)
+        if (button == PLA_EXIT || button == PLA_CANCEL || button == PLA_UP)
+#else
+        if (button == PLA_EXIT || button == PLA_CANCEL)
+#endif
+            quit = true;
+
         if (waiting) {
             if (rem_seconds() <= 0) {
                 quit = done = true;

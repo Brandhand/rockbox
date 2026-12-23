@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Kévin Ferrare
  *
@@ -26,10 +25,15 @@
 #include <time.h>
 #include "config.h"
 #include "fs_attr.h"
+#include "fs_defines.h"
 
-#if defined (APPLICATION)
+#if defined(HOSTED_USES_STORAGEAPI) && !defined(SIMULATOR)
+#include "filesystem-native.h"
+#elif (CONFIG_PLATFORM & PLATFORM_GAME_CONSOLE) && !defined(SIMULATOR)
+#include "filesystem-console.h"
+#elif defined (APPLICATION) || defined(CHECKWPS)
 #include "filesystem-app.h"
-#elif defined(SIMULATOR) || defined(__PCTOOL__)
+#elif defined(SIMULATOR) || defined(DBTOOL)
 #include "../../uisimulator/common/filesystem-sim.h"
 #else
 #include "filesystem-native.h"
@@ -63,6 +67,12 @@
 #ifndef dir_exists
 #define dir_exists      FS_PREFIX(dir_exists)
 #endif
+#ifndef dir_get_info
+#define dir_get_info    FS_PREFIX(dir_get_info)
+#endif
+#ifndef root_realpath
+#define root_realpath      FS_PREFIX(root_realpath)
+#endif
 #endif /* !DIRFUNCTIONS_DEFINED */
 
 #ifndef DIRENT_DEFINED
@@ -79,10 +89,5 @@ struct dirinfo
     off_t        size;      /* binary size of file */
     time_t       mtime;     /* local file time */
 };
-
-#ifndef DIRFUNCTIONS_DECLARED
-/* TIP: set errno to zero before calling to see if anything failed */
-struct dirinfo dir_get_info(DIR *dirp, struct DIRENT *entry);
-#endif /* !DIRFUNCTIONS_DECLARED */
 
 #endif /* _DIR_H_ */

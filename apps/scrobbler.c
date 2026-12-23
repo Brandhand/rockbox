@@ -24,16 +24,15 @@ http://www.audioscrobbler.net/wiki/Portable_Player_Logging
 */
 
 #include <stdio.h>
+#include <string.h>
 #include <config.h>
 #include "file.h"
 #include "logf.h"
 #include "metadata.h"
-#include "kernel.h"
 #include "audio.h"
 #include "core_alloc.h"
-#include "settings.h"
 #include "ata_idle_notify.h"
-#include "pathfuncs.h"
+#include "rbpaths.h"
 #include "appevents.h"
 
 #if CONFIG_RTC
@@ -49,72 +48,59 @@ http://www.audioscrobbler.net/wiki/Portable_Player_Logging
 #define SCROBBLER_REVISION " $Revision$"
 
 #define SCROBBLER_MAX_CACHE 32
-/* longest entry I've had is 323, add a safety margin */
 #define SCROBBLER_CACHE_LEN 512
 
-static bool scrobbler_initialised = false;
-static int scrobbler_cache = 0;
-static int cache_pos = 0;
-static bool pending = false;
+static bool scrobbler_initialised;
+static int scrobbler_cache;
+static int cache_pos;
+static bool pending;
+
 #if CONFIG_RTC
 static time_t timestamp;
-#define BASE_FILENAME       ".scrobbler.log"
+#define BASE_FILENAME       HOME_DIR "/.scrobbler.log"
 #define HDR_STR_TIMELESS
 #define get_timestamp()     ((long)timestamp)
 #define record_timestamp()  ((void)(timestamp = mktime(get_time())))
-#else /* !CONFIG_RTC */
+#else
+#define BASE_FILENAME       HOME_DIR "/.scrobbler-timeless.log"
 #define HDR_STR_TIMELESS    " Timeless"
-#define BASE_FILENAME       ".scrobbler-timeless.log"
-#define get_timestamp()     (0l)
-#define record_timestamp()  ({})
-#endif /* CONFIG_RTC */
+#define get_timestamp()     (0L)
+#define record_timestamp()  ((void)0)
+#endif
 
 static void get_scrobbler_filename(char *path, size_t size)
 {
-    int used;
-/* Get location of USB mass storage area */
-#ifdef APPLICATION
-#if (CONFIG_PLATFORM & PLATFORM_MAEMO)
-    used = snprintf(path, size, "/home/user/MyDocs/%s", BASE_FILENAME);
-#elif (CONFIG_PLATFORM & PLATFORM_ANDROID)
-    used = snprintf(path, size, "/sdcard/%s", BASE_FILENAME);
-#elif defined (SAMSUNG_YPR0) || defined(DX50) || defined(DX90)
-    used = snprintf(path, size, "%s/%s", HOME_DIR, BASE_FILENAME);
-#else /* SDL/unknown RaaA build */
-    used = snprintf(path, size, "%s/%s", ROCKBOX_DIR, BASE_FILENAME);
-#endif /* (CONFIG_PLATFORM & PLATFORM_MAEMO) */
+    int used = snprintf(path, size, "/%s", BASE_FILENAME);
 
-#else
-    used = snprintf(path, size, "/%s", BASE_FILENAME);
-#endif
-
-    if (used >= (int)size)
+    if (used < 0 || used >= (int)size)
     {
         logf("SCROBBLER: not enough buffer space for log file");
         memset(path, 0, size);
+        return;
     }
+
+    char *p = path;
+    while (p[0] == '/' && p[1] == '/')
+        p++;
+
+    if (p != path)
+        memmove(path, p, strlen(p) + 1);
 }
 
 static void write_cache(void)
 {
-    int i;
-    int fd;
-
     char scrobbler_file[MAX_PATH];
-    get_scrobbler_filename(scrobbler_file, MAX_PATH);
+    get_scrobbler_filename(scrobbler_file, sizeof(scrobbler_file));
 
-    /* If the file doesn't exist, create it.
-    Check at each write since file may be deleted at any time */
-    if(!file_exists(scrobbler_file))
+    if (!file_exists(scrobbler_file))
     {
-        fd = open(scrobbler_file, O_RDWR | O_CREAT, 0666);
-        if(fd >= 0)
+        int fd = open(scrobbler_file, O_WRONLY | O_CREAT, 0666);
+        if (fd >= 0)
         {
             fdprintf(fd, "#AUDIOSCROBBLER/" SCROBBLER_VERSION "\n"
-                         "#TZ/UNKNOWN\n" "#CLIENT/Rockbox "
-                         TARGET_NAME SCROBBLER_REVISION
+                         "#TZ/UNKNOWN\n"
+                         "#CLIENT/Rockbox " TARGET_NAME SCROBBLER_REVISION
                          HDR_STR_TIMELESS "\n");
-
             close(fd);
         }
         else
@@ -123,20 +109,18 @@ static void write_cache(void)
         }
     }
 
-    /* write the cache entries */
-    fd = open(scrobbler_file, O_WRONLY | O_APPEND);
-    if(fd >= 0)
+    int fd = open(scrobbler_file, O_WRONLY | O_APPEND);
+    if (fd >= 0)
     {
         logf("SCROBBLER: writing %d entries", cache_pos);
-        /* copy data to temporary storage in case data moves during I/O */
         char temp_buf[SCROBBLER_CACHE_LEN];
-        for ( i=0; i < cache_pos; i++ )
+        for (int i = 0; i < cache_pos; i++)
         {
-            logf("SCROBBLER: write %d", i);
-            char* scrobbler_buf = core_get_data(scrobbler_cache);
-            ssize_t len = strlcpy(temp_buf, scrobbler_buf+(SCROBBLER_CACHE_LEN*i),
-                                        sizeof(temp_buf));
-            if (write(fd, temp_buf, len) != len)
+            char *scrobbler_buf = core_get_data(scrobbler_cache);
+            size_t len = strlcpy(temp_buf,
+                                 scrobbler_buf + SCROBBLER_CACHE_LEN * i,
+                                 sizeof(temp_buf));
+            if (write(fd, temp_buf, len) != (ssize_t)len)
                 break;
         }
         close(fd);
@@ -146,7 +130,6 @@ static void write_cache(void)
         logf("SCROBBLER: error writing file");
     }
 
-    /* clear even if unsuccessful - don't want to overflow the buffer */
     cache_pos = 0;
 }
 
@@ -158,35 +141,32 @@ static void scrobbler_flush_callback(void)
 
 static void add_to_cache(const struct mp3entry *id)
 {
-    if ( cache_pos >= SCROBBLER_MAX_CACHE )
+    if (cache_pos >= SCROBBLER_MAX_CACHE)
         write_cache();
 
-    char rating = 'S'; /* Skipped */
-    char* scrobbler_buf = core_get_data(scrobbler_cache);
-
-    logf("SCROBBLER: add_to_cache[%d]", cache_pos);
+    char rating = 'S';
+    char *scrobbler_buf = core_get_data(scrobbler_cache);
 
     if (id->elapsed > id->length / 2)
-        rating = 'L'; /* Listened */
+        rating = 'L';
 
-    char tracknum[11] = { "" };
-
+    char tracknum[11] = "";
     if (id->tracknum > 0)
-        snprintf(tracknum, sizeof (tracknum), "%d", id->tracknum);
+        snprintf(tracknum, sizeof(tracknum), "%d", id->tracknum);
 
-    int ret = snprintf(scrobbler_buf+(SCROBBLER_CACHE_LEN*cache_pos),
+    int ret = snprintf(scrobbler_buf + SCROBBLER_CACHE_LEN * cache_pos,
                        SCROBBLER_CACHE_LEN,
                        "%s\t%s\t%s\t%s\t%d\t%c\t%ld\t%s\n",
                        id->artist,
-                       id->album ?: "",
+                       id->album ? id->album : "",
                        id->title,
                        tracknum,
                        (int)(id->length / 1000),
                        rating,
                        get_timestamp(),
-                       id->mb_track_id ?: "");
+                       id->mb_track_id ? id->mb_track_id : "");
 
-    if ( ret >= SCROBBLER_CACHE_LEN )
+    if (ret < 0 || ret >= SCROBBLER_CACHE_LEN)
     {
         logf("SCROBBLER: entry too long:");
         logf("SCROBBLER: %s", id->path);
@@ -196,7 +176,6 @@ static void add_to_cache(const struct mp3entry *id)
         cache_pos++;
         register_storage_idle_func(scrobbler_flush_callback);
     }
-
 }
 
 static void scrobbler_change_event(unsigned short id, void *ev_data)
@@ -204,16 +183,15 @@ static void scrobbler_change_event(unsigned short id, void *ev_data)
     (void)id;
     struct mp3entry *id3 = ((struct track_event *)ev_data)->id3;
 
-    /*  check if track was resumed > %50 played
-        check for blank artist or track name */
-    if (id3->elapsed > id3->length / 2 || !id3->artist || !id3->title)
+    if (!id3 || id3->elapsed > id3->length / 2 ||
+        !id3->artist || !*id3->artist || !id3->title || !*id3->title)
     {
         pending = false;
-        logf("SCROBBLER: skipping file %s", id3->path);
+        if (id3)
+            logf("SCROBBLER: skipping file %s", id3->path);
     }
     else
     {
-        logf("SCROBBLER: add pending");
         record_timestamp();
         pending = true;
     }
@@ -222,11 +200,10 @@ static void scrobbler_change_event(unsigned short id, void *ev_data)
 static void scrobbler_finish_event(unsigned short id, void *data)
 {
     (void)id;
-    struct track_event *te = (struct track_event *)data;
+    struct track_event *te = data;
 
-    /* add entry using the currently ending track */
     if (pending && (te->flags & TEF_CURRENT)
-#if CONFIG_CODEC == SWCODEC
+#if defined(CONFIG_CODEC) && defined(SWCODEC) && CONFIG_CODEC == SWCODEC
         && !(te->flags & TEF_REWIND)
 #endif
     )
@@ -241,29 +218,39 @@ int scrobbler_init(void)
     if (scrobbler_initialised)
         return 1;
 
-    scrobbler_cache = core_alloc("scrobbler",
-        SCROBBLER_MAX_CACHE*SCROBBLER_CACHE_LEN);
-
+    scrobbler_cache = core_alloc(SCROBBLER_MAX_CACHE * SCROBBLER_CACHE_LEN);
     if (scrobbler_cache <= 0)
     {
-        logf("SCROOBLER: OOM");
+        logf("SCROBBLER: out of memory");
         return -1;
     }
 
     cache_pos = 0;
     pending = false;
 
+    if (!add_event(PLAYBACK_EVENT_TRACK_CHANGE, scrobbler_change_event))
+    {
+        logf("SCROBBLER: could not register track change event");
+        core_free(scrobbler_cache);
+        scrobbler_cache = 0;
+        return -1;
+    }
+
+    if (!add_event(PLAYBACK_EVENT_TRACK_FINISH, scrobbler_finish_event))
+    {
+        logf("SCROBBLER: could not register track finish event");
+        remove_event(PLAYBACK_EVENT_TRACK_CHANGE, scrobbler_change_event);
+        core_free(scrobbler_cache);
+        scrobbler_cache = 0;
+        return -1;
+    }
+
     scrobbler_initialised = true;
-
-    add_event(PLAYBACK_EVENT_TRACK_CHANGE, scrobbler_change_event);
-    add_event(PLAYBACK_EVENT_TRACK_FINISH, scrobbler_finish_event);
-
     return 1;
 }
 
 static void scrobbler_flush_cache(void)
 {
-        /* Add any pending entries to the cache */
     if (pending)
     {
         pending = false;
@@ -271,7 +258,6 @@ static void scrobbler_flush_cache(void)
             add_to_cache(audio_current_track());
     }
 
-    /* Write the cache to disk if needed */
     if (cache_pos)
         write_cache();
 }
@@ -283,17 +269,15 @@ void scrobbler_shutdown(bool poweroff)
 
     remove_event(PLAYBACK_EVENT_TRACK_CHANGE, scrobbler_change_event);
     remove_event(PLAYBACK_EVENT_TRACK_FINISH, scrobbler_finish_event);
-
     scrobbler_flush_cache();
+    unregister_storage_idle_func(scrobbler_flush_callback, false);
 
+    scrobbler_initialised = false;
     if (!poweroff)
     {
-        /* get rid of the buffer */
         core_free(scrobbler_cache);
         scrobbler_cache = 0;
     }
-
-    scrobbler_initialised = false;
 }
 
 bool scrobbler_is_enabled(void)

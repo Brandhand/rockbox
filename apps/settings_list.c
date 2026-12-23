@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Jonathan Gordon
  *
@@ -31,21 +30,30 @@
 #include "button.h"
 #include "backlight.h"
 #include "sound.h"
+#include "pcm_sink.h"
 #include "settings.h"
+#ifdef HAVE_COMPOSITE_VIDEO_OUT
+#include "videoout.h"
+#endif
+#include "rbpaths.h"
 #include "settings_list.h"
 #include "usb.h"
 #include "audio.h"
 #include "power.h"
 #include "powermgmt.h"
 #include "kernel.h"
+#include "open_plugin.h"
+#include "misc.h"
+#include "playback.h"
+#ifndef __PCTOOL__
+#include "fixedpoint.h"
+#endif
 #ifdef HAVE_REMOTE_LCD
 #include "lcd-remote.h"
 #endif
 #include "list.h"
 #include "rbunicode.h"
-#ifdef HAVE_LCD_BITMAP
 #include "peakmeter.h"
-#endif
 #include "menus/eq_menu.h"
 #if CONFIG_TUNER
 #include "radio.h"
@@ -58,18 +66,19 @@
 #include "touchscreen.h"
 #include "ctype.h" /* For isspace() */
 #endif
-#ifdef HAVE_HOTKEY
+
 #include "onplay.h"
-#endif
+#include "misc.h" /* current activity */
+
+#include "playlist.h"
+#include "tree.h"
+#include "iap-usb.h"
+
+#include "voice_thread.h"
 
 #if defined(DX50) || defined(DX90)
 #include "governor-ibasso.h"
-#include "usb-ibasso.h"
 #endif
-
-#define NVRAM(bytes) (bytes<<F_NVRAM_MASK_SHIFT)
-/** NOTE: NVRAM_CONFIG_VERSION is in settings_list.h
-     and you may need to update it if you edit this file */
 
 #define UNUSED {.RESERVED=NULL}
 #define INT(a) {.int_ = a}
@@ -77,8 +86,38 @@
 #define BOOL(a) {.bool_ = a}
 #define CHARPTR(a) {.charptr = a}
 #define UCHARPTR(a) {.ucharptr = a}
+#ifdef __PCTOOL__
+#define FUNCTYPE(a)  { }
+#define lcd_set_contrast NULL
+#define set_battery_capacity NULL
+#else
 #define FUNCTYPE(a) {.func = a}
+#endif
 #define NODEFAULT INT(0)
+
+/* Approximate size of a single playlist entry in bytes */
+#if defined(HAVE_DIRCACHE)
+# define PLAYLIST_ENTRY_SIZE 16
+#else
+# define PLAYLIST_ENTRY_SIZE 4
+#endif
+
+/* Allow playlist to be up to 1/16th of physical RAM, rounded to nearest 1000 */
+#define PLAYLIST_ABSOLUTE_MAX_SIZE \
+    (((MEMORYSIZE * 1000 * 1000 / 16 / PLAYLIST_ENTRY_SIZE) / 1000) * 1000)
+
+#ifdef HAVE_TOUCHSCREEN
+#if defined(APPLICATION) \
+ || defined(ONDA_VX747)  \
+ || defined(ONDA_VX767)  \
+ || defined(ONDA_VX747P) \
+ || defined(ONDA_VX777) \
+ || defined(HIBY_R1_NATIVE)
+#define DEFAULT_TOUCHSCREEN_MODE TOUCHSCREEN_POINT
+#else
+#define DEFAULT_TOUCHSCREEN_MODE TOUCHSCREEN_BUTTON
+#endif
+#endif /* HAVE_TOUCHSCREEN */
 
 /* in all the following macros the args are:
     - flags: bitwise | or the F_ bits in settings_list.h
@@ -95,8 +134,8 @@
 
 /* Use for int settings which use the set_sound() function to set them */
 #define SOUND_SETTING(flags,var,lang_id,name,setting)                      \
-            {flags|F_T_INT|F_T_SOUND|F_SOUNDSETTING, &global_settings.var, \
-                lang_id, NODEFAULT,name,NULL,                              \
+            {flags|F_T_INT|F_T_SOUND|F_SOUNDSETTING|F_ALLOW_ARBITRARY_VALS, &global_settings.var, \
+                lang_id, NODEFAULT,name,                              \
                 {.sound_setting=(struct sound_setting[]){{setting}}} }
 
 /* Use for bool variables which don't use LANG_SET_BOOL_YES and LANG_SET_BOOL_NO
@@ -106,21 +145,42 @@
    yes_id is the lang_id for the 'yes' (or 'on') option in the menu
    no_id is the lang_id for the 'no' (or 'off') option in the menu
  */
+#ifdef __PCTOOL__
 #define BOOL_SETTING(flags,var,lang_id,default,name,cfgvals,yes_id,no_id,cb)\
             {flags|F_BOOL_SETTING, &global_settings.var,                    \
-                lang_id, BOOL(default),name,cfgvals,                        \
-                {.bool_setting=(struct bool_setting[]){{cb,yes_id,no_id}}} }
+                lang_id, BOOL(default),name,                                \
+                {.bool_setting=(struct bool_setting[]){{NULL,yes_id,no_id,cfgvals}}} }
+#else
+#define BOOL_SETTING(flags,var,lang_id,default,name,cfgvals,yes_id,no_id,cb)\
+            {flags|F_BOOL_SETTING, &global_settings.var,                    \
+                lang_id, BOOL(default),name,                                \
+                {.bool_setting=(struct bool_setting[]){{cb,yes_id,no_id,cfgvals}}} }
+#endif
 
 /* bool setting which does use LANG_YES and _NO and save as "off,on" */
 #define OFFON_SETTING(flags,var,lang_id,default,name,cb)                    \
             BOOL_SETTING(flags,var,lang_id,default,name,off_on,             \
                 LANG_SET_BOOL_YES,LANG_SET_BOOL_NO,cb)
 
-/* int variable which is NOT saved to .cfg files,
-    (Use NVRAM() in the flags to save to the nvram (or nvram.bin file) */
-#define SYSTEM_SETTING(flags,var,default)                           \
-            {flags|F_T_INT, &global_status.var,-1, INT(default),    \
-                NULL, NULL, UNUSED}
+/*system_status int variable which is saved to resume.cfg */
+#define SYSTEM_STATUS(flags,var,default,name)                \
+            {flags|F_RESUMESETTING|F_T_INT, &global_status.var,-1, \
+             INT(default), name, UNUSED}
+
+#define SYSTEM_STATUS_TEXT_SETTING(flags,var,name,default,prefix,suffix) \
+            {flags|F_RESUMESETTING|F_T_UCHARPTR, &global_status.var,-1,  \
+                CHARPTR(default),name,                                   \
+                {.filename_setting=                                      \
+                    (struct filename_setting[]){                         \
+                        {prefix,suffix,sizeof(global_status.var)}}} }
+/* system_status settings items will be saved to resume.cfg
+   Use for int which use the set_sound() function to set them
+   These items WILL be included in the users exported settings files
+ */
+#define SYSTEM_STATUS_SOUND(flags,var,lang_id,name,setting)                 \
+            {flags|F_T_INT|F_T_SOUND|F_SOUNDSETTING|F_ALLOW_ARBITRARY_VALS| \
+             F_RESUMESETTING, &global_status.var, lang_id, NODEFAULT,name,  \
+                {.sound_setting=(struct sound_setting[]){{setting}}} }
 
 /* setting which stores as a filename (or another string) in the .cfgvals
     The string must be a char array (which all of our string settings are),
@@ -131,88 +191,164 @@
  */
 #define TEXT_SETTING(flags,var,name,default,prefix,suffix)      \
             {flags|F_T_UCHARPTR, &global_settings.var,-1,           \
-                CHARPTR(default),name,NULL,                         \
+                CHARPTR(default),name,                              \
                 {.filename_setting=                                 \
                     (struct filename_setting[]){                    \
                         {prefix,suffix,sizeof(global_settings.var)}}} }
 
+#define DIRECTORY_SETTING(flags,var,lang_id,name,default) \
+    {flags|F_DIRNAME|F_T_UCHARPTR, &global_settings.var, lang_id, \
+     CHARPTR(default), name, \
+     {.filename_setting=(struct filename_setting[]){ \
+         {NULL, NULL, sizeof(global_settings.var)}}}}
+
 /*  Used for settings which use the set_option() setting screen.
     The ... arg is a list of pointers to strings to display in the setting
     screen. These can either be literal strings, or ID2P(LANG_*) */
+#ifdef __PCTOOL__
 #define CHOICE_SETTING(flags,var,lang_id,default,name,cfg_vals,cb,count,...)   \
             {flags|F_CHOICE_SETTING|F_T_INT,  &global_settings.var, lang_id,   \
-                INT(default), name, cfg_vals,                                  \
+                INT(default), name,                                  \
                 {.choice_setting = (struct choice_setting[]){                  \
-                    {cb, count, {.desc = (const unsigned char*[])              \
+                    {NULL, count, cfg_vals, {.desc = (const unsigned char*[])    \
                         {__VA_ARGS__}}}}}}
+#else
+#define CHOICE_SETTING(flags,var,lang_id,default,name,cfg_vals,cb,count,...)   \
+            {flags|F_CHOICE_SETTING|F_T_INT,  &global_settings.var, lang_id,   \
+                INT(default), name,                                  \
+                {.choice_setting = (struct choice_setting[]){                  \
+                    {cb, count, cfg_vals, {.desc = (const unsigned char*[])    \
+                        {__VA_ARGS__}}}}}}
+#endif
 
 /* Similar to above, except the strings to display are taken from cfg_vals,
    the ... arg is a list of ID's to talk for the strings, can use TALK_ID()'s */
+#ifdef __PCTOOL__
 #define STRINGCHOICE_SETTING(flags,var,lang_id,default,name,cfg_vals,          \
                                                                 cb,count,...)  \
             {flags|F_CHOICE_SETTING|F_T_INT|F_CHOICETALKS,                     \
                 &global_settings.var, lang_id,                                 \
-                INT(default), name, cfg_vals,                                  \
+                INT(default), name,                                            \
                 {.choice_setting = (struct choice_setting[]){                  \
-                    {cb, count, {.talks = (const int[]){__VA_ARGS__}}}}}}
+                    {NULL, count, cfg_vals, {.talks = (const int[]){__VA_ARGS__}}}}}}
+#else
+#define STRINGCHOICE_SETTING(flags,var,lang_id,default,name,cfg_vals,          \
+                                                                cb,count,...)  \
+            {flags|F_CHOICE_SETTING|F_T_INT|F_CHOICETALKS,                     \
+                &global_settings.var, lang_id,                                 \
+                INT(default), name,                                            \
+                {.choice_setting = (struct choice_setting[]){                  \
+                    {cb, count, cfg_vals, {.talks = (const int[]){__VA_ARGS__}}}}}}
+#endif
 
 /*  for settings which use the set_int() setting screen.
     unit is the UNIT_ define to display/talk.
     the first one saves a string to the config file,
-    the second one saves the variable value to the config file */    
-#define INT_SETTING_W_CFGVALS(flags, var, lang_id, default, name, cfg_vals, \
-                    unit, min, max, step, formatter, get_talk_id, cb)       \
-            {flags|F_INT_SETTING|F_T_INT, &global_settings.var,             \
-                lang_id, INT(default), name, cfg_vals,                      \
-                 {.int_setting = (struct int_setting[]){                    \
-                    {cb, unit, min, max, step, formatter, get_talk_id}}}}
+    the second one saves the variable value to the config file */
+#ifdef __PCTOOL__
 #define INT_SETTING(flags, var, lang_id, default, name,                 \
                     unit, min, max, step, formatter, get_talk_id, cb)   \
             {flags|F_INT_SETTING|F_T_INT, &global_settings.var,         \
-                lang_id, INT(default), name, NULL,                      \
+                lang_id, INT(default), name,                            \
                  {.int_setting = (struct int_setting[]){                \
-                    {cb, unit, min, max, step, formatter, get_talk_id}}}}
+                                 {NULL, 0, step, min, max, NULL, NULL}}}}
 #define INT_SETTING_NOWRAP(flags, var, lang_id, default, name,             \
                     unit, min, max, step, formatter, get_talk_id, cb)      \
             {flags|F_INT_SETTING|F_T_INT|F_NO_WRAP, &global_settings.var,  \
-                lang_id, INT(default), name, NULL,                         \
+                lang_id, INT(default), name,                               \
                  {.int_setting = (struct int_setting[]){                   \
-                    {cb, unit, min, max, step, formatter, get_talk_id}}}}
-
+                                 {NULL, 0, step, min, max, NULL, NULL}}}}
+#else
+#define INT_SETTING(flags, var, lang_id, default, name,                 \
+                    unit, min, max, step, formatter, get_talk_id, cb)   \
+            {flags|F_INT_SETTING|F_T_INT, &global_settings.var,         \
+                lang_id, INT(default), name,                            \
+                 {.int_setting = (struct int_setting[]){                \
+                    {cb, unit, step, min, max, formatter, get_talk_id}}}}
+#define INT_SETTING_NOWRAP(flags, var, lang_id, default, name,             \
+                    unit, min, max, step, formatter, get_talk_id, cb)      \
+            {flags|F_INT_SETTING|F_T_INT|F_NO_WRAP, &global_settings.var,  \
+                lang_id, INT(default), name,                               \
+                 {.int_setting = (struct int_setting[]){                   \
+                    {cb, unit, step, min, max, formatter, get_talk_id}}}}
+#endif
+#ifdef __PCTOOL__
 #define TABLE_SETTING(flags, var, lang_id, default, name, cfg_vals, \
                       unit, formatter, get_talk_id, cb, count, ...) \
             {flags|F_TABLE_SETTING|F_T_INT, &global_settings.var,   \
-                lang_id, INT(default), name, cfg_vals,              \
+                lang_id, INT(default), name,                        \
+                {.table_setting = (struct table_setting[]) {        \
+                    {NULL, NULL, NULL, 0, count,       \
+                    cfg_vals, (const int[]){__VA_ARGS__}}}}}
+#else
+#define TABLE_SETTING(flags, var, lang_id, default, name, cfg_vals, \
+                      unit, formatter, get_talk_id, cb, count, ...) \
+            {flags|F_TABLE_SETTING|F_T_INT, &global_settings.var,   \
+                lang_id, INT(default), name,                        \
                 {.table_setting = (struct table_setting[]) {        \
                     {cb, formatter, get_talk_id, unit, count,       \
-                    (const int[]){__VA_ARGS__}}}}}
-
+                    cfg_vals, (const int[]){__VA_ARGS__}}}}}
+#endif /* __PCTOOL__ */
+#ifdef __PCTOOL__
+#define TABLE_SETTING_LIST(flags, var, lang_id, default, name, cfg_vals, \
+                      unit, formatter, get_talk_id, cb, count, list) \
+            {flags|F_TABLE_SETTING|F_T_INT, &global_settings.var,   \
+                lang_id, INT(default), name,                        \
+                {.table_setting = (struct table_setting[]) {        \
+                    {NULL, NULL, NULL, 0, count, cfg_vals, list}}}}
+#else
+#define TABLE_SETTING_LIST(flags, var, lang_id, default, name, cfg_vals, \
+                      unit, formatter, get_talk_id, cb, count, list) \
+            {flags|F_TABLE_SETTING|F_T_INT, &global_settings.var,   \
+                lang_id, INT(default), name,                        \
+                {.table_setting = (struct table_setting[]) {        \
+                    {cb, formatter, get_talk_id, unit, count, cfg_vals, list}}}}
+#endif
+#ifdef __PCTOOL__
 #define CUSTOM_SETTING(flags, var, lang_id, default, name,              \
                        load_from_cfg, write_to_cfg,                     \
                        is_change, set_default)                          \
             {flags|F_CUSTOM_SETTING|F_T_CUSTOM|F_BANFROMQS,             \
                 &global_settings.var, lang_id,                          \
-                {.custom = (void*)default}, name, NULL,                 \
+                {.custom = NULL}, name,                                 \
+            {.custom_setting = (struct custom_setting[]){               \
+             {NULL, NULL, NULL, NULL}}}}
+#else
+#define CUSTOM_SETTING(flags, var, lang_id, default, name,              \
+                       load_from_cfg, write_to_cfg,                     \
+                       is_change, set_default)                          \
+            {flags|F_CUSTOM_SETTING|F_T_CUSTOM|F_BANFROMQS,             \
+                &global_settings.var, lang_id,                          \
+                {.custom = (void*)default}, name,                       \
             {.custom_setting = (struct custom_setting[]){               \
         {load_from_cfg, write_to_cfg, is_change, set_default}}}}
+#endif
 
 #define VIEWPORT_SETTING(var,name)      \
-        TEXT_SETTING(F_THEMESETTING,var,name,"-", NULL, NULL)
+        TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY,var,name,"-", NULL, NULL)
 
 /* some sets of values which are used more than once, to save memory */
+static const char off[] = "off";
 static const char off_on[] = "off,on";
 static const char off_on_ask[] = "off,on,ask";
 static const char off_number_spell[] = "off,number,spell";
-#ifdef HAVE_LCD_BITMAP
-static const char graphic_numeric[] = "graphic,numeric";
+static const int timeout_sec_common[] = {-1,0,1,2,3,4,5,6,7,8,9,10,15,20,25,30,
+                                        45,60,90,120,180,240,300,600,900,1200,
+                                        1500,1800,2700,3600,4500,5400,6300,7200};
+#if defined(HAVE_RECORDING)
+static const int time_recording_trigger[] = {0,1,2,5,10,15,20,25,30,60,120,300,600};
 #endif
+#if defined(HAVE_BACKLIGHT_FADING_INT_SETTING)
+static const int backlight_fade[] = {0,100,200,300,500,1000,2000,3000,5000,10000};
+#endif
+
+static const char graphic_numeric[] = "graphic,numeric";
 
 /* Default theme settings */
 #define DEFAULT_WPSNAME  "cabbiev2"
 #define DEFAULT_SBSNAME  "-"
 #define DEFAULT_FMS_NAME "cabbiev2"
-
-#ifdef HAVE_LCD_BITMAP
+#define DEFAULT_WRS_NAME "cabbiev2"
 
 #if LCD_HEIGHT <= 64
   #define DEFAULT_FONT_HEIGHT 8
@@ -226,8 +362,13 @@ static const char graphic_numeric[] = "graphic,numeric";
   #define DEFAULT_FONTNAME "08-Rockfont"
 #elif LCD_HEIGHT <= 220
   #define DEFAULT_FONT_HEIGHT 12
-#elif LCD_HEIGHT <= 320
+#elif LCD_HEIGHT <= 240
   #define DEFAULT_FONT_HEIGHT 15
+#elif LCD_HEIGHT <= 320
+  #define DEFAULT_FONT_HEIGHT 18
+#elif defined(SHANLING_Q1) || defined(SONY_PSP)
+  /* 16pt font looks pretty aliased & ugly */
+  #define DEFAULT_FONT_HEIGHT 18
 #elif LCD_HEIGHT <= 400
   #define DEFAULT_FONT_HEIGHT 16
 #elif LCD_HEIGHT <= 480 && LCD_WIDTH < 800
@@ -239,10 +380,6 @@ static const char graphic_numeric[] = "graphic,numeric";
 #define MIN_GLYPHS 50
 #define MAX_GLYPHS 65540
 
-#else
-  #define DEFAULT_FONT_HEIGHT 12
-#endif
-
 #ifndef DEFAULT_FONTNAME
 /* ugly expansion needed */
 #define _EXPAND2(x) #x
@@ -251,12 +388,16 @@ static const char graphic_numeric[] = "graphic,numeric";
 #endif
 
 #ifdef HAVE_LCD_COLOR
-  #if DEFAULT_FONT_HEIGHT >= 31
+  #if DEFAULT_FONT_HEIGHT >= 31 || defined(SHANLING_Q1)
     #define DEFAULT_ICONSET "tango_icons.32x32"
     #define DEFAULT_VIEWERS_ICONSET "tango_icons_viewers.32x32"
   #elif DEFAULT_FONT_HEIGHT >= 23
     #define DEFAULT_ICONSET "tango_icons.24x24"
     #define DEFAULT_VIEWERS_ICONSET "tango_icons_viewers.24x24"
+  #elif defined(SONY_PSP)
+    /* 16pt icons looks too small on the PSP screen */
+    #define DEFAULT_ICONSET "tango_icons.18x18"
+    #define DEFAULT_VIEWERS_ICONSET "tango_icons_viewers.18x18"
   #elif DEFAULT_FONT_HEIGHT >= 15
     #define DEFAULT_ICONSET "tango_icons.16x16"
     #define DEFAULT_VIEWERS_ICONSET "tango_icons_viewers.16x16"
@@ -294,11 +435,6 @@ static const char graphic_numeric[] = "graphic,numeric";
 
 #ifdef HAVE_RECORDING
 /* these should be in the config.h files */
-#if CONFIG_CODEC == MAS3587F
-# define DEFAULT_REC_MIC_GAIN 8
-# define DEFAULT_REC_LEFT_GAIN 2
-# define DEFAULT_REC_RIGHT_GAIN 2
-#elif CONFIG_CODEC == SWCODEC
 # ifdef HAVE_UDA1380
 #  define DEFAULT_REC_MIC_GAIN 16
 #  define DEFAULT_REC_LEFT_GAIN 0
@@ -307,7 +443,7 @@ static const char graphic_numeric[] = "graphic,numeric";
 #  define DEFAULT_REC_MIC_GAIN 0
 #  define DEFAULT_REC_LEFT_GAIN 0
 #  define DEFAULT_REC_RIGHT_GAIN 0
-# elif defined(HAVE_WM8975)
+# elif defined(HAVE_WM8975) || defined(HAVE_WM1870)
 #  define DEFAULT_REC_MIC_GAIN 16
 #  define DEFAULT_REC_LEFT_GAIN 0
 #  define DEFAULT_REC_RIGHT_GAIN 0
@@ -320,7 +456,6 @@ static const char graphic_numeric[] = "graphic,numeric";
 #  define DEFAULT_REC_LEFT_GAIN 0
 #  define DEFAULT_REC_RIGHT_GAIN 0
 # endif
-#endif
 
 #endif /* HAVE_RECORDING */
 
@@ -330,13 +465,67 @@ static const char graphic_numeric[] = "graphic,numeric";
 #define DEFAULT_TAGCACHE_SCAN_PATHS "/"
 #endif
 
+#ifdef HAVE_BACKLIGHT
+#ifdef SIMULATOR
+#define DEFAULT_BACKLIGHT_TIMEOUT 0
+#else
+#define DEFAULT_BACKLIGHT_TIMEOUT 15
+#endif
+#endif /* HAVE_BACKLIGHT */
+
+#if defined(HAVE_USB_CHARGING_ENABLE)
+# if !defined(TARGET_USB_CHARGING_DEFAULT)
+#  define TARGET_USB_CHARGING_DEFAULT USB_CHARGING_ENABLE
+# endif
+#endif
+
+#ifdef AUDIOHW_HAVE_POWER_MODE
+# ifndef TARGET_DEFAULT_DAC_POWER_MODE
+#   define TARGET_DEFAULT_DAC_POWER_MODE SOUND_HIGH_POWER
+# endif
+#endif
+
+/*
+ * Total buffer size due to this setting = max files in dir * 52 bytes
+ * Keep this in mind when selecting the maximum - if the maximum is too
+ * high it's possible rockbox could hit OOM and become unusable until
+ * the config file is deleted manually.
+ *
+ * Note the FAT32 limit is 65534 files per directory, but this limit
+ * also applies to the database browser so it makes sense to support
+ * larger maximums.
+ */
+#if MEMORYSIZE >= 16
+# define MAX_FILES_IN_DIR_DEFAULT   5000
+# define MAX_FILES_IN_DIR_MAX       100000
+# define MAX_FILES_IN_DIR_STEP      1000
+#elif MEMORYSIZE >= 8
+# define MAX_FILES_IN_DIR_DEFAULT   5000
+# define MAX_FILES_IN_DIR_MAX       40000
+# define MAX_FILES_IN_DIR_STEP      500
+#else
+/* historical defaults, only for 2 MiB targets these days */
+# define MAX_FILES_IN_DIR_DEFAULT   1000
+# define MAX_FILES_IN_DIR_MAX       10000
+# define MAX_FILES_IN_DIR_STEP      50
+#endif
+
+#ifdef HAVE_TOUCHSCREEN
+/* on touchscreen, it makes more sense to put the scrollbar on the right */
+# define SCROLLBAR_DEFAULT SCROLLBAR_RIGHT
+#else
+# define SCROLLBAR_DEFAULT SCROLLBAR_LEFT
+#endif
+
+#ifndef __PCTOOL__
+
 #if LCD_DEPTH > 1
 static const char* list_pad_formatter(char *buffer, size_t buffer_size,
                                     int val, const char *unit)
 {
     switch (val)
     {
-        case -1: return str(LANG_AUTOMATIC);
+        case -1: return str(LANG_AUTO);
         case  0: return str(LANG_OFF);
         default: break;
     }
@@ -348,10 +537,105 @@ static int32_t list_pad_getlang(int value, int unit)
 {
     switch (value)
     {
-        case -1: return LANG_AUTOMATIC;
+        case -1: return LANG_AUTO;
         case  0: return LANG_OFF;
         default: return TALK_ID(value, unit);
     }
+}
+#endif
+
+static const char* formatter_time_unit_0_is_off(char *buffer, size_t buffer_size,
+                                    int val, const char *unit)
+{
+    (void) buffer_size;
+    (void) unit;
+    if (val == 0)
+        return str(LANG_OFF);
+    return buffer;
+}
+
+static int32_t getlang_time_unit_0_is_off(int value, int unit)
+{
+    if (value == 0)
+        return LANG_OFF;
+    else
+        return talk_time_intervals(value, unit, false);
+}
+
+#if defined(HAVE_BACKLIGHT) || defined(HAVE_LCD_SLEEP_SETTING)
+static const char* formatter_time_unit_0_is_always(char *buffer, size_t buffer_size,
+                                    int val, const char *unit)
+{
+    (void) buffer_size;
+    (void) unit;
+    if (val == -1)
+        return str(LANG_NEVER);
+    else if (val == 0)
+        return str(LANG_ALWAYS);
+    return buffer;
+}
+
+static int32_t getlang_time_unit_0_is_always(int value, int unit)
+{
+    if (value == -1)
+        return LANG_NEVER;
+    else if (value == 0)
+        return LANG_ALWAYS;
+    else
+        return talk_time_intervals(value, unit, false);
+}
+#endif /* HAVE_BACKLIGHT || HAVE_LCD_SLEEP_SETTING */
+
+static const char* formatter_time_unit_0_is_skip_track(char *buffer,
+                                size_t buffer_size, int val, const char *unit)
+{
+    (void)unit;
+    (void)buffer_size;
+    if (val == -1)
+        return str(LANG_SKIP_OUTRO);
+    else if (val == 0)
+        return str(LANG_SKIP_TRACK);
+    return buffer;
+}
+
+static int32_t getlang_time_unit_0_is_skip_track(int value, int unit)
+{
+    (void)unit;
+    if (value == -1)
+        return LANG_SKIP_OUTRO;
+    else if (value == 0)
+        return LANG_SKIP_TRACK;
+    else
+        return talk_time_intervals(value, unit, false);
+}
+
+static const char* formatter_time_unit_0_is_eternal(char *buffer,
+                                size_t buffer_size, int val, const char *unit)
+{
+    (void) buffer_size;
+    (void) unit;
+    if (val == 0)
+        return str(LANG_PM_ETERNAL);
+    return buffer;
+}
+static int32_t getlang_time_unit_0_is_eternal(int value, int unit)
+{
+    if (value == 0)
+        return LANG_PM_ETERNAL;
+    else
+        return talk_time_intervals(value, unit, false);
+}
+
+#ifndef HAVE_WHEEL_ACCELERATION
+static const char* scanaccel_formatter(char *buffer, size_t buffer_size,
+        int val, const char *unit)
+{
+    (void)unit;
+    if (val == 0)
+        return str(LANG_OFF);
+    else
+        snprintf(buffer, buffer_size, "Speed up every %d s", val);
+    return buffer;
 }
 #endif
 
@@ -373,76 +657,6 @@ static int32_t getlang_unit_0_is_off(int value, int unit)
         return TALK_ID(value,unit);
 }
 
-static const char* formatter_unit_0_is_skip_track(char *buffer, size_t buffer_size,
-                                           int val, const char *unit)
-{
-    (void)unit;
-    if (val == -1)
-        return str(LANG_SKIP_OUTRO);
-    else if (val == 0)
-        return str(LANG_SKIP_TRACK);
-    else if (val % 60 == 0)
-        snprintf(buffer, buffer_size, "%d min", val/60);
-    else
-        snprintf(buffer, buffer_size, "%d s", val);
-    return buffer;
-}
-
-static int32_t getlang_unit_0_is_skip_track(int value, int unit)
-{
-    (void)unit;
-    if (value == -1)
-        return LANG_SKIP_OUTRO;
-    else if (value == 0)
-        return LANG_SKIP_TRACK;
-    else if (value % 60 == 0)
-        return TALK_ID(value/60, UNIT_MIN);
-    else
-        return TALK_ID(value, UNIT_SEC);
-}
-
-#ifdef HAVE_BACKLIGHT
-#ifdef SIMULATOR
-#define DEFAULT_BACKLIGHT_TIMEOUT 0
-#else
-#define DEFAULT_BACKLIGHT_TIMEOUT 15
-#endif
-static const char* backlight_formatter(char *buffer, size_t buffer_size,
-                                int val, const char *unit)
-{
-    if (val == -1)
-        return str(LANG_OFF);
-    else if (val == 0)
-        return str(LANG_ON);
-    else
-        snprintf(buffer, buffer_size, "%d %s", val, unit);
-    return buffer;
-}
-static int32_t backlight_getlang(int value, int unit)
-{
-    if (value == -1)
-        return LANG_OFF;
-    else if (value == 0)
-        return LANG_ON;
-    else
-        return TALK_ID(value, unit);
-}
-#endif
-
-#ifndef HAVE_WHEEL_ACCELERATION
-static const char* scanaccel_formatter(char *buffer, size_t buffer_size,
-        int val, const char *unit)
-{
-    (void)unit;
-    if (val == 0)
-        return str(LANG_OFF);
-    else
-        snprintf(buffer, buffer_size, "Speed up every %ds", val);
-    return buffer;
-}
-#endif
-
-#if CONFIG_CODEC == SWCODEC
 static void crossfeed_cross_set(int val)
 {
    (void)val;
@@ -482,21 +696,45 @@ static int32_t get_precut_talkid(int value, int unit)
 {
     return TALK_ID_DECIMAL(-value, 1, unit);
 }
+#endif /* __PCTOOL__ */
 
 struct eq_band_setting eq_defaults[EQ_NUM_BANDS] = {
-    { 32, 7, 0 },
-    { 64, 10, 0 },
-    { 125, 10, 0 },
-    { 250, 10, 0 },
-    { 500, 10, 0 },
-    { 1000, 10, 0 },
-    { 2000, 10, 0 },
-    { 4000, 10, 0 },
-    { 8000, 10, 0 },
-    { 16000, 7, 0 },
+    { EQ_FILTER_LOW_SHELF, 32, 7, 0 },
+    { EQ_FILTER_PEAK, 64, 10, 0 },
+    { EQ_FILTER_PEAK, 125, 10, 0 },
+    { EQ_FILTER_PEAK, 250, 10, 0 },
+    { EQ_FILTER_PEAK, 500, 10, 0 },
+    { EQ_FILTER_PEAK, 1000, 10, 0 },
+    { EQ_FILTER_PEAK, 2000, 10, 0 },
+    { EQ_FILTER_PEAK, 4000, 10, 0 },
+    { EQ_FILTER_PEAK, 8000, 10, 0 },
+    { EQ_FILTER_HIGH_SHELF, 16000, 7, 0 },
 };
 
-static void eq_load_from_cfg(void *setting, char *value)
+#ifndef __PCTOOL__
+#ifdef HAVE_HOTKEY
+static const int tree_hotkey_default = HOTKEY_OFF;
+#endif
+
+static const int wps_context_menu_default =
+    HK_CTX_SET(0, HOTKEY_VIEW_PLAYLIST) /* hotkey*/
+  | HK_CTX_SET(1, HOTKEY_SHOW_TRACK_INFO)
+  | HK_CTX_SET(2, HOTKEY_SHOW_IN_FILES)
+#ifdef HAVE_PITCHCONTROL
+  | HK_CTX_SET(3, HOTKEY_PITCHSCREEN)
+#else
+  | HK_CTX_SET(3, HOTKEY_DELETE)
+#endif
+#ifdef HAVE_ALBUMART
+  | HK_CTX_SET(4, HOTKEY_ALBUMART);
+#elif defined(HAVE_PITCHCONTROL)
+  | HK_CTX_SET(4, HOTKEY_DELETE);
+#else
+  | HK_CTX_SET(4, HOTKEY_OFF);
+#endif
+
+
+static void eq_load_from_cfg(void *setting, char *value, bool new)
 {
     struct eq_band_setting *eq = setting;
     char *val_end, *end;
@@ -520,14 +758,68 @@ static void eq_load_from_cfg(void *setting, char *value)
     /* gain */
     value = end + 1;
     if (value > val_end) return;
+    if (new)
+    {
+        end = strchr(value, ',');
+        if (!end) return;
+    }
     eq->gain = atoi(value);
+
+    if (!new) return;
+
+    /* type */
+    value = end + 1;
+    if (value > val_end) return;
+    value = skip_whitespace(value);
+    if (strcasecmp(value, "LOW_SHELF") == 0)
+        eq->type = EQ_FILTER_LOW_SHELF;
+    else if (strcasecmp(value, "PEAK") == 0)
+        eq->type = EQ_FILTER_PEAK;
+    else if (strcasecmp(value, "HIGH_SHELF") == 0)
+        eq->type = EQ_FILTER_HIGH_SHELF;
+}
+
+static void eq_load_from_cfg_old_low_shelf(void *setting, char *value)
+{
+    eq_load_from_cfg(setting, value, false);
+    ((struct eq_band_setting *)setting)->type = EQ_FILTER_LOW_SHELF;
+}
+
+static void eq_load_from_cfg_old_peak(void *setting, char *value)
+{
+    eq_load_from_cfg(setting, value, false);
+    ((struct eq_band_setting *)setting)->type = EQ_FILTER_PEAK;
+}
+
+static void eq_load_from_cfg_old_high_shelf(void *setting, char *value)
+{
+    eq_load_from_cfg(setting, value, false);
+    ((struct eq_band_setting *)setting)->type = EQ_FILTER_HIGH_SHELF;
+}
+
+static void eq_load_from_cfg_new(void *setting, char *value)
+{
+    eq_load_from_cfg(setting, value, true);
 }
 
 static char* eq_write_to_cfg(void *setting, char *buf, int buf_len)
 {
     struct eq_band_setting *eq = setting;
 
-    snprintf(buf, buf_len, "%d, %d, %d", eq->cutoff, eq->q, eq->gain);
+    const char *type = "PEAK";
+    switch (eq->type)
+    {
+    case EQ_FILTER_LOW_SHELF:
+        type = "LOW_SHELF";
+        break;
+    case EQ_FILTER_PEAK:
+        type = "PEAK";
+        break;
+    case EQ_FILTER_HIGH_SHELF:
+        type = "HIGH_SHELF";
+        break;
+    }
+    snprintf(buf, buf_len, "%d, %d, %d, %s", eq->cutoff, eq->q, eq->gain, type);
     return buf;
 }
 
@@ -543,80 +835,111 @@ static void eq_set_default(void* setting, void* defaultval)
     memcpy(setting, defaultval, sizeof(struct eq_band_setting));
 }
 
-#endif
-#if (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-static void set_mdb_enable(bool value)
+#ifdef HAVE_PLAY_FREQ
+static const char* formatter_freq_unit_0_is_auto(char *buffer, size_t buffer_size,
+                                    int value, const char *unit)
 {
-    sound_set_mdb_enable((int)value);
+    if (value == 0)
+        return str(LANG_AUTO);
+    else
+        return db_format(buffer, buffer_size, value / 100, unit);
 }
-static void set_superbass(bool value)
+
+static int32_t getlang_freq_unit_0_is_auto(int value, int unit)
 {
-    sound_set_superbass((int)value);
+    if (value == 0) {
+        return LANG_AUTO;
+    } else {
+        talk_value_decimal(value, unit, 3, false);
+        return -1;
+    }
+}
+
+static void playback_frequency_callback(int sample_rate_hz)
+{
+    if (pcm_current_sink() == PCM_SINK_BUILTIN)
+        audio_set_playback_frequency(sample_rate_hz);
+}
+#endif /* HAVE_PLAY_FREQ */
+
+#ifdef HAVE_ALBUMART
+static void albumart_callback(int mode)
+{
+    set_albumart_mode(mode);
 }
 #endif
+
+/* perform shuffle/unshuffle of the current playlist based on the boolean provided */
+static void shuffle_playlist_callback(bool shuffle)
+{
+    struct playlist_info *playlist = playlist_get_current();
+    if (playlist->started)
+    {
+        if ((audio_status() & AUDIO_STATUS_PLAY) == AUDIO_STATUS_PLAY)
+        {
+            replaygain_update();
+            if (shuffle)
+            {
+                playlist_randomise(playlist, current_tick, true);
+            }
+            else
+            {
+                playlist_sort(playlist, true);
+            }
+        }
+    }
+    iap_on_shuffle_state(shuffle);
+}
+
+static void repeat_mode_callback(int repeat)
+{
+    (void)repeat;
+    if ((audio_status() & AUDIO_STATUS_PLAY) == AUDIO_STATUS_PLAY)
+    {
+        audio_flush_and_reload_tracks();
+    }
+    iap_on_repeat_state(repeat);
+}
+
+static void treesort_callback(int value)
+{
+    (void) value;
+    reload_directory();
+}
 
 #ifdef HAVE_QUICKSCREEN
-static int find_setting_by_name(char*name)
+static void qs_load_from_cfg(void *var, char *value)
 {
-    int i = 0;
-    const struct settings_list *setting;
-    if (!strcmp(name, "-"))
-        return -1;
-    while (i<nb_settings)
-    {
-        setting = &settings[i];
-        if (setting->cfg_name && !strcmp(setting->cfg_name, name))
-        {
-            return i;
-        }
-        i++;
-    }
-    return -1;
+    const struct settings_list **item = var;
+
+    if (*value == '-')
+        *item = NULL;
+    else
+        *item = find_setting_by_cfgname(value);
 }
-static void qs_load_from_cfg(void* var, char*value)
+
+static char* qs_write_to_cfg(void *var, char *buf, int buf_len)
 {
-    *(int*)var = find_setting_by_name(value);
-}
-static char* qs_write_to_cfg(void* setting, char*buf, int buf_len)
-{
-    int index = *(int*)setting;
-    if (index < 0 || index >= nb_settings)
-    {
-        strlcpy(buf, "-", buf_len);
-        return buf;
-    }
-    const struct settings_list *var = &settings[index];
-    strlcpy(buf, var->cfg_name, buf_len);
+    const struct settings_list *setting = *(const struct settings_list **)var;
+
+    strmemccpy(buf, setting ? setting->cfg_name : "-", buf_len);
     return buf;
 }
-static bool qs_is_changed(void* setting, void* defaultval)
+
+static bool qs_is_changed(void* var, void* defaultval)
 {
-    int i = *(int*)setting;
-    if (i < 0 || i >= nb_settings)
-        return false;
-    const struct settings_list *var = &settings[i];
-    return var != find_setting(defaultval, NULL);
+    const struct settings_list *defaultsetting = find_setting(defaultval);
+
+    return var != defaultsetting;
 }
-static void qs_set_default(void* setting, void* defaultval)
+
+static void qs_set_default(void* var, void* defaultval)
 {
-    if (defaultval == NULL)
-        *(int*)setting = -1;
-    find_setting(defaultval, (int*)setting);
+    *(const struct settings_list **)var = find_setting(defaultval);
 }
 #endif
+
 #ifdef HAVE_TOUCHSCREEN
-
-#if defined(APPLICATION) \
- || defined(ONDA_VX747)  \
- || defined(ONDA_VX767)  \
- || defined(ONDA_VX747P) \
- || defined(ONDA_VX777)
-
-#define DEFAULT_TOUCHSCREEN_MODE TOUCHSCREEN_POINT
-#else
-#define DEFAULT_TOUCHSCREEN_MODE TOUCHSCREEN_BUTTON
-#endif
-
 static void tsc_load_from_cfg(void* setting, char*value)
 {
     struct touchscreen_parameter *var = (struct touchscreen_parameter*) setting;
@@ -657,22 +980,84 @@ static void tsc_set_default(void* setting, void* defaultval)
 {
     memcpy(setting, defaultval, sizeof(struct touchscreen_parameter));
 }
+
+static void list_kinetic_load_from_cfg(void *setting, char *value)
+{
+    struct list_kinetic_scroll_settings *param = setting;
+    long vals[4] = { 0, 0, 0 };
+    int count = 0;
+
+    while (*value && count < 3)
+    {
+        while (isspace (*value))
+            value++;
+
+        int num = atoi(value);
+        while (!isspace(*value))
+            value++;
+
+        if (count == 2)
+            /* delay in milliseconds */
+            vals[count] = HZ * num / 1000;
+        else
+        {
+            /* polynomial coefficients in 1/100th scale */
+            int sign = 1;
+            if (num < 0)
+            {
+                num = -num;
+                sign = -1;
+            }
+
+            int frac = num % 100;
+            num /= 100;
+
+            num <<= LIST_KINETIC_FRACBITS;
+            frac <<= LIST_KINETIC_FRACBITS;
+            vals[count] = num + fp_div(frac, 100, LIST_KINETIC_FRACBITS);
+            vals[count] *= sign;
+        }
+
+        count++;
+    }
+
+    param->a1 = vals[0];
+    param->a0 = vals[1];
+    param->delay = vals[2];
+}
+
+static char *list_kinetic_write_to_cfg(void *setting, char *buf, int buf_len)
+{
+    struct list_kinetic_scroll_settings *param = setting;
+    long vals[2] = { param->a1, param->a0 };
+
+    for (int i = 0; i < 2; ++i)
+    {
+        long num = vals[i] >> LIST_KINETIC_FRACBITS;
+        long frac = vals[i] - (num << LIST_KINETIC_FRACBITS);
+        vals[i] = (num * 100) + (frac * 100) / (1 << LIST_KINETIC_FRACBITS);
+    }
+
+    snprintf(buf, buf_len, "%ld %ld %ld",
+             vals[0], vals[1], 1000 * param->delay / HZ);
+    return buf;
+}
+
+static bool list_kinetic_is_default(void *setting, void *defaultval)
+{
+    return memcmp(setting, defaultval, sizeof(struct list_kinetic_scroll_settings)) != 0;
+}
+static void list_kinetic_set_default(void *setting, void *defaultval)
+{
+    memcpy(setting, defaultval, sizeof(struct list_kinetic_scroll_settings));
+}
 #endif
-#ifdef HAVE_HOTKEY
-static const char* hotkey_formatter(char* buffer, size_t buffer_size, int value,
-                              const char* unit)
+
+static void start_in_callback(int var)
 {
-    (void)buffer;
-    (void)buffer_size;
-    (void)unit;
-    return str(get_hotkey_lang_id(value));
+    if (var - 2 == GO_TO_PLUGIN)
+        open_plugin_browse(ID2P(LANG_START_SCREEN));
 }
-static int32_t hotkey_getlang(int value, int unit)
-{
-    (void)unit;
-    return get_hotkey_lang_id(value);
-}
-#endif /* HAVE_HOTKEY */
 
 /* volume limiter */
 static void volume_limit_load_from_cfg(void* var, char*value)
@@ -682,7 +1067,7 @@ static void volume_limit_load_from_cfg(void* var, char*value)
 static char* volume_limit_write_to_cfg(void* setting, char*buf, int buf_len)
 {
     int current = *(int*)setting;
-    snprintf(buf, buf_len, "%d", current);
+    itoa_buf(buf, buf_len, current);
     return buf;
 }
 static bool volume_limit_is_changed(void* setting, void* defaultval)
@@ -697,9 +1082,34 @@ static void volume_limit_set_default(void* setting, void* defaultval)
     *(int*)setting = sound_max(SOUND_VOLUME);
 }
 
+#if defined(HAVE_EROS_QN_CODEC)
+static void hp_lo_select_apply(int arg)
+{
+    (void)arg;
+
+    sound_settings_apply();
+}
+#endif
+
+#endif /* __PCTOOL__ */
+
 const struct settings_list settings[] = {
-    /* sound settings */
-    SOUND_SETTING(F_NO_WRAP, volume, LANG_VOLUME, "volume", SOUND_VOLUME),
+/* system_status settings .resume.cfg */
+    SYSTEM_STATUS_SOUND(F_NO_WRAP, volume, LANG_VOLUME, "volume", SOUND_VOLUME),
+#ifdef HAVE_PITCHCONTROL
+    SYSTEM_STATUS(F_SOUNDSETTING, resume_pitch, PITCH_SPEED_100, "pitch"),
+    SYSTEM_STATUS(F_SOUNDSETTING, resume_speed, PITCH_SPEED_100, "speed"),
+#endif
+    SYSTEM_STATUS(0, resume_index,   -1,     "IDX"),
+    SYSTEM_STATUS(0, resume_crc32,   -1,     "CRC"),
+    SYSTEM_STATUS(0, resume_elapsed, -1,     "ELA"),
+    SYSTEM_STATUS(0, resume_offset,  -1,     "OFF"),
+    SYSTEM_STATUS(0, resume_modified, 0,     "PLM"),
+    SYSTEM_STATUS(0, runtime,         0,     "CRT"),
+    SYSTEM_STATUS(0, topruntime,      0,     "TRT"),
+    SYSTEM_STATUS(0, last_screen,    -1,     "PVS"),
+    SYSTEM_STATUS(0, last_browser,    0,     "BRS"),
+/* sound settings */
     CUSTOM_SETTING(F_NO_WRAP, volume_limit, LANG_VOLUME_LIMIT,
                   NULL, "volume limit",
                   volume_limit_load_from_cfg, volume_limit_write_to_cfg,
@@ -796,24 +1206,15 @@ const struct settings_list settings[] = {
 #endif /* HAVE_WM8978 */
 #endif /* AUDIOHW_HAVE_EQ */
 /* 3-d enhancement effect */
-#if (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-    SOUND_SETTING(0,loudness, LANG_LOUDNESS, "loudness", SOUND_LOUDNESS),
-    STRINGCHOICE_SETTING(F_SOUNDSETTING,avc,LANG_AUTOVOL,0,"auto volume",
-                         "off,20ms,2,4,8,", sound_set_avc, 5,
-                         LANG_OFF,TALK_ID(20, UNIT_MS),TALK_ID(2, UNIT_SEC),
-                         TALK_ID(4, UNIT_SEC),TALK_ID(8, UNIT_SEC)),
-    OFFON_SETTING(F_SOUNDSETTING, superbass, LANG_SUPERBASS, false, "superbass",
-                  set_superbass),
-#endif
-
-    CHOICE_SETTING(F_SOUNDSETTING, channel_config, LANG_CHANNEL_CONFIGURATION,
+    CHOICE_SETTING(0, channel_config, LANG_CHANNEL_CONFIGURATION,
                    0,"channels",
-                   "stereo,mono,custom,mono left,mono right,karaoke",
-                   sound_set_channels, 6,
+                   "stereo,mono,custom,mono left,mono right,karaoke,swap",
+                   sound_set_channels, 7,
                    ID2P(LANG_CHANNEL_STEREO), ID2P(LANG_CHANNEL_MONO),
                    ID2P(LANG_CHANNEL_CUSTOM), ID2P(LANG_CHANNEL_LEFT),
-                   ID2P(LANG_CHANNEL_RIGHT), ID2P(LANG_CHANNEL_KARAOKE)),
-    SOUND_SETTING(F_SOUNDSETTING, stereo_width, LANG_STEREO_WIDTH,
+                   ID2P(LANG_CHANNEL_RIGHT), ID2P(LANG_CHANNEL_KARAOKE),
+                   ID2P(LANG_CHANNEL_SWAP)),
+    SOUND_SETTING(0, stereo_width, LANG_STEREO_WIDTH,
                   "stereo_width", SOUND_STEREO_WIDTH),
 #ifdef AUDIOHW_HAVE_DEPTH_3D
     SOUND_SETTING(0,depth_3d, LANG_DEPTH_3D, "3-d enhancement",
@@ -822,22 +1223,42 @@ const struct settings_list settings[] = {
 
 #ifdef AUDIOHW_HAVE_FILTER_ROLL_OFF
     CHOICE_SETTING(F_SOUNDSETTING, roll_off, LANG_FILTER_ROLL_OFF, 0,
+#if defined(AUDIOHW_HAVE_ES9218_ROLL_OFF)
+                   "roll_off", "linear fast,linear slow,minimum fast,minimum slow,apodizing 1,apodizing 2,hybrid fast,brick wall", sound_set_filter_roll_off,
+                   8, ID2P(LANG_FILTER_LINEAR_FAST), ID2P(LANG_FILTER_LINEAR_SLOW), ID2P(LANG_FILTER_MINIMUM_FAST), ID2P(LANG_FILTER_MINIMUM_SLOW),
+                   ID2P(LANG_FILTER_APODIZING_1), ID2P(LANG_FILTER_APODIZING_2), ID2P(LANG_FILTER_HYBRID_FAST), ID2P(LANG_FILTER_BRICK_WALL)),
+#elif defined(AUDIOHW_HAVE_SHORT2_ROLL_OFF)
+                   "roll_off", "sharp,slow,short sharp,short slow", sound_set_filter_roll_off,
+                   4, ID2P(LANG_FILTER_SHARP), ID2P(LANG_FILTER_SLOW), ID2P(LANG_FILTER_SHORT_SHARP), ID2P(LANG_FILTER_SHORT_SLOW)),
+#elif defined(AUDIOHW_HAVE_SS_ROLL_OFF)
+                   "roll_off", "sharp,slow,short sharp,short slow,super slow", sound_set_filter_roll_off,
+                   5, ID2P(LANG_FILTER_SHARP), ID2P(LANG_FILTER_SLOW), ID2P(LANG_FILTER_SHORT_SHARP), ID2P(LANG_FILTER_SHORT_SLOW), ID2P(LANG_FILTER_SUPER_SLOW)),
+#elif defined(AUDIOHW_HAVE_SHORT_ROLL_OFF)
+                   "roll_off", "sharp,slow,short,bypass", sound_set_filter_roll_off,
+                   4, ID2P(LANG_FILTER_SHARP), ID2P(LANG_FILTER_SLOW), ID2P(LANG_FILTER_SHORT), ID2P(LANG_FILTER_BYPASS)),
+#else
                    "roll_off", "sharp,slow", sound_set_filter_roll_off,
                    2, ID2P(LANG_FILTER_SHARP), ID2P(LANG_FILTER_SLOW)),
 #endif
+#endif
+
+#ifdef AUDIOHW_HAVE_POWER_MODE
+    CHOICE_SETTING(F_SOUNDSETTING, power_mode, LANG_DAC_POWER_MODE,
+                   TARGET_DEFAULT_DAC_POWER_MODE,
+                   "dac_power_mode", "high,low", sound_set_power_mode,
+                   2, ID2P(LANG_DAC_POWER_HIGH), ID2P(LANG_DAC_POWER_LOW)),
+#endif
 
     /* playback */
-    OFFON_SETTING(0, playlist_shuffle, LANG_SHUFFLE, false, "shuffle", NULL),
-    SYSTEM_SETTING(NVRAM(4), resume_index, -1),
-    SYSTEM_SETTING(NVRAM(4), resume_crc32, -1),
-    SYSTEM_SETTING(NVRAM(4), resume_elapsed, -1),
-    SYSTEM_SETTING(NVRAM(4), resume_offset, -1),
-    CHOICE_SETTING(0, repeat_mode, LANG_REPEAT, REPEAT_OFF, "repeat",
-                   "off,all,one,shuffle"
+    OFFON_SETTING(F_CB_ON_SELECT_ONLY|F_CB_ONLY_IF_CHANGED, playlist_shuffle,
+                  LANG_SHUFFLE, false, "shuffle", shuffle_playlist_callback),
+
+    CHOICE_SETTING(F_CB_ON_SELECT_ONLY|F_CB_ONLY_IF_CHANGED, repeat_mode,
+                   LANG_REPEAT, REPEAT_OFF, "repeat", "off,all,one,shuffle"
 #ifdef AB_REPEAT_ENABLE
                    ",ab"
 #endif
-                   , NULL,
+                   , repeat_mode_callback,
 #ifdef AB_REPEAT_ENABLE
                    5,
 #else
@@ -850,35 +1271,58 @@ const struct settings_list settings[] = {
 #endif
                   ), /* CHOICE_SETTING( repeat_mode ) */
 #ifdef HAVE_PLAY_FREQ
-    STRINGCHOICE_SETTING(0, play_frequency, LANG_FREQUENCY, 0,
-        "playback frequency", "44.1 kHz,48 kHz", NULL, 2,
-        TALK_ID_DECIMAL(441, 1, UNIT_KHZ), TALK_ID(48, UNIT_KHZ)),
+     TABLE_SETTING(F_SOUNDSETTING|F_CB_ON_SELECT_ONLY|F_CB_ONLY_IF_CHANGED,
+                  play_frequency, LANG_FREQUENCY, 0, "playback frequency", "auto",
+                  UNIT_KHZ, formatter_freq_unit_0_is_auto,
+                  getlang_freq_unit_0_is_auto,
+                  playback_frequency_callback,
+#if HAVE_PLAY_FREQ >= 192
+                  7,0,SAMPR_44,SAMPR_48,SAMPR_88,SAMPR_96,SAMPR_176,SAMPR_192),
+#elif HAVE_PLAY_FREQ >= 96
+                  5,0,SAMPR_44,SAMPR_48,SAMPR_88,SAMPR_96),
+#elif HAVE_PLAY_FREQ >= 48
+                  3,0,SAMPR_44,SAMPR_48),
+#else
+      #error "HAVE_PLAY_FREQ < 48???"
+#endif
 #endif /* HAVE_PLAY_FREQ */
+
+#ifdef HAVE_ALBUMART
+    CHOICE_SETTING(F_CB_ON_SELECT_ONLY|F_CB_ONLY_IF_CHANGED, album_art,
+                   LANG_ALBUM_ART, 1, "album art",
+                   "off,prefer embedded,prefer image file",
+                   albumart_callback, 3,
+                   ID2P(LANG_OFF), ID2P(LANG_PREFER_EMBEDDED),
+                   ID2P(LANG_PREFER_IMAGE_FILE)),
+#endif
+
     /* LCD */
 #ifdef HAVE_LCD_CONTRAST
     /* its easier to leave this one un-macro()ed for the time being */
     { F_T_INT|F_DEF_ISFUNC|F_INT_SETTING, &global_settings.contrast,
-        LANG_CONTRAST, FUNCTYPE(lcd_default_contrast), "contrast", NULL , {
+        LANG_CONTRAST, FUNCTYPE(lcd_default_contrast), "contrast", {
             .int_setting = (struct int_setting[]) {
-                { lcd_set_contrast, UNIT_INT, MIN_CONTRAST_SETTING,
-                  MAX_CONTRAST_SETTING, 1, NULL, NULL }}}},
+                { .option_callback = lcd_set_contrast,
+                  .unit = UNIT_INT, .step = 1,
+                  .min = MIN_CONTRAST_SETTING, .max = MAX_CONTRAST_SETTING,
+                  .formatter = NULL, .get_talk_id = NULL }}}},
 #endif
 #ifdef HAVE_BACKLIGHT
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, backlight_timeout, LANG_BACKLIGHT, 
-                    DEFAULT_BACKLIGHT_TIMEOUT,
-                  "backlight timeout", off_on, UNIT_SEC, backlight_formatter,
-                  backlight_getlang, backlight_set_timeout, 20,
-                  -1,0,1,2,3,4,5,6,7,8,9,10,15,20,25,30,45,60,90,120),
+    TABLE_SETTING_LIST(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS,
+                    backlight_timeout, LANG_BACKLIGHT,
+                    DEFAULT_BACKLIGHT_TIMEOUT, "backlight timeout",
+                    off_on, UNIT_SEC, formatter_time_unit_0_is_always,
+                    getlang_time_unit_0_is_always, backlight_set_timeout,
+                    23, timeout_sec_common),
 #if CONFIG_CHARGING
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, backlight_timeout_plugged,
-                  LANG_BACKLIGHT_ON_WHEN_CHARGING, 10,
-                  "backlight timeout plugged", off_on, UNIT_SEC,
-                  backlight_formatter, backlight_getlang,
-                  backlight_set_timeout_plugged,  20,
-                  -1,0,1,2,3,4,5,6,7,8,9,10,15,20,25,30,45,60,90,120),
+    TABLE_SETTING_LIST(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS,
+                    backlight_timeout_plugged, LANG_BACKLIGHT_ON_WHEN_CHARGING,
+                    DEFAULT_BACKLIGHT_TIMEOUT, "backlight timeout plugged",
+                    off_on, UNIT_SEC, formatter_time_unit_0_is_always,
+                    getlang_time_unit_0_is_always, backlight_set_timeout_plugged,
+                    23, timeout_sec_common),
 #endif
 #endif /* HAVE_BACKLIGHT */
-#ifdef HAVE_LCD_BITMAP
 #ifdef HAVE_LCD_INVERT
     BOOL_SETTING(0, invert, LANG_INVERT, false ,"invert", off_on,
                  LANG_INVERT_LCD_INVERSE, LANG_NORMAL, lcd_set_invert_display),
@@ -886,6 +1330,12 @@ const struct settings_list settings[] = {
 #ifdef HAVE_LCD_FLIP
     OFFON_SETTING(0, flip_display, LANG_FLIP_DISPLAY, false, "flip display",
                   NULL),
+#endif
+#ifdef HAVE_COMPOSITE_VIDEO_OUT
+    CHOICE_SETTING(0, composite_video_output, LANG_COMPOSITE_VIDEO_OUTPUT,
+                   VIDEOOUT_OFF, "composite video output", "off,auto,on",
+                   settings_apply_videoout, 3,
+                   ID2P(LANG_OFF), ID2P(LANG_AUTO), ID2P(LANG_ON)),
 #endif
     /* display */
      CHOICE_SETTING(F_TEMPVAR|F_THEMESETTING, cursor_style, LANG_INVERT_CURSOR,
@@ -901,40 +1351,37 @@ const struct settings_list settings[] = {
                     ID2P(LANG_INVERT_CURSOR_POINTER),
                     ID2P(LANG_INVERT_CURSOR_BAR)),
  #endif
-    CHOICE_SETTING(F_THEMESETTING|F_TEMPVAR, statusbar,
+    CHOICE_SETTING(F_THEMESETTING|F_TEMPVAR|F_NEEDAPPLY, statusbar,
                   LANG_STATUS_BAR, STATUSBAR_TOP, "statusbar","off,top,bottom",
                   NULL, 3, ID2P(LANG_OFF), ID2P(LANG_STATUSBAR_TOP),
                   ID2P(LANG_STATUSBAR_BOTTOM)),
 #ifdef HAVE_REMOTE_LCD
-    CHOICE_SETTING(F_THEMESETTING|F_TEMPVAR, remote_statusbar,
+    CHOICE_SETTING(F_THEMESETTING|F_TEMPVAR|F_NEEDAPPLY, remote_statusbar,
                   LANG_REMOTE_STATUSBAR, STATUSBAR_TOP, "remote statusbar","off,top,bottom",
                   NULL, 3, ID2P(LANG_OFF), ID2P(LANG_STATUSBAR_TOP),
                   ID2P(LANG_STATUSBAR_BOTTOM)),
 #endif
     CHOICE_SETTING(F_THEMESETTING|F_TEMPVAR, scrollbar,
-                  LANG_SCROLL_BAR, SCROLLBAR_LEFT, "scrollbar","off,left,right",
+                  LANG_SCROLL_BAR, SCROLLBAR_DEFAULT, "scrollbar","off,left,right",
                   NULL, 3, ID2P(LANG_OFF), ID2P(LANG_LEFT), ID2P(LANG_RIGHT)),
     INT_SETTING(F_THEMESETTING, scrollbar_width, LANG_SCROLLBAR_WIDTH, 6,
                 "scrollbar width",UNIT_INT, 3, MAX(LCD_WIDTH/10,25), 1,
                 NULL, NULL, NULL),
 #ifdef HAVE_TOUCHSCREEN
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, list_line_padding, LANG_LIST_LINE_PADDING,
+    TABLE_SETTING(F_THEMESETTING|F_ALLOW_ARBITRARY_VALS, list_line_padding, LANG_LIST_LINE_PADDING,
                   -1, "list padding", "auto,off", UNIT_PIXEL, list_pad_formatter,
                   list_pad_getlang, NULL, 16,
                   -1,0,2,4,6,8,10,12,16,20,24,28,32,38,44,50),
 #endif
 #if LCD_DEPTH > 1
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, list_separator_height, LANG_LIST_SEPARATOR,
+    TABLE_SETTING(F_THEMESETTING|F_ALLOW_ARBITRARY_VALS, list_separator_height, LANG_LIST_SEPARATOR,
                   0, "list separator height", "auto,off", UNIT_PIXEL,
                   list_pad_formatter, list_pad_getlang, NULL, 15,
                   -1,0,1,2,3,4,5,7,9,11,13,16,20,25,30),
 #ifdef HAVE_LCD_COLOR
     {F_T_INT|F_RGB|F_THEMESETTING ,&global_settings.list_separator_color,-1,
-        INT(DEFAULT_THEME_SEPARATOR),"list separator color",NULL,UNUSED},
+        INT(DEFAULT_THEME_SEPARATOR),"list separator color",UNUSED},
 #endif
-#endif
-#if CONFIG_KEYPAD == RECORDER_PAD
-    OFFON_SETTING(F_THEMESETTING,buttonbar, LANG_BUTTON_BAR ,true,"buttonbar", NULL),
 #endif
     CHOICE_SETTING(F_THEMESETTING, volume_type, LANG_VOLUME_DISPLAY, 0,
                    "volume display", graphic_numeric, NULL, 2,
@@ -943,54 +1390,56 @@ const struct settings_list settings[] = {
     CHOICE_SETTING(F_THEMESETTING, battery_display, LANG_BATTERY_DISPLAY, 0,
                    "battery display", graphic_numeric, NULL, 2,
                    ID2P(LANG_DISPLAY_GRAPHIC), ID2P(LANG_DISPLAY_NUMERIC)),
-#if CONFIG_RTC
     CHOICE_SETTING(0, timeformat, LANG_TIMEFORMAT, 0,
         "time format", "24hour,12hour", NULL, 2,
         ID2P(LANG_24_HOUR_CLOCK), ID2P(LANG_12_HOUR_CLOCK)),
-#endif
-#endif /* HAVE_LCD_BITMAP */
-    OFFON_SETTING(0,show_icons, LANG_SHOW_ICONS ,true,"show icons", NULL),
+    OFFON_SETTING(F_THEMESETTING,show_icons, LANG_SHOW_ICONS ,true,"show icons", NULL),
     /* system */
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, poweroff, LANG_POWEROFF_IDLE, 10,
-                  "idle poweroff", "off", UNIT_MIN, formatter_unit_0_is_off,
-                  getlang_unit_0_is_off, set_poweroff_timeout, 15,
-                  0,1,2,3,4,5,6,7,8,9,10,15,30,45,60),
-    SYSTEM_SETTING(NVRAM(4), runtime, 0),
-    SYSTEM_SETTING(NVRAM(4), topruntime, 0),
-    INT_SETTING(F_BANFROMQS, max_files_in_playlist, 
+    INT_SETTING(F_TIME_SETTING, poweroff, LANG_POWEROFF_IDLE, 10,
+                "idle poweroff", UNIT_MIN, 0,60,1,
+                formatter_time_unit_0_is_off, getlang_time_unit_0_is_off,
+                set_poweroff_timeout),
+    INT_SETTING(F_BANFROMQS, max_files_in_playlist,
                 LANG_MAX_FILES_IN_PLAYLIST,
-#if MEMORYSIZE > 1
+#if CONFIG_CPU == PP5002 || CONFIG_CPU == PP5020 || CONFIG_CPU == PP5022
+                  /** Slow CPU benefits greatly from building smaller playlists
+                  On the iPod Mini 2nd gen, creating a playlist of 2000 entries takes around 10 seconds */
+                  2000,
+#elif MEMORYSIZE > 2
                   10000,
 #else
-                  400,
+                  1000,
 #endif
-                  "max files in playlist", UNIT_INT, 1000, 32000, 1000,
+                  "max files in playlist", UNIT_INT, 1000, PLAYLIST_ABSOLUTE_MAX_SIZE, 1000,
                   NULL, NULL, NULL),
     INT_SETTING(F_BANFROMQS, max_files_in_dir, LANG_MAX_FILES_IN_DIR,
-#if MEMORYSIZE > 1
-                  1000,
-#else
-                  200,
+                MAX_FILES_IN_DIR_DEFAULT, "max files in dir", UNIT_INT,
+                MAX_FILES_IN_DIR_STEP /* min */, MAX_FILES_IN_DIR_MAX,
+                MAX_FILES_IN_DIR_STEP,
+                NULL, NULL, NULL),
+#ifdef HAVE_PERCEPTUAL_VOLUME
+    CHOICE_SETTING(0, volume_adjust_mode, LANG_VOLUME_ADJUST_MODE,
+                   VOLUME_ADJUST_DIRECT, "volume adjustment mode",
+                   "direct,perceptual", NULL, 2,
+                   ID2P(LANG_DIRECT), ID2P(LANG_PERCEPTUAL)),
+    INT_SETTING_NOWRAP(0, volume_adjust_norm_steps, LANG_VOLUME_ADJUST_NORM_STEPS,
+                       50, "perceptual volume step count", UNIT_INT,
+                       MIN_NORM_VOLUME_STEPS, MAX_NORM_VOLUME_STEPS, 5,
+                       NULL, NULL, NULL),
 #endif
-                  "max files in dir", UNIT_INT, 50, 10000, 50,
-                  NULL, NULL, NULL),
 /* use this setting for user code even if there's no exchangable battery
  * support enabled */
-#if BATTERY_CAPACITY_DEFAULT > 0
-/* define min/max/inc for this file if there's only one battery */
-#ifndef BATTERY_CAPACITY_MIN
-#define BATTERY_CAPACITY_MIN BATTERY_CAPACITY_DEFAULT
-#define BATTERY_CAPACITY_MAX BATTERY_CAPACITY_DEFAULT
-#define BATTERY_CAPACITY_INC 0
-#endif
+#if BATTERY_CAPACITY_INC > 0
 #if defined(IPOD_VIDEO) && !defined(SIMULATOR)
     /* its easier to leave this one un-macro()ed for the time being */
     { F_T_INT|F_DEF_ISFUNC|F_INT_SETTING, &global_settings.battery_capacity,
         LANG_BATTERY_CAPACITY, FUNCTYPE(battery_default_capacity),
-        "battery capacity", NULL , {
+        "battery capacity" , {
             .int_setting = (struct int_setting[]) {
-                { set_battery_capacity, UNIT_MAH, BATTERY_CAPACITY_MIN,
-                  BATTERY_CAPACITY_MAX, BATTERY_CAPACITY_INC, NULL, NULL }}}},
+                { .option_callback = set_battery_capacity,
+                  .unit = UNIT_MAH, .step = BATTERY_CAPACITY_INC,
+                  .min = BATTERY_CAPACITY_MIN, .max = BATTERY_CAPACITY_MAX,
+                  .formatter = NULL, .get_talk_id = NULL }}}},
 #else /* IPOD_VIDEO */
     INT_SETTING(0, battery_capacity, LANG_BATTERY_CAPACITY,
                 BATTERY_CAPACITY_DEFAULT, "battery capacity", UNIT_MAH,
@@ -999,8 +1448,11 @@ const struct settings_list settings[] = {
 #endif /* IPOD_VIDEO */
 #endif
 #if CONFIG_CHARGING
-    OFFON_SETTING(NVRAM(1), car_adapter_mode,
+    OFFON_SETTING(0, car_adapter_mode,
                   LANG_CAR_ADAPTER_MODE, false, "car adapter mode", NULL),
+    INT_SETTING_NOWRAP(0, car_adapter_mode_delay, LANG_CAR_ADAPTER_MODE_DELAY,
+                5, "delay before resume", UNIT_SEC, 5, 30, 5,
+                NULL, NULL, NULL),
 #endif
 #ifdef IPOD_ACCESSORY_PROTOCOL
     CHOICE_SETTING(0, serial_bitrate, LANG_SERIAL_BITRATE, 0, "serial bitrate",
@@ -1013,21 +1465,19 @@ const struct settings_list settings[] = {
                   true, "accessory power supply", accessory_supply_set),
 #endif
 #ifdef HAVE_LINEOUT_POWEROFF
-    OFFON_SETTING(0, lineout_active, LANG_LINEOUT_ONOFF,
+    OFFON_SETTING(0, lineout_active, LANG_LINEOUT,
                   true, "lineout", lineout_set),
 #endif
     /* tuner */
 #if CONFIG_TUNER
-    OFFON_SETTING(0,fm_force_mono, LANG_FM_MONO_MODE,
+    OFFON_SETTING(0, fm_force_mono, LANG_FM_MONO_MODE,
                   false, "force fm mono", toggle_mono_mode),
-                  SYSTEM_SETTING(NVRAM(4),last_frequency,0),
+    SYSTEM_STATUS(0, last_frequency, 0, "PFQ"),
+#endif
+#if defined(HAVE_RDS_CAP) && defined(CONFIG_RTC)
+    OFFON_SETTING(0, sync_rds_time, LANG_FM_SYNC_RDS_TIME, false, "sync_rds_time", NULL),
 #endif
 
-#if BATTERY_TYPES_COUNT > 1
-    CHOICE_SETTING(0, battery_type, LANG_BATTERY_TYPE, 0, "battery type",
-                   "alkaline,nimh", NULL, 2, ID2P(LANG_BATTERY_TYPE_ALKALINE),
-                   ID2P(LANG_BATTERY_TYPE_NIMH)),
-#endif
 #ifdef HAVE_REMOTE_LCD
     /* remote lcd */
     INT_SETTING(0, remote_contrast, LANG_CONTRAST,
@@ -1039,18 +1489,17 @@ const struct settings_list settings[] = {
                  lcd_remote_set_invert_display),
     OFFON_SETTING(0,remote_flip_display, LANG_FLIP_DISPLAY,
                   false,"remote flip display", NULL),
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, remote_backlight_timeout,
-                  LANG_BACKLIGHT, 5, "remote backlight timeout", off_on,
-                  UNIT_SEC, backlight_formatter, backlight_getlang,
-                  remote_backlight_set_timeout, 20,
-                  -1,0,1,2,3,4,5,6,7,8,9,10,15,20,25,30,45,60,90,120),
+    TABLE_SETTING_LIST(F_ALLOW_ARBITRARY_VALS, remote_backlight_timeout,
+                  LANG_BACKLIGHT, 5,
+                  "remote backlight timeout", off_on, UNIT_SEC,
+                  formatter_time_unit_0_is_always, getlang_time_unit_0_is_always,
+                  remote_backlight_set_timeout, 23, timeout_sec_common),
 #if CONFIG_CHARGING
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, remote_backlight_timeout_plugged,
+    TABLE_SETTING_LIST(F_ALLOW_ARBITRARY_VALS, remote_backlight_timeout_plugged,
                   LANG_BACKLIGHT_ON_WHEN_CHARGING, 10,
                   "remote backlight timeout plugged", off_on, UNIT_SEC,
-                  backlight_formatter, backlight_getlang,
-                  remote_backlight_set_timeout_plugged, 20,
-                  -1,0,1,2,3,4,5,6,7,8,9,10,15,20,25,30,45,60,90,120),
+                  formatter_time_unit_0_is_always, getlang_time_unit_0_is_always,
+                  remote_backlight_set_timeout_plugged, 23, timeout_sec_common),
 #endif
 #ifdef HAVE_REMOTE_LCD_TICKING
     OFFON_SETTING(0, remote_reduce_ticking, LANG_REDUCE_TICKING,
@@ -1071,9 +1520,28 @@ const struct settings_list settings[] = {
 
 /** End of old RTC config block **/
 
+#ifndef HAS_BUTTON_HOLD
+    OFFON_SETTING(F_BANFROMQS, bt_selective_softlock_actions,
+                  LANG_ACTION_ENABLED, false,
+                  "No Screen Lock For Selected Actions", NULL),
+    INT_SETTING(F_BANFROMQS, bt_selective_softlock_actions_mask,
+                LANG_SOFTLOCK_SELECTIVE,
+                0, "Selective Screen Lock Actions", UNIT_INT,
+                0, 2048,2, NULL, NULL, NULL),
+#endif /* !HAS_BUTTON_HOLD */
+
 #ifdef HAVE_BACKLIGHT
     OFFON_SETTING(0, caption_backlight, LANG_CAPTION_BACKLIGHT,
                   false, "caption backlight", NULL),
+
+    OFFON_SETTING(F_BANFROMQS, bl_selective_actions,
+                  LANG_ACTION_ENABLED, false,
+                  "No Backlight On Selected Actions", NULL),
+
+    INT_SETTING(F_BANFROMQS, bl_selective_actions_mask,
+                LANG_BACKLIGHT_SELECTIVE,
+                0, "Selective Backlight Actions", UNIT_INT,
+                0, 2048,2, NULL, NULL, NULL),
 #ifdef HAVE_REMOTE_LCD
     OFFON_SETTING(0, remote_caption_backlight, LANG_CAPTION_BACKLIGHT,
                   false, "remote caption backlight", NULL),
@@ -1086,15 +1554,15 @@ const struct settings_list settings[] = {
 #endif
     /* backlight fading */
 #if defined(HAVE_BACKLIGHT_FADING_INT_SETTING)
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, backlight_fade_in,
+    TABLE_SETTING_LIST(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS, backlight_fade_in,
                   LANG_BACKLIGHT_FADE_IN, 300, "backlight fade in", "off",
-                  UNIT_MS, formatter_unit_0_is_off, getlang_unit_0_is_off,
-                  backlight_set_fade_in, 7,  0,100,200,300,500,1000,2000),
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, backlight_fade_out,
+                  UNIT_MS, formatter_time_unit_0_is_off, getlang_time_unit_0_is_off,
+                  backlight_set_fade_in, 7, backlight_fade),
+    TABLE_SETTING_LIST(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS, backlight_fade_out,
                   LANG_BACKLIGHT_FADE_OUT, 2000, "backlight fade out", "off",
-                  UNIT_MS, formatter_unit_0_is_off, getlang_unit_0_is_off,
-                  backlight_set_fade_out, 10,
-                  0,100,200,300,500,1000,2000,3000,5000,10000),
+                  UNIT_MS, formatter_time_unit_0_is_off,
+                  getlang_time_unit_0_is_off,
+                  backlight_set_fade_out, 10, backlight_fade),
 #elif defined(HAVE_BACKLIGHT_FADING_BOOL_SETTING)
     OFFON_SETTING(0, backlight_fade_in, LANG_BACKLIGHT_FADE_IN,
                     true, "backlight fade in", backlight_set_fade_in),
@@ -1104,9 +1572,10 @@ const struct settings_list settings[] = {
 #endif /* HAVE_BACKLIGHT */
     INT_SETTING(F_PADTITLE, scroll_speed, LANG_SCROLL_SPEED, 9,"scroll speed",
                 UNIT_INT, 0, 17, 1, NULL, NULL, lcd_scroll_speed),
-    INT_SETTING(F_PADTITLE, scroll_delay, LANG_SCROLL_DELAY, 1000,
-                "scroll delay", UNIT_MS, 0, 2500, 100, NULL,
-                NULL, lcd_scroll_delay),
+    INT_SETTING(F_TIME_SETTING | F_PADTITLE, scroll_delay, LANG_SCROLL_DELAY,
+                1000, "scroll delay", UNIT_MS, 0, 3000, 100,
+                formatter_time_unit_0_is_off,
+                getlang_time_unit_0_is_off, lcd_scroll_delay),
     INT_SETTING(0, bidir_limit, LANG_BIDIR_SCROLL, 50, "bidir limit",
                 UNIT_PERCENT, 0, 200, 25, NULL, NULL, lcd_bidir_scroll),
 #ifdef HAVE_REMOTE_LCD
@@ -1116,70 +1585,89 @@ const struct settings_list settings[] = {
     INT_SETTING(0, remote_scroll_step, LANG_SCROLL_STEP, 6,
                 "remote scroll step", UNIT_PIXEL, 1, LCD_REMOTE_WIDTH, 1, NULL,
                 NULL, lcd_remote_scroll_step),
-    INT_SETTING(0, remote_scroll_delay, LANG_SCROLL_DELAY, 1000,
-                "remote scroll delay", UNIT_MS, 0, 2500, 100, NULL, NULL,
+    INT_SETTING(F_TIME_SETTING, remote_scroll_delay, LANG_SCROLL_DELAY, 1000,
+                "remote scroll delay", UNIT_MS, 0, 3000, 100,
+                formatter_time_unit_0_is_off, getlang_time_unit_0_is_off,
                 lcd_remote_scroll_delay),
     INT_SETTING(0, remote_bidir_limit, LANG_BIDIR_SCROLL, 50,
                 "remote bidir limit", UNIT_PERCENT, 0, 200, 25, NULL, NULL,
                 lcd_remote_bidir_scroll),
 #endif
-#ifdef HAVE_LCD_BITMAP
     OFFON_SETTING(0, offset_out_of_view, LANG_SCREEN_SCROLL_VIEW,
-                  false, "Screen Scrolls Out Of View",
-                  gui_list_screen_scroll_out_of_view),
+                  false, "Screen Scrolls Out Of View", NULL),
+    OFFON_SETTING(0, disable_mainmenu_scrolling, LANG_DISABLE_MAINMENU_SCROLLING,
+                  false, "Disable main menu scrolling", NULL),
     INT_SETTING(F_PADTITLE, scroll_step, LANG_SCROLL_STEP, 6, "scroll step",
                 UNIT_PIXEL, 1, LCD_WIDTH, 1, NULL, NULL, lcd_scroll_step),
     INT_SETTING(F_PADTITLE, screen_scroll_step, LANG_SCREEN_SCROLL_STEP, 16,
-                "screen scroll step", UNIT_PIXEL, 1, LCD_WIDTH, 1, NULL, NULL,
-                gui_list_screen_scroll_step),
-#endif /* HAVE_LCD_BITMAP */
+                "screen scroll step", UNIT_PIXEL, 1, LCD_WIDTH, 1, NULL, NULL, NULL),
     OFFON_SETTING(0,scroll_paginated,LANG_SCROLL_PAGINATED,
                   false,"scroll paginated",NULL),
+    OFFON_SETTING(0,list_wraparound,LANG_LIST_WRAPAROUND,
+                  true,"list wraparound",NULL),
+    CHOICE_SETTING(0, list_order, LANG_LIST_ORDER,
+#if defined(HAVE_SCROLLWHEEL) && !defined(FIIO_M3K)
+                   1,
+#else
+                   0,
+#endif
+                   /* values are defined by the enum in option_select.h */
+                   "list order", "descending,ascending",
+                   NULL, 2, ID2P(LANG_DESCENDING), ID2P(LANG_ASCENDING)),
 #ifdef HAVE_LCD_COLOR
 
     {F_T_INT|F_RGB|F_THEMESETTING ,&global_settings.fg_color,-1,
-        INT(DEFAULT_THEME_FOREGROUND),"foreground color",NULL,UNUSED},
+        INT(DEFAULT_THEME_FOREGROUND),"foreground color",UNUSED},
     {F_T_INT|F_RGB|F_THEMESETTING ,&global_settings.bg_color,-1,
-        INT(DEFAULT_THEME_BACKGROUND),"background color",NULL,UNUSED},
+        INT(DEFAULT_THEME_BACKGROUND),"background color",UNUSED},
     {F_T_INT|F_RGB|F_THEMESETTING ,&global_settings.lss_color,-1,
-        INT(DEFAULT_THEME_SELECTOR_START),"line selector start color",NULL,
-        UNUSED},
+        INT(DEFAULT_THEME_SELECTOR_START),"line selector start color",UNUSED},
     {F_T_INT|F_RGB|F_THEMESETTING ,&global_settings.lse_color,-1,
-        INT(DEFAULT_THEME_SELECTOR_END),"line selector end color",NULL,UNUSED},
+        INT(DEFAULT_THEME_SELECTOR_END),"line selector end color",UNUSED},
     {F_T_INT|F_RGB|F_THEMESETTING ,&global_settings.lst_color,-1,
-        INT(DEFAULT_THEME_SELECTOR_TEXT),"line selector text color",NULL,
-        UNUSED},
+        INT(DEFAULT_THEME_SELECTOR_TEXT),"line selector text color",UNUSED},
 
 #endif
     /* more playback */
     OFFON_SETTING(0,play_selected,LANG_PLAY_SELECTED,true,"play selected",NULL),
+    CHOICE_SETTING(0, single_mode, LANG_SINGLE_MODE, 0,
+                  "single mode",
+                  "off,track,album,album artist,artist,composer,work,genre,playlist",
+                  NULL, 9,
+                  ID2P(LANG_OFF),
+                  ID2P(LANG_TRACK),
+                  ID2P(LANG_ID3_ALBUM),
+                  ID2P(LANG_ID3_ALBUMARTIST),
+                  ID2P(LANG_ID3_ARTIST),
+                  ID2P(LANG_ID3_COMPOSER),
+                  ID2P(LANG_ID3_GROUPING),
+                  ID2P(LANG_ID3_GENRE),
+                  ID2P(LANG_PLAYLIST)
+                  ),
     OFFON_SETTING(0,party_mode,LANG_PARTY_MODE,false,"party mode",NULL),
     OFFON_SETTING(0,fade_on_stop,LANG_FADE_ON_STOP,true,"volume fade",NULL),
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, ff_rewind_min_step,
-                  LANG_FFRW_STEP, 1, "scan min step", NULL, UNIT_SEC,
-                  NULL, NULL, NULL, 14,  1,2,3,4,5,6,8,10,15,20,25,30,45,60),
+    INT_SETTING(F_TIME_SETTING, ff_rewind_min_step, LANG_FFRW_STEP, 1,
+                "scan min step", UNIT_SEC, 1, 60, 1, NULL, NULL, NULL),
     CHOICE_SETTING(0, ff_rewind_accel, LANG_FFRW_ACCEL, 2,
                    "seek acceleration", "very fast,fast,normal,slow,very slow", NULL, 5,
                    ID2P(LANG_VERY_FAST), ID2P(LANG_FAST), ID2P(LANG_NORMAL),
                    ID2P(LANG_SLOW) , ID2P(LANG_VERY_SLOW)),
-#if (CONFIG_CODEC == SWCODEC) && defined(HAVE_DISK_STORAGE)
-    STRINGCHOICE_SETTING(0, buffer_margin, LANG_MP3BUFFER_MARGIN, 0,"antiskip",
-                         "5s,15s,30s,1min,2min,3min,5min,10min", NULL, 8,
-                         TALK_ID(5, UNIT_SEC), TALK_ID(15, UNIT_SEC),
-                         TALK_ID(30, UNIT_SEC), TALK_ID(1, UNIT_MIN),
-                         TALK_ID(2, UNIT_MIN), TALK_ID(3, UNIT_MIN),
-                         TALK_ID(5, UNIT_MIN), TALK_ID(10, UNIT_MIN)),
-#elif defined(HAVE_DISK_STORAGE)
-    INT_SETTING(0, buffer_margin, LANG_MP3BUFFER_MARGIN, 0, "antiskip",
-                UNIT_SEC, 0, 7, 1, NULL, NULL, audio_set_buffer_margin),
+#if defined(HAVE_DISK_STORAGE)
+    TABLE_SETTING(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS, buffer_margin,
+                  LANG_MP3BUFFER_MARGIN, 5, "antiskip", NULL, UNIT_SEC,
+                  NULL, NULL,
+                  NULL,8, 5,15,30,60,120,180,300,600),
 #endif
     /* disk */
 #ifdef HAVE_DISK_STORAGE
-    INT_SETTING(0, disk_spindown, LANG_SPINDOWN, 5, "disk spindown",
-                    UNIT_SEC, 3, 254, 1, NULL, NULL, storage_spindown),
+    INT_SETTING(F_TIME_SETTING, disk_spindown, LANG_SPINDOWN, 5, "disk spindown",
+                    UNIT_SEC, 3, 254, 1, NULL, NULL, STORAGE_FUNCTION(spindown)),
 #endif /* HAVE_DISK_STORAGE */
     /* browser */
     TEXT_SETTING(0, start_directory, "start directory", "/", NULL, NULL),
+    SYSTEM_STATUS_TEXT_SETTING(0, browse_last_folder, "last folder", "/", NULL, NULL),
+    OFFON_SETTING(0, keep_directory, LANG_KEEP_DIRECTORY, false, "keep directory", NULL),
+
     CHOICE_SETTING(0, dirfilter, LANG_FILTER, SHOW_SUPPORTED, "show files",
                    "all,supported,music,playlists", NULL, 4, ID2P(LANG_ALL),
                    ID2P(LANG_FILTER_SUPPORTED), ID2P(LANG_FILTER_MUSIC),
@@ -1187,15 +1675,19 @@ const struct settings_list settings[] = {
     /* file sorting */
     OFFON_SETTING(0, sort_case, LANG_SORT_CASE, false, "sort case", NULL),
     CHOICE_SETTING(0, sort_dir, LANG_SORT_DIR, 0 ,
-                   "sort dirs", "alpha,oldest,newest", NULL, 3,
+                   "sort dirs", "alpha,oldest,newest", treesort_callback, 3,
                    ID2P(LANG_SORT_ALPHA), ID2P(LANG_SORT_DATE),
                    ID2P(LANG_SORT_DATE_REVERSE)),
     CHOICE_SETTING(0, sort_file, LANG_SORT_FILE, 0 ,
-                   "sort files", "alpha,oldest,newest,type", NULL, 4,
+                   "sort files", "alpha,oldest,newest,type", treesort_callback, 4,
                    ID2P(LANG_SORT_ALPHA), ID2P(LANG_SORT_DATE),
                    ID2P(LANG_SORT_DATE_REVERSE) , ID2P(LANG_SORT_TYPE)),
+    CHOICE_SETTING(0, sort_playlists, LANG_SORT_PLAYLISTS, 0 ,
+                   "sort playlists", "alpha,oldest,newest", treesort_callback, 3,
+                   ID2P(LANG_SORT_ALPHA), ID2P(LANG_SORT_DATE),
+                   ID2P(LANG_SORT_DATE_REVERSE)),
     CHOICE_SETTING(0, interpret_numbers, LANG_SORT_INTERPRET_NUMBERS, 1,
-                    "sort interpret number", "digits,numbers",NULL, 2,
+                    "sort interpret number", "digits,numbers",treesort_callback, 2,
                     ID2P(LANG_SORT_INTERPRET_AS_DIGIT),
                     ID2P(LANG_SORT_INTERPRET_AS_NUMBERS)),
     CHOICE_SETTING(0, show_filename_ext, LANG_SHOW_FILENAME_EXT, 3,
@@ -1208,9 +1700,11 @@ const struct settings_list settings[] = {
     OFFON_SETTING(0,playlist_viewer_indices,LANG_SHOW_INDICES,true,
                   "playlist viewer indices",NULL),
     CHOICE_SETTING(0, playlist_viewer_track_display, LANG_TRACK_DISPLAY, 0,
-                   "playlist viewer track display","track name,full path",
-                   NULL, 2, ID2P(LANG_DISPLAY_TRACK_NAME_ONLY),
-                   ID2P(LANG_DISPLAY_FULL_PATH)),
+                   "playlist viewer track display",
+                   "track name,full path,title and album from tags,title from tags",
+                   NULL, 4, ID2P(LANG_DISPLAY_TRACK_NAME_ONLY),
+                   ID2P(LANG_DISPLAY_FULL_PATH),ID2P(LANG_DISPLAY_TITLEALBUM_FROMTAGS),
+                   ID2P(LANG_DISPLAY_TITLE_FROMTAGS)),
     CHOICE_SETTING(0, recursive_dir_insert, LANG_RECURSE_DIRECTORY , RECURSE_ON,
                    "recursive directory insert", off_on_ask, NULL , 3 ,
                    ID2P(LANG_OFF), ID2P(LANG_ON), ID2P(LANG_ASK)),
@@ -1229,101 +1723,60 @@ const struct settings_list settings[] = {
                    ID2P(LANG_ASK)),
     CHOICE_SETTING(0, usemrb, LANG_BOOKMARK_SETTINGS_MAINTAIN_RECENT_BOOKMARKS,
                    BOOKMARK_NO, "use most-recent-bookmarks",
-                   "off,on,unique only", NULL, 3, ID2P(LANG_SET_BOOL_NO),
+                   "off,on,unique only,one per track", NULL, 4, ID2P(LANG_SET_BOOL_NO),
                    ID2P(LANG_SET_BOOL_YES),
-                   ID2P(LANG_BOOKMARK_SETTINGS_UNIQUE_ONLY)),
-#ifdef HAVE_LCD_BITMAP
+                   ID2P(LANG_BOOKMARK_SETTINGS_ONE_PER_PLAYLIST),
+                   ID2P(LANG_BOOKMARK_SETTINGS_ONE_PER_TRACK)),
     /* peak meter */
-    STRINGCHOICE_SETTING(0, peak_meter_clip_hold, LANG_PM_CLIP_HOLD, 16,
-                         "peak meter clip hold",
-                         "on,1,2,3,4,5,6,7,8,9,10,15,20,25,30,45,60,90,2min"
-                         ",3min,5min,10min,20min,45min,90min",
-                         peak_meter_set_clip_hold, 25, LANG_PM_ETERNAL,
-                         TALK_ID(1, UNIT_SEC), TALK_ID(2, UNIT_SEC),
-                         TALK_ID(3, UNIT_SEC), TALK_ID(4, UNIT_SEC),
-                         TALK_ID(5, UNIT_SEC), TALK_ID(6, UNIT_SEC),
-                         TALK_ID(7, UNIT_SEC), TALK_ID(8, UNIT_SEC),
-                         TALK_ID(9, UNIT_SEC), TALK_ID(10, UNIT_SEC),
-                         TALK_ID(15, UNIT_SEC), TALK_ID(20, UNIT_SEC),
-                         TALK_ID(25, UNIT_SEC), TALK_ID(30, UNIT_SEC),
-                         TALK_ID(45, UNIT_SEC), TALK_ID(60, UNIT_SEC),
-                         TALK_ID(90, UNIT_SEC), TALK_ID(2, UNIT_MIN),
-                         TALK_ID(3, UNIT_MIN), TALK_ID(5, UNIT_MIN),
-                         TALK_ID(10, UNIT_MIN), TALK_ID(20, UNIT_MIN),
-                         TALK_ID(45, UNIT_MIN), TALK_ID(90, UNIT_MIN)),
-    STRINGCHOICE_SETTING(0, peak_meter_hold, LANG_PM_PEAK_HOLD, 3,
-                         "peak meter hold",
-                     "off,200ms,300ms,500ms,1,2,3,4,5,6,7,8,9,10,15,20,30,1min",
-                         NULL, 18, LANG_OFF, TALK_ID(200, UNIT_MS),
-                         TALK_ID(300, UNIT_MS), TALK_ID(500, UNIT_MS),
-                         TALK_ID(1, UNIT_SEC), TALK_ID(2, UNIT_SEC),
-                         TALK_ID(3, UNIT_SEC), TALK_ID(4, UNIT_SEC),
-                         TALK_ID(5, UNIT_SEC), TALK_ID(6, UNIT_SEC),
-                         TALK_ID(7, UNIT_SEC), TALK_ID(8, UNIT_SEC),
-                         TALK_ID(9, UNIT_SEC), TALK_ID(10, UNIT_SEC),
-                         TALK_ID(15, UNIT_SEC), TALK_ID(20, UNIT_SEC),
-                         TALK_ID(30, UNIT_SEC), TALK_ID(60, UNIT_SEC)),
+    TABLE_SETTING_LIST(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS, peak_meter_clip_hold,
+                  LANG_PM_CLIP_HOLD, 60, "peak meter clip hold", "eternal",
+                  UNIT_SEC, formatter_time_unit_0_is_eternal,
+                  getlang_time_unit_0_is_eternal, peak_meter_set_clip_hold,
+                  31, &timeout_sec_common[1]), /* skip -1 entry */
+    TABLE_SETTING(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS, peak_meter_hold,
+                  LANG_PM_PEAK_HOLD, 500, "peak meter hold", off, UNIT_MS,
+                  formatter_time_unit_0_is_off, getlang_time_unit_0_is_off,NULL,
+                  18, 0,200,300,500,1000,2000,3000,4000,5000,6000,7000,8000,
+                  9000,10000,15000,20000,30000,60000),
     INT_SETTING(0, peak_meter_release, LANG_PM_RELEASE, 8, "peak meter release",
                 UNIT_PM_TICK, 1, 0x7e, 1, NULL, NULL,NULL),
     OFFON_SETTING(0,peak_meter_dbfs,LANG_PM_DBFS,true,"peak meter dbfs",NULL),
     {F_T_INT, &global_settings.peak_meter_min, LANG_PM_MIN,INT(60),
-        "peak meter min", NULL, UNUSED},
+        "peak meter min", UNUSED},
     {F_T_INT, &global_settings.peak_meter_max, LANG_PM_MAX,INT(0),
-        "peak meter max", NULL, UNUSED},
+        "peak meter max", UNUSED},
 #ifdef HAVE_RECORDING
     OFFON_SETTING(0, peak_meter_clipcounter, LANG_PM_CLIPCOUNTER, false,
                   "peak meter clipcounter", NULL),
 #endif /* HAVE_RECORDING */
-#endif /* HAVE_LCD_BITMAP */
-#if (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-    SOUND_SETTING(F_SOUNDSETTING, mdb_strength, LANG_MDB_STRENGTH,
-                  "mdb strength", SOUND_MDB_STRENGTH),
-    SOUND_SETTING(F_SOUNDSETTING, mdb_harmonics, LANG_MDB_HARMONICS,
-                  "mdb harmonics", SOUND_MDB_HARMONICS),
-    SOUND_SETTING(F_SOUNDSETTING, mdb_center, LANG_MDB_CENTER,
-                  "mdb center", SOUND_MDB_CENTER),
-    SOUND_SETTING(F_SOUNDSETTING, mdb_shape, LANG_MDB_SHAPE,
-                  "mdb shape", SOUND_MDB_SHAPE),
-    OFFON_SETTING(F_SOUNDSETTING, mdb_enable, LANG_MDB_ENABLE,
-                  false, "mdb enable", set_mdb_enable),
-#endif
-#if CONFIG_CODEC == MAS3507D
-    OFFON_SETTING(F_SOUNDSETTING, line_in,LANG_LINE_IN,false,"line in",NULL),
-#endif
     /* voice */
     OFFON_SETTING(F_TEMPVAR, talk_menu, LANG_VOICE_MENU, true, "talk menu", NULL),
     CHOICE_SETTING(0, talk_dir, LANG_VOICE_DIR, 0,
                    "talk dir", off_number_spell, NULL, 3,
                    ID2P(LANG_OFF), ID2P(LANG_VOICE_NUMBER),
                    ID2P(LANG_VOICE_SPELL)),
-    OFFON_SETTING(F_TEMPVAR, talk_dir_clip, LANG_VOICE_DIR_TALK, false,
+    OFFON_SETTING(F_TEMPVAR, talk_dir_clip, LANG_VOICE_DIR_TALK, true,
                   "talk dir clip", NULL),
     CHOICE_SETTING(0, talk_file, LANG_VOICE_FILE, 0,
                    "talk file", off_number_spell, NULL, 3,
                    ID2P(LANG_OFF), ID2P(LANG_VOICE_NUMBER),
                    ID2P(LANG_VOICE_SPELL)),
-    OFFON_SETTING(F_TEMPVAR, talk_file_clip, LANG_VOICE_FILE_TALK, false,
+    OFFON_SETTING(F_TEMPVAR, talk_file_clip, LANG_VOICE_FILE_TALK, true,
                   "talk file clip", NULL),
     OFFON_SETTING(F_TEMPVAR, talk_filetype, LANG_VOICE_FILETYPE, false,
                   "talk filetype", NULL),
     OFFON_SETTING(F_TEMPVAR, talk_battery_level, LANG_TALK_BATTERY_LEVEL, false,
                   "Announce Battery Level", NULL),
+    INT_SETTING(0, talk_mixer_amp, LANG_TALK_MIXER_LEVEL, 100,
+        "talk mixer level", UNIT_PERCENT, 0, 100, 5, NULL, NULL, voice_set_mixer_level),
 
 #ifdef HAVE_RECORDING
-    /* recording */
-    STRINGCHOICE_SETTING(F_RECSETTING, rec_timesplit, LANG_SPLIT_TIME, 0,
-                         "rec timesplit",
-                         "off,00:05,00:10,00:15,00:30,01:00,01:14,01:20,02:00,"
-                         "04:00,06:00,08:00,10:00,12:00,18:00,24:00",
-                         NULL, 16, LANG_OFF,
-                         TALK_ID(5, UNIT_MIN), TALK_ID(10, UNIT_MIN),
-                         TALK_ID(15, UNIT_MIN), TALK_ID(30, UNIT_MIN),
-                         TALK_ID(60, UNIT_MIN), TALK_ID(74, UNIT_MIN),
-                         TALK_ID(80, UNIT_MIN), TALK_ID(2, UNIT_HOUR),
-                         TALK_ID(4, UNIT_HOUR), TALK_ID(6, UNIT_HOUR),
-                         TALK_ID(8, UNIT_HOUR), TALK_ID(10, UNIT_HOUR),
-                         TALK_ID(12, UNIT_HOUR), TALK_ID(18, UNIT_HOUR),
-                         TALK_ID(20, UNIT_HOUR), TALK_ID(24, UNIT_HOUR)),
+     /* recording */
+    TABLE_SETTING(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS | F_RECSETTING,
+                  rec_timesplit,
+                  LANG_SPLIT_TIME, 0, "rec timesplit", off, UNIT_MIN,
+                  formatter_time_unit_0_is_off, getlang_time_unit_0_is_off,NULL,
+                  16, 0,5,10,15,30,60,74,80,120,240,360,480,600,720,1080,1440),
     STRINGCHOICE_SETTING(F_RECSETTING, rec_sizesplit, LANG_SPLIT_SIZE, 0,
                          "rec sizesplit",
                          "off,5MB,10MB,15MB,32MB,64MB,75MB,100MB,128MB,"
@@ -1337,28 +1790,26 @@ const struct settings_list settings[] = {
                          TALK_ID(650, UNIT_MB), TALK_ID(700, UNIT_MB),
                          TALK_ID(1024, UNIT_MB), TALK_ID(1536, UNIT_MB),
                          TALK_ID(1792, UNIT_MB)),
-    {F_T_INT|F_RECSETTING, &global_settings.rec_channels, LANG_CHANNELS, INT(0),
-     "rec channels","stereo,mono",UNUSED},
-#if CONFIG_CODEC == SWCODEC
-    {F_T_INT|F_RECSETTING, &global_settings.rec_mono_mode,
-     LANG_RECORDING_MONO_MODE, INT(0), "rec mono mode","L+R,L,R",UNUSED},
-#endif
+    {F_T_INT|F_RECSETTING|F_HAS_CFGVALS, &global_settings.rec_channels, LANG_CHANNELS, INT(0),
+     "rec channels",{.cfg_vals="stereo,mono"}},
+    {F_T_INT|F_RECSETTING|F_HAS_CFGVALS, &global_settings.rec_mono_mode,
+     LANG_RECORDING_MONO_MODE, INT(0), "rec mono mode",{.cfg_vals="L+R,L,R"}},
     CHOICE_SETTING(F_RECSETTING, rec_split_type, LANG_SPLIT_TYPE, 0,
                    "rec split type", "Split,Stop,Shutdown", NULL, 3,
                    ID2P(LANG_START_NEW_FILE), ID2P(LANG_STOP_RECORDING),ID2P(LANG_STOP_RECORDING_AND_SHUTDOWN)),
     CHOICE_SETTING(F_RECSETTING, rec_split_method, LANG_SPLIT_MEASURE, 0,
                    "rec split method", "Time,Filesize", NULL, 2,
                    ID2P(LANG_TIME), ID2P(LANG_FILESIZE)),
-    {F_T_INT|F_RECSETTING, &global_settings.rec_source, LANG_RECORDING_SOURCE,
+    {F_T_INT|F_RECSETTING|F_HAS_CFGVALS, &global_settings.rec_source, LANG_RECORDING_SOURCE,
         INT(0), "rec source",
-        &HAVE_MIC_REC_(",mic") 
+        {.cfg_vals=&HAVE_MIC_REC_(",mic")
         HAVE_LINE_REC_(",line")
         HAVE_SPDIF_REC_(",spdif")
-        HAVE_FMRADIO_REC_(",fmradio")[1],
-        UNUSED},
-    INT_SETTING(F_RECSETTING, rec_prerecord_time, LANG_RECORD_PRERECORD_TIME, 0,
+        HAVE_FMRADIO_REC_(",fmradio")[1]}},
+    INT_SETTING(F_TIME_SETTING | F_RECSETTING, rec_prerecord_time,
+                LANG_RECORD_PRERECORD_TIME, 0,
                 "prerecording time", UNIT_SEC, 0, 30, 1,
-                formatter_unit_0_is_off, getlang_unit_0_is_off, NULL),
+                formatter_time_unit_0_is_off, getlang_time_unit_0_is_off, NULL),
 
     TEXT_SETTING(F_RECSETTING, rec_directory, "rec path",
                      REC_BASE_DIR, NULL, NULL),
@@ -1376,47 +1827,36 @@ const struct settings_list settings[] = {
 #ifdef DEFAULT_REC_MIC_GAIN
     {F_T_INT|F_RECSETTING,&global_settings.rec_mic_gain,
         LANG_GAIN,INT(DEFAULT_REC_MIC_GAIN),
-        "rec mic gain",NULL,UNUSED},
+        "rec mic gain",UNUSED},
 #endif /* DEFAULT_REC_MIC_GAIN */
 #ifdef DEFAULT_REC_LEFT_GAIN
     {F_T_INT|F_RECSETTING,&global_settings.rec_left_gain,
         LANG_GAIN_LEFT,INT(DEFAULT_REC_LEFT_GAIN),
-        "rec left gain",NULL,UNUSED},
+        "rec left gain",UNUSED},
 #endif /* DEFAULT_REC_LEFT_GAIN */
 #ifdef DEFAULT_REC_RIGHT_GAIN
     {F_T_INT|F_RECSETTING,&global_settings.rec_right_gain,LANG_GAIN_RIGHT,
         INT(DEFAULT_REC_RIGHT_GAIN),
-        "rec right gain",NULL,UNUSED},
+        "rec right gain",UNUSED},
 #endif /* DEFAULT_REC_RIGHT_GAIN */
-#if CONFIG_CODEC == MAS3587F
-    {F_T_INT|F_RECSETTING,&global_settings.rec_frequency,
-        LANG_FREQUENCY, INT(0), "rec frequency",
-        "44,48,32,22,24,16", UNUSED},
-    INT_SETTING(F_RECSETTING, rec_quality, LANG_RECORDING_QUALITY, 5,
-                "rec quality", UNIT_INT, 0, 7, 1, NULL, NULL, NULL),
-    OFFON_SETTING(F_RECSETTING, rec_editable, LANG_RECORDING_EDITABLE, false,
-                  "editable recordings", NULL),
-#endif /* CONFIG_CODEC == MAS3587F */
-#if CONFIG_CODEC == SWCODEC
-    {F_T_INT|F_RECSETTING,&global_settings.rec_frequency,
+    {F_T_INT|F_RECSETTING|F_HAS_CFGVALS,&global_settings.rec_frequency,
         LANG_FREQUENCY,INT(REC_FREQ_DEFAULT),
-        "rec frequency",REC_FREQ_CFG_VAL_LIST,UNUSED},
-    {F_T_INT|F_RECSETTING,&global_settings.rec_format,
-        LANG_RECORDING_FORMAT,INT(REC_FORMAT_DEFAULT),
-        "rec format",REC_FORMAT_CFG_VAL_LIST,UNUSED},
+        "rec frequency",{.cfg_vals=REC_FREQ_CFG_VAL_LIST}},
+    {F_T_INT|F_RECSETTING|F_HAS_CFGVALS,&global_settings.rec_format,
+        LANG_FORMAT,INT(REC_FORMAT_DEFAULT),
+        "rec format",{.cfg_vals=REC_FORMAT_CFG_VAL_LIST}},
     /** Encoder settings start - keep these together **/
     /* aiff_enc */
     /* (no settings yet) */
     /* mp3_enc */
-    {F_T_INT|F_RECSETTING, &global_settings.mp3_enc_config.bitrate,-1,
+    {F_T_INT|F_RECSETTING|F_HAS_CFGVALS, &global_settings.mp3_enc_config.bitrate,-1,
         INT(MP3_ENC_BITRATE_CFG_DEFAULT),
-        "mp3_enc bitrate",MP3_ENC_BITRATE_CFG_VALUE_LIST,UNUSED},
+        "mp3_enc bitrate",{.cfg_vals=MP3_ENC_BITRATE_CFG_VALUE_LIST}},
     /* wav_enc */
     /* (no settings yet) */
     /* wavpack_enc */
     /* (no settings yet) */
     /** Encoder settings end **/
-#endif /* CONFIG_CODEC == SWCODEC */
     /* values for the trigger */
     INT_SETTING(F_RECSETTING, rec_start_thres_db, LANG_RECORD_START_THRESHOLD, -35,
         "trigger start threshold dB", UNIT_DB, -89, 0, 1, NULL, NULL, NULL),
@@ -1426,21 +1866,15 @@ const struct settings_list settings[] = {
         "trigger stop threshold dB", UNIT_DB, -89, 0, 1, NULL, NULL, NULL),
     INT_SETTING(F_RECSETTING, rec_stop_thres_linear, LANG_RECORD_STOP_THRESHOLD, 10,
         "trigger stop threshold linear", UNIT_PERCENT, 0, 100, 1, NULL, NULL, NULL),
-    TABLE_SETTING(F_RECSETTING, rec_start_duration, LANG_MIN_DURATION, 0,
-        "trigger start duration", 
-        "0s,1s,2s,5s,10s,15s,20s,25s,30s,1min,2min,5min,10min",
-        UNIT_SEC, NULL, NULL, NULL, 13,
-        0,1,2,5,10,15,20,25,30,60,120,300,600),
-    TABLE_SETTING(F_RECSETTING, rec_stop_postrec, LANG_MIN_DURATION, 0,
-        "trigger stop duration", 
-        "0s,1s,2s,5s,10s,15s,20s,25s,30s,1min,2min,5min,10min",
-        UNIT_SEC, NULL, NULL, NULL, 13,
-        0,1,2,5,10,15,20,25,30,60,120,300,600),
-    TABLE_SETTING(F_RECSETTING, rec_stop_gap, LANG_RECORD_STOP_GAP, 1,
-        "trigger min gap", 
-        "0s,1s,2s,5s,10s,15s,20s,25s,30s,1min,2min,5min,10min",
-        UNIT_SEC, NULL, NULL, NULL, 13,
-        0,1,2,5,10,15,20,25,30,60,120,300,600),
+    TABLE_SETTING_LIST(F_TIME_SETTING | F_RECSETTING, rec_start_duration,
+        LANG_MIN_DURATION, 0, "trigger start duration",
+        off, UNIT_SEC, NULL, NULL, NULL, 13, time_recording_trigger),
+    TABLE_SETTING_LIST(F_TIME_SETTING | F_RECSETTING, rec_stop_postrec,
+        LANG_MIN_DURATION, 0, "trigger stop duration",
+        off, UNIT_SEC, NULL, NULL, NULL, 13, time_recording_trigger),
+    TABLE_SETTING_LIST(F_TIME_SETTING | F_RECSETTING, rec_stop_gap,
+        LANG_RECORD_STOP_GAP, 1, "trigger min gap",
+        off, UNIT_SEC, NULL, NULL, NULL, 13, time_recording_trigger),
     CHOICE_SETTING(F_RECSETTING, rec_trigger_mode, LANG_RECORD_TRIGGER, TRIG_MODE_OFF,
        "trigger mode","off,once,repeat", NULL ,3,
        ID2P(LANG_OFF), ID2P(LANG_RECORD_TRIG_NOREARM), ID2P(LANG_REPEAT)),
@@ -1451,9 +1885,10 @@ const struct settings_list settings[] = {
 
 #ifdef HAVE_HISTOGRAM
      /* TO DO: additional restictions of following REP items? */
-    TABLE_SETTING(F_RECSETTING, histogram_interval, LANG_HISTOGRAM_INTERVAL, 0,
-        "histogram interval","0s,1s,2s,4s",
-        UNIT_SEC, NULL, NULL, NULL, 4, 0,1,2,4),
+    INT_SETTING(F_TIME_SETTING | F_RECSETTING, histogram_interval,
+        LANG_HISTOGRAM_INTERVAL, 0,
+        "histogram interval", UNIT_SEC, 0,4,1,
+        NULL, NULL, NULL),
 #endif /* HAVE_HISTOGRAM */
 
 #ifdef HAVE_SPDIF_POWER
@@ -1469,7 +1904,6 @@ const struct settings_list settings[] = {
                  LANG_SET_BOOL_YES, LANG_SET_BOOL_NO, NULL),
 
 #ifdef HAVE_TAGCACHE
-#if CONFIG_CODEC == SWCODEC 
     BOOL_SETTING(0, autoresume_enable, LANG_AUTORESUME, false,
                  "autoresume enable", off_on,
                  LANG_SET_BOOL_YES, LANG_SET_BOOL_NO, NULL),
@@ -1482,15 +1916,15 @@ const struct settings_list settings[] = {
                    ID2P(LANG_AUTORESUME_CUSTOM)),
     TEXT_SETTING(0, autoresume_paths, "autoresume next track paths",
                  "/podcast:/podcasts", NULL, NULL),
-#endif                  
 
     OFFON_SETTING(0, runtimedb, LANG_RUNTIMEDB_ACTIVE, false,
                   "gather runtime data", NULL),
     TEXT_SETTING(0, tagcache_scan_paths, "database scan paths",
                  DEFAULT_TAGCACHE_SCAN_PATHS, NULL, NULL),
+    TEXT_SETTING(0, tagcache_db_path, "database path",
+                 ROCKBOX_DIR, NULL, NULL),
 #endif
 
-#if CONFIG_CODEC == SWCODEC
     /* replay gain */
     CHOICE_SETTING(F_SOUNDSETTING, replaygain_settings.type,
                    LANG_REPLAYGAIN_MODE, REPLAYGAIN_SHUFFLE, "replaygain type",
@@ -1514,20 +1948,18 @@ const struct settings_list settings[] = {
                    NULL, 6, ID2P(LANG_OFF), ID2P(LANG_AUTOTRACKSKIP),
                    ID2P(LANG_MANTRACKSKIP), ID2P(LANG_SHUFFLE),
                    ID2P(LANG_SHUFFLE_TRACKSKIP), ID2P(LANG_ALWAYS)),
-    INT_SETTING(F_SOUNDSETTING, crossfade_fade_in_delay,
+    INT_SETTING(F_TIME_SETTING | F_SOUNDSETTING, crossfade_fade_in_delay,
                 LANG_CROSSFADE_FADE_IN_DELAY, 0,
                 "crossfade fade in delay", UNIT_SEC, 0, 7, 1, NULL, NULL, NULL),
-    INT_SETTING(F_SOUNDSETTING, crossfade_fade_out_delay,
+    INT_SETTING(F_TIME_SETTING | F_SOUNDSETTING, crossfade_fade_out_delay,
                 LANG_CROSSFADE_FADE_OUT_DELAY, 0,
                 "crossfade fade out delay", UNIT_SEC, 0, 7, 1, NULL, NULL,NULL),
-    INT_SETTING(F_SOUNDSETTING, crossfade_fade_in_duration,
+    INT_SETTING(F_TIME_SETTING | F_SOUNDSETTING, crossfade_fade_in_duration,
                 LANG_CROSSFADE_FADE_IN_DURATION, 2,
-                "crossfade fade in duration", UNIT_SEC, 0, 15, 1, NULL, NULL,
-                NULL),
-    INT_SETTING(F_SOUNDSETTING, crossfade_fade_out_duration,
+                "crossfade fade in duration", UNIT_SEC, 0, 15, 1, NULL, NULL, NULL),
+    INT_SETTING(F_TIME_SETTING | F_SOUNDSETTING, crossfade_fade_out_duration,
                 LANG_CROSSFADE_FADE_OUT_DURATION, 2,
-                "crossfade fade out duration", UNIT_SEC, 0, 15, 1, NULL, NULL,
-                NULL),
+                "crossfade fade out duration", UNIT_SEC, 0, 15, 1, NULL, NULL, NULL),
     CHOICE_SETTING(F_SOUNDSETTING, crossfade_fade_out_mixmode,
                    LANG_CROSSFADE_FADE_OUT_MODE, 0,
                    "crossfade fade out mode", "crossfade,mix", NULL, 2,
@@ -1558,130 +1990,55 @@ const struct settings_list settings[] = {
 
     /* equalizer */
     OFFON_SETTING(F_EQSETTING, eq_enabled, LANG_EQUALIZER_ENABLED, false,
-                  "eq enabled", NULL),
+                  "eq enabled", eq_enabled_option_callback),
 
     INT_SETTING_NOWRAP(F_EQSETTING, eq_precut, LANG_EQUALIZER_PRECUT, 0,
                        "eq precut", UNIT_DB, 0, 240, 1, eq_precut_format,
                        get_precut_talkid, dsp_set_eq_precut),
 
-    /* 0..32768 Hz */
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[0].cutoff, LANG_EQUALIZER_BAND_CUTOFF,
-                       32, "eq band 0 cutoff", UNIT_HERTZ, EQ_CUTOFF_MIN,
-                       EQ_CUTOFF_MAX, EQ_CUTOFF_STEP, NULL, NULL, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[1].cutoff, LANG_EQUALIZER_BAND_CENTER,
-                       64, "eq band 1 cutoff", UNIT_HERTZ, EQ_CUTOFF_MIN,
-                       EQ_CUTOFF_MAX, EQ_CUTOFF_STEP, NULL, NULL, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[2].cutoff, LANG_EQUALIZER_BAND_CENTER,
-                       125, "eq band 2 cutoff", UNIT_HERTZ, EQ_CUTOFF_MIN,
-                       EQ_CUTOFF_MAX, EQ_CUTOFF_STEP, NULL, NULL, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[3].cutoff, LANG_EQUALIZER_BAND_CENTER,
-                       250, "eq band 3 cutoff", UNIT_HERTZ, EQ_CUTOFF_MIN,
-                       EQ_CUTOFF_MAX, EQ_CUTOFF_STEP, NULL, NULL, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[4].cutoff, LANG_EQUALIZER_BAND_CENTER,
-                       500, "eq band 4 cutoff", UNIT_HERTZ, EQ_CUTOFF_MIN,
-                       EQ_CUTOFF_MAX, EQ_CUTOFF_STEP, NULL, NULL, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[5].cutoff, LANG_EQUALIZER_BAND_CENTER,
-                       1000, "eq band 5 cutoff", UNIT_HERTZ, EQ_CUTOFF_MIN,
-                       EQ_CUTOFF_MAX, EQ_CUTOFF_STEP, NULL, NULL, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[6].cutoff, LANG_EQUALIZER_BAND_CENTER,
-                       2000, "eq band 6 cutoff", UNIT_HERTZ, EQ_CUTOFF_MIN,
-                       EQ_CUTOFF_MAX, EQ_CUTOFF_STEP, NULL, NULL, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[7].cutoff, LANG_EQUALIZER_BAND_CENTER,
-                       4000, "eq band 7 cutoff", UNIT_HERTZ, EQ_CUTOFF_MIN,
-                       EQ_CUTOFF_MAX, EQ_CUTOFF_STEP, NULL, NULL, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[8].cutoff, LANG_EQUALIZER_BAND_CENTER,
-                       8000, "eq band 8 cutoff", UNIT_HERTZ, EQ_CUTOFF_MIN,
-                       EQ_CUTOFF_MAX, EQ_CUTOFF_STEP, NULL, NULL, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[9].cutoff, LANG_EQUALIZER_BAND_CUTOFF,
-                       16000, "eq band 9 cutoff", UNIT_HERTZ, EQ_CUTOFF_MIN,
-                       EQ_CUTOFF_MAX, EQ_CUTOFF_STEP, NULL, NULL, NULL),
-    /* 0..64 (or 0.0 to 6.4) */
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[0].q, LANG_EQUALIZER_BAND_Q, 7,
-                       "eq band 0 q", UNIT_INT, EQ_Q_MIN, EQ_Q_MAX, EQ_Q_STEP,
-                       eq_q_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[1].q, LANG_EQUALIZER_BAND_Q, 10,
-                       "eq band 1 q", UNIT_INT, EQ_Q_MIN, EQ_Q_MAX, EQ_Q_STEP,
-                       eq_q_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[2].q, LANG_EQUALIZER_BAND_Q, 10,
-                       "eq band 2 q", UNIT_INT, EQ_Q_MIN, EQ_Q_MAX, EQ_Q_STEP,
-                       eq_q_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[3].q, LANG_EQUALIZER_BAND_Q, 10,
-                       "eq band 3 q", UNIT_INT, EQ_Q_MIN, EQ_Q_MAX, EQ_Q_STEP,
-                       eq_q_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[4].q, LANG_EQUALIZER_BAND_Q, 10,
-                       "eq band 4 q", UNIT_INT, EQ_Q_MIN, EQ_Q_MAX, EQ_Q_STEP,
-                       eq_q_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[5].q, LANG_EQUALIZER_BAND_Q, 10,
-                       "eq band 5 q", UNIT_INT, EQ_Q_MIN, EQ_Q_MAX, EQ_Q_STEP,
-                       eq_q_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[6].q, LANG_EQUALIZER_BAND_Q, 10,
-                       "eq band 6 q", UNIT_INT, EQ_Q_MIN, EQ_Q_MAX, EQ_Q_STEP,
-                       eq_q_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[7].q, LANG_EQUALIZER_BAND_Q, 10,
-                       "eq band 7 q", UNIT_INT, EQ_Q_MIN, EQ_Q_MAX, EQ_Q_STEP,
-                       eq_q_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[8].q, LANG_EQUALIZER_BAND_Q, 10,
-                       "eq band 8 q", UNIT_INT, EQ_Q_MIN, EQ_Q_MAX, EQ_Q_STEP,
-                       eq_q_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[9].q, LANG_EQUALIZER_BAND_Q, 7,
-                       "eq band 9 q", UNIT_INT, EQ_Q_MIN, EQ_Q_MAX, EQ_Q_STEP,
-                       eq_q_format, get_dec_talkid, NULL),
-    /* -240..240 (or -24db to +24db) */
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[0].gain, LANG_GAIN, 0,
-                       "eq band 0 gain", UNIT_DB, EQ_GAIN_MIN, EQ_GAIN_MAX,
-                       EQ_GAIN_STEP, db_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[1].gain, LANG_GAIN, 0,
-                       "eq band 1 gain", UNIT_DB, EQ_GAIN_MIN, EQ_GAIN_MAX,
-                       EQ_GAIN_STEP, db_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[2].gain, LANG_GAIN, 0,
-                       "eq band 2 gain", UNIT_DB, EQ_GAIN_MIN, EQ_GAIN_MAX,
-                       EQ_GAIN_STEP, db_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[3].gain, LANG_GAIN, 0,
-                       "eq band 3 gain", UNIT_DB, EQ_GAIN_MIN, EQ_GAIN_MAX,
-                       EQ_GAIN_STEP, db_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[4].gain, LANG_GAIN, 0,
-                       "eq band 4 gain", UNIT_DB, EQ_GAIN_MIN, EQ_GAIN_MAX,
-                       EQ_GAIN_STEP, db_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[5].gain, LANG_GAIN, 0,
-                       "eq band 5 gain", UNIT_DB, EQ_GAIN_MIN, EQ_GAIN_MAX,
-                       EQ_GAIN_STEP, db_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[6].gain, LANG_GAIN, 0,
-                       "eq band 6 gain", UNIT_DB, EQ_GAIN_MIN, EQ_GAIN_MAX,
-                       EQ_GAIN_STEP, db_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[7].gain, LANG_GAIN, 0,
-                       "eq band 7 gain", UNIT_DB, EQ_GAIN_MIN, EQ_GAIN_MAX,
-                       EQ_GAIN_STEP, db_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[8].gain, LANG_GAIN, 0,
-                       "eq band 8 gain", UNIT_DB, EQ_GAIN_MIN, EQ_GAIN_MAX,
-                       EQ_GAIN_STEP, db_format, get_dec_talkid, NULL),
-    INT_SETTING_NOWRAP(F_DEPRECATED|F_EQSETTING, eq_band_settings[9].gain, LANG_GAIN, 0,
-                       "eq band 9 gain", UNIT_DB, EQ_GAIN_MIN, EQ_GAIN_MAX,
-                       EQ_GAIN_STEP, db_format, get_dec_talkid, NULL),
+
+#define EQ_BAND_OLD(id, string, type) \
+        CUSTOM_SETTING(F_EQSETTING|F_DEPRECATED, eq_band_settings[id], -1,   \
+                  &eq_defaults[id], string,                     \
+                  eq_load_from_cfg_old_##type, eq_write_to_cfg,            \
+                  eq_is_changed, eq_set_default)
+    EQ_BAND_OLD(0, "eq low shelf filter", low_shelf),
+    EQ_BAND_OLD(1, "eq peak filter 1", peak),
+    EQ_BAND_OLD(2, "eq peak filter 2", peak),
+    EQ_BAND_OLD(3, "eq peak filter 3", peak),
+    EQ_BAND_OLD(4, "eq peak filter 4", peak),
+    EQ_BAND_OLD(5, "eq peak filter 5", peak),
+    EQ_BAND_OLD(6, "eq peak filter 6", peak),
+    EQ_BAND_OLD(7, "eq peak filter 7", peak),
+    EQ_BAND_OLD(8, "eq peak filter 8", peak),
+    EQ_BAND_OLD(9, "eq high shelf filter", high_shelf),
+#undef EQ_BAND_OLD
 
 #define EQ_BAND(id, string) \
         CUSTOM_SETTING(F_EQSETTING, eq_band_settings[id], -1,   \
                   &eq_defaults[id], string,                     \
-                  eq_load_from_cfg, eq_write_to_cfg,            \
+                  eq_load_from_cfg_new, eq_write_to_cfg,            \
                   eq_is_changed, eq_set_default)
-    EQ_BAND(0, "eq low shelf filter"),
-    EQ_BAND(1, "eq peak filter 1"),
-    EQ_BAND(2, "eq peak filter 2"),
-    EQ_BAND(3, "eq peak filter 3"),
-    EQ_BAND(4, "eq peak filter 4"),
-    EQ_BAND(5, "eq peak filter 5"),
-    EQ_BAND(6, "eq peak filter 6"),
-    EQ_BAND(7, "eq peak filter 7"),
-    EQ_BAND(8, "eq peak filter 8"),
-    EQ_BAND(9, "eq high shelf filter"),
+    EQ_BAND(0, "eq filter 0"),
+    EQ_BAND(1, "eq filter 1"),
+    EQ_BAND(2, "eq filter 2"),
+    EQ_BAND(3, "eq filter 3"),
+    EQ_BAND(4, "eq filter 4"),
+    EQ_BAND(5, "eq filter 5"),
+    EQ_BAND(6, "eq filter 6"),
+    EQ_BAND(7, "eq filter 7"),
+    EQ_BAND(8, "eq filter 8"),
+    EQ_BAND(9, "eq filter 9"),
 #undef EQ_BAND
 
     /* dithering */
     OFFON_SETTING(F_SOUNDSETTING, dithering_enabled, LANG_DITHERING, false,
                   "dithering enabled", dsp_dither_enable),
     /* surround */
-    TABLE_SETTING(F_SOUNDSETTING, surround_enabled,
-                  LANG_SURROUND, 0, "surround enabled", "off",
-                  UNIT_MS, formatter_unit_0_is_off, getlang_unit_0_is_off,
+     TABLE_SETTING(F_TIME_SETTING | F_SOUNDSETTING, surround_enabled,
+                  LANG_SURROUND, 0, "surround enabled", off,
+                  UNIT_MS, formatter_time_unit_0_is_off,
+                  getlang_time_unit_0_is_off,
                   dsp_surround_enable, 6,
                   0,5,8,10,15,30),
     INT_SETTING_NOWRAP(F_SOUNDSETTING, surround_balance,
@@ -1741,16 +2098,18 @@ const struct settings_list settings[] = {
     CHOICE_SETTING(F_SOUNDSETTING|F_NO_WRAP, compressor_settings.knee,
                    LANG_COMPRESSOR_KNEE, 1, "compressor knee",
                    "hard knee,soft knee", compressor_set, 2,
-                   ID2P(LANG_COMPRESSOR_HARD_KNEE), ID2P(LANG_COMPRESSOR_SOFT_KNEE)), 
-    INT_SETTING_NOWRAP(F_SOUNDSETTING, compressor_settings.attack_time,
+                   ID2P(LANG_COMPRESSOR_HARD_KNEE), ID2P(LANG_COMPRESSOR_SOFT_KNEE)),
+    INT_SETTING_NOWRAP(F_TIME_SETTING | F_SOUNDSETTING,
+                       compressor_settings.attack_time,
                        LANG_COMPRESSOR_ATTACK, 5,
                        "compressor attack time", UNIT_MS, 0, 30,
-                       5, NULL, NULL, compressor_set),                  
-    INT_SETTING_NOWRAP(F_SOUNDSETTING, compressor_settings.release_time,
+                       5, NULL, NULL, compressor_set),
+    INT_SETTING_NOWRAP(F_TIME_SETTING | F_SOUNDSETTING,
+                       compressor_settings.release_time,
                        LANG_COMPRESSOR_RELEASE, 500,
                        "compressor release time", UNIT_MS, 100, 1000,
                        100, NULL, NULL, compressor_set),
-#endif
+
 #ifdef AUDIOHW_HAVE_BASS_CUTOFF
     SOUND_SETTING(F_NO_WRAP, bass_cutoff, LANG_BASS_CUTOFF,
                   "bass cutoff", SOUND_BASS_CUTOFF),
@@ -1762,19 +2121,21 @@ const struct settings_list settings[] = {
 #ifdef HAVE_DIRCACHE
     /*enable dircache for all targets > 2MB of RAM by default*/
     OFFON_SETTING(F_BANFROMQS,dircache,LANG_DIRCACHE_ENABLE,true,"dircache",NULL),
-    SYSTEM_SETTING(NVRAM(4),dircache_size,0),
+    SYSTEM_STATUS(0, dircache_size, 0, "DSZ"),
 #endif
 
 #ifdef HAVE_TAGCACHE
 #ifdef HAVE_TC_RAMCACHE
-    OFFON_SETTING(F_BANFROMQS,tagcache_ram,LANG_TAGCACHE_RAM,false,"tagcache_ram",NULL),
+    CHOICE_SETTING(F_BANFROMQS, tagcache_ram, LANG_TAGCACHE_RAM,
+                   0, "tagcache_ram", "off,on,quick",
+                   NULL, 3,
+                   ID2P(LANG_OFF), ID2P(LANG_ON), ID2P(LANG_QUICK_IGNORE_DIRACHE)),
 #endif
     OFFON_SETTING(F_BANFROMQS, tagcache_autoupdate, LANG_TAGCACHE_AUTOUPDATE, false,
                   "tagcache_autoupdate", NULL),
 #endif
-    CHOICE_SETTING(F_TEMPVAR, default_codepage, LANG_DEFAULT_CODEPAGE, 0,
+    CHOICE_SETTING(F_TEMPVAR, default_codepage, LANG_DEFAULT_CODEPAGE, 14,
                    "default codepage",
-#ifdef HAVE_LCD_BITMAP
                    /* The order must match with that in unicode.c */
                    "iso8859-1,iso8859-7,iso8859-8,cp1251,iso8859-11,cp1256,"
                    "iso8859-9,iso8859-2,cp1250,cp1252,sjis,gb2312,ksx1001,big5,utf-8",
@@ -1790,62 +2151,60 @@ const struct settings_list settings[] = {
                    ID2P(LANG_CODEPAGE_JAPANESE),
                    ID2P(LANG_CODEPAGE_SIMPLIFIED), ID2P(LANG_CODEPAGE_KOREAN),
                    ID2P(LANG_CODEPAGE_TRADITIONAL), ID2P(LANG_CODEPAGE_UTF8)),
-#else /* !HAVE_LCD_BITMAP */
-                   /* The order must match with that in unicode.c */
-                   "iso8859-1,iso8859-7,cp1251,iso8859-9,iso8859-2,cp1250,cp1252,utf-8",
-                   NULL, 8,
-                   ID2P(LANG_CODEPAGE_LATIN1), ID2P(LANG_CODEPAGE_GREEK),
-                   ID2P(LANG_CODEPAGE_CYRILLIC), ID2P(LANG_CODEPAGE_TURKISH),
-                   ID2P(LANG_CODEPAGE_LATIN_EXTENDED),
-                   ID2P(LANG_CODEPAGE_CENTRAL_EUROPEAN),
-                   ID2P(LANG_CODEPAGE_WESTERN_EUROPEAN),
-                   ID2P(LANG_CODEPAGE_UTF8)),
-#endif
+
     OFFON_SETTING(0, warnon_erase_dynplaylist, LANG_WARN_ERASEDYNPLAYLIST_MENU,
                   true, "warn when erasing dynamic playlist",NULL),
+    OFFON_SETTING(0, keep_current_track_on_replace_playlist, LANG_KEEP_CURRENT_TRACK_ON_REPLACE,
+                  true, "keep current track when replacing playlist",NULL),
+    OFFON_SETTING(0, show_shuffled_adding_options, LANG_SHOW_SHUFFLED_ADDING_OPTIONS, true,
+                      "show shuffled adding options", NULL),
+    CHOICE_SETTING(0, show_queue_options, LANG_SHOW_QUEUE_OPTIONS, 0,
+                      "show queue options", "off,on,in submenu",
+                      NULL, 3,
+                      ID2P(LANG_SET_BOOL_NO),
+                      ID2P(LANG_SET_BOOL_YES),
+                      ID2P(LANG_IN_SUBMENU)),
 
 #ifdef HAVE_BACKLIGHT
+    CHOICE_SETTING(0, backlight_on_button_hold,
+                   LANG_BACKLIGHT_ON_BUTTON_HOLD,
 #ifdef HAS_BUTTON_HOLD
-    CHOICE_SETTING(0, backlight_on_button_hold, LANG_BACKLIGHT_ON_BUTTON_HOLD,
-                   1, "backlight on button hold", "normal,off,on",
+                   1,
+#else
+                   0,
+#endif
+                   "backlight on button hold", "normal,off,on",
                    backlight_set_on_button_hold, 3,
                    ID2P(LANG_NORMAL), ID2P(LANG_OFF), ID2P(LANG_ON)),
-#endif
 
 #ifdef HAVE_LCD_SLEEP_SETTING
-    STRINGCHOICE_SETTING(0, lcd_sleep_after_backlight_off,
-                         LANG_LCD_SLEEP_AFTER_BACKLIGHT_OFF, 3,
-                         "lcd sleep after backlight off",
-                         "always,never,5,10,15,20,30,45,60,90",
-                         lcd_set_sleep_after_backlight_off, 10,
-                         LANG_ALWAYS, LANG_NEVER, TALK_ID(5, UNIT_SEC),
-                         TALK_ID(10, UNIT_SEC), TALK_ID(15, UNIT_SEC),
-                         TALK_ID(20, UNIT_SEC), TALK_ID(30, UNIT_SEC),
-                         TALK_ID(45, UNIT_SEC),TALK_ID(60, UNIT_SEC),
-                         TALK_ID(90, UNIT_SEC)),
+    TABLE_SETTING_LIST(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS,
+                    lcd_sleep_after_backlight_off, LANG_LCD_SLEEP_AFTER_BACKLIGHT_OFF,
+                    5, "lcd sleep after backlight off",
+                    off_on, UNIT_SEC, formatter_time_unit_0_is_always,
+                    getlang_time_unit_0_is_always, lcd_set_sleep_after_backlight_off,
+                    23, timeout_sec_common),
 #endif /* HAVE_LCD_SLEEP_SETTING */
 #endif /* HAVE_BACKLIGHT */
 
     OFFON_SETTING(0, hold_lr_for_scroll_in_list, -1, true,
                   "hold_lr_for_scroll_in_list",NULL),
-#ifdef HAVE_LCD_BITMAP
     CHOICE_SETTING(0, show_path_in_browser, LANG_SHOW_PATH, SHOW_PATH_CURRENT,
                    "show path in browser", "off,current directory,full path",
                    NULL, 3, ID2P(LANG_OFF), ID2P(LANG_SHOW_PATH_CURRENT),
                    ID2P(LANG_DISPLAY_FULL_PATH)),
-#endif
 
 #ifdef HAVE_AGC
     {F_T_INT,&global_settings.rec_agc_preset_mic,LANG_RECORDING_AGC_PRESET,
-        INT(1),"agc mic preset",NULL,UNUSED},
+        INT(1),"agc mic preset",UNUSED},
     {F_T_INT,&global_settings.rec_agc_preset_line,LANG_RECORDING_AGC_PRESET,
-        INT(1),"agc line preset",NULL,UNUSED},
+        INT(1),"agc line preset",UNUSED},
     {F_T_INT,&global_settings.rec_agc_maxgain_mic,-1,INT(104),
-        "agc maximum mic gain",NULL,UNUSED},
+        "agc maximum mic gain",UNUSED},
     {F_T_INT,&global_settings.rec_agc_maxgain_line,-1,INT(96),
-        "agc maximum line gain",NULL,UNUSED},
-    {F_T_INT,&global_settings.rec_agc_cliptime,LANG_RECORDING_AGC_CLIPTIME,
-        INT(1),"agc cliptime","0.2s,0.4s,0.6s,0.8,1s",UNUSED},
+        "agc maximum line gain",UNUSED},
+    {F_T_INT|F_HAS_CFGVALS,&global_settings.rec_agc_cliptime,LANG_RECORDING_AGC_CLIPTIME,
+        INT(1),"agc cliptime", {.cfg_vals = "0.2 s,0.4 s,0.6 s,0.8 s,1 s"}},
 #endif
 
 #ifdef HAVE_REMOTE_LCD
@@ -1866,9 +2225,9 @@ const struct settings_list settings[] = {
                   LANG_HEADPHONE_UNPLUG_DISABLE_AUTORESUME, false,
                   "disable autoresume if phones not present",NULL),
 #endif
-    INT_SETTING(0, pause_rewind, LANG_PAUSE_REWIND, 0,
-                "rewind duration on pause", UNIT_SEC, 0, 15, 1, NULL, NULL,
-                NULL),
+    INT_SETTING(F_TIME_SETTING, pause_rewind, LANG_PAUSE_REWIND, 0,
+                "rewind duration on pause", UNIT_SEC, 0, 15, 1,
+                formatter_time_unit_0_is_off, getlang_time_unit_0_is_off, NULL),
 #if CONFIG_TUNER
     CHOICE_SETTING(0, fm_region, LANG_FM_REGION, 0,
                    "fm_region", "eu,us,jp,kr,it,wo", set_radio_region, 6,
@@ -1877,94 +2236,87 @@ const struct settings_list settings[] = {
                    ID2P(LANG_FM_ITALY), ID2P(LANG_FM_OTHER)),
 #endif
 
-    OFFON_SETTING(F_BANFROMQS, audioscrobbler, LANG_AUDIOSCROBBLER, false,
-                  "Last.fm Logging", NULL),
 #if CONFIG_TUNER
     TEXT_SETTING(0, fmr_file, "fmr", "-",
                      FMPRESET_PATH "/", ".fmr"),
-    TEXT_SETTING(F_THEMESETTING,fms_file, "fms",
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY,fms_file, "fms",
                      DEFAULT_FMS_NAME, SBS_DIR "/", ".fms"),
 #ifdef HAVE_REMOTE_LCD
-    TEXT_SETTING(F_THEMESETTING,rfms_file, "rfms",
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY,rfms_file, "rfms",
                      DEFAULT_FMS_NAME, SBS_DIR "/", ".rfms"),
 #endif
 #endif /* CONFIG_TUNER */
-#ifdef HAVE_LCD_BITMAP
-    TEXT_SETTING(F_THEMESETTING, font_file, "font",
+#ifdef HAVE_RECORDING
+    TEXT_SETTING(F_THEMESETTING|F_THEMERESET|F_NEEDAPPLY, wrs_file, "wrs",
+                     DEFAULT_WRS_NAME, WPS_DIR "/", ".wrs"),
+#ifdef HAVE_REMOTE_LCD
+    TEXT_SETTING(F_THEMESETTING|F_THEMERESET|F_NEEDAPPLY, rwrs_file, "rwrs",
+                     DEFAULT_WRS_NAME, WPS_DIR "/", ".rwrs"),
+#endif
+#endif
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY, font_file, "font",
                      DEFAULT_FONTNAME, FONT_DIR "/", ".fnt"),
     INT_SETTING(0, glyphs_to_cache, LANG_GLYPHS, DEFAULT_GLYPHS,
                 "glyphs", UNIT_INT, MIN_GLYPHS, MAX_GLYPHS, 10,
                 NULL, NULL, NULL),
-#endif
 #ifdef HAVE_REMOTE_LCD
-    TEXT_SETTING(F_THEMESETTING, remote_font_file, "remote font",
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY, remote_font_file, "remote font",
                      DEFAULT_REMOTE_FONTNAME, FONT_DIR "/", ".fnt"),
 #endif
-    TEXT_SETTING(F_THEMESETTING,wps_file, "wps",
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY,wps_file, "wps",
                      DEFAULT_WPSNAME, WPS_DIR "/", ".wps"),
-#ifdef HAVE_LCD_BITMAP
-    TEXT_SETTING(F_THEMESETTING,sbs_file, "sbs",
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY,sbs_file, "sbs",
                      DEFAULT_SBSNAME, SBS_DIR "/", ".sbs"),
-#endif
 #ifdef HAVE_REMOTE_LCD
-    TEXT_SETTING(F_THEMESETTING,rwps_file,"rwps",
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY,rwps_file,"rwps",
                      DEFAULT_WPSNAME, WPS_DIR "/", ".rwps"),
-    TEXT_SETTING(F_THEMESETTING,rsbs_file, "rsbs",
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY,rsbs_file, "rsbs",
                      DEFAULT_SBSNAME, SBS_DIR "/", ".rsbs"),
 #endif
     TEXT_SETTING(0,lang_file,"lang","",LANG_DIR "/",".lng"),
 #if LCD_DEPTH > 1
-    TEXT_SETTING(F_THEMESETTING,backdrop_file,"backdrop",
+    TEXT_SETTING(F_THEMESETTING|F_THEMERESET|F_NEEDAPPLY,backdrop_file,"backdrop",
                      DEFAULT_BACKDROP, NULL, NULL),
 #endif
-#ifdef HAVE_LCD_BITMAP
     TEXT_SETTING(0,kbd_file,"kbd","-",ROCKBOX_DIR "/",".kbd"),
-#endif
 #ifdef HAVE_USB_CHARGING_ENABLE
-    CHOICE_SETTING(0, usb_charging, LANG_USB_CHARGING, 1, "usb charging",
+    CHOICE_SETTING(0, usb_charging, LANG_USB_CHARGING, TARGET_USB_CHARGING_DEFAULT, "usb charging",
                    "off,on,force", NULL, 3, ID2P(LANG_SET_BOOL_NO),
                    ID2P(LANG_SET_BOOL_YES), ID2P(LANG_FORCE)),
 #endif
-    OFFON_SETTING(F_BANFROMQS,cuesheet,LANG_CUESHEET_ENABLE,false,"cuesheet support",
-                  NULL),
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, skip_length,
+    TABLE_SETTING_LIST(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS, skip_length,
                   LANG_SKIP_LENGTH, 0, "skip length",
-                  "outro,track,1s,2s,3s,5s,7s,10s,15s,20s,30s,45s,1min,90s,2min,3min,5min,10min,15min",
-                  UNIT_SEC, formatter_unit_0_is_skip_track,
-                  getlang_unit_0_is_skip_track, NULL,
-                  19, -1,0,1,2,3,5,7,10,15,20,30,45,60,90,120,180,300,600,900),
-    CHOICE_SETTING(0, start_in_screen, LANG_START_SCREEN, 1, 
+                  "outro,track",
+                  UNIT_SEC, formatter_time_unit_0_is_skip_track,
+                  getlang_time_unit_0_is_skip_track, NULL,
+                  25, timeout_sec_common),
+    CHOICE_SETTING(F_CB_ON_SELECT_ONLY, start_in_screen, LANG_START_SCREEN, 1,
                    "start in screen", "previous,root,files,"
-#ifdef HAVE_TAGCACHE 
+#ifdef HAVE_TAGCACHE
 #define START_DB_COUNT 1
                    "db,"
-#else 
+#else
 #define START_DB_COUNT 0
 #endif
                    "wps,menu,"
 #ifdef HAVE_RECORDING
 #define START_REC_COUNT 1
                    "recording,"
-#else 
+#else
 #define START_REC_COUNT 0
 #endif
 #if CONFIG_TUNER
 #define START_TUNER_COUNT 1
                    "radio,"
-#else 
+#else
 #define START_TUNER_COUNT 0
 #endif
-                   "bookmarks"
-#ifdef HAVE_PICTUREFLOW_INTEGRATION
-#define START_PF_COUNT 1
-                   ",pictureflow"
-#else 
-#define START_PF_COUNT 0
-#endif
-                   , NULL,
-    (6 + START_DB_COUNT + START_REC_COUNT + START_TUNER_COUNT + START_PF_COUNT),
+                   "bookmarks,"
+                   "plugin"
+                   , start_in_callback,
+    (7 + START_DB_COUNT + START_REC_COUNT + START_TUNER_COUNT),
                    ID2P(LANG_PREVIOUS_SCREEN), ID2P(LANG_MAIN_MENU),
-                   ID2P(LANG_DIR_BROWSER), 
+                   ID2P(LANG_DIR_BROWSER),
 #ifdef HAVE_TAGCACHE
                    ID2P(LANG_TAGCACHE),
 #endif
@@ -1975,43 +2327,39 @@ const struct settings_list settings[] = {
 #if CONFIG_TUNER
                    ID2P(LANG_FM_RADIO),
 #endif
-                   ID2P(LANG_BOOKMARK_MENU_RECENT_BOOKMARKS)
-#ifdef HAVE_PICTUREFLOW_INTEGRATION
-                   ,ID2P(LANG_ONPLAY_PICTUREFLOW)
-#endif
+                   ID2P(LANG_BOOKMARK_MENU_RECENT_BOOKMARKS),
+                   ID2P(LANG_OPEN_PLUGIN)
                   ),
-    SYSTEM_SETTING(NVRAM(1),last_screen,-1),
 #if defined(HAVE_RTC_ALARM) && \
     (defined(HAVE_RECORDING) || CONFIG_TUNER)
-    {F_T_INT, &global_settings.alarm_wake_up_screen, LANG_ALARM_WAKEUP_SCREEN,
-        INT(ALARM_START_WPS), "alarm wakeup screen", ALARM_SETTING_TEXT,UNUSED},
+    {F_T_INT|F_HAS_CFGVALS, &global_settings.alarm_wake_up_screen, LANG_ALARM_WAKEUP_SCREEN,
+        INT(ALARM_START_WPS), "alarm wakeup screen", {.cfg_vals=ALARM_SETTING_TEXT}},
 #endif /* HAVE_RTC_ALARM */
 
     /* Customizable icons */
-#ifdef HAVE_LCD_BITMAP
-    TEXT_SETTING(F_THEMESETTING, icon_file, "iconset", DEFAULT_ICONSET,
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY, icon_file, "iconset", DEFAULT_ICONSET,
                      ICON_DIR "/", ".bmp"),
-    TEXT_SETTING(F_THEMESETTING, viewers_icon_file, "viewers iconset",
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY, viewers_icon_file, "viewers iconset",
                      DEFAULT_VIEWERS_ICONSET,
                      ICON_DIR "/", ".bmp"),
-#endif
 #ifdef HAVE_REMOTE_LCD
-    TEXT_SETTING(F_THEMESETTING, remote_icon_file, "remote iconset", "-",
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY, remote_icon_file, "remote iconset", "-",
                      ICON_DIR "/", ".bmp"),
-    TEXT_SETTING(F_THEMESETTING, remote_viewers_icon_file,
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY, remote_viewers_icon_file,
                      "remote viewers iconset", "-",
                      ICON_DIR "/", ".bmp"),
 #endif /* HAVE_REMOTE_LCD */
 #ifdef HAVE_LCD_COLOR
-    TEXT_SETTING(F_THEMESETTING, colors_file, "filetype colours", "-",
+    TEXT_SETTING(F_THEMESETTING|F_NEEDAPPLY, colors_file, "filetype colours", "-",
                      THEME_DIR "/", ".colours"),
 #endif
 #ifdef HAVE_BUTTON_LIGHT
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, buttonlight_timeout,
-                  LANG_BUTTONLIGHT_TIMEOUT, 5, "button light timeout", off_on,
-                  UNIT_SEC, backlight_formatter, backlight_getlang,
-                  buttonlight_set_timeout, 20,
-                  -1,0,1,2,3,4,5,6,7,8,9,10,15,20,25,30,45,60,90,120),
+    TABLE_SETTING_LIST(F_TIME_SETTING | F_ALLOW_ARBITRARY_VALS,
+                    buttonlight_timeout, LANG_BUTTONLIGHT_TIMEOUT,
+                    DEFAULT_BACKLIGHT_TIMEOUT, "button light timeout",
+                    off_on, UNIT_SEC, formatter_time_unit_0_is_always,
+                    getlang_time_unit_0_is_always, buttonlight_set_timeout,
+                    23, timeout_sec_common),
 #endif
 #ifdef HAVE_BUTTONLIGHT_BRIGHTNESS
     INT_SETTING(F_NO_WRAP, buttonlight_brightness, LANG_BUTTONLIGHT_BRIGHTNESS,
@@ -2021,14 +2369,13 @@ const struct settings_list settings[] = {
                 buttonlight_set_brightness),
 #endif
 #ifndef HAVE_WHEEL_ACCELERATION
-    INT_SETTING(0, list_accel_start_delay, LANG_LISTACCEL_START_DELAY,
+    INT_SETTING(F_TIME_SETTING, list_accel_start_delay, LANG_LISTACCEL_START_DELAY,
                 2, "list_accel_start_delay", UNIT_SEC, 0, 10, 1,
-                formatter_unit_0_is_off, getlang_unit_0_is_off, NULL),
+                formatter_time_unit_0_is_off, getlang_time_unit_0_is_off, NULL),
     INT_SETTING(0, list_accel_wait, LANG_LISTACCEL_ACCEL_SPEED,
-                3, "list_accel_wait", UNIT_SEC, 1, 10, 1, 
-                scanaccel_formatter, getlang_unit_0_is_off, NULL),
+                3, "list_accel_wait", UNIT_SEC, 1, 10, 1,
+                scanaccel_formatter, NULL, NULL),
 #endif /* HAVE_WHEEL_ACCELERATION */
-#if CONFIG_CODEC == SWCODEC
     /* keyclick */
 #ifdef HAVE_HARDWARE_CLICK
     CHOICE_SETTING(0, keyclick, LANG_KEYCLICK_SOFTWARE, 0,
@@ -2047,16 +2394,19 @@ const struct settings_list settings[] = {
     OFFON_SETTING(0, keyclick_repeats, LANG_KEYCLICK_REPEATS, false,
                   "keyclick repeats", NULL),
 #endif
-#endif /* CONFIG_CODEC == SWCODEC */
     TEXT_SETTING(0, playlist_catalog_dir, "playlist catalog directory",
                      PLAYLIST_CATALOG_DEFAULT_DIR, NULL, NULL),
-    INT_SETTING(0, sleeptimer_duration, LANG_SLEEP_TIMER_DURATION, 30,
-                "sleeptimer duration",
-                UNIT_MIN, 5, 300, 5, NULL, NULL, NULL),
+    INT_SETTING(F_TIME_SETTING, sleeptimer_duration, LANG_SLEEP_TIMER_DURATION,
+                30, "sleeptimer duration", UNIT_MIN, 5, 300, 5,
+                NULL, NULL, NULL),
     OFFON_SETTING(0, sleeptimer_on_startup, LANG_SLEEP_TIMER_ON_POWER_UP, false,
                   "sleeptimer on startup", NULL),
     OFFON_SETTING(0, keypress_restarts_sleeptimer, LANG_KEYPRESS_RESTARTS_SLEEP_TIMER, false,
                   "keypress restarts sleeptimer", set_keypress_restarts_sleep_timer),
+
+    OFFON_SETTING(0, show_shutdown_message, LANG_SHOW_SHUTDOWN_MESSAGE, true,
+                  "show shutdown message", NULL),
+
 #ifdef HAVE_TOUCHPAD_SENSITIVITY_SETTING
 /* If specific values are set for touchpad sensitivity setting we use those */
 #if (defined(MAX_TOUCHPAD_SENSITIVITY_SETTING) \
@@ -2101,27 +2451,48 @@ const struct settings_list settings[] = {
                   false, "shortcuts instead of quickscreen", NULL),
 #endif
 #ifdef HAVE_SPEAKER
-    OFFON_SETTING(0, speaker_enabled, LANG_ENABLE_SPEAKER, false, "speaker",
-                  audiohw_enable_speaker),
-#endif
+    CHOICE_SETTING(0, speaker_mode, LANG_ENABLE_SPEAKER, 0, "speaker mode",
+# ifdef HAVE_HEADPHONE_DETECTION
+                   "on,off,auto", audio_enable_speaker, 3, ID2P(LANG_OFF), ID2P(LANG_ON), ID2P(LANG_AUTO)),
+#else /* HAVE_HEADPHONE_DETECTION */
+                   "on,off", audio_enable_speaker, 2, ID2P(LANG_OFF), ID2P(LANG_ON)),
+#endif /* HAVE_HEADPHONE_DETECTION */
+#endif /* HAVE_SPEAKER */
 #ifdef HAVE_TOUCHSCREEN
     CHOICE_SETTING(0, touch_mode, LANG_TOUCHSCREEN_MODE, DEFAULT_TOUCHSCREEN_MODE,
                    "touchscreen mode", "point,grid", NULL, 2,
                    ID2P(LANG_TOUCHSCREEN_POINT), ID2P(LANG_TOUCHSCREEN_GRID)),
-    CUSTOM_SETTING(0, ts_calibration_data, -1, 
+    CHOICE_SETTING(0, touch_enable_flick_shortcuts, LANG_TOUCHSCREEN_FLICK_SHORTCUTS, true,
+                   "touchscreen flick shortcuts", "off,on", NULL,
+                   2, ID2P(LANG_OFF), ID2P(LANG_ON)),
+    CUSTOM_SETTING(0, ts_calibration_data, -1,
                     &default_calibration_parameters, "touchscreen calibration",
                     tsc_load_from_cfg, tsc_write_to_cfg,
                     tsc_is_changed, tsc_set_default),
-#endif
+    CUSTOM_SETTING(0, kinetic_scroll_accel, -1,
+                   &list_kinetic_scroll_accel_default, "kinetic scroll accel",
+                   list_kinetic_load_from_cfg, list_kinetic_write_to_cfg,
+                   list_kinetic_is_default, list_kinetic_set_default),
+    CUSTOM_SETTING(0, kinetic_scroll_brake, -1,
+                   &list_kinetic_scroll_brake_default, "kinetic scroll brake",
+                   list_kinetic_load_from_cfg, list_kinetic_write_to_cfg,
+                   list_kinetic_is_default, list_kinetic_set_default),
+    CUSTOM_SETTING(0, kinetic_scroll_decel, -1,
+                   &list_kinetic_scroll_decel_default, "kinetic scroll decel",
+                   list_kinetic_load_from_cfg, list_kinetic_write_to_cfg,
+                   list_kinetic_is_default, list_kinetic_set_default),
+    CUSTOM_SETTING(0, kinetic_scroll_press, -1,
+                   &list_kinetic_scroll_press_default, "kinetic scroll press",
+                   list_kinetic_load_from_cfg, list_kinetic_write_to_cfg,
+                   list_kinetic_is_default, list_kinetic_set_default),
+#endif /* TOUCHSCREEN */
     OFFON_SETTING(0, prevent_skip, LANG_PREVENT_SKIPPING, false, "prevent track skip", NULL),
-
+    OFFON_SETTING(0, rewind_across_tracks, LANG_REWIND_ACROSS_TRACKS, false, "rewind across tracks", NULL),
 #ifdef HAVE_PITCHCONTROL
     OFFON_SETTING(0, pitch_mode_semitone, LANG_SEMITONE, false,
                   "Semitone pitch change", NULL),
-#if CONFIG_CODEC == SWCODEC
     OFFON_SETTING(0, pitch_mode_timestretch, LANG_TIMESTRETCH, false,
                   "Timestretch mode", NULL),
-#endif
 #endif
 
 #ifdef USB_ENABLE_HID
@@ -2145,54 +2516,42 @@ const struct settings_list settings[] = {
     ), /* CHOICE_SETTING( usb_keypad_mode ) */
 #endif
 
+#if defined(USB_ENABLE_AUDIO) || defined(HAVE_HOST_USB_AUDIO)
+    CHOICE_SETTING(0, usb_audio, LANG_USB_DAC, 0, "usb-dac", "never,always,while_charge_only,while_mass_storage", usb_set_audio, 4,
+        ID2P(LANG_NEVER), ID2P(LANG_ALWAYS), ID2P(LANG_WHILE_USB_CHARGE_ONLY), ID2P(LANG_WHILE_MASS_STORAGE_USB_ONLY)),
+#endif
+
 #if defined(USB_ENABLE_STORAGE) && defined(HAVE_MULTIDRIVE)
     OFFON_SETTING(0, usb_skip_first_drive, LANG_USB_SKIP_FIRST_DRIVE, false, "usb skip first drive", usb_set_skip_first_drive),
 #endif
 
     /* Customizable list */
-#ifdef HAVE_LCD_BITMAP
     VIEWPORT_SETTING(ui_vp_config, "ui viewport"),
 #ifdef HAVE_REMOTE_LCD
     VIEWPORT_SETTING(remote_ui_vp_config, "remote ui viewport"),
-#endif
 #endif
 
 #ifdef HAVE_MORSE_INPUT
     OFFON_SETTING(0, morse_input, LANG_MORSE_INPUT, false, "morse input", NULL),
 #endif
+   CUSTOM_SETTING(0, context_wps,
+                  LANG_ONPLAY_MENU_TITLE, /* lang string here is never actually used */
+                  &wps_context_menu_default, "context_wps",
+                  wps_context_menu_load_from_cfg, wps_context_menu_write_to_cfg,
+                  wps_context_menu_is_changed, wps_context_menu_set_default),
 
 #ifdef HAVE_HOTKEY
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, hotkey_wps,
-        LANG_HOTKEY_WPS, HOTKEY_VIEW_PLAYLIST, "hotkey wps",
-        "off,view playlist,show track info,pitchscreen,open with,delete"
-#ifdef HAVE_PICTUREFLOW_INTEGRATION        
-        ",pictureflow"
-#endif
-        ,UNIT_INT, hotkey_formatter, hotkey_getlang, NULL, 
-#ifdef HAVE_PICTUREFLOW_INTEGRATION        
-        7, 
-#else
-        6,
-#endif
-        HOTKEY_OFF,
-        HOTKEY_VIEW_PLAYLIST, HOTKEY_SHOW_TRACK_INFO, HOTKEY_PITCHSCREEN,
-        HOTKEY_OPEN_WITH, HOTKEY_DELETE
-#ifdef HAVE_PICTUREFLOW_INTEGRATION        
-        , HOTKEY_PICTUREFLOW
-#endif        
-        ),
-    TABLE_SETTING(F_ALLOW_ARBITRARY_VALS, hotkey_tree,
-        LANG_HOTKEY_FILE_BROWSER, HOTKEY_OFF, "hotkey tree",
-        "off,open with,delete,insert,insert shuffled",
-        UNIT_INT, hotkey_formatter, hotkey_getlang, NULL, 5, HOTKEY_OFF,
-        HOTKEY_OPEN_WITH, HOTKEY_DELETE, HOTKEY_INSERT, HOTKEY_INSERT_SHUFFLED),
-#endif
+   CUSTOM_SETTING(0, hotkey_tree,
+                  LANG_HOTKEY_FILE_BROWSER, /* lang string here is never actually used */
+                  &tree_hotkey_default, "hotkey tree",
+                  wps_context_menu_load_from_cfg, wps_context_menu_write_to_cfg,
+                  wps_context_menu_is_changed, wps_context_menu_set_default),
 
-#if CONFIG_CODEC == SWCODEC
-    INT_SETTING(0, resume_rewind, LANG_RESUME_REWIND, 0,
+#endif /* HAVE_HOTKEY */
+
+    INT_SETTING(F_TIME_SETTING, resume_rewind, LANG_RESUME_REWIND, 0,
                 "resume rewind", UNIT_SEC, 0, 60, 5,
-                NULL, NULL, NULL),
-#endif
+                formatter_time_unit_0_is_off, getlang_time_unit_0_is_off, NULL),
    CUSTOM_SETTING(0, root_menu_customized,
                   LANG_ROCKBOX_TITLE, /* lang string here is never actually used */
                   NULL, "root menu order",
@@ -2213,17 +2572,48 @@ const struct settings_list settings[] = {
                    "Interactive",
                    "Powersave",
                    "Performance"),
+#endif
+#if !defined(SIMULATOR) && !defined(USB_NONE) && (defined(HAVE_USB_ADB) || defined(HAVE_USB_POWER))
     CHOICE_SETTING(0,
                    usb_mode,
-                   LANG_IBASSO_USB_MODE,
-                   USB_MODE_MASS_STORAGE,
+                   LANG_USB_MODE,
+                   USBMODE_DEFAULT,
                    "usb mode",
-                   "mass storage,charge,adb",
-                   ibasso_set_usb_mode,
+                   "mass storage,charge"
+#if defined(HAVE_USB_ADB)
+                   ",adb"
+#endif
+                   ,
+                   usb_set_mode,
+#if defined(HAVE_USB_ADB)
                    3,
-                   ID2P(LANG_IBASSO_USB_MODE_MASS_STORAGE),
-                   ID2P(LANG_IBASSO_USB_MODE_CHARGE),
-                   ID2P(LANG_IBASSO_USB_MODE_ADB)),
+#else
+                   2,
+#endif
+                   ID2P(LANG_USB_MODE_MASS_STORAGE),
+                   ID2P(LANG_USB_MODE_CHARGE)
+#if defined(HAVE_USB_ADB)
+                   ,ID2P(LANG_USB_MODE_ADB)
+#endif
+        ),
+#endif
+#if defined(BUTTON_REC) || \
+    (CONFIG_KEYPAD == GIGABEAT_PAD) || \
+    (CONFIG_KEYPAD == IPOD_4G_PAD) || \
+    (CONFIG_KEYPAD == IRIVER_H10_PAD)
+    OFFON_SETTING(0, clear_settings_on_hold, LANG_CLEAR_SETTINGS_ON_HOLD,
+                  true, "clear settings on hold", NULL),
+#endif
+#if defined(HAVE_EROS_QN_CODEC)
+    CHOICE_SETTING(0, hp_lo_select, LANG_HP_LO_SELECT, 0, "headphone lineout select",
+    "auto,headphone,lineout", hp_lo_select_apply, 3,
+    ID2P(LANG_AUTO), ID2P(LANG_HEADPHONE), ID2P(LANG_LINEOUT)),
+#endif
+    OFFON_SETTING(F_BANFROMQS, audioscrobbler, LANG_AUDIOSCROBBLER, false,
+                  "Last.fm Logging", NULL),
+    OFFON_SETTING(0, playback_log, LANG_LOGGING, false, "play log", NULL),
+#if defined(HAVE_GENERAL_PURPOSE_LED)
+    OFFON_SETTING(0, use_led_indicators, LANG_USE_LED_INDICATORS, false, "LED indicators", NULL),
 #endif
 };
 

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Nicolas Pennequin
  *
@@ -20,7 +19,6 @@
  ****************************************************************************/
 #include "config.h"
 #include <string.h>
-#include "strlcpy.h"
 #include "system.h"
 #include "storage.h"
 #include "thread.h"
@@ -37,10 +35,13 @@
 #include "playback.h"
 #endif
 #include "buffering.h"
+#include "linked_list.h"
 
 /* Define LOGF_ENABLE to enable logf output in this file */
 /* #define LOGF_ENABLE */
 #include "logf.h"
+
+#define BUF_MAX_HANDLES 384
 
 /* macros to enable logf for queues
    logging on SYS_TIMEOUT can be disabled */
@@ -65,10 +66,14 @@
 
 #define GUARD_BUFSIZE   (32*1024)
 
+#ifdef HAVE_ALBUMART
+/* Room for the other handles of a track (its metadata) and the bitmap's
+ * own header, when sizing a bitmap handle to fit in half of the buffer */
+#define BITMAP_SLACK    (16*1024)
+#endif
+
 /* amount of data to read in one read() call */
 #define BUFFERING_DEFAULT_FILECHUNK      (1024*32)
-
-#define BUF_HANDLE_MASK                  0x7FFFFFFF
 
 enum handle_flags
 {
@@ -78,22 +83,27 @@ enum handle_flags
 };
 
 struct memory_handle {
+    struct lld_node hnode;  /* Handle list node (first!) */
+    struct lld_node mrunode;/* MRU list node (second!) */
+    size_t  size;           /* Size of this structure + its auxilliary data */
     int     id;             /* A unique ID for the handle */
     enum data_type type;    /* Type of data buffered with this handle */
     uint8_t flags;          /* Handle property flags */
     int8_t  pinned;         /* Count of pinnings */
     int8_t  signaled;       /* Stop any attempt at waiting to get the data */
-    char    path[MAX_PATH]; /* Path if data originated in a file */
     int     fd;             /* File descriptor to path (-1 if closed) */
     size_t  data;           /* Start index of the handle's data buffer */
     size_t  ridx;           /* Read pointer, relative to the main buffer */
     size_t  widx;           /* Write pointer, relative to the main buffer */
-    ssize_t filesize;       /* File total length */
+    off_t   filesize;       /* File total length (possibly trimmed at tail) */
     off_t   start;          /* Offset at which we started reading the file */
     off_t   pos;            /* Read position in file */
     off_t volatile end;     /* Offset at which we stopped reading the file */
-    struct memory_handle *next;
+    char    path[];         /* Path if data originated in a file */
 };
+
+/* Minimum allowed handle movement */
+#define MIN_MOVE_DELTA      sizeof(struct memory_handle)
 
 struct buf_message_data
 {
@@ -110,21 +120,32 @@ static size_t buffer_len;
 static size_t conf_watermark = 0; /* Level to trigger filebuf fill */
 static size_t high_watermark = 0; /* High watermark for rebuffer */
 
-/* current memory handle in the linked list. NULL when the list is empty. */
-static struct memory_handle *cur_handle;
-/* first memory handle in the linked list. NULL when the list is empty. */
-static struct memory_handle *first_handle;
-
-static int num_handles;  /* number of handles in the list */
-
+static struct lld_head handle_list; /* buffer-order handle list */
+static struct lld_head mru_cache;   /* MRU-ordered list of handles */
+static int num_handles;             /* number of handles in the lists */
 static int base_handle_id;
 
 /* Main lock for adding / removing handles */
 static struct mutex llist_mutex SHAREDBSS_ATTR;
 
-/* Handle cache (makes find_handle faster).
-   This is global so that move_handle and rm_handle can invalidate it. */
-static struct memory_handle *cached_handle = NULL;
+#define HLIST_HANDLE(node) \
+    ({ struct lld_node *__node = (node); \
+       (struct memory_handle *)__node; })
+
+#define HLIST_FIRST \
+    HLIST_HANDLE(handle_list.head)
+
+#define HLIST_LAST \
+    HLIST_HANDLE(handle_list.tail)
+
+#define HLIST_PREV(h) \
+    HLIST_HANDLE((h)->hnode.prev)
+
+#define HLIST_NEXT(h) \
+    HLIST_HANDLE((h)->hnode.next)
+
+#define MRU_HANDLE(m) \
+    container_of((m), struct memory_handle, mrunode)
 
 static struct data_counters
 {
@@ -188,7 +209,8 @@ static inline uintptr_t ringbuf_add(uintptr_t p, size_t v)
 }
 
 /* Buffer pointer (p) minus value (v), wrapped if necessary */
-static inline uintptr_t ringbuf_sub(uintptr_t p, size_t v)
+/* Interprets p == v as empty */
+static inline uintptr_t ringbuf_sub_empty(uintptr_t p, size_t v)
 {
     uintptr_t res = p;
     if (p < v)
@@ -197,8 +219,21 @@ static inline uintptr_t ringbuf_sub(uintptr_t p, size_t v)
     return res - v;
 }
 
+/* Buffer pointer (p) minus value (v), wrapped if necessary */
+/* Interprets p == v as full */
+static inline uintptr_t ringbuf_sub_full(uintptr_t p, size_t v)
+{
+    uintptr_t res = p;
+    if (p <= v)
+        res += buffer_len; /* wrap */
+
+    return res - v;
+}
+
 /* How far value (v) plus buffer pointer (p1) will cross buffer pointer (p2) */
-static inline ssize_t ringbuf_add_cross(uintptr_t p1, size_t v, uintptr_t p2)
+/* Interprets p1 == p2 as empty */
+static inline ssize_t ringbuf_add_cross_empty(uintptr_t p1, size_t v,
+                                              uintptr_t p2)
 {
     ssize_t res = p1 + v - p2;
     if (p1 >= p2) /* wrap if necessary */
@@ -207,56 +242,102 @@ static inline ssize_t ringbuf_add_cross(uintptr_t p1, size_t v, uintptr_t p2)
     return res;
 }
 
+/* How far value (v) plus buffer pointer (p1) will cross buffer pointer (p2) */
+/* Interprets p1 == p2 as full */
+static inline ssize_t ringbuf_add_cross_full(uintptr_t p1, size_t v,
+                                             uintptr_t p2)
+{
+    ssize_t res = p1 + v - p2;
+    if (p1 > p2) /* wrap if necessary */
+        res -= buffer_len;
+
+    return res;
+}
+
 /* Real buffer watermark */
 #define BUF_WATERMARK MIN(conf_watermark, high_watermark)
+
+static size_t bytes_used(void)
+{
+    struct memory_handle *first = HLIST_FIRST;
+    if (!first) {
+        return 0;
+    }
+
+    return ringbuf_sub_full(HLIST_LAST->widx, ringbuf_offset(first));
+}
 
 /*
 LINKED LIST MANAGEMENT
 ======================
 
-add_handle  : Add a handle to the list
-rm_handle   : Remove a handle from the list
-find_handle : Get a handle pointer from an ID
-move_handle : Move a handle in the buffer (with or without its data)
+add_handle    : Create a new handle
+link_handle   : Add a handle to the list
+unlink_handle : Remove a handle from the list
+find_handle   : Get a handle pointer from an ID
+move_handle   : Move a handle in the buffer (with or without its data)
 
 These functions only handle the linked list structure. They don't touch the
 contents of the struct memory_handle headers.
 
-The first and current (== last) handle are kept track of.
-A new handle is added at to the end and becomes the current one.
+Doubly-linked list, not circular.
+New handles are added at the tail.
 
 num_handles = N
-first_handle -> h0 -> h1 -> h2 -> ... hN-1 -> NULL
-                                      ^
-cur_handle   -------------------------+
+       NULL <- h0 <-> h1 <-> h2 -> ... <- hN-1 -> NULL
+head=> --------^                          ^
+tail=> -----------------------------------+
+
+MRU cache is similar except new handles are added at the head and the most-
+recently-accessed handle is always moved to the head (if not already there).
+
 */
 
 static int next_handle_id(void)
 {
     static int cur_handle_id = 0;
 
-    /* Wrap signed int is safe and 0 doesn't happen */
-    int next_hid = (cur_handle_id + 1) & BUF_HANDLE_MASK;
-    if (next_hid == 0)
-        next_hid = 1;
-
-    cur_handle_id = next_hid;
+    int next_hid = cur_handle_id + 1;
+    if (next_hid == INT_MAX)
+        cur_handle_id = 0; /* next would overflow; reset the counter */
+    else
+        cur_handle_id = next_hid;
 
     return next_hid;
 }
 
-/* adds the handle to the linked list */
-static void link_cur_handle(struct memory_handle *h)
+/* Adds the handle to the linked list */
+static void link_handle(struct memory_handle *h)
 {
-    h->next = NULL;
-
-    if (first_handle)
-        cur_handle->next = h;
-    else
-        first_handle = h; /* the first one */
-
-    cur_handle = h;
+    lld_insert_last(&handle_list, &h->hnode);
+    lld_insert_first(&mru_cache, &h->mrunode);
     num_handles++;
+}
+
+/* Delete a given memory handle from the linked list */
+static void unlink_handle(struct memory_handle *h)
+{
+    lld_remove(&handle_list, &h->hnode);
+    lld_remove(&mru_cache, &h->mrunode);
+    num_handles--;
+}
+
+/* Adjusts handle list pointers _before_ it's actually moved */
+static void adjust_handle_node(struct lld_head *list,
+                               struct lld_node *srcnode,
+                               struct lld_node *destnode)
+{
+    if (srcnode->prev) {
+        srcnode->prev->next = destnode;
+    } else {
+        list->head = destnode;
+    }
+
+    if (srcnode->next) {
+        srcnode->next->prev = destnode;
+    } else {
+        list->tail = destnode;
+    }
 }
 
 /* Add a new handle to the linked list and return it. It will have become the
@@ -268,7 +349,8 @@ static void link_cur_handle(struct memory_handle *h)
            NULL if there memory_handle itself cannot be allocated or if the
            data_size cannot be allocated and alloc_all is set. */
 static struct memory_handle *
-add_handle(unsigned int flags, size_t data_size, size_t *data_out)
+add_handle(unsigned int flags, size_t data_size, const char *path,
+           size_t *data_out)
 {
     /* Gives each handle a unique id */
     if (num_handles >= BUF_MAX_HANDLES)
@@ -277,18 +359,20 @@ add_handle(unsigned int flags, size_t data_size, size_t *data_out)
     size_t ridx = 0, widx = 0;
     off_t cur_total = 0;
 
-    if (first_handle) {
+    struct memory_handle *first = HLIST_FIRST;
+    if (first) {
         /* Buffer is not empty */
-        ridx = ringbuf_offset(first_handle);
-        widx = cur_handle->data;
-        cur_total = cur_handle->filesize - cur_handle->start;
+        struct memory_handle *last = HLIST_LAST;
+        ridx = ringbuf_offset(first);
+        widx = last->data;
+        cur_total = last->filesize - last->start;
     }
 
     if (cur_total > 0) {
         /* the current handle hasn't finished buffering. We can only add
            a new one if there is already enough free space to finish
            the buffering. */
-        if (ringbuf_add_cross(widx, cur_total, ridx) >= 0) {
+        if (ringbuf_add_cross_full(widx, cur_total, ridx) > 0) {
             /* Not enough space to finish allocation */
             return NULL;
         } else {
@@ -297,26 +381,32 @@ add_handle(unsigned int flags, size_t data_size, size_t *data_out)
         }
     }
 
-    /* Align to pointer size up */
-    size_t adjust = ALIGN_UP(widx, sizeof(intptr_t)) - widx;
+    /* Align to align size up */
+    size_t pathsize = path ? strlen(path) + 1 : 0;
+    size_t adjust = ALIGN_UP(widx, alignof(struct memory_handle)) - widx;
     size_t index = ringbuf_add(widx, adjust);
-    size_t len = data_size + sizeof(struct memory_handle);
+    size_t handlesize = ALIGN_UP(sizeof(struct memory_handle) + pathsize,
+                                 alignof(struct memory_handle));
+    size_t len = handlesize + data_size;
 
     /* First, will the handle wrap? */
     /* If the handle would wrap, move to the beginning of the buffer,
      * or if the data must not but would wrap, move it to the beginning */
-    if (index + sizeof(struct memory_handle) > buffer_len ||
+    if (index + handlesize > buffer_len ||
         (!(flags & H_CANWRAP) && index + len > buffer_len)) {
         index = 0;
     }
 
     /* How far we shifted index to align things, must be < buffer_len */
-    size_t shift = ringbuf_sub(index, widx);
+    size_t shift = ringbuf_sub_empty(index, widx);
 
     /* How much space are we short in the actual ring buffer? */
-    ssize_t overlap = ringbuf_add_cross(widx, shift + len, ridx);
-    if (overlap >= 0 &&
-        ((flags & H_ALLOCALL) || (size_t)overlap >= data_size)) {
+    ssize_t overlap = first ?
+        ringbuf_add_cross_full(widx, shift + len, ridx) :
+        ringbuf_add_cross_empty(widx, shift + len, ridx);
+
+    if (overlap > 0 &&
+        ((flags & H_ALLOCALL) || (size_t)overlap > data_size)) {
         /* Not enough space for required allocations */
         return NULL;
     }
@@ -324,91 +414,44 @@ add_handle(unsigned int flags, size_t data_size, size_t *data_out)
     /* There is enough space for the required data, initialize the struct */
     struct memory_handle *h = ringbuf_ptr(index);
 
+    h->size     = handlesize;
     h->id       = next_handle_id();
     h->flags    = flags;
     h->pinned   = 0; /* Can be moved */
     h->signaled = 0; /* Data can be waited for */
 
+    /* Save the provided path */
+    if (path)
+        memcpy(h->path, path, pathsize);
+
     /* Return the start of the data area */
-    *data_out = ringbuf_add(index, sizeof (struct memory_handle));
+    *data_out = ringbuf_add(index, handlesize);
 
     return h;
 }
 
-/* Delete a given memory handle from the linked list
-   and return true for success. Nothing is actually erased from memory. */
-static bool rm_handle(const struct memory_handle *h)
-{
-    if (h == NULL)
-        return true;
-
-    struct memory_handle *m = first_handle;
-    struct memory_handle *c = cur_handle;
-
-    if (h == m) {
-        m = m->next;
-        first_handle = m;
-        if (!m) {
-            /* h was the first and last handle: the buffer is now empty */
-            cur_handle = NULL;
-        }
-    } else {
-        /* Find the previous handle */
-        while (m && m->next != h) {
-            m = m->next;
-        }
-        if (m && m->next == h) {
-            m->next = h->next;
-            if (h == c)
-                cur_handle = m;
-        } else {
-            /* If we don't find ourselves, this is a seriously incoherent
-               state with a corrupted list and severe action is needed! */
-            panicf("rm_handle fail: %d", h->id);
-            return false;
-        }
-    }
-
-    /* Invalidate the cache to prevent it from keeping the old location of h */
-    if (h == cached_handle)
-        cached_handle = NULL;
-
-    num_handles--;
-    return true;
-}
-
 /* Return a pointer to the memory handle of given ID.
    NULL if the handle wasn't found */
-static struct memory_handle *find_handle(int handle_id)
+static struct memory_handle * find_handle(int handle_id)
 {
-    if (handle_id < 0 || !first_handle)
-        return NULL;
+    struct memory_handle *h = NULL;
+    struct lld_node *mru = mru_cache.head;
+    struct lld_node *m = mru;
 
-    /* Simple caching because most of the time the requested handle
-       will either be the same as the last, or the one after the last */
-    struct memory_handle *cached = cached_handle;
-    if (cached) {
-        if (cached->id == handle_id) {
-            return cached;
-        } else {
-            cached = cached->next;
-            if (cached && cached->id == handle_id) {
-                cached_handle = cached;
-                return cached;
-            }
-        }
-    }
-
-    struct memory_handle *m = first_handle;
-    while (m && m->id != handle_id) {
+    while (m && MRU_HANDLE(m)->id != handle_id) {
         m = m->next;
     }
 
-    /* This condition can only be reached with !m or m->id == handle_id */
-    if (m)
-        cached_handle = m;
+    if (m) {
+        if (m != mru) {
+            lld_remove(&mru_cache, m);
+            lld_insert_first(&mru_cache, m);
+        }
 
-    return m;
+        h = MRU_HANDLE(m);
+    }
+
+    return h;
 }
 
 /* Move a memory handle and data_size of its data delta bytes along the buffer.
@@ -423,25 +466,25 @@ static struct memory_handle *find_handle(int handle_id)
 static bool move_handle(struct memory_handle **h, size_t *delta,
                         size_t data_size)
 {
-    const struct memory_handle *src;
+    struct memory_handle *src;
 
     if (h == NULL || (src = *h) == NULL)
         return false;
 
-    size_t size_to_move = sizeof(struct memory_handle) + data_size;
+    size_t size_to_move = src->size + data_size;
 
-    /* Align to pointer size down */
+    /* Align to align size down */
     size_t final_delta = *delta;
-    final_delta = ALIGN_DOWN(final_delta, sizeof(intptr_t));
-    if (final_delta < sizeof(struct memory_handle)) {
-        /* It's not legal to move less than the size of the struct */
+    final_delta = ALIGN_DOWN(final_delta, alignof(struct memory_handle));
+    if (final_delta < MIN_MOVE_DELTA) {
+        /* It's not legal to move less than MIN_MOVE_DELTA */
         return false;
     }
 
     uintptr_t oldpos = ringbuf_offset(src);
     uintptr_t newpos = ringbuf_add(oldpos, final_delta);
-    intptr_t overlap = ringbuf_add_cross(newpos, size_to_move, buffer_len);
-    intptr_t overlap_old = ringbuf_add_cross(oldpos, size_to_move, buffer_len);
+    intptr_t overlap = ringbuf_add_cross_full(newpos, size_to_move, buffer_len);
+    intptr_t overlap_old = ringbuf_add_cross_full(oldpos, size_to_move, buffer_len);
 
     if (overlap > 0) {
         /* Some part of the struct + data would wrap, maybe ok */
@@ -459,10 +502,10 @@ static bool move_handle(struct memory_handle **h, size_t *delta,
             correction = overlap - data_size;
         }
         if (correction) {
-            /* Align correction to pointer size up */
-            correction = ALIGN_UP(correction, sizeof(intptr_t));
-            if (final_delta < correction + sizeof(struct memory_handle)) {
-                /* Delta cannot end up less than the size of the struct */
+            /* Align correction to align size up */
+            correction = ALIGN_UP(correction, alignof(struct memory_handle));
+            if (final_delta < correction + MIN_MOVE_DELTA) {
+                /* Delta cannot end up less than MIN_MOVE_DELTA */
                 return false;
             }
             newpos -= correction;
@@ -473,27 +516,9 @@ static bool move_handle(struct memory_handle **h, size_t *delta,
 
     struct memory_handle *dest = ringbuf_ptr(newpos);
 
-    if (src == first_handle) {
-        first_handle = dest;
-    } else {
-        struct memory_handle *m = first_handle;
-        while (m && m->next != src) {
-            m = m->next;
-        }
-        if (m && m->next == src) {
-            m->next = dest;
-        } else {
-            return false;
-        }
-    }
-
-    /* Update the cache to prevent it from keeping the old location of h */
-    if (src == cached_handle)
-        cached_handle = dest;
-
-    /* the cur_handle pointer might need updating */
-    if (src == cur_handle)
-        cur_handle = dest;
+    /* Adjust list pointers */
+    adjust_handle_node(&handle_list, &src->hnode, &dest->hnode);
+    adjust_handle_node(&mru_cache, &src->mrunode, &dest->mrunode);
 
     /* x = handle(s) following this one...
      * ...if last handle, unmoveable if metadata, only shrinkable if audio.
@@ -552,7 +577,6 @@ BUFFER SPACE MANAGEMENT
 =======================
 
 update_data_counters: Updates the values in data_counters
-buffer_is_low   : Returns true if the amount of useful data in the buffer is low
 buffer_handle   : Buffer data for a handle
 rebuffer_handle : Seek to a nonbuffered part of a handle by rebuffering the data
 shrink_handle   : Free buffer space by moving a handle
@@ -576,7 +600,7 @@ static int update_data_counters(struct data_counters *dc)
     struct memory_handle *m = find_handle(base_handle_id);
     bool is_useful = m == NULL;
 
-    for (m = first_handle; m; m = m->next)
+    for (m = HLIST_FIRST; m; m = HLIST_NEXT(m))
     {
         off_t pos = m->pos;
         off_t end = m->end;
@@ -598,12 +622,6 @@ static int update_data_counters(struct data_counters *dc)
     dc->useful    = useful;
 
     return num;
-}
-
-static inline bool buffer_is_low(void)
-{
-    update_data_counters(NULL);
-    return data_counters.useful < BUF_WATERMARK / 2;
 }
 
 /* Q_BUFFER_HANDLE event and buffer data for the given handle.
@@ -639,11 +657,9 @@ static bool buffer_handle(int handle_id, size_t to_buffer)
     trigger_cpu_boost();
 
     if (h->type == TYPE_ID3) {
-        if (!get_metadata(ringbuf_ptr(h->data), h->fd, h->path)) {
-            /* metadata parsing failed: clear the buffer. */
-            wipe_mp3entry(ringbuf_ptr(h->data));
-        }
-        close_fd(&h->fd);
+        get_metadata_ex(ringbuf_ptr(h->data),
+                        h->fd, h->path, METADATA_CLOSE_FD_ON_EXIT);
+        h->fd = -1; /* with above, behavior same as close_fd */
         h->widx = ringbuf_add(h->data, h->filesize);
         h->end  = h->filesize;
         send_event(BUFFER_EVENT_FINISHED, &handle_id);
@@ -655,19 +671,19 @@ static bool buffer_handle(int handle_id, size_t to_buffer)
     {
         /* max amount to copy */
         size_t widx = h->widx;
-
         ssize_t copy_n = h->filesize - h->end;
         copy_n = MIN(copy_n, BUFFERING_DEFAULT_FILECHUNK);
         copy_n = MIN(copy_n, (off_t)(buffer_len - widx));
 
-        uintptr_t offset = ringbuf_offset(h->next ?: first_handle);
-        ssize_t overlap = ringbuf_add_cross(widx, copy_n, offset);
+        mutex_lock(&llist_mutex);
 
         /* read only up to available space and stop if it would overwrite
-           the next handle; stop one byte early for last handle to avoid
-           empty/full alias */
-        if (!h->next)
-            overlap++;
+           the next handle; stop one byte early to avoid empty/full alias
+           (or else do more complicated arithmetic to differentiate) */
+        size_t next = ringbuf_offset(HLIST_NEXT(h) ?: HLIST_FIRST);
+        ssize_t overlap = ringbuf_add_cross_full(widx, copy_n, next);
+
+        mutex_unlock(&llist_mutex);
 
         if (overlap > 0) {
             stop = true;
@@ -723,56 +739,52 @@ static bool buffer_handle(int handle_id, size_t to_buffer)
 /* Q_CLOSE_HANDLE */
 static bool close_handle(int handle_id)
 {
-    bool retval = true;
-
     mutex_lock(&llist_mutex);
     struct memory_handle *h = find_handle(handle_id);
 
     /* If the handle is not found, it is closed */
     if (h) {
         close_fd(&h->fd);
-        /* rm_handle returns true unless the handle somehow persists after
-           exit */
-        retval = rm_handle(h);
+        unlink_handle(h);
     }
 
     mutex_unlock(&llist_mutex);
-    return retval;
+    return true;
 }
 
 /* Free buffer space by moving the handle struct right before the useful
    part of its data buffer or by moving all the data. */
-static void shrink_handle(struct memory_handle *h)
+static struct memory_handle * shrink_handle(struct memory_handle *h)
 {
     if (!h)
-        return;
+        return NULL;
 
     if (h->type == TYPE_PACKET_AUDIO) {
         /* only move the handle struct */
         /* data is pinned by default - if we start moving packet audio,
            the semantics will determine whether or not data is movable
            but the handle will remain movable in either case */
-        size_t delta = ringbuf_sub(h->ridx, h->data);
+        size_t delta = ringbuf_sub_empty(h->ridx, h->data);
 
         /* The value of delta might change for alignment reasons */
         if (!move_handle(&h, &delta, 0))
-            return;
+            return h;
 
         h->data = ringbuf_add(h->data, delta);
         h->start += delta;
     } else {
         /* metadata handle: we can move all of it */
-        if (h->pinned || !h->next)
-            return; /* Pinned, last handle */
+        if (h->pinned || !HLIST_NEXT(h))
+            return h; /* Pinned, last handle */
 
         size_t data_size = h->filesize - h->start;
         uintptr_t handle_distance =
-            ringbuf_sub(ringbuf_offset(h->next), h->data);
+            ringbuf_sub_empty(ringbuf_offset(HLIST_NEXT(h)), h->data);
         size_t delta = handle_distance - data_size;
 
         /* The value of delta might change for alignment reasons */
         if (!move_handle(&h, &delta, data_size))
-            return;
+            return h;
 
         size_t olddata = h->data;
         h->data = ringbuf_add(h->data, delta);
@@ -799,6 +811,8 @@ static void shrink_handle(struct memory_handle *h)
                 break;
         }
     }
+
+    return h;
 }
 
 /* Fill the buffer by buffering as much data as possible for handles that still
@@ -807,16 +821,18 @@ static void shrink_handle(struct memory_handle *h)
 static bool fill_buffer(void)
 {
     logf("fill_buffer()");
-    struct memory_handle *m = first_handle;
+    mutex_lock(&llist_mutex);
 
-    shrink_handle(m);
+    struct memory_handle *m = shrink_handle(HLIST_FIRST);
+
+    mutex_unlock(&llist_mutex);
 
     while (queue_empty(&buffering_queue) && m) {
         if (m->end < m->filesize && !buffer_handle(m->id, 0)) {
             m = NULL;
             break;
         }
-        m = m->next;
+        m = HLIST_NEXT(m);
     }
 
     if (m) {
@@ -835,8 +851,9 @@ static bool fill_buffer(void)
    Return value is the total size (struct + data). */
 static int load_image(int fd, const char *path,
                       struct bufopen_bitmap_data *data,
-                      size_t bufidx)
+                      size_t bufidx, size_t max_size)
 {
+    (void)path;
     int rc;
     struct bitmap *bmp = ringbuf_ptr(bufidx);
     struct dim *dim = data->dim;
@@ -850,25 +867,20 @@ static int load_image(int fd, const char *path,
 #if (LCD_DEPTH > 1) || defined(HAVE_REMOTE_LCD) && (LCD_REMOTE_DEPTH > 1)
     bmp->maskdata = NULL;
 #endif
-    int free = (int)MIN(buffer_len - buf_used(), buffer_len - bufidx)
-                        - sizeof(struct bitmap);
-
+    const int format = FORMAT_NATIVE | FORMAT_DITHER |
+                       FORMAT_RESIZE | FORMAT_KEEP_ASPECT;
 #ifdef HAVE_JPEG
     if (aa != NULL) {
         lseek(fd, aa->pos, SEEK_SET);
-        rc = clip_jpeg_fd(fd, aa->size, bmp, free, FORMAT_NATIVE|FORMAT_DITHER|
-                         FORMAT_RESIZE|FORMAT_KEEP_ASPECT, NULL);
+        rc = clip_jpeg_fd(fd, aa->type, aa->size, bmp, (int)max_size, format, NULL);
     }
     else if (strcmp(path + strlen(path) - 4, ".bmp"))
-        rc = read_jpeg_fd(fd, bmp, free, FORMAT_NATIVE|FORMAT_DITHER|
-                          FORMAT_RESIZE|FORMAT_KEEP_ASPECT, NULL);
+        rc = read_jpeg_fd(fd, bmp, (int)max_size, format, NULL);
     else
 #endif
-        rc = read_bmp_fd(fd, bmp, free, FORMAT_NATIVE|FORMAT_DITHER|
-                         FORMAT_RESIZE|FORMAT_KEEP_ASPECT, NULL);
+        rc = read_bmp_fd(fd, bmp, (int)max_size, format, NULL);
 
     return rc + (rc > 0 ? sizeof(struct bitmap) : 0);
-    (void)path;
 }
 #endif /* HAVE_ALBUMART */
 
@@ -901,7 +913,7 @@ management functions for all the actual handle management work.
    return value: <0 if the file cannot be opened, or one file already
    queued to be opened, otherwise the handle for the file in the buffer
 */
-int bufopen(const char *file, size_t offset, enum data_type type,
+int bufopen(const char *file, off_t offset, enum data_type type,
             void *user_data)
 {
     int handle_id = ERR_BUFFER_FULL;
@@ -914,13 +926,12 @@ int bufopen(const char *file, size_t offset, enum data_type type,
         /* ID3 case: allocate space, init the handle and return. */
         mutex_lock(&llist_mutex);
 
-        h = add_handle(H_ALLOCALL, sizeof(struct mp3entry), &data);
+        h = add_handle(H_ALLOCALL, sizeof(struct mp3entry), file, &data);
 
         if (h) {
             handle_id = h->id;
 
             h->type     = type;
-            strlcpy(h->path, file, MAX_PATH);
             h->fd       = -1;
             h->data     = data;
             h->ridx     = data;
@@ -930,7 +941,7 @@ int bufopen(const char *file, size_t offset, enum data_type type,
             h->pos      = 0;
             h->end      = 0;
 
-            link_cur_handle(h);
+            link_handle(h);
 
             /* Inform the buffering thread that we added a handle */
             LOGFQUEUE("buffering > Q_HANDLE_ADDED %d", handle_id);
@@ -955,20 +966,54 @@ int bufopen(const char *file, size_t offset, enum data_type type,
     size_t size = 0;
 #ifdef HAVE_ALBUMART
     if (type == TYPE_BITMAP) {
-        /* If albumart is embedded, the complete file is not buffered,
-         * but only the jpeg part; filesize() would be wrong */
+        /* Bitmaps are resized to the requested dimensions when loaded,
+         * so the file size should not be used as it may be too large
+         * or too small */
         struct bufopen_bitmap_data *aa = user_data;
-        if (aa->embedded_albumart)
-            size = aa->embedded_albumart->size;
-    }
+        size = BM_SIZE(aa->dim->width, aa->dim->height, FORMAT_NATIVE, false);
+        size += sizeof(struct bitmap);
+
+       /* resize_on_load requires space for 1 line + 2 spare lines */
+#ifdef HAVE_LCD_COLOR
+        size += sizeof(struct uint32_argb) * 3 * aa->dim->width;
+#else
+        size += sizeof(uint32_t) * 3 * aa->dim->width;
 #endif
 
+        /* A bitmap handle can't wrap, and the track's other handles (its
+         * metadata) can be left anywhere in the buffer, so a handle larger
+         * than half of the buffer may never fit: playback would then wait
+         * for it forever without buffering the track's audio. */
+        size_t limit = buffer_len > BITMAP_SLACK
+                       ? (buffer_len - BITMAP_SLACK) / 2 : 0;
+#ifdef HAVE_JPEG
+        /* JPEG loading requires extra memory
+         * TODO: don't add unncessary overhead for .bmp images!
+         * Keep it to half of the buffer, which the decoder meets with a
+         * smaller scale, but not below what baseline images need */
+        size_t overhead = JPEG_DECODE_OVERHEAD;
+        if (STORAGE_PAD(size + overhead) > limit
+            && STORAGE_PAD(size + JPEG_DECODE_MIN_OVERHEAD) <= limit)
+            overhead = limit - STORAGE_PAD(size);
+        size += overhead;
+#endif
+        if (STORAGE_PAD(size) > limit)
+        {   /* not even the smallest fits in half of the buffer */
+            close(fd);
+            return ERR_BITMAP_TOO_LARGE;
+        }
+    }
+#endif /* HAVE_ALBUMART */
+
     if (size == 0)
-        size = filesize(fd);
+        size = ffilesize(fd);
 
     unsigned int hflags = 0;
     if (type == TYPE_PACKET_AUDIO || type == TYPE_CODEC)
-        hflags = H_CANWRAP;
+        hflags |= H_CANWRAP;
+    /* Bitmaps need their space allocated up front */
+    if (type == TYPE_BITMAP)
+        hflags |= H_ALLOCALL;
 
     size_t adjusted_offset = offset;
     if (adjusted_offset > size)
@@ -979,18 +1024,24 @@ int bufopen(const char *file, size_t offset, enum data_type type,
 
     mutex_lock(&llist_mutex);
 
-    h = add_handle(hflags, padded_size, &data);
+    h = add_handle(hflags, padded_size, file, &data);
     if (!h) {
         DEBUGF("%s(): failed to add handle\n", __func__);
         mutex_unlock(&llist_mutex);
         close(fd);
+
+        /*warn playback.c if it is trying to buffer too large of an image*/
+        if(type == TYPE_BITMAP && padded_size >= buffer_len - 64*1024)
+        {
+            return ERR_BITMAP_TOO_LARGE;
+        }
         return ERR_BUFFER_FULL;
+
     }
 
     handle_id = h->id;
 
     h->type = type;
-    strlcpy(h->path, file, MAX_PATH);
     h->fd   = -1;
 
 #ifdef STORAGE_WANTS_ALIGN
@@ -1013,7 +1064,7 @@ int bufopen(const char *file, size_t offset, enum data_type type,
 #ifdef HAVE_ALBUMART
     if (type == TYPE_BITMAP) {
         /* Bitmap file: we load the data instead of the file */
-        int rc = load_image(fd, file, user_data, data);
+        int rc = load_image(fd, file, user_data, data, padded_size);
         if (rc <= 0) {
             handle_id = ERR_FILE_ERROR;
         } else {
@@ -1032,7 +1083,7 @@ int bufopen(const char *file, size_t offset, enum data_type type,
         h->widx     = data;
         h->filesize = size;
         h->end      = adjusted_offset;
-        link_cur_handle(h);
+        link_handle(h);
     }
 
     mutex_unlock(&llist_mutex);
@@ -1076,7 +1127,7 @@ int bufalloc(const void *src, size_t size, enum data_type type)
     mutex_lock(&llist_mutex);
 
     size_t data;
-    struct memory_handle *h = add_handle(H_ALLOCALL, size, &data);
+    struct memory_handle *h = add_handle(H_ALLOCALL, size, NULL, &data);
 
     if (h) {
         handle_id = h->id;
@@ -1091,7 +1142,6 @@ int bufalloc(const void *src, size_t size, enum data_type type)
         }
 
         h->type      = type;
-        h->path[0]   = '\0';
         h->fd        = -1;
         h->data      = data;
         h->ridx      = data;
@@ -1101,7 +1151,7 @@ int bufalloc(const void *src, size_t size, enum data_type type)
         h->pos       = 0;
         h->end       = size;
 
-        link_cur_handle(h);
+        link_handle(h);
     }
 
     mutex_unlock(&llist_mutex);
@@ -1114,14 +1164,11 @@ int bufalloc(const void *src, size_t size, enum data_type type)
 bool bufclose(int handle_id)
 {
     logf("bufclose(%d)", handle_id);
-#if 0
-    /* Don't interrupt the buffering thread if the handle is already
-       stale */
-    if (!find_handle(handle_id)) {
-        logf("  handle already closed");
+
+    if (handle_id <= 0) {
         return true;
     }
-#endif
+
     LOGFQUEUE("buffering >| Q_CLOSE_HANDLE %d", handle_id);
     return queue_send(&buffering_queue, Q_CLOSE_HANDLE, handle_id);
 }
@@ -1165,11 +1212,13 @@ static void rebuffer_handle(int handle_id, off_t newpos)
             newpos = h->filesize; /* file truncation happened above */
     }
 
-    size_t next = ringbuf_offset(h->next ?: first_handle);
+    mutex_lock(&llist_mutex);
+
+    size_t next = ringbuf_offset(HLIST_NEXT(h) ?: HLIST_FIRST);
 
 #ifdef STORAGE_WANTS_ALIGN
     /* Strip alignment padding then redo */
-    size_t new_index = ringbuf_add(ringbuf_offset(h), sizeof (*h));
+    size_t new_index = ringbuf_add(ringbuf_offset(h), h->size);
 
     /* Align to desired storage alignment if space permits - handle could
        have been shrunken too close to the following one after a previous
@@ -1177,7 +1226,7 @@ static void rebuffer_handle(int handle_id, off_t newpos)
     size_t alignment_pad = STORAGE_OVERLAP((uintptr_t)newpos -
                                            (uintptr_t)ringbuf_ptr(new_index));
 
-    if (ringbuf_add_cross(new_index, alignment_pad, next) >= 0)
+    if (ringbuf_add_cross_full(new_index, alignment_pad, next) > 0)
         alignment_pad = 0; /* Forego storage alignment this time */
 
     new_index = ringbuf_add(new_index, alignment_pad);
@@ -1194,7 +1243,12 @@ static void rebuffer_handle(int handle_id, off_t newpos)
         lseek(h->fd, newpos, SEEK_SET);
 
     off_t filerem = h->filesize - newpos;
-    if (h->next && ringbuf_add_cross(new_index, filerem, next) > 0) {
+    bool send = HLIST_NEXT(h) &&
+                ringbuf_add_cross_full(new_index, filerem, next) > 0;
+
+    mutex_unlock(&llist_mutex);
+
+    if (send) {
         /* There isn't enough space to rebuffer all of the track from its new
            offset, so we ask the user to free some */
         DEBUGF("%s(): space is needed\n", __func__);
@@ -1377,6 +1431,16 @@ ssize_t bufread(int handle_id, size_t size, void *dest)
     return size;
 }
 
+off_t bufstripsize(int handle_id, off_t size)
+{
+    struct memory_handle *h = find_handle(handle_id);
+    if (!h || h->filesize < size)
+        return ERR_INVALID_VALUE;
+
+    h->filesize = size;
+    return size;
+}
+
 /* Update the "data" pointer to make the handle's data available to the caller.
    Return the length of the available linear data or < 0 for failure (handle
    not found).
@@ -1409,62 +1473,6 @@ ssize_t bufgetdata(int handle_id, size_t size, void **data)
     return size;
 }
 
-ssize_t bufgettail(int handle_id, size_t size, void **data)
-{
-    if (thread_self() != buffering_thread_id)
-        return ERR_WRONG_THREAD; /* only from buffering thread */
-
-    /* We don't support tail requests of > guardbuf_size, for simplicity */
-    if (size > GUARD_BUFSIZE)
-        return ERR_INVALID_VALUE;
-
-    const struct memory_handle *h = find_handle(handle_id);
-    if (!h)
-        return ERR_HANDLE_NOT_FOUND;
-
-    if (h->end >= h->filesize) {
-        size_t tidx = ringbuf_sub(h->widx, size);
-
-        if (tidx + size > buffer_len) {
-            size_t copy_n = tidx + size - buffer_len;
-            memcpy(guard_buffer, ringbuf_ptr(0), copy_n);
-        }
-
-        *data = ringbuf_ptr(tidx);
-    }
-    else {
-        size = ERR_HANDLE_NOT_DONE;
-    }
-
-    return size;
-}
-
-ssize_t bufcuttail(int handle_id, size_t size)
-{
-    if (thread_self() != buffering_thread_id)
-        return ERR_WRONG_THREAD; /* only from buffering thread */
-
-    struct memory_handle *h = find_handle(handle_id);
-    if (!h)
-        return ERR_HANDLE_NOT_FOUND;
-
-    if (h->end >= h->filesize) {
-        /* Cannot trim to before read position */
-        size_t available = h->end - MAX(h->start, h->pos);
-        if (available < size)
-            size = available;
-
-        h->widx = ringbuf_sub(h->widx, size);
-        h->filesize -= size;
-        h->end -= size;
-    } else {
-        size = ERR_HANDLE_NOT_DONE;
-    }
-
-    return size;
-}
-
-
 /*
 SECONDARY EXPORTED FUNCTIONS
 ============================
@@ -1484,8 +1492,28 @@ These functions are exported, to allow interaction with the buffer.
 They take care of the content of the structs, and rely on the linked list
 management functions for all the actual handle management work.
 */
+bool buf_is_handle(int handle_id)
+{
+    return find_handle(handle_id) != NULL;
+}
 
-ssize_t buf_handle_offset(int handle_id)
+int buf_handle_data_type(int handle_id)
+{
+    const struct memory_handle *h = find_handle(handle_id);
+    if (!h)
+        return ERR_HANDLE_NOT_FOUND;
+    return h->type;
+}
+
+off_t buf_filesize(int handle_id)
+{
+    const struct memory_handle *h = find_handle(handle_id);
+    if (!h)
+        return ERR_HANDLE_NOT_FOUND;
+    return h->filesize;
+}
+
+off_t buf_handle_offset(int handle_id)
 {
     const struct memory_handle *h = find_handle(handle_id);
     if (!h)
@@ -1493,32 +1521,12 @@ ssize_t buf_handle_offset(int handle_id)
     return h->start;
 }
 
-void buf_set_base_handle(int handle_id)
-{
-    mutex_lock(&llist_mutex);
-    base_handle_id = handle_id;
-    mutex_unlock(&llist_mutex);
-}
-
-enum data_type buf_handle_data_type(int handle_id)
-{
-    const struct memory_handle *h = find_handle(handle_id);
-    if (!h)
-        return TYPE_UNKNOWN;
-    return h->type;
-}
-
-ssize_t buf_handle_remaining(int handle_id)
+off_t buf_handle_remaining(int handle_id)
 {
     const struct memory_handle *h = find_handle(handle_id);
     if (!h)
         return ERR_HANDLE_NOT_FOUND;
     return h->filesize - h->end;
-}
-
-bool buf_is_handle(int handle_id)
-{
-    return find_handle(handle_id) != NULL;
 }
 
 bool buf_pin_handle(int handle_id, bool pin)
@@ -1552,14 +1560,21 @@ size_t buf_length(void)
     return buffer_len;
 }
 
+/* Set the handle from which useful data is counted */
+void buf_set_base_handle(int handle_id)
+{
+    mutex_lock(&llist_mutex);
+    base_handle_id = handle_id;
+    mutex_unlock(&llist_mutex);
+}
+
 /* Return the amount of buffer space used */
 size_t buf_used(void)
 {
-    struct memory_handle *first = first_handle;
-    if (!first)
-        return 0;
-
-    return ringbuf_sub(cur_handle->widx, ringbuf_offset(first));
+    mutex_lock(&llist_mutex);
+    size_t used = bytes_used();
+    mutex_unlock(&llist_mutex);
+    return used;
 }
 
 void buf_set_watermark(size_t bytes)
@@ -1573,20 +1588,17 @@ size_t buf_get_watermark(void)
 }
 
 /** -- buffer thread helpers -- **/
-static void shrink_buffer_inner(struct memory_handle *h)
-{
-    if (h == NULL)
-        return;
-
-    shrink_buffer_inner(h->next);
-
-    shrink_handle(h);
-}
-
 static void shrink_buffer(void)
 {
     logf("shrink_buffer()");
-    shrink_buffer_inner(first_handle);
+
+    mutex_lock(&llist_mutex);
+
+    for (struct memory_handle *h = HLIST_LAST; h; h = HLIST_PREV(h)) {
+        h = shrink_handle(h);
+    }
+
+    mutex_unlock(&llist_mutex);
 }
 
 static void NORETURN_ATTR buffering_thread(void)
@@ -1660,25 +1672,6 @@ static void NORETURN_ATTR buffering_thread(void)
             continue;
 
         update_data_counters(NULL);
-#if 0
-        /* TODO: This needs to be fixed to use the idle callback, disable it
-         * for simplicity until its done right */
-#if MEMORYSIZE > 8
-        /* If the disk is spinning, take advantage by filling the buffer */
-        else if (storage_disk_is_active()) {
-            if (num_handles > 0 && data_counters.useful <= high_watermark)
-                send_event(BUFFER_EVENT_BUFFER_LOW, 0);
-
-            if (data_counters.remaining > 0 && buf_used() <= high_watermark) {
-                /* This is a new fill, shrink the buffer up first */
-                if (!filling)
-                    shrink_buffer();
-                filling = fill_buffer();
-                update_data_counters(NULL);
-            }
-        }
-#endif
-#endif
 
         if (filling) {
             filling = data_counters.remaining > 0 ? fill_buffer() : false;
@@ -1742,16 +1735,18 @@ bool buffering_reset(char *buf, size_t buflen)
     send_event(BUFFER_EVENT_BUFFER_RESET, NULL);
 
     /* If handles weren't closed above, just do it */
-    while (num_handles != 0)
-        bufclose(first_handle->id);
+    struct memory_handle *h;
+    while ((h = HLIST_FIRST)) {
+        bufclose(h->id);
+    }
 
     buffer = buf;
     buffer_len = buflen;
     guard_buffer = buf + buflen;
 
-    first_handle = NULL;
-    cur_handle = NULL;
-    cached_handle = NULL;
+    lld_init(&handle_list);
+    lld_init(&mru_cache);
+
     num_handles = 0;
     base_handle_id = -1;
 

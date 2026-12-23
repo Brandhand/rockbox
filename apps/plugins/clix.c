@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008-2009 Rene Peinthor
  * Contribution from Johannes Schwarz (new menu system, use of highscore lib)
@@ -66,9 +65,7 @@
 #elif (CONFIG_KEYPAD == IPOD_4G_PAD) || \
       (CONFIG_KEYPAD == IPOD_3G_PAD) || \
       (CONFIG_KEYPAD == IPOD_1G2G_PAD)
-#define CLIX_BUTTON_QUIT        (BUTTON_SELECT | BUTTON_MENU)
-#define CLIX_BUTTON_UP          BUTTON_MENU
-#define CLIX_BUTTON_DOWN        BUTTON_PLAY
+#define CLIX_BUTTON_QUIT        BUTTON_MENU
 #define CLIX_BUTTON_SCROLL_FWD  BUTTON_SCROLL_FWD
 #define CLIX_BUTTON_SCROLL_BACK BUTTON_SCROLL_BACK
 #define CLIX_BUTTON_CLICK       BUTTON_SELECT
@@ -99,14 +96,6 @@
 #define CLIX_BUTTON_CLICK   BUTTON_PLAY
 #define CLIX_BUTTON_UP      BUTTON_SCROLL_UP
 #define CLIX_BUTTON_DOWN    BUTTON_SCROLL_DOWN
-
-#elif CONFIG_KEYPAD == IAUDIO67_PAD
-#define CLIX_BUTTON_QUIT    BUTTON_POWER
-#define CLIX_BUTTON_LEFT    BUTTON_LEFT
-#define CLIX_BUTTON_RIGHT   BUTTON_RIGHT
-#define CLIX_BUTTON_CLICK   BUTTON_PLAY
-#define CLIX_BUTTON_UP      BUTTON_STOP
-#define CLIX_BUTTON_DOWN    BUTTON_PLAY
 
 #elif CONFIG_KEYPAD == IAUDIO_X5M5_PAD
 #define CLIX_BUTTON_QUIT    BUTTON_POWER
@@ -182,8 +171,8 @@
 #define CLIX_BUTTON_QUIT    BUTTON_POWER
 
 #elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
-#define CLIX_BUTTON_QUIT    BUTTON_REC
+      (CONFIG_KEYPAD == SAMSUNG_YH92X_PAD)
+#define CLIX_BUTTON_QUIT    BUTTON_REW
 #define CLIX_BUTTON_LEFT    BUTTON_LEFT
 #define CLIX_BUTTON_RIGHT   BUTTON_RIGHT
 #define CLIX_BUTTON_CLICK   BUTTON_PLAY
@@ -255,6 +244,109 @@
 
 #elif (CONFIG_KEYPAD == DX50_PAD)
 #define CLIX_BUTTON_QUIT          BUTTON_POWER
+
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+#define CLIX_BUTTON_QUIT          BUTTON_POWER
+#define CLIX_BUTTON_UP            BUTTON_TOPMIDDLE
+#define CLIX_BUTTON_DOWN          BUTTON_BOTTOMMIDDLE
+#define CLIX_BUTTON_SCROLL_FWD    BUTTON_TOPRIGHT
+#define CLIX_BUTTON_SCROLL_BACK   BUTTON_TOPLEFT
+#define CLIX_BUTTON_LEFT          BUTTON_MIDLEFT
+#define CLIX_BUTTON_RIGHT         BUTTON_MIDRIGHT
+#define CLIX_BUTTON_CLICK         BUTTON_CENTER
+
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+#define CLIX_BUTTON_QUIT          BUTTON_POWER
+#define CLIX_BUTTON_UP            BUTTON_UP
+#define CLIX_BUTTON_DOWN          BUTTON_DOWN
+#define CLIX_BUTTON_SCROLL_FWD    (BUTTON_VOLUP)
+#define CLIX_BUTTON_SCROLL_BACK   (BUTTON_VOLDOWN)
+#define CLIX_BUTTON_LEFT          BUTTON_LEFT
+#define CLIX_BUTTON_RIGHT         BUTTON_RIGHT
+#define CLIX_BUTTON_CLICK         BUTTON_SELECT
+
+#elif CONFIG_KEYPAD == XDUOO_X3_PAD
+#define CLIX_BUTTON_QUIT          BUTTON_POWER
+#define CLIX_BUTTON_UP            BUTTON_HOME
+#define CLIX_BUTTON_DOWN          BUTTON_OPTION
+#define CLIX_BUTTON_LEFT          BUTTON_PREV
+#define CLIX_BUTTON_RIGHT         BUTTON_NEXT
+#define CLIX_BUTTON_CLICK         BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
+#define CLIX_BUTTON_QUIT          BUTTON_POWER
+#define CLIX_BUTTON_UP            BUTTON_HOME
+#define CLIX_BUTTON_DOWN          BUTTON_OPTION
+#define CLIX_BUTTON_LEFT          BUTTON_PREV
+#define CLIX_BUTTON_RIGHT         BUTTON_NEXT
+#define CLIX_BUTTON_CLICK         BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == IHIFI_770_PAD || CONFIG_KEYPAD == IHIFI_800_PAD
+#define CLIX_BUTTON_QUIT          BUTTON_POWER
+#define CLIX_BUTTON_UP            BUTTON_PREV
+#define CLIX_BUTTON_DOWN          BUTTON_NEXT
+#define CLIX_BUTTON_LEFT          BUTTON_HOME
+#define CLIX_BUTTON_RIGHT         BUTTON_VOL_DOWN
+#define CLIX_BUTTON_CLICK         BUTTON_VOL_UP
+
+#elif CONFIG_KEYPAD == EROSQ_PAD
+#define CLIX_BUTTON_QUIT          BUTTON_POWER
+#define CLIX_BUTTON_UP            BUTTON_PREV
+#define CLIX_BUTTON_DOWN          BUTTON_NEXT
+#define CLIX_BUTTON_LEFT          BUTTON_SCROLL_BACK
+#define CLIX_BUTTON_RIGHT         BUTTON_SCROLL_FWD
+#define CLIX_BUTTON_CLICK         BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+#define CLIX_BUTTON_QUIT        BUTTON_POWER
+#define CLIX_BUTTON_UP          BUTTON_UP
+#define CLIX_BUTTON_DOWN        BUTTON_DOWN
+#define CLIX_BUTTON_LEFT        BUTTON_LEFT
+#define CLIX_BUTTON_RIGHT       BUTTON_RIGHT
+#define CLIX_BUTTON_CLICK       BUTTON_SELECT
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+#define CLIX_BUTTON_QUIT        BUTTON_POWER
+
+#elif CONFIG_KEYPAD == MA_PAD
+#define CLIX_BUTTON_QUIT        BUTTON_BACK
+#define CLIX_BUTTON_UP          BUTTON_UP
+#define CLIX_BUTTON_DOWN        BUTTON_DOWN
+#define CLIX_BUTTON_LEFT        BUTTON_LEFT
+#define CLIX_BUTTON_RIGHT       BUTTON_RIGHT
+#define CLIX_BUTTON_CLICK       BUTTON_PLAY
+
+#elif (CONFIG_KEYPAD == RG_NANO_PAD)
+#define CLIX_BUTTON_QUIT        BUTTON_START
+#define CLIX_BUTTON_LEFT        BUTTON_LEFT
+#define CLIX_BUTTON_RIGHT       BUTTON_RIGHT
+#define CLIX_BUTTON_CLICK       BUTTON_A
+#define CLIX_BUTTON_UP          BUTTON_UP
+#define CLIX_BUTTON_DOWN        BUTTON_DOWN
+
+#elif (CONFIG_KEYPAD == N3DS_PAD)
+#define CLIX_BUTTON_QUIT        BUTTON_BACK
+#define CLIX_BUTTON_LEFT        BUTTON_LEFT
+#define CLIX_BUTTON_RIGHT       BUTTON_RIGHT
+#define CLIX_BUTTON_CLICK       BUTTON_SELECT
+#define CLIX_BUTTON_UP          BUTTON_UP
+#define CLIX_BUTTON_DOWN        BUTTON_DOWN
+
+#elif (CONFIG_KEYPAD == ECHO_R1_PAD)
+#define CLIX_BUTTON_QUIT        BUTTON_POWER
+#define CLIX_BUTTON_LEFT        BUTTON_LEFT
+#define CLIX_BUTTON_RIGHT       BUTTON_RIGHT
+#define CLIX_BUTTON_CLICK       BUTTON_A
+#define CLIX_BUTTON_UP          BUTTON_UP
+#define CLIX_BUTTON_DOWN        BUTTON_DOWN
+
+#elif (CONFIG_KEYPAD == PSP_PAD)
+#define CLIX_BUTTON_QUIT        BUTTON_BACK
+#define CLIX_BUTTON_LEFT        BUTTON_LEFT
+#define CLIX_BUTTON_RIGHT       BUTTON_RIGHT
+#define CLIX_BUTTON_CLICK       BUTTON_SELECT
+#define CLIX_BUTTON_UP          BUTTON_UP
+#define CLIX_BUTTON_DOWN        BUTTON_DOWN
 
 #else
 #error "no keymap"
@@ -406,7 +498,7 @@ static void clix_init_new_level(struct clix_game_state_t* state)
     state->y = BOARD_HEIGHT / 2;
     state->x = BOARD_WIDTH / 2;
 
-    rb->srand( *rb->current_tick);
+
     /* create a random colored board, according to the current level */
     for(i = 0; i < BOARD_HEIGHT * BOARD_WIDTH; ++i)
     {
@@ -684,8 +776,11 @@ static bool clix_help(void)
 }
 
 static bool _ingame;
-static int clix_menu_cb(int action, const struct menu_item_ex *this_item)
+static int clix_menu_cb(int action,
+                        const struct menu_item_ex *this_item,
+                        struct gui_synclist *this_list)
 {
+    (void)this_list;
     if(action == ACTION_REQUEST_MENUITEM
        && !_ingame && ((intptr_t)this_item)==0)
         return ACTION_EXIT_MENUITEM;
@@ -701,7 +796,7 @@ static int clix_menu(struct clix_game_state_t* state, bool ingame)
 
     _ingame = ingame;
 
-    MENUITEM_STRINGLIST (main_menu, "Clix Menu", clix_menu_cb,
+    MENUITEM_STRINGLIST (main_menu, "Clix", clix_menu_cb,
                              "Resume Game",
                              "Start New Game",
                              "Help",
@@ -855,8 +950,10 @@ static int clix_handle_game(struct clix_game_state_t* state)
                 case CLIX_BUTTON_SCROLL_BACK:
                 case CLIX_BUTTON_SCROLL_BACK|BUTTON_REPEAT:
 #endif
+#ifdef CLIX_BUTTON_UP
                 case CLIX_BUTTON_UP:
                 case CLIX_BUTTON_UP|BUTTON_REPEAT:
+#endif
                     if( state->y == 0 ||
                         state->board[ XYPOS( state->x, state->y - 1)] ==
                             CC_BLACK
@@ -872,8 +969,10 @@ static int clix_handle_game(struct clix_game_state_t* state)
                 case CLIX_BUTTON_SCROLL_FWD:
                 case CLIX_BUTTON_SCROLL_FWD|BUTTON_REPEAT:
 #endif
+#ifdef CLIX_BUTTON_DOWN
                 case CLIX_BUTTON_DOWN:
                 case CLIX_BUTTON_DOWN|BUTTON_REPEAT:
+#endif
                     if( state->y == (BOARD_HEIGHT - 1))
                         state->y = 0;
                     else

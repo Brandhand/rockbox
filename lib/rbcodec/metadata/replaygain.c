@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Magnus Holmgren
  *
@@ -26,12 +25,13 @@
 #include <stdlib.h>
 #include <inttypes.h>
 #include "platform.h"
-#include "strlcpy.h"
+#include "string-extra.h"
 #include "strcasecmp.h"
 #include "metadata.h"
 #include "debug.h"
 #include "replaygain.h"
 #include "fixedpoint.h"
+#include "metadata_common.h"
 
 #define FP_BITS         (12)
 #define FP_ONE          (1 << FP_BITS)
@@ -43,7 +43,7 @@ void replaygain_itoa(char* buffer, int length, long int_gain)
     /* int_gain uses Q19.12 format. */
     int one  = abs(int_gain) >> FP_BITS;
     int cent = ((abs(int_gain) & 0x0fff) * 100 + (FP_ONE/2)) >> FP_BITS;
-    snprintf(buffer, length, "%s%d.%02d dB", (int_gain<0) ? "-":"", one, cent);
+    snprintf(buffer, length, "%s%d.%02d dB", (int_gain<0) ? "-":"+", one, cent);
 }
 
 static long fp_atof(const char* s, int precision)
@@ -138,6 +138,26 @@ static long get_replaygain(const char* str)
     return fp_atof(str, FP_BITS);
 }
 
+/* Get the gain in Q19.12 format from an Opus R128 gain tag (RFC 7845).
+ * Returns false if the tag is not a valid integer.
+ *
+ * str   Gain in dB as a Q7.8 integer, relative to -23 LUFS.
+ */
+static bool get_r128_gain(const char* str, long* gain)
+{
+    char* end;
+    long q8 = strtol(str, &end, 10);
+
+    if (end == str || q8 < -32768 || q8 > 32767)
+    {
+        return false;
+    }
+
+    /* ReplayGain targets -18 LUFS, so add 5 dB to match its loudness */
+    *gain = q8 * (FP_ONE / 256) + 5 * FP_ONE;
+    return true;
+}
+
 /* Get the peak volume in Q7.24 format.
  *
  * str  Peak volume. Full scale is specified as "1.0". Returns 0 for no peak.
@@ -158,7 +178,8 @@ long get_replaygain_int(long int_gain)
 
 /* Parse a ReplayGain tag conforming to the "VorbisGain standard". If a
  * valid tag is found, update mp3entry struct accordingly. Existing values 
- * are not overwritten.
+ * are not overwritten, except by the R128 gain tags in Opus files, which
+ * take priority over REPLAYGAIN tags.
  *
  * key     Name of the tag.
  * value   Value of the tag.
@@ -167,29 +188,50 @@ long get_replaygain_int(long int_gain)
 void parse_replaygain(const char* key, const char* value, 
                       struct mp3entry* entry)
 {
-    if (((strcasecmp(key, "replaygain_track_gain") == 0) || 
-         (strcasecmp(key, "rg_radio") == 0)) && 
-        !entry->track_gain)
-    {
+    static const char *rg_options[] = {"replaygain_track_gain", "rg_radio",
+                                       "replaygain_album_gain", "rg_audiophile",
+                                       "replaygain_track_peak", "rg_peak",
+                                       "replaygain_album_peak",
+                                       "r128_track_gain", "r128_album_gain",
+                                       NULL};
+
+    int rg_op = string_option(key, rg_options, true);
+    long gain;
+
+    if (rg_op == 7 || rg_op == 8)
+    {  /*r128_track_gain||r128_album_gain, only defined for Opus*/
+        if (entry->codectype == AFMT_OPUS && get_r128_gain(value, &gain))
+        {
+            if (rg_op == 7)
+            {
+                entry->track_level = gain;
+                entry->track_gain  = convert_gain(gain);
+            }
+            else
+            {
+                entry->album_level = gain;
+                entry->album_gain  = convert_gain(gain);
+            }
+        }
+        return;
+    }
+
+    if ((rg_op == 0 || rg_op == 1) && !entry->track_gain)
+    {  /*replaygain_track_gain||rg_radio*/
         entry->track_level = get_replaygain(value);
         entry->track_gain  = convert_gain(entry->track_level);
     }
-    else if (((strcasecmp(key, "replaygain_album_gain") == 0) || 
-              (strcasecmp(key, "rg_audiophile") == 0)) && 
-             !entry->album_gain)
-    {
+    else if ((rg_op == 2 || rg_op == 3) && !entry->album_gain)
+    {  /*replaygain_album_gain||rg_audiophile*/
         entry->album_level = get_replaygain(value);
         entry->album_gain  = convert_gain(entry->album_level);
     }
-    else if (((strcasecmp(key, "replaygain_track_peak") == 0) || 
-              (strcasecmp(key, "rg_peak") == 0)) && 
-             !entry->track_peak)
-    {
+    else if ((rg_op == 4 || rg_op == 5) && !entry->track_peak)
+    { /*replaygain_track_peak||rg_peak*/
         entry->track_peak = get_replaypeak(value);
     }
-    else if ((strcasecmp(key, "replaygain_album_peak") == 0) && 
-             !entry->album_peak)
-    {
+    else if ((rg_op == 6) && !entry->album_peak)
+    { /*replaygain_album_peak*/
         entry->album_peak = get_replaypeak(value);
     }
 }

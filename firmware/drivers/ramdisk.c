@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 Frank Gevaerts
  *
@@ -22,9 +21,10 @@
 #include <stdbool.h>
 #include <string.h>
 
+#include "config.h"
+#include "fs_defines.h"
 #include "storage.h"
 
-#define SECTOR_SIZE 512
 #define NUM_SECTORS 16384
 
 static unsigned char ramdisk[SECTOR_SIZE * NUM_SECTORS];
@@ -32,7 +32,7 @@ static unsigned char ramdisk[SECTOR_SIZE * NUM_SECTORS];
 static long last_disk_activity = -1;
 
 int ramdisk_read_sectors(IF_MD(int drive,)
-                     unsigned long start,
+                     sector_t start,
                      int count,
                      void* buf)
 {
@@ -48,7 +48,7 @@ int ramdisk_read_sectors(IF_MD(int drive,)
 }
 
 int ramdisk_write_sectors(IF_MD(int drive,)
-                      unsigned long start,
+                      sector_t start,
                       int count,
                       const void* buf)
 {
@@ -71,10 +71,6 @@ int ramdisk_init(void)
 long ramdisk_last_disk_activity(void)
 {
     return last_disk_activity;
-}
-
-void ramdisk_sleep(void)
-{
 }
 
 void ramdisk_spin(void)
@@ -134,7 +130,7 @@ int ramdisk_num_drives(int first_drive)
 {
     /* We don't care which logical drive number(s) we have been assigned */
     (void)first_drive;
-    
+
     return 1;
 }
 #endif
@@ -159,3 +155,8 @@ bool ramdisk_present(IF_MD(int drive))
 }
 #endif
 
+int ramdisk_event(long id, intptr_t data)
+{
+    return storage_event_default_handler(id, data, last_disk_activity,
+                                         STORAGE_RAMDISK_BIT);
+}

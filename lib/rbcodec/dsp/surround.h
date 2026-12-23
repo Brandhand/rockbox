@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2014 by Chiwen Chang
  *
@@ -23,7 +22,7 @@
 
 #include <stdbool.h>
 void dsp_surround_enable(int var);
-void dsp_surround_set_balance(int var);
+void dsp_surround_set_balance(int delay_ms);
 void dsp_surround_set_cutoff(int frq_l, int frq_h);
 void dsp_surround_side_only(bool var);
 void dsp_surround_mix(int var);

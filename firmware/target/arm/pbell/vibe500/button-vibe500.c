@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id:$
  *
  * Copyright (C) 2009 Szymon Dziok
  * Based on the Iriver H10 and the Philips HD1630 code
@@ -97,9 +96,11 @@ int button_read_device(void)
     int buttons = int_btn;
     unsigned char state;
     static bool hold_button = false;
+#ifndef BOOTLOADER
     bool hold_button_old;
 
     hold_button_old = hold_button;
+#endif
     hold_button = button_hold();
 
 #ifndef BOOTLOADER
@@ -124,7 +125,7 @@ int button_read_device(void)
         /* Scrollstrip direct button post - much better response */
         if ((buttons==BUTTON_UP) || (buttons==BUTTON_DOWN))
         {
-            queue_post(&button_queue,buttons|repeat,0);
+            button_queue_post(buttons|repeat,0);
             backlight_on();
             buttonlight_on();
             reset_poweroff_timer();

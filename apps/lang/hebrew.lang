@@ -4,7 +4,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License
@@ -14,15 +13,14 @@
 # This software is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
 # KIND, either express or implied.
 #
+# LANGUAGE_IS_RTL
+#
 # Hebrew language file, translated by:
 # - Ariel Saghiv
 # - Liberman Shachar
 # - Rani Hod
 # - Tomer Shalev
 # - Sasha Khamkov
-<options>
-  rtl: 1
-</options>
 <phrase>
   id: LANG_SET_BOOL_YES
   desc: bool true representation
@@ -234,8 +232,8 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_RESET_ASK
-  desc: confirm to reset settings
+  id: LANG_ARE_YOU_SURE
+  desc: confirm action
   user: core
   <source>
     *: "Are You Sure?"
@@ -253,20 +251,20 @@
   user: core
   <source>
     *: "PLAY = Yes"
-    cowond2*: "MENU, or top-right = Yes"
-    iriverh100,iriverh120,iriverh300: "NAVI = Yes"
-    samsungyh*,ipod*,iaudiox5,iaudiom5,gigabeat*,sansae200*,sansac200*,iriverh10,iriverh10_5gb,mrobe100,sansaclip*,sansafuze*,sansaconnect: "SELECT = Yes"
-    mrobe500: "PLAY, POWER, or top-right = Yes"
     archosplayer: "(PLAY/STOP)"
+    cowond2*: "MENU, or top-right = Yes"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansaconnect,sansae200*,sansafuze*: "SELECT = Yes"
+    iriverh100,iriverh120,iriverh300: "NAVI = Yes"
+    mrobe500: "PLAY, POWER, or top-right = Yes"
     vibe500: "OK = Yes"
   </source>
   <dest>
     *: "כן = PLAY"
-    cowond2*: "או פינה ימנית-עליונה = כן MENU"
-    iriverh100,iriverh120,iriverh300: "כן = NAVI"
-    samsungyh*,ipod*,iaudiox5,iaudiom5,gigabeat*,sansae200*,sansac200*,iriverh10,iriverh10_5gb,mrobe100,sansaclip*,sansafuze*: "כן = SELECT"
-    mrobe500: "או פינה ימנית-עליונה = כן Power, Play"
     archosplayer: "(PLAY/STOP)"
+    cowond2*: "או פינה ימנית-עליונה = כן MENU"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansae200*,sansafuze*: "כן = SELECT"
+    iriverh100,iriverh120,iriverh300: "כן = NAVI"
+    mrobe500: "או פינה ימנית-עליונה = כן Power, Play"
     vibe500: "כן = OK"
   </dest>
   <voice>
@@ -483,10 +481,10 @@
   desc: top item in the list when asking user about bookmark auto load
   user: core
   <source>
-    *: "<Don't Resume>"
+    *: "[Don't Resume]"
   </source>
   <dest>
-    *: "<אל תמשיך>"
+    *: "[אל תמשיך]"
   </dest>
   <voice>
     *: "אל תמשיך"
@@ -511,10 +509,10 @@
   desc: bookmark selection list, bookmark couldn't be parsed
   user: core
   <source>
-    *: "<Invalid Bookmark>"
+    *: "[Invalid Bookmark]"
   </source>
   <dest>
-    *: "<סימניה פגומה>"
+    *: "[סימניה פגומה]"
   </dest>
   <voice>
     *: "סימניה פגומה"
@@ -778,15 +776,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "Mono Left + Right"
+    recording: "Mono Left + Right"
   </source>
   <dest>
     *: none
-    recording_swcodec: "מונו ימין + שמאל"
+    recording: "מונו ימין + שמאל"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "מונו ימין ושמאל"
+    recording: "מונו ימין ושמאל"
   </voice>
 </phrase>
 <phrase>
@@ -822,16 +820,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Crossfeed"
+    *: "Crossfeed"
   </source>
   <dest>
-    *: none
-    swcodec: "Crossfeed"
+    *: "Crossfeed"
   </dest>
   <voice>
-    *: none
-    swcodec: "Crossfeed"
+    *: "Crossfeed"
   </voice>
 </phrase>
 <phrase>
@@ -839,16 +834,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "Direct Gain"
+    *: "Direct Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "הגברה ישירה"
+    *: "הגברה ישירה"
   </dest>
   <voice>
-    *: none
-    swcodec: "הגברה ישירה"
+    *: "הגברה ישירה"
   </voice>
 </phrase>
 <phrase>
@@ -856,16 +848,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "Cross Gain"
+    *: "Cross Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "הגברה הפוכה"
+    *: "הגברה הפוכה"
   </dest>
   <voice>
-    *: none
-    swcodec: "הגברה הפוכה"
+    *: "הגברה הפוכה"
   </voice>
 </phrase>
 <phrase>
@@ -873,16 +862,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "High-Frequency Attenuation"
+    *: "High-Frequency Attenuation"
   </source>
   <dest>
-    *: none
-    swcodec: "הנמכת צלילים בתדירות גבוהה"
+    *: "הנמכת צלילים בתדירות גבוהה"
   </dest>
   <voice>
-    *: none
-    swcodec: "הנמכת צלילים בתדירות גבוהה"
+    *: "הנמכת צלילים בתדירות גבוהה"
   </voice>
 </phrase>
 <phrase>
@@ -890,16 +876,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "High-Frequency Cutoff"
+    *: "High-Frequency Cutoff"
   </source>
   <dest>
-    *: none
-    swcodec: "חיתוך צלילים בתדירות גבוהה"
+    *: "חיתוך צלילים בתדירות גבוהה"
   </dest>
   <voice>
-    *: none
-    swcodec: "חיתוך צלילים בתדירות גבוהה"
+    *: "חיתוך צלילים בתדירות גבוהה"
   </voice>
 </phrase>
 <phrase>
@@ -907,16 +890,13 @@
   desc: in the sound settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Equalizer"
+    *: "Equalizer"
   </source>
   <dest>
-    *: none
-    swcodec: "אקולייזר"
+    *: "אקולייזר"
   </dest>
   <voice>
-    *: none
-    swcodec: "אקולייזר"
+    *: "אקולייזר"
   </voice>
 </phrase>
 <phrase>
@@ -924,16 +904,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Enable EQ"
+    *: "Enable EQ"
   </source>
   <dest>
-    *: none
-    swcodec: "הפעל אקולייזר"
+    *: "הפעל אקולייזר"
   </dest>
   <voice>
-    *: none
-    swcodec: "הפעל אקולייזר"
+    *: "הפעל אקולייזר"
   </voice>
 </phrase>
 <phrase>
@@ -941,16 +918,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Graphical EQ"
+    *: "Graphical EQ"
   </source>
   <dest>
-    *: none
-    swcodec: "אקולייזר גרפי"
+    *: "אקולייזר גרפי"
   </dest>
   <voice>
-    *: none
-    swcodec: "אקולייזר גרפי"
+    *: "אקולייזר גרפי"
   </voice>
 </phrase>
 <phrase>
@@ -958,16 +932,13 @@
   desc: in eq settings
   user: core
   <source>
-    *: none
-    swcodec: "Precut"
+    *: "Precut"
   </source>
   <dest>
-    *: none
-    swcodec: "חיתוך מראש"
+    *: "חיתוך מראש"
   </dest>
   <voice>
-    *: none
-    swcodec: "חיתוך מראש"
+    *: "חיתוך מראש"
   </voice>
 </phrase>
 <phrase>
@@ -975,16 +946,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Simple EQ Settings"
+    *: "Simple EQ Settings"
   </source>
   <dest>
-    *: none
-    swcodec: "הגדרות אקולייזר פשוטות"
+    *: "הגדרות אקולייזר פשוטות"
   </dest>
   <voice>
-    *: none
-    swcodec: "הגדרות אקולייזר פשוטות"
+    *: "הגדרות אקולייזר פשוטות"
   </voice>
 </phrase>
 <phrase>
@@ -992,16 +960,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Advanced EQ Settings"
+    *: "Advanced EQ Settings"
   </source>
   <dest>
-    *: none
-    swcodec: "הגדרות אקולייזר מתקדמות"
+    *: "הגדרות אקולייזר מתקדמות"
   </dest>
   <voice>
-    *: none
-    swcodec: "הגדרות אקולייזר מתקדמות"
+    *: "הגדרות אקולייזר מתקדמות"
   </voice>
 </phrase>
 <phrase>
@@ -1009,16 +974,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Save EQ Preset"
+    *: "Save EQ Preset"
   </source>
   <dest>
-    *: none
-    swcodec: "שמור הגדרות אקולייזר"
+    *: "שמור הגדרות אקולייזר"
   </dest>
   <voice>
-    *: none
-    swcodec: "שמור הגדרות אקולייזר"
+    *: "שמור הגדרות אקולייזר"
   </voice>
 </phrase>
 <phrase>
@@ -1026,16 +988,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Browse EQ Presets"
+    *: "Browse EQ Presets"
   </source>
   <dest>
-    *: none
-    swcodec: "דפדף בהגדרות אקולייזר"
+    *: "דפדף בהגדרות אקולייזר"
   </dest>
   <voice>
-    *: none
-    swcodec: "דפדף בהגדרות אקולייזר"
+    *: "דפדף בהגדרות אקולייזר"
   </voice>
 </phrase>
 <phrase>
@@ -1043,16 +1002,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Edit mode: %s"
+    *: "Edit mode: %s"
   </source>
   <dest>
-    *: none
-    swcodec: "מצב עריכה: %s"
+    *: "מצב עריכה: %s"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -1060,16 +1016,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "%d Hz Band Gain"
+    *: "%d Hz Band Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "%d Hz רצועה מוגברת"
+    *: "%d Hz רצועה מוגברת"
   </dest>
   <voice>
-    *: none
-    swcodec: "הרץ רצועה מוגברת"
+    *: "הרץ רצועה מוגברת"
   </voice>
 </phrase>
 <phrase>
@@ -1077,16 +1030,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Low Shelf Filter"
+    *: "Low Shelf Filter"
   </source>
   <dest>
-    *: none
-    swcodec: "מסנך רף נמוך"
+    *: "מסנך רף נמוך"
   </dest>
   <voice>
-    *: none
-    swcodec: "מסנך רף נמוך"
+    *: "מסנך רף נמוך"
   </voice>
 </phrase>
 <phrase>
@@ -1094,16 +1044,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Peak Filter %d"
+    *: "Peak Filter %d"
   </source>
   <dest>
-    *: none
-    swcodec: "%d מסנן פסגה"
+    *: "%d מסנן פסגה"
   </dest>
   <voice>
-    *: none
-    swcodec: "מסנן פסגה"
+    *: "מסנן פסגה"
   </voice>
 </phrase>
 <phrase>
@@ -1111,16 +1058,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "High Shelf Filter"
+    *: "High Shelf Filter"
   </source>
   <dest>
-    *: none
-    swcodec: "מסנן רף גבוה"
+    *: "מסנן רף גבוה"
   </dest>
   <voice>
-    *: none
-    swcodec: "מסנן רף גבוה"
+    *: "מסנן רף גבוה"
   </voice>
 </phrase>
 <phrase>
@@ -1128,16 +1072,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Cutoff Frequency"
+    *: "Cutoff Frequency"
   </source>
   <dest>
-    *: none
-    swcodec: "תדירות חיתוך צליל"
+    *: "תדירות חיתוך צליל"
   </dest>
   <voice>
-    *: none
-    swcodec: "תדירות חיתוך צליל"
+    *: "תדירות חיתוך צליל"
   </voice>
 </phrase>
 <phrase>
@@ -1145,16 +1086,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Centre Frequency"
+    *: "Centre Frequency"
   </source>
   <dest>
-    *: none
-    swcodec: "תדירות מרכזית"
+    *: "תדירות מרכזית"
   </dest>
   <voice>
-    *: none
-    swcodec: "תדירות מרכזית"
+    *: "תדירות מרכזית"
   </voice>
 </phrase>
 <phrase>
@@ -1162,16 +1100,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </source>
   <dest>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </dest>
   <voice>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </voice>
 </phrase>
 <phrase>
@@ -1179,16 +1114,13 @@
   desc: in the sound settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Dithering"
+    *: "Dithering"
   </source>
   <dest>
-    *: none
-    swcodec: "Dithering"
+    *: "Dithering"
   </dest>
   <voice>
-    *: none
-    swcodec: "Dithering"
+    *: "Dithering"
   </voice>
 </phrase>
 <phrase>
@@ -1530,6 +1462,20 @@
   </voice>
 </phrase>
 <phrase>
+  id: LANG_SINGLE_MODE
+  desc: single mode
+  user: core
+  <source>
+    *: "Single Mode"
+  </source>
+  <dest>
+    *: "מצב יחדי"
+  </dest>
+  <voice>
+    *: "מצב יחדי"
+  </voice>
+</phrase>
+<phrase>
   id: LANG_PARTY_MODE
   desc: party mode
   user: core
@@ -1732,16 +1678,13 @@
   desc: in replaygain
   user: core
   <source>
-    *: none
-    swcodec: "Prevent Clipping"
+    *: "Prevent Clipping"
   </source>
   <dest>
-    *: none
-    swcodec: "מנע עיוותים"
+    *: "מנע עיוותים"
   </dest>
   <voice>
-    *: none
-    swcodec: "מנע עיוותים"
+    *: "מנע עיוותים"
   </voice>
 </phrase>
 <phrase>
@@ -1819,16 +1762,13 @@
   desc: in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Track Skip Beep"
+    *: "Track Skip Beep"
   </source>
   <dest>
-    *: none
-    swcodec: "צפצוף מעבר שיר"
+    *: "צפצוף מעבר שיר"
   </dest>
   <voice>
-    *: none
-    swcodec: "צפצוף מעבר שיר"
+    *: "צפצוף מעבר שיר"
   </voice>
 </phrase>
 <phrase>
@@ -1836,16 +1776,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Weak"
+    *: "Weak"
   </source>
   <dest>
-    *: none
-    swcodec: "חלש"
+    *: "חלש"
   </dest>
   <voice>
-    *: none
-    swcodec: "חלש"
+    *: "חלש"
   </voice>
 </phrase>
 <phrase>
@@ -1853,16 +1790,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Moderate"
+    *: "Moderate"
   </source>
   <dest>
-    *: none
-    swcodec: "בינוני"
+    *: "בינוני"
   </dest>
   <voice>
-    *: none
-    swcodec: "בינוני"
+    *: "בינוני"
   </voice>
 </phrase>
 <phrase>
@@ -1870,16 +1804,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Strong"
+    *: "Strong"
   </source>
   <dest>
-    *: none
-    swcodec: "חזק"
+    *: "חזק"
   </dest>
   <voice>
-    *: none
-    swcodec: "חזק"
+    *: "חזק"
   </voice>
 </phrase>
 <phrase>
@@ -2239,19 +2170,17 @@
   user: core
   <source>
     *: "Building database... %d found (OFF to return)"
-    iriverh100,iriverh120,iriverh300: "Building database... %d found (STOP to return)"
-    ipod*: "Building database... %d found (PREV to return)"
-    iaudiox5,iaudiom5,gigabeat*,mrobe100: "Building database... %d found (LEFT to return)"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,sansafuze*,vibe500: "Building database... %d found (PREV to return)"
+    gigabeat*,iaudiom5,iaudiox5,mrobe100,samsungyh*: "Building database... %d found (LEFT to return)"
     gogearsa9200: "Building database... %d found (REW to return)"
+    ipod*,iriverh10,iriverh10_5gb,sansac200*,sansae200*,sansafuze*,vibe500: "Building database... %d found (PREV to return)"
+    iriverh100,iriverh120,iriverh300: "Building database... %d found (STOP to return)"
   </source>
   <dest>
     *: "בונה מסד נתונים... %d נמצאו (OFF כדי לחזור)"
-    iriverh100,iriverh120,iriverh300: "בונה מסד נתונים... %d נמצאו (STOP כדי לחזור)"
-    ipod*: "בונה מסד נתונים... %d נמצאו (PREV כדי לחזור)"
-    iaudiox5,iaudiom5,gigabeat*,mrobe100: "בונה מסד נתונים... %d נמצאו (LEFT כדי לחזור)"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,sansafuze*,vibe500: "בונה מסד נתונים... %d נמצאו (PREV כדי לחזור)"
+    gigabeat*,iaudiom5,iaudiox5,mrobe100,samsungyh*: "בונה מסד נתונים... %d נמצאו (LEFT כדי לחזור)"
     gogearsa9200: "בונה מסד נתונים... %d נמצאו (REW כדי לחזור)"
+    ipod*,iriverh10,iriverh10_5gb,sansac200*,sansae200*,sansafuze*,vibe500: "בונה מסד נתונים... %d נמצאו (PREV כדי לחזור)"
+    iriverh100,iriverh120,iriverh300: "בונה מסד נתונים... %d נמצאו (STOP כדי לחזור)"
   </dest>
   <voice>
     *: "רשומות נמצאו עבור מסד הנתונים"
@@ -2402,13 +2331,13 @@
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_ALL_TRACKS
-  desc: "<All tracks>" entry in tag browser
+  desc: "[All tracks]" entry in tag browser
   user: core
   <source>
-    *: "<All tracks>"
+    *: "[All tracks]"
   </source>
   <dest>
-    *: "<כל השירים>"
+    *: "[כל השירים]"
   </dest>
   <voice>
     *: "כל השירים"
@@ -2433,16 +2362,13 @@
   desc: in setting_menu()
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Font"
+    *: "Font"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "גופנים"
+    *: "גופנים"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "גופנים"
+    *: "גופנים"
   </voice>
 </phrase>
 <phrase>
@@ -2704,16 +2630,13 @@
   desc: in settings_menu, option to turn display+buttos by 180 degrees
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Upside Down"
+    *: "Upside Down"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "במהופך"
+    *: "במהופך"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "במהופך"
+    *: "במהופך"
   </voice>
 </phrase>
 <phrase>
@@ -2721,16 +2644,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Line Selector Type"
+    *: "Line Selector Type"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "סוג בורר השורה"
+    *: "סוג בורר השורה"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "סוג בורר השורה"
+    *: "סוג בורר השורה"
   </voice>
 </phrase>
 <phrase>
@@ -2738,16 +2658,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Pointer"
+    *: "Pointer"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "מצביע"
+    *: "מצביע"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "מצביע"
+    *: "מצביע"
   </voice>
 </phrase>
 <phrase>
@@ -2755,16 +2672,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Bar (Inverse)"
+    *: "Bar (Inverse)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "(שורה (נגדי"
+    *: "(שורה (נגדי"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "שורה נגדית"
+    *: "שורה נגדית"
   </voice>
 </phrase>
 <phrase>
@@ -3054,16 +2968,13 @@
   desc: should lines scroll out of the screen
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scrolls Out Of View"
+    *: "Screen Scrolls Out of View"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "מסך נגלל מחוץ לתצוגה"
+    *: "מסך נגלל מחוץ לתצוגה"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "מסך נגלל מחוץ לתצוגה"
+    *: "מסך נגלל מחוץ לתצוגה"
   </voice>
 </phrase>
 <phrase>
@@ -3071,16 +2982,13 @@
   desc: Pixels to advance per Screen scroll
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scroll Step Size"
+    *: "Screen Scroll Step Size"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "גודל צעד בגלילת מסך"
+    *: "גודל צעד בגלילת מסך"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "גודל צעד בגלילת מסך"
+    *: "גודל צעד בגלילת מסך"
   </voice>
 </phrase>
 <phrase>
@@ -3136,16 +3044,13 @@
   desc: in the display sub menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Status-/Scrollbar"
+    *: "Status-/Scrollbar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "שורת מצב/פס גלילה"
+    *: "שורת מצב/פס גלילה"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "שורת מצב ופס גלילה"
+    *: "שורת מצב ופס גלילה"
   </voice>
 </phrase>
 <phrase>
@@ -3153,16 +3058,13 @@
   desc: display menu, F3 substitute
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Scroll Bar"
+    *: "Scroll Bar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "פס גלילה"
+    *: "פס גלילה"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "פס גלילה"
+    *: "פס גלילה"
   </voice>
 </phrase>
 <phrase>
@@ -3170,16 +3072,13 @@
   desc: display menu, F3 substitute
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Status Bar"
+    *: "Status Bar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "שורת מצב"
+    *: "שורת מצב"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "שורת מצב"
+    *: "שורת מצב"
   </voice>
 </phrase>
 <phrase>
@@ -3204,16 +3103,13 @@
   desc: Volume type title
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Volume Display"
+    *: "Volume Display"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "תצוגת עוצמת קול"
+    *: "תצוגת עוצמת קול"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "תצוגת עוצמת קול"
+    *: "תצוגת עוצמת קול"
   </voice>
 </phrase>
 <phrase>
@@ -3221,16 +3117,13 @@
   desc: Battery type title
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Battery Display"
+    *: "Battery Display"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "תצוגת סוללה"
+    *: "תצוגת סוללה"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "תצוגת סוללה"
+    *: "תצוגת סוללה"
   </voice>
 </phrase>
 <phrase>
@@ -3238,16 +3131,13 @@
   desc: Label for type of icon display
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Graphic"
+    *: "Graphic"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "גרפית"
+    *: "גרפית"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "גרפית"
+    *: "גרפית"
   </voice>
 </phrase>
 <phrase>
@@ -3255,16 +3145,13 @@
   desc: Label for type of icon display
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Numeric"
+    *: "Numeric"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "מספרית"
+    *: "מספרית"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "מספרית"
+    *: "מספרית"
   </voice>
 </phrase>
 <phrase>
@@ -3408,7 +3295,7 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Minimum Of Range"
+    *: "Minimum of Range"
     masd: none
   </source>
   <dest>
@@ -3425,7 +3312,7 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Maximum Of Range"
+    *: "Maximum of Range"
     masd: none
   </source>
   <dest>
@@ -3484,16 +3371,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Hebrew (ISO-8859-8)"
+    *: "Hebrew (ISO-8859-8)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "עברית (ISO-8859-8)"
+    *: "עברית (ISO-8859-8)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "עברית"
+    *: "עברית"
   </voice>
 </phrase>
 <phrase>
@@ -3515,16 +3399,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Thai (ISO-8859-11)"
+    *: "Thai (ISO-8859-11)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "תאילנדית (ISO-8859-11)"
+    *: "תאילנדית (ISO-8859-11)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "תאילנדית"
+    *: "תאילנדית"
   </voice>
 </phrase>
 <phrase>
@@ -3532,16 +3413,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Arabic (CP1256)"
+    *: "Arabic (CP1256)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "ערבית (CP1256)"
+    *: "ערבית (CP1256)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "ערבית"
+    *: "ערבית"
   </voice>
 </phrase>
 <phrase>
@@ -3577,16 +3455,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Japanese (SJIS)"
+    *: "Japanese (SJIS)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "יפנית (SJIS)"
+    *: "יפנית (SJIS)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "יפנית"
+    *: "יפנית"
   </voice>
 </phrase>
 <phrase>
@@ -3594,16 +3469,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Simp. Chinese (GB2312)"
+    *: "Simp. Chinese (GB2312)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "סינית מפושטת (GB2312)"
+    *: "סינית מפושטת (GB2312)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "סינית מפושטת"
+    *: "סינית מפושטת"
   </voice>
 </phrase>
 <phrase>
@@ -3611,16 +3483,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Korean (KSX1001)"
+    *: "Korean (KSX1001)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "קוריאנית (KSX1001)"
+    *: "קוריאנית (KSX1001)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "קוריאנית"
+    *: "קוריאנית"
   </voice>
 </phrase>
 <phrase>
@@ -3628,16 +3497,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Trad. Chinese (BIG5)"
+    *: "Trad. Chinese (BIG5)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "סינית מסורתית (BIG5)"
+    *: "סינית מסורתית (BIG5)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "סינית מסורתית"
+    *: "סינית מסורתית"
   </voice>
 </phrase>
 <phrase>
@@ -3661,17 +3527,17 @@
   <source>
     *: none
     button_light: "Button Light Timeout"
-    sansafuze*,sansae200*: "Wheel Light Timeout"
+    sansae200*,sansafuze*: "Wheel Light Timeout"
   </source>
   <dest>
     *: none
     button_light: "זמן תאורת כפתורים"
-    sansafuze*,sansae200*: "זמן תאורת גלגל"
+    sansae200*,sansafuze*: "זמן תאורת גלגל"
   </dest>
   <voice>
     *: none
     button_light: "זמן תאורת כפתורים"
-    sansafuze*,sansae200*: "זמן תאורת גלגל"
+    sansae200*,sansafuze*: "זמן תאורת גלגל"
   </voice>
 </phrase>
 <phrase>
@@ -3779,7 +3645,7 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BATTERY_TYPE_ALKALINE
+  id: LANG_BATTERY_TYPE_1
   desc: in battery settings
   user: core
   <source>
@@ -3796,7 +3662,7 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BATTERY_TYPE_NIMH
+  id: LANG_BATTERY_TYPE_2
   desc: in battery settings
   user: core
   <source>
@@ -3899,16 +3765,13 @@
   desc: select the time format of time in status bar
   user: core
   <source>
-    *: none
-    rtc: "Time Format"
+    *: "Time Format"
   </source>
   <dest>
-    *: none
-    rtc: "תבנית תצוגת זמן"
+    *: "תבנית תצוגת זמן"
   </dest>
   <voice>
-    *: none
-    rtc: "תבנית תצוגת זמן"
+    *: "תבנית תצוגת זמן"
   </voice>
 </phrase>
 <phrase>
@@ -3916,16 +3779,13 @@
   desc: option for 12 hour clock
   user: core
   <source>
-    *: none
-    rtc: "12 Hour Clock"
+    *: "12 Hour Clock"
   </source>
   <dest>
-    *: none
-    rtc: "שעות 12 שעון"
+    *: "שעות 12 שעון"
   </dest>
   <voice>
-    *: none
-    rtc: "שעות 12 שעון"
+    *: "שעות 12 שעון"
   </voice>
 </phrase>
 <phrase>
@@ -3933,16 +3793,13 @@
   desc: option for 24 hour clock
   user: core
   <source>
-    *: none
-    rtc: "24 Hour Clock"
+    *: "24 Hour Clock"
   </source>
   <dest>
-    *: none
-    rtc: "שעות 24 שעון"
+    *: "שעות 24 שעון"
   </dest>
   <voice>
-    *: none
-    rtc: "שעות 24 שעון"
+    *: "שעות 24 שעון"
   </voice>
 </phrase>
 <phrase>
@@ -3952,26 +3809,26 @@
   <source>
     *: none
     rtc: "ON = Set"
-    mrobe500: "HEART = Set"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansaconnect,sansae200*,sansafuze*: "SELECT = Set"
+    gogearsa9200,samsungyh*: "PLAY = Set"
     iriverh100,iriverh120,iriverh300: "NAVI = Set"
-    ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,mrobe100,sansaclip*,sansafuze*,sansaconnect: "SELECT = Set"
-    gogearsa9200: "PLAY = Set"
-    vibe500: "OK = Set"
     mpiohd300: "ENTER = Set"
+    mrobe500: "HEART = Set"
+    vibe500: "OK = Set"
   </source>
   <dest>
     *: none
     rtc: "קבע = ON"
-    mrobe500: "קבע = HEART"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansae200*,sansafuze*: "קבע = SELECT"
+    gogearsa9200,samsungyh*: "קבע = PLAY"
     iriverh100,iriverh120,iriverh300: "קבע = NAVI"
-    ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,mrobe100,sansaclip*,sansafuze*: "קבע = SELECT"
-    gogearsa9200: "קבע = PLAY"
-    vibe500: "קבע = OK"
     mpiohd300: "קבע = ENTER"
+    mrobe500: "קבע = HEART"
+    vibe500: "קבע = OK"
   </dest>
   <voice>
     *: none
-    rtc,iriverh100,iriverh120,iriverh300,iriverh10,iriverh10_5gb,iaudiox5,iaudiom5,ipod*,sansae200*,sansac200*,gigabeat*,mrobe100,gogearsa9200: ""
+    gigabeat*,gogearsa9200,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh100,iriverh10_5gb,iriverh120,iriverh300,mrobe100,rtc,samsungyh*,sansac200*,sansae200*: ""
   </voice>
 </phrase>
 <phrase>
@@ -3981,35 +3838,34 @@
   <source>
     *: none
     rtc: "OFF = Revert"
-    mrobe500: "POWER = Revert"
-    iriverh100,iriverh120,iriverh300: "STOP = Revert"
-    ipod*,sansac200*,mpiohd300: "MENU = Revert"
-    iaudiox5,iaudiom5: "RECORD = Revert"
-    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Revert"
-    gigabeatfx: "POWER = Revert"
-    sansafuzeplus: "BACK = Revert"
-    mrobe100: "DISPLAY = Revert"
-    gigabeats: "BACK = Revert"
+    gigabeatfx,mrobe500: "POWER = Revert"
+    gigabeats,sansafuzeplus: "BACK = Revert"
     gogearsa9200: "LEFT = Revert"
+    iaudiom5,iaudiox5: "RECORD = Revert"
+    ipod*,mpiohd300,sansac200*: "MENU = Revert"
+    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Revert"
+    iriverh100,iriverh120,iriverh300: "STOP = Revert"
+    mrobe100: "DISPLAY = Revert"
+    samsungyh*: "REW = Revert"
     vibe500: "CANCEL = Revert"
   </source>
   <dest>
     *: none
     rtc: "החזר = OFF"
-    mrobe500: "החזר = POWER"
-    iriverh100,iriverh120,iriverh300: "החזר = STOP"
-    ipod*,sansac200*,mpiohd300: "החזר = MENU"
-    iaudiox5,iaudiom5: "החזר = RECORD"
-    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "החזר = PREV"
-    gigabeatfx: "החזר = POWER"
-    mrobe100: "החזר = DISPLAY"
+    gigabeatfx,mrobe500: "החזר = POWER"
     gigabeats: "החזר = BACK"
     gogearsa9200: "החזר = LEFT"
+    iaudiom5,iaudiox5: "החזר = RECORD"
+    ipod*,mpiohd300,sansac200*: "החזר = MENU"
+    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "החזר = PREV"
+    iriverh100,iriverh120,iriverh300: "החזר = STOP"
+    mrobe100: "החזר = DISPLAY"
+    samsungyh*: "החזר = Revert"
     vibe500: "החזר = C"
   </dest>
   <voice>
     *: none
-    rtc,iriverh100,iriverh120,iriverh300,ipod*,sansae200*,sansac200*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,gigabeat*,mrobe100,gogearsa9200: ""
+    gigabeat*,gogearsa9200,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh100,iriverh10_5gb,iriverh120,iriverh300,mrobe100,rtc,sansac200*,sansae200*: ""
   </voice>
 </phrase>
 <phrase>
@@ -4136,16 +3992,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jan"
+    *: "Jan"
   </source>
   <dest>
-    *: none
-    rtc: "ינו"
+    *: "ינו"
   </dest>
   <voice>
-    *: none
-    rtc: "ינואר"
+    *: "ינואר"
   </voice>
 </phrase>
 <phrase>
@@ -4153,16 +4006,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Feb"
+    *: "Feb"
   </source>
   <dest>
-    *: none
-    rtc: "פבר"
+    *: "פבר"
   </dest>
   <voice>
-    *: none
-    rtc: "פברואר"
+    *: "פברואר"
   </voice>
 </phrase>
 <phrase>
@@ -4170,16 +4020,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Mar"
+    *: "Mar"
   </source>
   <dest>
-    *: none
-    rtc: "מרץ"
+    *: "מרץ"
   </dest>
   <voice>
-    *: none
-    rtc: "מרץ"
+    *: "מרץ"
   </voice>
 </phrase>
 <phrase>
@@ -4187,16 +4034,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Apr"
+    *: "Apr"
   </source>
   <dest>
-    *: none
-    rtc: "אפר"
+    *: "אפר"
   </dest>
   <voice>
-    *: none
-    rtc: "אפריל"
+    *: "אפריל"
   </voice>
 </phrase>
 <phrase>
@@ -4204,16 +4048,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "May"
+    *: "May"
   </source>
   <dest>
-    *: none
-    rtc: "מאי"
+    *: "מאי"
   </dest>
   <voice>
-    *: none
-    rtc: "מאי"
+    *: "מאי"
   </voice>
 </phrase>
 <phrase>
@@ -4221,16 +4062,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jun"
+    *: "Jun"
   </source>
   <dest>
-    *: none
-    rtc: "יונ"
+    *: "יונ"
   </dest>
   <voice>
-    *: none
-    rtc: "יוני"
+    *: "יוני"
   </voice>
 </phrase>
 <phrase>
@@ -4238,16 +4076,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jul"
+    *: "Jul"
   </source>
   <dest>
-    *: none
-    rtc: "יול"
+    *: "יול"
   </dest>
   <voice>
-    *: none
-    rtc: "יולי"
+    *: "יולי"
   </voice>
 </phrase>
 <phrase>
@@ -4255,16 +4090,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Aug"
+    *: "Aug"
   </source>
   <dest>
-    *: none
-    rtc: "אוג"
+    *: "אוג"
   </dest>
   <voice>
-    *: none
-    rtc: "אוגוס"
+    *: "אוגוס"
   </voice>
 </phrase>
 <phrase>
@@ -4272,16 +4104,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Sep"
+    *: "Sep"
   </source>
   <dest>
-    *: none
-    rtc: "ספט"
+    *: "ספט"
   </dest>
   <voice>
-    *: none
-    rtc: "ספטמבר"
+    *: "ספטמבר"
   </voice>
 </phrase>
 <phrase>
@@ -4289,16 +4118,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Oct"
+    *: "Oct"
   </source>
   <dest>
-    *: none
-    rtc: "אוק"
+    *: "אוק"
   </dest>
   <voice>
-    *: none
-    rtc: "אוקטובר"
+    *: "אוקטובר"
   </voice>
 </phrase>
 <phrase>
@@ -4306,16 +4132,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Nov"
+    *: "Nov"
   </source>
   <dest>
-    *: none
-    rtc: "נוב"
+    *: "נוב"
   </dest>
   <voice>
-    *: none
-    rtc: "נובמבר"
+    *: "נובמבר"
   </voice>
 </phrase>
 <phrase>
@@ -4323,16 +4146,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Dec"
+    *: "Dec"
   </source>
   <dest>
-    *: none
-    rtc: "דצמ"
+    *: "דצמ"
   </dest>
   <voice>
-    *: none
-    rtc: "דצמבר"
+    *: "דצמבר"
   </voice>
 </phrase>
 <phrase>
@@ -4479,7 +4299,7 @@
   user: core
   <source>
     *: none
-    alarm: "Waking Up In %d:%02d"
+    alarm: "Waking Up in %d:%02d"
   </source>
   <dest>
     *: none
@@ -4531,21 +4351,21 @@
   <source>
     *: none
     alarm: "PLAY=Set OFF=Cancel"
+    gigabeats: "SELECT=Set POWER=Cancel"
     ipod*: "SELECT=Set MENU=Cancel"
     iriverh10,iriverh10_5gb: "SELECT=Set PREV=Cancel"
-    gigabeats: "SELECT=Set POWER=Cancel"
-    vibe500: "OK=Set C=Cancel"
     mpiohd300: "ENTER=Set MENU=Cancel"
     sansafuzeplus: "SELECT=Set  BACK=Cancel"
+    vibe500: "OK=Set C=Cancel"
   </source>
   <dest>
     *: none
     alarm: "ביטול=OFF קבע=PLAY"
+    gigabeats: "ביטול=POWER קבע=SELECT"
     ipod*: "ביטול=MENU קבע=SELECT"
     iriverh10,iriverh10_5gb: "ביטול=PREV קבע=SELECT"
-    gigabeats: "ביטול=POWER קבע=SELECT"
-    vibe500: "ביטול=C קבע=OK"
     mpiohd300: "ביטול=MENU קבע=ENTER"
+    vibe500: "ביטול=C קבע=OK"
   </dest>
   <voice>
     *: none
@@ -5390,23 +5210,6 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_FM_SAVE_CHANGES
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    radio: ""
-  </source>
-  <dest>
-    *: none
-    radio: ""
-  </dest>
-  <voice>
-    *: none
-    radio: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_FM_REGION
   desc: fm tuner region setting
   user: core
@@ -5492,20 +5295,17 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_RECORDING_FORMAT
-  desc: audio format item in recording menu
+  id: LANG_FORMAT
+  desc: audio format
   user: core
   <source>
-    *: none
-    recording: "Format"
+    *: "Format"
   </source>
   <dest>
-    *: none
-    recording: "תבנית"
+    *: "תבנית"
   </dest>
   <voice>
-    *: none
-    recording: "תבנית"
+    *: "תבנית"
   </voice>
 </phrase>
 <phrase>
@@ -5548,15 +5348,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </source>
   <dest>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </voice>
 </phrase>
 <phrase>
@@ -5599,15 +5399,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "Bitrate"
+    recording: "Bitrate"
   </source>
   <dest>
     *: none
-    recording_swcodec: "Bitrate"
+    recording: "Bitrate"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "Bitrate"
+    recording: "Bitrate"
   </voice>
 </phrase>
 <phrase>
@@ -5650,15 +5450,15 @@
   user: core
   <source>
     *: none
-    recording,play_frequency: "Frequency"
+    play_frequency,recording: "Frequency"
   </source>
   <dest>
     *: none
-    recording,play_frequency: "תדירות"
+    play_frequency,recording: "תדירות"
   </dest>
   <voice>
     *: none
-    recording,play_frequency: "תדירות"
+    play_frequency,recording: "תדירות"
   </voice>
 </phrase>
 <phrase>
@@ -5667,7 +5467,7 @@
   user: core
   <source>
     *: none
-    recording: "(Same As Source)"
+    recording: "(Same as Source)"
   </source>
   <dest>
     *: none
@@ -5701,18 +5501,18 @@
   user: core
   <source>
     *: none
-    recording: "Microphone"
     iriverh100,iriverh120,iriverh300: "Internal Microphone"
+    recording: "Microphone"
   </source>
   <dest>
     *: none
-    recording: "מיקרופון"
     iriverh100,iriverh120,iriverh300: "מיקרופון פנימי"
+    recording: "מיקרופון"
   </dest>
   <voice>
     *: none
-    recording: "מיקרופון"
     iriverh100,iriverh120,iriverh300: "מיקרופון פנימי"
+    recording: "מיקרופון"
   </voice>
 </phrase>
 <phrase>
@@ -5738,15 +5538,15 @@
   user: core
   <source>
     *: none
-    recording,archosplayer: "Line In"
+    recording: "Line In"
   </source>
   <dest>
     *: none
-    recording,archosplayer: "Line In"
+    recording: "Line In"
   </dest>
   <voice>
     *: none
-    recording,archosplayer: "Line In"
+    recording: "Line In"
   </voice>
 </phrase>
 <phrase>
@@ -5925,7 +5725,7 @@
   user: core
   <source>
     *: none
-    recording: "Set As Recording Directory"
+    recording: "Set as Recording Directory"
   </source>
   <dest>
     *: none
@@ -6590,13 +6390,13 @@
   user: core
   <source>
     *: "Battery: %d%% %dh %dm"
-    archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondio*,iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "Batt: %d%% %dh %dm"
+    ipodmini1g,ipodmini2g,iriverh10: "Batt: %d%% %dh %dm"
+    iriverifp7xx: "%d%% %dh %dm"
   </source>
   <dest>
     *: "סוללה: %d%% %dh %dm"
-    archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondio*,iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "סולל: %d%% %dh %dm"
+    ipodmini1g,ipodmini2g,iriverh10: "סולל: %d%% %dh %dm"
+    iriverifp7xx: "%d%% %dh %dm"
   </dest>
   <voice>
     *: "רמת סוללה"
@@ -6635,16 +6435,16 @@
   desc: in info menu; name for internal disk with multivolume (keep short!)
   user: core
   <source>
-    *: none
-    multivolume: "Int:"
+    *: "Int:"
+    xduoox3: "mSD1:"
   </source>
   <dest>
-    *: none
-    multivolume: "פנימי:"
+    *: "פנימי:"
+    xduoox3: "MSD1:"
   </dest>
   <voice>
-    *: none
-    multivolume: "פנימי"
+    *: "פנימי"
+    xduoox3: "micro S D 1"
   </voice>
 </phrase>
 <phrase>
@@ -6653,21 +6453,24 @@
   user: core
   <source>
     *: none
-    multivolume: "HD1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "mSD:"
     archosondio*: "MMC:"
+    multivolume: "HD1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "mSD:"
+    xduoox3: "mSD2:"
   </source>
   <dest>
     *: none
-    multivolume: "HD1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "MSD:"
     archosondio*: "MMC:"
+    multivolume: "HD1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "MSD:"
+    xduoox3: "MSD2:"
   </dest>
   <voice>
     *: none
-    multivolume: "H D 1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "micro S D"
     archosondio*: "M M C"
+    multivolume: "H D 1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "micro S D"
+    xduoox3: "micro S D 2"
   </voice>
 </phrase>
 <phrase>
@@ -6927,7 +6730,7 @@
   desc: in playlist menu.
   user: core
   <source>
-    *: "Search In Playlist"
+    *: "Search in Playlist"
   </source>
   <dest>
     *: "חפש ברשימת שירים"
@@ -7143,7 +6946,7 @@
     *: "כותרת"
   </dest>
   <voice>
-    *: ""
+    *: "כותרת"
   </voice>
 </phrase>
 <phrase>
@@ -7157,7 +6960,7 @@
     *: "אמן"
   </dest>
   <voice>
-    *: ""
+    *: "אמן"
   </voice>
 </phrase>
 <phrase>
@@ -7171,7 +6974,7 @@
     *: "אלבום"
   </dest>
   <voice>
-    *: ""
+    *: "אלבום"
   </voice>
 </phrase>
 <phrase>
@@ -7185,7 +6988,7 @@
     *: "מספר שיר"
   </dest>
   <voice>
-    *: ""
+    *: "מספר שיר"
   </voice>
 </phrase>
 <phrase>
@@ -7199,7 +7002,7 @@
     *: "סגנון"
   </dest>
   <voice>
-    *: ""
+    *: "סגנון"
   </voice>
 </phrase>
 <phrase>
@@ -7213,7 +7016,7 @@
     *: "שנה"
   </dest>
   <voice>
-    *: ""
+    *: "שנה"
   </voice>
 </phrase>
 <phrase>
@@ -7227,7 +7030,7 @@
     *: "אורך"
   </dest>
   <voice>
-    *: ""
+    *: "אורך"
   </voice>
 </phrase>
 <phrase>
@@ -7241,7 +7044,7 @@
     *: "רשימת שירים"
   </dest>
   <voice>
-    *: ""
+    *: "רשימת שירים"
   </voice>
 </phrase>
 <phrase>
@@ -7255,7 +7058,7 @@
     *: "Bitrate"
   </dest>
   <voice>
-    *: ""
+    *: "Bitrate"
   </voice>
 </phrase>
 <phrase>
@@ -7269,7 +7072,7 @@
     *: "אמן האלבום"
   </dest>
   <voice>
-    *: ""
+    *: "אמן האלבום"
   </voice>
 </phrase>
 <phrase>
@@ -7283,7 +7086,7 @@
     *: "מס' דיסק"
   </dest>
   <voice>
-    *: ""
+    *: "מס' דיסק"
   </voice>
 </phrase>
 <phrase>
@@ -7297,7 +7100,7 @@
     *: "הערה"
   </dest>
   <voice>
-    *: ""
+    *: "הערה"
   </voice>
 </phrase>
 <phrase>
@@ -7305,13 +7108,13 @@
   desc: in browse_id3
   user: core
   <source>
-    *: " (VBR)"
+    *: "(VBR)"
   </source>
   <dest>
-    *: " (VBR)"
+    *: "(VBR)"
   </dest>
   <voice>
-    *: ""
+    *: "VBR"
   </voice>
 </phrase>
 <phrase>
@@ -7325,7 +7128,7 @@
     *: "תדירות"
   </dest>
   <voice>
-    *: ""
+    *: "תדירות"
   </voice>
 </phrase>
 <phrase>
@@ -7339,7 +7142,7 @@
     *: "הגברת שיר"
   </dest>
   <voice>
-    *: ""
+    *: "הגברת שיר"
   </voice>
 </phrase>
 <phrase>
@@ -7353,7 +7156,7 @@
     *: "הגברת אלבום"
   </dest>
   <voice>
-    *: ""
+    *: "הגברת אלבום"
   </voice>
 </phrase>
 <phrase>
@@ -7367,7 +7170,7 @@
     *: "נתיב"
   </dest>
   <voice>
-    *: ""
+    *: "נתיב"
   </voice>
 </phrase>
 <phrase>
@@ -7375,13 +7178,13 @@
   desc: in tag viewer
   user: core
   <source>
-    *: "<No Info>"
+    *: "[No Info]"
   </source>
   <dest>
-    *: "<אין מידע>"
+    *: "[אין מידע]"
   </dest>
   <voice>
-    *: ""
+    *: "אין מידע"
   </voice>
 </phrase>
 <phrase>
@@ -7558,7 +7361,7 @@
   user: core
   <source>
     *: none
-    lcd_non-mono: "Set As Backdrop"
+    lcd_non-mono: "Set as Backdrop"
   </source>
   <dest>
     *: none
@@ -7567,40 +7370,6 @@
   <voice>
     *: none
     lcd_non-mono: "קבע כתמונת רקע"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BACKDROP_LOADED
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    lcd_non-mono: ""
-  </source>
-  <dest>
-    *: none
-    lcd_non-mono: ""
-  </dest>
-  <voice>
-    *: none
-    lcd_non-mono: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BACKDROP_FAILED
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    lcd_non-mono: ""
-  </source>
-  <dest>
-    *: none
-    lcd_non-mono: ""
-  </dest>
-  <voice>
-    *: none
-    lcd_non-mono: ""
   </voice>
 </phrase>
 <phrase>
@@ -7982,21 +7751,23 @@
   user: core
   <source>
     *: none
-    recording: "The disk is full. Press OFF to continue."
-    iriverh100,iriverh120,iriverh300: "The disk is full. Press STOP to continue."
     iaudiom5,iaudiox5: "The disk is full. Press POWER to continue."
-    sansae200*,sansac200*,vibe500: "The disk is full. Press PREV to continue."
+    iriverh100,iriverh120,iriverh300: "The disk is full. Press STOP to continue."
+    recording: "The disk is full. Press OFF to continue."
+    samsungyh*: "Disk full. Press LEFT to continue."
+    sansac200*,sansae200*,vibe500: "The disk is full. Press PREV to continue."
   </source>
   <dest>
     *: none
-    recording: "הכונן מלא. לחץ על OFF כדי להמשיך"
-    iriverh100,iriverh120,iriverh300: "הכונן מלא. לחץ על STOP כדי להמשיך"
     iaudiom5,iaudiox5: "הכונן מלא. לחץ על POWER כדי להמשיך"
-    sansae200*,sansac200*,vibe500: "הכונן מלא. לחץ על PREV כדי להמשיך"
+    iriverh100,iriverh120,iriverh300: "הכונן מלא. לחץ על STOP כדי להמשיך"
+    recording: "הכונן מלא. לחץ על OFF כדי להמשיך"
+    samsungyh*: "הכונן מלא. לחץ על LEFT כדי להמשיך"
+    sansac200*,sansae200*,vibe500: "הכונן מלא. לחץ על PREV כדי להמשיך"
   </dest>
   <voice>
     *: none
-    recording,iriverh100,iriverh120,iriverh300,iaudiom5,iaudiox5,sansae200*,sansac200*: ""
+    iaudiom5,iaudiox5,iriverh100,iriverh120,iriverh300,recording,sansac200*,sansae200*: ""
   </voice>
 </phrase>
 <phrase>
@@ -8084,22 +7855,21 @@
   user: core
   <source>
     *: "OFF to abort"
-    archosplayer,iriverh100,iriverh120,iriverh300: "STOP to abort"
-    ipod*: "PLAY/PAUSE to abort"
-    iaudiox5,iaudiom5: "Long PLAY to abort"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,vibe500: "PREV to abort"
-    gigabeats: "BACK to abort"
     gigabeatfx: "POWER to abort"
-    sansafuzeplus: "BACK to abort"
+    gigabeats,sansafuzeplus: "BACK to abort"
+    iaudiom5,iaudiox5: "Long PLAY to abort"
+    ipod*: "PLAY/PAUSE to abort"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "PREV to abort"
+    iriverh100,iriverh120,iriverh300: "STOP to abort"
   </source>
   <dest>
     *: "כדי לבטל OFF"
-    archosplayer,iriverh100,iriverh120,iriverh300: "כדי לבטל STOP"
-    ipod*: "כדי לבטל PLAY/PAUSE"
-    iaudiox5,iaudiom5: "PLAY ארוך כדי לבטל"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,vibe500: "כדי לבטל PREV"
-    gigabeats: "כדי לבטל BACK"
     gigabeatfx: "כדי לבטל POWER"
+    gigabeats: "כדי לבטל BACK"
+    iaudiom5,iaudiox5: "PLAY ארוך כדי לבטל"
+    ipod*: "כדי לבטל PLAY/PAUSE"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "כדי לבטל PREV"
+    iriverh100,iriverh120,iriverh300: "כדי לבטל STOP"
   </dest>
   <voice>
     *: ""
@@ -9651,7 +9421,7 @@
     *: ""
   </source>
   <dest>
-     *: ""
+    *: ""
   </dest>
   <voice>
     *: "גליון סימנים"
@@ -9672,20 +9442,20 @@
   </voice>
 </phrase>
 <phrase>
-  id: VOICE_CURRENT_TIME
-  desc: spoken only, for wall clock announce
+  id: LANG_CURRENT_TIME
+  desc: for wall clock announce
   user: core
   <source>
     *: none
-    rtc: ""
+    rtc: "Current Time"
   </source>
   <dest>
     *: none
-    rtc: ""
+    rtc: "זמן נוכחי"
   </dest>
   <voice>
     *: none
-    rtc: "זמן נוכחי:"
+    rtc: "זמן נוכחי"
   </voice>
 </phrase>
 <phrase>
@@ -9693,16 +9463,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Edit mode: %s %s"
+    *: "Edit mode: %s %s"
   </source>
   <dest>
-    *: none
-    swcodec: "מצב עריכה: %s %s"
+    *: "מצב עריכה: %s %s"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -9710,16 +9477,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Cutoff"
+    *: "Cutoff"
   </source>
   <dest>
-    *: none
-    swcodec: "חיתוך"
+    *: "חיתוך"
   </dest>
   <voice>
-    *: none
-    swcodec: "תדירות חיתוך"
+    *: "תדירות חיתוך"
   </voice>
 </phrase>
 <phrase>
@@ -9727,16 +9491,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Gain"
+    *: "Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "הגברה"
+    *: "הגברה"
   </dest>
   <voice>
-    *: none
-    swcodec: "הגברה"
+    *: "הגברה"
   </voice>
 </phrase>
 <phrase>
@@ -9744,16 +9505,13 @@
   desc: in wps F2 pressed
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Mode:"
+    *: "Mode:"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: ":מצב"
+    *: ":מצב"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -10044,7 +9802,7 @@
     *: "עבודה"
   </dest>
   <voice>
-    *: ""
+    *: "עבודה"
   </voice>
 </phrase>
 <phrase>
@@ -10108,16 +9866,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -10125,16 +9880,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "P M"
+    *: "P M"
   </voice>
 </phrase>
 <phrase>
@@ -10142,16 +9894,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "A M"
+    *: "A M"
   </voice>
 </phrase>
 <phrase>
@@ -10159,16 +9908,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "oh"
+    *: "oh"
   </voice>
 </phrase>
 <phrase>
@@ -10394,7 +10140,7 @@
     multivolume: "לא קיים"
   </voice>
 </phrase>
-<phrase>  
+<phrase>
   id: LANG_TALK_BATTERY_LEVEL
   desc: Setting for spontaneous battery level announcement
   user: core
@@ -10428,15 +10174,15 @@
   user: core
   <source>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Bass Cutoff"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Bass Cutoff"
   </source>
   <dest>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "חיתוך בס"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "חיתוך בס"
   </dest>
   <voice>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "חיתוך בס"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "חיתוך בס"
   </voice>
 </phrase>
 <phrase>
@@ -10445,26 +10191,26 @@
   user: core
   <source>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Treble Cutoff"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Treble Cutoff"
   </source>
   <dest>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "חיתוך טרבל"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "חיתוך טרבל"
   </dest>
   <voice>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "חיתוך טרבל"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "חיתוך טרבל"
   </voice>
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_RANDOM
-  desc: "<Random>" entry in tag browser
+  desc: "[Random]" entry in tag browser
   user: core
   <source>
-    *: "<Random>"
+    *: "[Random]"
   </source>
   <dest>
-    *: "<אקראי>"
+    *: "[אקראי]"
   </dest>
   <voice>
     *: "אקראי"
@@ -10489,16 +10235,13 @@
   desc: in keyclick settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Keyclick"
+    *: "Keyclick"
   </source>
   <dest>
-    *: none
-    swcodec: "קליק לחיצה"
+    *: "קליק לחיצה"
   </dest>
   <voice>
-    *: none
-    swcodec: "קליק לחיצה"
+    *: "קליק לחיצה"
   </voice>
 </phrase>
 <phrase>
@@ -10506,16 +10249,13 @@
   desc: in keyclick settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Keyclick Repeats"
+    *: "Keyclick Repeats"
   </source>
   <dest>
-    *: none
-    swcodec: "חזרה על צליל לחיצה"
+    *: "חזרה על צליל לחיצה"
   </dest>
   <voice>
-    *: none
-    swcodec: "חזרה על צליל לחיצה"
+    *: "חזרה על צליל לחיצה"
   </voice>
 </phrase>
 <phrase>
@@ -10565,7 +10305,7 @@
 </phrase>
 <phrase>
   id: VOICE_OK
-  desc: spoken only, On exiting a context, specifically the quick screen
+  desc: spoken only, on exiting a context, specifically the quick screen
   user: core
   <source>
     *: ""
@@ -10583,7 +10323,7 @@
   user: core
   <source>
     *: none
-    recording: "Stop Recording And Shutdown"
+    recording: "Stop Recording and Shutdown"
   </source>
   <dest>
     *: none
@@ -10600,15 +10340,15 @@
   user: core
   <source>
     *: none
-    gigabeatfx,sansafuzeplus: "Touchpad Sensitivity"
+    fiiom3k,gigabeatfx,sansafuzeplus: "Touchpad Sensitivity"
   </source>
   <dest>
     *: none
-    gigabeatfx,sansafuzeplus: "רגישות משטח מגע"
+    fiiom3k,gigabeatfx,sansafuzeplus: "רגישות משטח מגע"
   </dest>
   <voice>
     *: none
-    gigabeatfx,sansafuzeplus: "רגישות משטח מגע"
+    fiiom3k,gigabeatfx,sansafuzeplus: "רגישות משטח מגע"
   </voice>
 </phrase>
 <phrase>
@@ -10636,11 +10376,11 @@
     *: none
     serial_port: "Serial Bitrate"
   </source>
-  <dest> 
+  <dest>
     *: none
     serial_port: "קצב סיביות טורי"
   </dest>
-  <voice> 
+  <voice>
     *: none
     serial_port: "קצב סיביות טורי"
   </voice>
@@ -10653,11 +10393,11 @@
     *: none
     serial_port: "Auto"
   </source>
-  <dest> 
+  <dest>
     *: none
     serial_port: "אוטו"
   </dest>
-  <voice> 
+  <voice>
     *: none
     serial_port: "אוטומאטית"
   </voice>
@@ -10670,11 +10410,11 @@
     *: none
     serial_port: "9600"
   </source>
-  <dest> 
+  <dest>
     *: none
     serial_port: "9600"
   </dest>
-  <voice> 
+  <voice>
     *: none
     serial_port: "9600"
   </voice>
@@ -10687,11 +10427,11 @@
     *: none
     serial_port: "19200"
   </source>
-  <dest> 
+  <dest>
     *: none
     serial_port: "19200"
   </dest>
-  <voice> 
+  <voice>
     *: none
     serial_port: "19200"
   </voice>
@@ -10704,11 +10444,11 @@
     *: none
     serial_port: "38400"
   </source>
-  <dest> 
+  <dest>
     *: none
     serial_port: "38400"
   </dest>
-  <voice> 
+  <voice>
     *: none
     serial_port: "38400"
   </voice>
@@ -10721,11 +10461,11 @@
     *: none
     serial_port: "57600"
   </source>
-  <dest> 
+  <dest>
     *: none
     serial_port: "57600"
   </dest>
-  <voice> 
+  <voice>
     *: none
     serial_port: "57600"
   </voice>
@@ -10987,15 +10727,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "Mono mode"
+    recording: "Mono mode"
   </source>
   <dest>
     *: none
-    recording_swcodec: "מצב מונו"
+    recording: "מצב מונו"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "מצב מונו"
+    recording: "מצב מונו"
   </voice>
 </phrase>
 <phrase>
@@ -11248,16 +10988,13 @@
   desc: timestretch enable
   user: core
   <source>
-    *: none
-    swcodec: "Timestretch"
+    *: "Timestretch"
   </source>
   <dest>
-    *: none
-    swcodec: "מתיחת זמן"
+    *: "מתיחת זמן"
   </dest>
   <voice>
-    *: none
-    swcodec: "מתיחת זמן"
+    *: "מתיחת זמן"
   </voice>
 </phrase>
 <phrase>
@@ -11265,16 +11002,13 @@
   desc: timestretch speed
   user: core
   <source>
-    *: none
-    swcodec: "Speed"
+    *: "Speed"
   </source>
   <dest>
-    *: none
-    swcodec: "מהירות"
+    *: "מהירות"
   </dest>
   <voice>
-    *: none
-    swcodec: "מהירות"
+    *: "מהירות"
   </voice>
 </phrase>
 <phrase>
@@ -11375,7 +11109,7 @@
 </phrase>
 <phrase>
   id: LANG_SEMITONE
-  desc: 
+  desc:
   user: core
   <source>
     *: none
@@ -11510,34 +11244,17 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_SKIN_RAM_USAGE
-  desc: deprecated
-  user: core
-  <source>
-    *: ""
-  </source>
-  <dest>
-    *: ""
-  </dest>
-  <voice>
-    *: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_SCROLLBAR_WIDTH
   desc: in Settings -> General -> Display -> Status-/Scrollbar
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Scroll Bar Width"
+    *: "Scroll Bar Width"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "רוחב פס גלילה"
+    *: "רוחב פס גלילה"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "רוחב פס גלילה"
+    *: "רוחב פס גלילה"
   </voice>
 </phrase>
 <phrase>
@@ -11545,16 +11262,13 @@
   desc: in Settings -> General -> Display -> Status-/Scrollbar
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Scroll Bar Position"
+    *: "Scroll Bar Position"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "מיקום פס גלילה"
+    *: "מיקום פס גלילה"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "מיקום פס גלילה"
+    *: "מיקום פס גלילה"
   </voice>
 </phrase>
 <phrase>
@@ -11562,16 +11276,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Compressor"
+    *: "Compressor"
   </source>
   <dest>
-    *: none
-    swcodec: "Compressor"
+    *: "Compressor"
   </dest>
   <voice>
-    *: none
-    swcodec: "Compressor"
+    *: "Compressor"
   </voice>
 </phrase>
 <phrase>
@@ -11630,16 +11341,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Threshold"
+    *: "Threshold"
   </source>
   <dest>
-    *: none
-    swcodec: "רמת סף"
+    *: "רמת סף"
   </dest>
   <voice>
-    *: none
-    swcodec: "רמת סף"
+    *: "רמת סף"
   </voice>
 </phrase>
 <phrase>
@@ -11647,16 +11355,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Ratio"
+    *: "Ratio"
   </source>
   <dest>
-    *: none
-    swcodec: "יחס"
+    *: "יחס"
   </dest>
   <voice>
-    *: none
-    swcodec: "יחס"
+    *: "יחס"
   </voice>
 </phrase>
 <phrase>
@@ -11664,16 +11369,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "2:1"
+    *: "2:1"
   </source>
   <dest>
-    *: none
-    swcodec: "2:1"
+    *: "2:1"
   </dest>
   <voice>
-    *: none
-    swcodec: "2 ל- 1"
+    *: "2 ל- 1"
   </voice>
 </phrase>
 <phrase>
@@ -11681,16 +11383,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "4:1"
+    *: "4:1"
   </source>
   <dest>
-    *: none
-    swcodec: "4:1"
+    *: "4:1"
   </dest>
   <voice>
-    *: none
-    swcodec: "4 ל- 1"
+    *: "4 ל- 1"
   </voice>
 </phrase>
 <phrase>
@@ -11698,16 +11397,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "6:1"
+    *: "6:1"
   </source>
   <dest>
-    *: none
-    swcodec: "6:1"
+    *: "6:1"
   </dest>
   <voice>
-    *: none
-    swcodec: "6 ל- 1"
+    *: "6 ל- 1"
   </voice>
 </phrase>
 <phrase>
@@ -11715,16 +11411,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "10:1"
+    *: "10:1"
   </source>
   <dest>
-    *: none
-    swcodec: "10:1"
+    *: "10:1"
   </dest>
   <voice>
-    *: none
-    swcodec: "10 ל- 1"
+    *: "10 ל- 1"
   </voice>
 </phrase>
 <phrase>
@@ -11732,16 +11425,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Limit"
+    *: "Limit"
   </source>
   <dest>
-    *: none
-    swcodec: "גבול"
+    *: "גבול"
   </dest>
   <voice>
-    *: none
-    swcodec: "גבול"
+    *: "גבול"
   </voice>
 </phrase>
 <phrase>
@@ -11749,16 +11439,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Makeup Gain"
+    *: "Makeup Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "הגברת פיצוי"
+    *: "הגברת פיצוי"
   </dest>
   <voice>
-    *: none
-    swcodec: "הגברת פיצוי"
+    *: "הגברת פיצוי"
   </voice>
 </phrase>
 <phrase>
@@ -11766,16 +11453,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Auto"
+    *: "Auto"
   </source>
   <dest>
-    *: none
-    swcodec: "אוטו"
+    *: "אוטו"
   </dest>
   <voice>
-    *: none
-    swcodec: "אוטו"
+    *: "אוטו"
   </voice>
 </phrase>
 <phrase>
@@ -11783,16 +11467,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Knee"
+    *: "Knee"
   </source>
   <dest>
-    *: none
-    swcodec: "ברך"
+    *: "ברך"
   </dest>
   <voice>
-    *: none
-    swcodec: "ברך"
+    *: "ברך"
   </voice>
 </phrase>
 <phrase>
@@ -11800,16 +11481,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Hard Knee"
+    *: "Hard Knee"
   </source>
   <dest>
-    *: none
-    swcodec: "ברך קשה"
+    *: "ברך קשה"
   </dest>
   <voice>
-    *: none
-    swcodec: "ברך קשה"
+    *: "ברך קשה"
   </voice>
 </phrase>
 <phrase>
@@ -11817,16 +11495,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Soft Knee"
+    *: "Soft Knee"
   </source>
   <dest>
-    *: none
-    swcodec: "ברך רכה"
+    *: "ברך רכה"
   </dest>
   <voice>
-    *: none
-    swcodec: "ברך רכה"
+    *: "ברך רכה"
   </voice>
 </phrase>
 <phrase>
@@ -11834,16 +11509,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Release Time"
+    *: "Release Time"
   </source>
   <dest>
-    *: none
-    swcodec: "זמן שחרור"
+    *: "זמן שחרור"
   </dest>
   <voice>
-    *: none
-    swcodec: "זמן שחרור"
+    *: "זמן שחרור"
   </voice>
 </phrase>
 <phrase>
@@ -12031,16 +11703,13 @@
   desc: browse for the base skin in theme settings
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Base Skin"
+    *: "Base Skin"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Base Skin"
+    *: "Base Skin"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Base Skin"
+    *: "Base Skin"
   </voice>
 </phrase>
 <phrase>
@@ -12048,16 +11717,13 @@
   desc: browse for the base skin in theme settings
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Remote Base Skin"
+    *: "Remote Base Skin"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Remote Base Skin"
+    *: "Remote Base Skin"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Remote Base Skin"
+    *: "Remote Base Skin"
   </voice>
 </phrase>
 <phrase>
@@ -12125,7 +11791,7 @@
   </dest>
   <voice>
     *: none
-    gigabeats: "Band %d Gain"
+    gigabeats: "Band Gain"
   </voice>
 </phrase>
 <phrase>
@@ -12283,27 +11949,24 @@
   desc: in playback settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Rewind Before Resume"
+    *: "Rewind Before Resume"
   </source>
   <dest>
-    *: none
-    swcodec: "Rewind Before Resume"
+    *: "Rewind Before Resume"
   </dest>
   <voice>
-    *: none
-    swcodec: "Rewind before resume"
+    *: "Rewind before resume"
   </voice>
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_UNTAGGED
-  desc: "<untagged>" entry in tag browser
+  desc: "[untagged]" entry in tag browser
   user: core
   <source>
-    *: "<Untagged>"
+    *: "[Untagged]"
   </source>
   <dest>
-    *: "<Untagged>"
+    *: "[Untagged]"
   </dest>
   <voice>
     *: "Untagged"
@@ -12371,7 +12034,7 @@
     *: "מלחין"
   </dest>
   <voice>
-    *: ""
+    *: "מלחין"
   </voice>
 </phrase>
 <phrase>
@@ -12568,7 +12231,7 @@
 </phrase>
 <phrase>
   id: LANG_FILESIZE
-  desc: in record timesplit options and in track information viewer 
+  desc: in record timesplit options and in track information viewer
   user: core
   <source>
     *: "Filesize"

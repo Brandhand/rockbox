@@ -21,7 +21,6 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * $Id$
  * libmpeg2 sync history:
  * 2008-07-01 - CVS revision 1.101
  */
@@ -307,6 +306,7 @@ static int sequence_ext (mpeg2dec_t * mpeg2dec)
         return 1;
     case 2:        /* 4:2:0 */
         sequence->chroma_height >>= 1;
+        /* fallthrough */
     case 4:        /* 4:2:2 */
         sequence->chroma_width >>= 1;
     }

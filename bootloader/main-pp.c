@@ -5,13 +5,12 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Barry Wardell
  *
  * Based on Rockbox iriver bootloader by Linus Nielsen Feltzing
  * and the ipodlinux bootloader by Daniel Palffy and Bernard Leach
- * 
+ *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
  * as published by the Free Software Foundation; either version 2
@@ -37,7 +36,7 @@
 #include "adc.h"
 #include "button.h"
 #include "disk.h"
-#include "crc32-mi4.h"
+#include "crc32.h"
 #include "mi4-loader.h"
 #include "loader_strerror.h"
 #include <string.h>
@@ -51,14 +50,14 @@
 #if defined(SANSA_E200) || defined(SANSA_C200) || defined(PHILIPS_SA9200)
 #include "usb_drv.h"
 #endif
+#if defined(SANSA_E200) && defined(HAVE_BOOTLOADER_USB_MODE)
+#include "core_alloc.h"
+#endif
 #if defined(SAMSUNG_YH925)
 /* this function (in lcd-yh925.c) resets the screen orientation for the OF
  * for use with dualbooting */
 void lcd_reset(void);
 #endif
-
-/* Show the Rockbox logo - in show_logo.c */
-extern void show_logo(void);
 
 /* Button definitions */
 #if CONFIG_KEYPAD == IRIVER_H10_PAD
@@ -83,7 +82,7 @@ extern void show_logo(void);
 #define BOOTLOADER_BOOT_OF      BUTTON_VOL_UP
 
 #elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
+      (CONFIG_KEYPAD == SAMSUNG_YH92X_PAD)
 #define BOOTLOADER_BOOT_OF      BUTTON_LEFT
 
 #elif CONFIG_KEYPAD == SANSA_FUZE_PAD
@@ -101,7 +100,7 @@ extern void show_logo(void);
 unsigned char *loadbuffer = (unsigned char *)DRAM_START;
 
 /* Locations and sizes in hidden partition on Sansa */
-#if (CONFIG_STORAGE & STORAGE_SD)
+#if CONFIG_STORAGE_HAS(SD)
 #define PPMI_SECTOR_OFFSET  1024
 #define PPMI_SECTORS        1
 #define MI4_HEADER_SECTORS  1
@@ -121,7 +120,7 @@ struct ppmi_header_t {
     uint32_t pad[126];
 };
 
-#if (CONFIG_STORAGE & STORAGE_SD)
+#if CONFIG_STORAGE_HAS(SD)
 /* Load mi4 firmware from a hidden disk partition */
 int load_mi4_part(unsigned char* buf, struct partinfo* pinfo,
                   unsigned int buffer_size, bool disable_rebuild)
@@ -129,21 +128,21 @@ int load_mi4_part(unsigned char* buf, struct partinfo* pinfo,
     struct mi4header_t mi4header;
     struct ppmi_header_t ppmi_header;
     unsigned long sum;
-    
+
     /* Read header to find out how long the mi4 file is. */
-    storage_read_sectors(pinfo->start + PPMI_SECTOR_OFFSET,
+    storage_read_sectors(IF_MD(0,) pinfo->start + PPMI_SECTOR_OFFSET,
                          PPMI_SECTORS, &ppmi_header);
-    
+
     /* The first four characters at 0x80000 (sector 1024) should be PPMI*/
     if( memcmp(ppmi_header.magic, "PPMI", 4) )
         return EFILE_NOT_FOUND;
-    
+
     printf("BL mi4 size: %x", ppmi_header.length);
-    
+
     /* Read mi4 header of the OF */
-    storage_read_sectors(pinfo->start + PPMI_SECTOR_OFFSET + PPMI_SECTORS 
+    storage_read_sectors(IF_MD(0,) pinfo->start + PPMI_SECTOR_OFFSET + PPMI_SECTORS
                        + (ppmi_header.length/512), MI4_HEADER_SECTORS, &mi4header);
-    
+
     /* We don't support encrypted mi4 files yet */
     if( (mi4header.plaintext) != (mi4header.mi4size-MI4_HEADER_SIZE))
         return EINVALID_FORMAT;
@@ -164,28 +163,28 @@ int load_mi4_part(unsigned char* buf, struct partinfo* pinfo,
     printf("Binary type: %.4s", mi4header.type);
 
     /* Load firmware */
-    storage_read_sectors(pinfo->start + PPMI_SECTOR_OFFSET + PPMI_SECTORS
+    storage_read_sectors(IF_MD(0,) pinfo->start + PPMI_SECTOR_OFFSET + PPMI_SECTORS
                         + (ppmi_header.length/512) + MI4_HEADER_SECTORS,
                         (mi4header.mi4size-MI4_HEADER_SIZE)/512, buf);
 
     /* Check CRC32 to see if we have a valid file */
-    sum = chksum_crc32 (buf,mi4header.mi4size-MI4_HEADER_SIZE);
+    sum = crc_32r (buf,mi4header.mi4size-MI4_HEADER_SIZE,0);
 
     printf("Calculated CRC32: %x", sum);
 
     if(sum != mi4header.crc32)
         return EBAD_CHKSUM;
-    
-#ifdef SANSA_E200    
+
+#ifdef SANSA_E200
     if (disable_rebuild)
     {
         char block[512];
-        
+
         printf("Disabling database rebuild");
-        
-        storage_read_sectors(pinfo->start + 0x3c08, 1, block);
+
+        storage_read_sectors(IF_MD(0,) pinfo->start + 0x3c08, 1, block);
         block[0xe1] = 0;
-        storage_write_sectors(pinfo->start + 0x3c08, 1, block);
+        storage_write_sectors(IF_MD(0,) pinfo->start + 0x3c08, 1, block);
     }
 #else
     (void) disable_rebuild;
@@ -193,7 +192,7 @@ int load_mi4_part(unsigned char* buf, struct partinfo* pinfo,
 
     return mi4header.mi4size-MI4_HEADER_SIZE;
 }
-#endif /* (CONFIG_STORAGE & STORAGE_SD) */
+#endif /* CONFIG_STORAGE_HAS(SD) */
 
 #ifdef HAVE_BOOTLOADER_USB_MODE
 /* Return USB_HANDLED if session took place else return USB_EXTRACTED */
@@ -203,7 +202,7 @@ static int handle_usb(int connect_timeout)
     struct queue_event ev;
     int usb = USB_EXTRACTED;
     long end_tick = 0;
-    
+
     if (!usb_plugged())
         return USB_EXTRACTED;
 
@@ -230,8 +229,19 @@ static int handle_usb(int connect_timeout)
             printf("Bootloader USB mode");
 
             usb = USB_HANDLED;
-            usb_acknowledge(SYS_USB_CONNECTED_ACK);
+            usb_acknowledge(SYS_USB_CONNECTED_ACK, ev.data);
+#if defined(SANSA_E200) && defined(HAVE_BOOTLOADER_USB_MODE)
+            /* E200 misses unplug randomly
+               probably fine for other targets too but needs tested */
+            while (usb_wait_for_disconnect_w_tmo(&q, HZ * 5) > 0)
+            {
+                /* timeout */
+                if (!usb_plugged())
+                    break;
+            }
+#else
             usb_wait_for_disconnect(&q);
+#endif
             break;
         }
 
@@ -254,8 +264,8 @@ static int handle_usb(int connect_timeout)
 
     return usb;
 }
-#elif (defined(SANSA_E200) || defined(SANSA_C200) || defined(PHILIPS_SA9200) \
-    || defined (SANSA_VIEW)) && !defined(USE_ROCKBOX_USB)
+#elif (defined(SANSA_E200) || defined(SANSA_C200) || defined(PHILIPS_SA9200)) && \
+      !defined(USE_ROCKBOX_USB)
 /* Return USB_INSERTED if cable present */
 static int handle_usb(int connect_timeout)
 {
@@ -287,19 +297,21 @@ static int handle_usb(int connect_timeout)
 
 void* main(void)
 {
-    char filename[MAX_PATH];
     int i;
     int btn;
     int rc;
     int num_partitions;
     struct partinfo pinfo;
-#if !(CONFIG_STORAGE & STORAGE_SD)
+#if !CONFIG_STORAGE_HAS(SD)
     char buf[256];
     unsigned short* identify_info;
 #endif
     int usb = USB_EXTRACTED;
 
     system_init();
+#if defined(SANSA_E200) && defined(HAVE_BOOTLOADER_USB_MODE)
+    core_allocator_init();
+#endif
     kernel_init();
 
 #ifdef HAVE_BOOTLOADER_USB_MODE
@@ -354,7 +366,7 @@ void* main(void)
     printf(MODEL_NAME);
 
     i=storage_init();
-#if !(CONFIG_STORAGE & STORAGE_SD)
+#if !CONFIG_STORAGE_HAS(SD)
     if (i==0) {
         identify_info=ata_get_identify();
         /* Show model */
@@ -378,7 +390,7 @@ void* main(void)
         error(EDISK,num_partitions, true);
     }
 
-    /* Just list the first 2 partitions since we don't have any devices yet 
+    /* Just list the first 2 partitions since we don't have any devices yet
        that have more than that */
     for(i=0; i<NUM_PARTITIONS; i++)
     {
@@ -400,9 +412,8 @@ void* main(void)
     if((btn & BOOTLOADER_BOOT_OF) == 0)
     {
         printf("Loading Rockbox...");
-        snprintf(filename,sizeof(filename), BOOTDIR "/%s", BOOTFILE);
 
-        rc = load_mi4(loadbuffer, filename, MAX_LOADSIZE);
+        rc = load_mi4(loadbuffer, BOOTFILE, MAX_LOADSIZE);
         if (rc <= EFILE_EMPTY)
         {
             bool old_verbose = verbose;
@@ -428,7 +439,7 @@ void* main(void)
         */
         printf("Loading original firmware...");
 
-#if (CONFIG_STORAGE & STORAGE_SD)
+#if CONFIG_STORAGE_HAS(SD)
         /* First try a (hidden) firmware partition */
         printf("Trying firmware partition");
         disk_partinfo(1, &pinfo);
@@ -481,7 +492,7 @@ void* main(void)
 #endif
             goto main_exit;
         }
-        
+
         error(0, 0, true);
     }
 

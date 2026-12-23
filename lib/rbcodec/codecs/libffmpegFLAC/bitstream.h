@@ -18,26 +18,20 @@
   #define ICODE_ATTR
 #endif
 
-#if (CONFIG_CPU == MCF5250) || (CONFIG_CPU == PP5022) || (CONFIG_CPU == PP5024)
 #define ICODE_ATTR_FLAC ICODE_ATTR
 #define IBSS_ATTR_FLAC  IBSS_ATTR
-/* Enough IRAM to move additional data to it. */
-#define IBSS_ATTR_FLAC_LARGE_IRAM   IBSS_ATTR
-#define IBSS_ATTR_FLAC_XLARGE_IRAM
 
-#elif defined(CPU_S5L870X)
-#define ICODE_ATTR_FLAC ICODE_ATTR
-#define IBSS_ATTR_FLAC  IBSS_ATTR
-/* Enough IRAM to move even more additional data to it. */
-#define IBSS_ATTR_FLAC_LARGE_IRAM   IBSS_ATTR
-#define IBSS_ATTR_FLAC_XLARGE_IRAM  IBSS_ATTR
+#if (CONFIG_CPU == MCF5250) || (CONFIG_CPU == PP5022) || \
+    (CONFIG_CPU == PP5024)
+/* Enough IRAM for a static buffer for channel 2 as well */
+#define FLAC_DECODED2_IRAM
+#endif
 
+#if (ARCH == ARCH_M68K) || defined(CPU_PP) || defined(CPU_TCC780X) || (MEMORYSIZE <= 2) || \
+    (CONFIG_CPU == ATJ213X) /* decoded0/1 must fit in 56k codec IRAM */
+#define MAX_BLOCKSIZE 4608
 #else
-#define ICODE_ATTR_FLAC ICODE_ATTR
-#define IBSS_ATTR_FLAC  IBSS_ATTR
-/* Not enough IRAM available. */
-#define IBSS_ATTR_FLAC_LARGE_IRAM
-#define IBSS_ATTR_FLAC_XLARGE_IRAM
+#define MAX_BLOCKSIZE 8192
 #endif
 
 /* Endian conversion routines for standalone compilation */

@@ -50,13 +50,16 @@ int rand(void);
 #endif
 
 #define abs(x) ((int)ABS(x))
-#define labs(x) ((long)abs(x))
+#define labs(x) ((long)ABS(x))
+#define llabs(x) ((long long)ABS(x))
 
 #ifdef SIMULATOR
 void exit(int status);
 #endif
 
 int atoi (const char *str);
+unsigned long int strtoul(const char *ptr, char **endptr, int base);
+long int strtol(const char *ptr, char **endptr, int base);
 
 #ifdef __cplusplus
 }

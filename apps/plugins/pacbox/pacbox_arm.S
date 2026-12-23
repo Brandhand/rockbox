@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (c) 2006 Dave Chapman
  *
@@ -22,8 +21,11 @@
 #include "config.h"
 #include "pacbox.h"
 
+.syntax unified
+
     .section .icode,"ax",%progbits
     .global blit_display
+    .type blit_display, %function
 
 /* void blit_display(fb_data* lcd_framebuffer, unsigned char* vbuf)
 

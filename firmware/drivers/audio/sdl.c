@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright © 2010 Thomas Martitz
  *
@@ -48,7 +47,7 @@ void audiohw_set_volume(int volume)
 #ifdef HAVE_SW_VOLUME_CONTROL
     volume = sdl_volume_level(volume);
     pcm_set_master_volume(volume, volume);
-#elif CONFIG_CODEC == SWCODEC
+#else
     extern void pcm_set_mixer_volume(int volume);
     pcm_set_mixer_volume(volume);
 #endif
@@ -76,9 +75,6 @@ void audiohw_set_prescaler(int value)
 }
 #endif /* AUDIOHW_HAVE_PRESCALER */
 
-#if defined(AUDIOHW_HAVE_BALANCE)
-void audiohw_set_balance(int value)     { (void)value; }
-#endif
 #ifndef HAVE_SW_TONE_CONTROLS
 #if defined(AUDIOHW_HAVE_BASS)
 void audiohw_set_bass(int value)        { (void)value; }
@@ -87,14 +83,6 @@ void audiohw_set_bass(int value)        { (void)value; }
 void audiohw_set_treble(int value)      { (void)value; }
 #endif
 #endif /* HAVE_SW_TONE_CONTROLS */
-#if CONFIG_CODEC != SWCODEC
-void audiohw_set_channel(int value)     { (void)value; }
-void audiohw_set_stereo_width(int value){ (void)value; }
-#ifdef HAVE_PITCHCONTROL
-void audiohw_set_pitch(int32_t value)   { (void)value; }
-int32_t audiohw_get_pitch(void)         { return PITCH_SPEED_100; }
-#endif
-#endif /* CONFIG_CODEC != SWCODEC */
 #if defined(AUDIOHW_HAVE_BASS_CUTOFF)
 void audiohw_set_bass_cutoff(int value) { (void)value; }
 #endif
@@ -122,6 +110,14 @@ void audiohw_set_depth_3d(int value)
 void audiohw_set_lineout_volume(int vol_l, int vol_r)
     { (void)vol_l; (void)vol_r; }
 #endif
+#if defined(AUDIOHW_HAVE_FILTER_ROLL_OFF)
+void audiohw_set_filter_roll_off(int value)
+    { (void)value; }
+#endif
+#if defined(AUDIOHW_HAVE_POWER_MODE)
+void audiohw_set_power_mode(int value)
+    { (void)value; }
+#endif
 
 void audiohw_close(void) {}
 
@@ -130,25 +126,3 @@ unsigned int pcm_sampr_to_hw_sampr(unsigned int samplerate,
                                    unsigned int type)
     { return samplerate; (void)type; }
 #endif /* CONFIG_SAMPR_TYPES */
-#if (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-int mas_codec_readreg(int reg)
-{
-    (void)reg;
-    return 0;
-}
-
-int mas_codec_writereg(int reg, unsigned int val)
-{
-    (void)reg;
-    (void)val;
-    return 0;
-}
-int mas_writemem(int bank, int addr, const unsigned long* src, int len)
-{
-    (void)bank;
-    (void)addr;
-    (void)src;
-    (void)len;
-    return 0;
-}
-#endif

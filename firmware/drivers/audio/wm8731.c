@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Driver for WM8711/WM8721/WM8731 audio codecs
  *
@@ -268,6 +267,8 @@ void audiohw_disable_recording(void)
     codec_set_active(true);
 }
 
+/* Line in: 0 .. 31 => Volume -34.5 .. +12 dB
+ * Microphone: 0 or 20 dB */
 void audiohw_set_recvol(int left, int right, int type)
 {
     switch (type)

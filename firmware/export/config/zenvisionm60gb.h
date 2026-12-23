@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Maurus Cuelenaere
  *
@@ -36,13 +35,13 @@
 #define MODEL_NUMBER 27
 
 /* define this if you use an ATA controller */
-#define CONFIG_STORAGE STORAGE_ATA
+#define CONFIG_STORAGE STORAGE(0, ATA)
 
 /*define this if the ATA controller and method of USB access support LBA48 */
 #define HAVE_LBA48
 
-/* define this if you have a bitmap LCD display */
-#define HAVE_LCD_BITMAP
+
+
 
 /* define this if you have a colour LCD */
 #define HAVE_LCD_COLOR
@@ -77,11 +76,16 @@
 #define HAVE_HEADPHONE_DETECTION
 //#define HAVE_TOUCHPAD
 
+/* The touchpad reports discrete scroll events via the PIC. Treating them as a
+ * scrollwheel gets list acceleration in apps/action.c and the PLA_SCROLL_*
+ * plugin keymaps, instead of stepping one line per event. */
+#define HAVE_SCROLLWHEEL
+
 /* Define this to enable morse code input */
 #define HAVE_MORSE_INPUT
 
-/* Define this if you do software codec */
-#define CONFIG_CODEC SWCODEC
+
+
 
 /* define this if you have a real-time clock */
 //#define CONFIG_RTC RTC_RX5X348AB
@@ -103,13 +107,35 @@
 
 /* Define this if you have a software controlled poweroff */
 //#define HAVE_SW_POWEROFF
-//TODO: enable this back
+/* disabled in this config */
 
 /* The number of bytes reserved for loadable codecs */
 #define CODEC_SIZE 0x100000
 
 /* The number of bytes reserved for loadable plugins */
 #define PLUGIN_BUFFER_SIZE 0x100000
+
+/* TEA5761UK FM tuner on the I2C bus. drivers/tuner/tea5760uk.c already detects
+ * the TEA5761UK by chip id alongside the TEA5760UK, so no new tuner driver is
+ * needed -- only the transport in fmradio-i2c-creativezvm.c. */
+#define CONFIG_TUNER TEA5760
+
+/* The tuner's analog output is wired into the TLV320, so FM is an audio input
+ * source (port wiki: "TLV320 / Audio <= TEA5761UK"). Required, not optional:
+ * radio.c calls audio_set_input_source(AUDIO_SRC_FMRADIO, ...)
+ * unconditionally, and AUDIO_SRC_FMRADIO only exists when that source is
+ * declared here.
+ *
+ * Declare the capability, not HAVE_FMRADIO_IN itself: config_caps.h derives
+ * HAVE_FMRADIO_IN *and* the HAVE_FMRADIO_IN_() macro that injects the
+ * enumerator from this bitmask. Defining HAVE_FMRADIO_IN by hand sets the flag
+ * but leaves that macro empty, so the enumerator still never appears.
+ *
+ * FM only: there is no line-in or mic jack on this player. A single bit also
+ * keeps HAVE_MULTI_INPUT_SRC out of the build. This does not imply recording
+ * -- ipodnano2g has SRC_CAP_FMRADIO with HAVE_RECORDING absent, same as here.
+ * */
+#define INPUT_SRC_CAPS SRC_CAP_FMRADIO
 
 /* Define this if you have the TLV320 audio codec -> controlled by the DSP */
 #define HAVE_TLV320
@@ -126,7 +152,7 @@
 #define BATTERY_CAPACITY_MIN 500        /* min. capacity selectable */
 #define BATTERY_CAPACITY_MAX 2500        /* max. capacity selectable */
 #define BATTERY_CAPACITY_INC 100         /* capacity increment */
-#define BATTERY_TYPES_COUNT  1          /* only one type */
+
 
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 
@@ -148,12 +174,6 @@
 /* Define this if you have ATA power-off control */
 #define HAVE_ATA_POWER_OFF
 
-/* Offset ( in the firmware file's header ) to the file CRC */
-#define FIRMWARE_OFFSET_FILE_CRC 0
-
-/* Offset ( in the firmware file's header ) to the real data */
-#define FIRMWARE_OFFSET_FILE_DATA 8
-
 /* Define this if you have adjustable CPU frequency */
 /* #define HAVE_ADJUSTABLE_CPU_FREQ */
 
@@ -164,7 +184,8 @@
 /* #define CONFIG_USBOTG    USBOTG_ISP1761 */
 #define CONFIG_USBOTG USBOTG_ISP1583
 #define HAVE_USBSTACK
-#define USB_VENDOR_ID 0x041e 
+//#define HAVE_BOOTLOADER_USB_MODE
+#define USB_VENDOR_ID 0x041e
 #define USB_PRODUCT_ID 0x4133
 #define USB_NUM_ENDPOINTS 7
 

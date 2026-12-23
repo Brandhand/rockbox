@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Yoshihisa Uchida
  *
@@ -34,11 +33,7 @@ static const int basebits[4] = { 4, 8, 12, 16 };
 static const int frequency[5] = { 4000, 8000, 11025, 22050, 44100 };
 
 static const int support_codepages[5] = {
-#ifdef HAVE_LCD_BITMAP
     SJIS, ISO_8859_1, -1, GB_2312, BIG_5,
-#else
-    -1, ISO_8859_1, -1, -1, -1,
-#endif
 };
 
 /* extra codepage */
@@ -118,41 +113,37 @@ static void set_length(struct mp3entry *id3, unsigned int ch, unsigned int baseb
 static void decode2utf8(const unsigned char *src, unsigned char **dst,
                         int srcsize, int *dstsize, int codepage)
 {
-    unsigned char tmpbuf[srcsize * 3 + 1];
     unsigned char *p;
-    int utf8size;
 
+    if (*dstsize <= 0)
+        return;
+
+    /* decode into the store, leaving room for the nil */
     if (codepage < NUM_CODEPAGES)
-        p = iso_decode(src, tmpbuf, codepage, srcsize);
-    else /* codepage == UCS2 */
-        p = utf16BEdecode(src, tmpbuf, srcsize);
+        p = iso_decode_ex(src, *dst, codepage, srcsize, *dstsize - 1);
+    else /* codepage == UCS2: srcsize bytes, half as many characters */
+        p = utf16decode(src, *dst, srcsize / 2, *dstsize - 1, false);
 
-    *p = '\0';
-
-    strlcpy(*dst, tmpbuf, *dstsize);
-    utf8size = (p - tmpbuf) + 1;
-    if (utf8size > *dstsize)
-    {
-        DEBUGF("metadata warning: data length: %d > contents store buffer size: %d\n",
-                    utf8size, *dstsize);
-        utf8size = *dstsize;
-    }
-    *dst     += utf8size;
-    *dstsize -= utf8size;
+    *p++ = '\0';
+    *dstsize -= p - *dst;
+    *dst      = p;
 }
 
-static int read_audio_track_contets(int fd, int codepage, unsigned char **dst,
+static int read_audio_track_contents(int fd, int codepage, unsigned char **dst,
                                     int *dstsize)
 {
     /* value length <= 256 bytes */
     unsigned char buf[256];
     unsigned char *p = buf;
     unsigned char *q = buf;
-    int datasize;
+    unsigned char *end;
 
-    read(fd, buf, 256);
+    int datasize = read(fd, buf, 256);
+    if (datasize <= 0)
+        return  0;
+    end = buf + datasize;
 
-    while (p - buf < 256 && *p != ',')
+    while (p < end && *p != ',')
     {
         /* skip yen mark */
         if (codepage != UCS2)
@@ -160,31 +151,37 @@ static int read_audio_track_contets(int fd, int codepage, unsigned char **dst,
             if (*p == '\\')
                 p++;
         }
-        else if (*p == '\0' && *(p+1) == '\\')
+        else if (p + 1 < end && *p == '\0' && *(p+1) == '\\')
             p += 2;
 
-        if (*p > 0x7f)
+        if (p < end && *p > 0x7f)
         {
             if (codepage == UTF_8)
             {
-                while ((*p & MASK) != COMP)
+                while (p < end && (*p & MASK) != COMP)
                     *q++ = *p++;
             }
-#ifdef HAVE_LCD_BITMAP
             else if (codepage == SJIS)
             {
                 if (*p <= 0xa0 || *p >= 0xe0)
                     *q++ = *p++;
             }
-#endif
         }
 
+        if (p >= end)
+            break;
         *q++ = *p++;
         if (codepage == UCS2)
+        {
+            if (p >= end)
+                break;
             *q++ = *p++;
+        }
     }
-    datasize =  p - buf + 1;
-    lseek(fd, datasize - 256, SEEK_CUR);
+
+    /* to just after the ',' */
+    lseek(fd, (p - buf + 1) - datasize, SEEK_CUR);
+    datasize = p - buf + 1;
 
     if (dst != NULL)
         decode2utf8(buf, dst, q - buf, dstsize, codepage);
@@ -192,13 +189,18 @@ static int read_audio_track_contets(int fd, int codepage, unsigned char **dst,
     return datasize;
 }
 
-static void read_score_track_contets(int fd, int codepage, int datasize,
+static void read_score_track_contents(int fd, int codepage, int datasize,
                                      unsigned char **dst, int *dstsize)
 {
-    unsigned char buf[datasize];
+    /* keep the first 256 bytes, as for audio track contents */
+    unsigned char buf[256];
+    int size = MIN(datasize, (int)sizeof(buf));
 
-    read(fd, buf, datasize);
-    decode2utf8(buf, dst, datasize, dstsize, codepage);
+    if (read(fd, buf, size) != size)
+        size = 0;
+    else if (datasize > size)
+        lseek(fd, datasize - size, SEEK_CUR);
+    decode2utf8(buf, dst, size, dstsize, codepage);
 }
 
 /* traverse chunk functions */
@@ -208,7 +210,7 @@ static unsigned int search_chunk(int fd, const unsigned char *name, int nlen)
     unsigned char buf[8];
     unsigned int chunksize;
 
-    while (read(fd, buf, 8) > 0)
+    while (read(fd, buf, 8) == 8)
     {
         chunksize = get_long_be(buf + 4);
         if (memcmp(buf, name, nlen) == 0)
@@ -227,15 +229,14 @@ static bool parse_smaf_audio_track(int fd, struct mp3entry *id3, unsigned int da
     /* contents stored buffer */
     unsigned char *buf = id3->id3v2buf;
     int bufsize = sizeof(id3->id3v2buf);
-
-    unsigned int chunksize = datasize;
     int valsize;
-
-    int codepage;
+    unsigned int chunksize = datasize;
+    int codepage = -1;
 
     /* parse contents info */
-    read(fd, tmp, 5);
-    codepage = convert_smaf_codetype(tmp[2]);
+    if (read(fd, tmp, 5) == 5)
+        codepage = convert_smaf_codetype(tmp[2]);
+
     if (codepage < 0)
     {
         DEBUGF("metadata error: smaf unsupport codetype: %d\n", tmp[2]);
@@ -246,7 +247,7 @@ static bool parse_smaf_audio_track(int fd, struct mp3entry *id3, unsigned int da
     while ((id3->title == NULL || id3->artist == NULL || id3->composer == NULL)
            && (datasize > 0 && bufsize > 0))
     {
-        if (read(fd, tmp, 3) <= 0)
+        if (read(fd, tmp, 3) != 3)
             return false;
 
         if (tmp[2] != ':')
@@ -258,18 +259,18 @@ static bool parse_smaf_audio_track(int fd, struct mp3entry *id3, unsigned int da
         {
             case TAG_TITLE:
                 id3->title = buf;
-                valsize = read_audio_track_contets(fd, codepage, &buf, &bufsize);
+                valsize = read_audio_track_contents(fd, codepage, &buf, &bufsize);
                 break;
             case TAG_ARTIST:
                 id3->artist = buf;
-                valsize = read_audio_track_contets(fd, codepage, &buf, &bufsize);
+                valsize = read_audio_track_contents(fd, codepage, &buf, &bufsize);
                 break;
             case TAG_COMPOSER:
                 id3->composer = buf;
-                valsize = read_audio_track_contets(fd, codepage, &buf, &bufsize);
+                valsize = read_audio_track_contents(fd, codepage, &buf, &bufsize);
                 break;
             default:
-                valsize = read_audio_track_contets(fd, codepage, NULL, &bufsize);
+                valsize = read_audio_track_contents(fd, codepage, NULL, &bufsize);
                 break;
         }
         datasize -= (valsize + 3);
@@ -359,7 +360,7 @@ static bool parse_smaf_score_track(int fd, struct mp3entry *id3)
     while ((id3->title == NULL || id3->artist == NULL || id3->composer == NULL)
            && (datasize > 0 && bufsize > 0))
     {
-        if (read(fd, tmp, 4) <= 0)
+        if (read(fd, tmp, 4) != 4)
             return false;
 
         valsize = (tmp[2] << 8) | tmp[3];
@@ -368,15 +369,15 @@ static bool parse_smaf_score_track(int fd, struct mp3entry *id3)
         {
             case TAG_TITLE:
                 id3->title = buf;
-                read_score_track_contets(fd, codepage, valsize, &buf, &bufsize);
+                read_score_track_contents(fd, codepage, valsize, &buf, &bufsize);
                 break;
             case TAG_ARTIST:
                 id3->artist = buf;
-                read_score_track_contets(fd, codepage, valsize, &buf, &bufsize);
+                read_score_track_contents(fd, codepage, valsize, &buf, &bufsize);
                 break;
             case TAG_COMPOSER:
                 id3->composer = buf;
-                read_score_track_contets(fd, codepage, valsize, &buf, &bufsize);
+                read_score_track_contents(fd, codepage, valsize, &buf, &bufsize);
                 break;
             default:
                 lseek(fd, valsize, SEEK_CUR);
@@ -451,14 +452,14 @@ bool get_smaf_metadata(int fd, struct mp3entry* id3)
     id3->composer = NULL;
 
     id3->vbr      = false;   /* All SMAF files are CBR */
-    id3->filesize = filesize(fd);
+    id3->filesize = ffilesize(fd);
 
     /* check File Chunk and Contents Info Chunk */
     lseek(fd, 0, SEEK_SET);
-    read(fd, tmp, 16);
-    if ((memcmp(tmp, "MMMD", 4) != 0) || (memcmp(tmp + 8, "CNTI", 4) != 0))
+
+    if (read(fd, tmp, 16) != 16 || (memcmp(tmp, "MMMD", 4) != 0) || (memcmp(tmp + 8, "CNTI", 4) != 0))
     {
-        DEBUGF("metadata error: does not smaf format\n");
+        DEBUGF("metadata error: no smaf format\n");
         return false;
     }
 

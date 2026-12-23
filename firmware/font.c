@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (c) 2002 by Greg Haerr <greg@censoft.com>
  *
@@ -34,6 +33,7 @@
 #include "system.h"
 #include "kernel.h"
 #include "lcd.h"
+#include "string-extra.h"
 #include "font.h"
 #include "file.h"
 #include "core_alloc.h"
@@ -43,7 +43,20 @@
 #include "diacritic.h"
 #include "rbpaths.h"
 
+/* Define LOGF_ENABLE to enable logf output in this file */
+//#define LOGF_ENABLE
+#include "logf.h"
+
 #define MAX_FONTSIZE_FOR_16_BIT_OFFSETS 0xFFDB
+
+#define FONT_EXT "fnt"
+#define GLYPH_CACHE_EXT "gc"
+
+#ifdef UNICODE32
+#define FC_HEADER_VAL 0x01000020
+#else
+#define FC_HEADER_VAL 0x01000010
+#endif
 
 /* max static loadable font buffer size */
 #ifndef MAX_FONT_SIZE
@@ -85,15 +98,17 @@
 /* compiled-in font */
 extern struct font sysfont;
 
-#ifndef BOOTLOADER
+#if !defined(BOOTLOADER) || defined(SONY_NWZ_LINUX) || defined(HIBY_LINUX)
 
 struct buflib_alloc_data {
     struct font font;    /* must be the first member! */
-    int handle_locks;    /* is the buflib handle currently locked? */
+    char *path; /* font path and filename (allocd at end of buffer) */
+    size_t path_bufsz; /* size of path buffer */
     int refcount;        /* how many times has this font been loaded? */
     unsigned char buffer[];
 };
 static int buflib_allocations[MAXFONTS];
+static int ui_font = FONT_LASTUSERFONT;
 
 static int cache_fd;
 static struct font* cache_pf;
@@ -106,9 +121,7 @@ static int buflibmove_callback(int handle, void* current, void* new)
     struct buflib_alloc_data *alloc = (struct buflib_alloc_data*)current;
     ptrdiff_t diff = new - current;
 
-    if (alloc->handle_locks > 0)
-        return BUFLIB_CB_CANNOT_MOVE;
-
+    logf("%s %s", __func__, alloc->path);
 #define UPDATE(x) if (x) { x = PTR_ADD(x, diff); }
 
     UPDATE(alloc->font.bits);
@@ -118,39 +131,32 @@ static int buflibmove_callback(int handle, void* current, void* new)
     UPDATE(alloc->font.buffer_start);
     UPDATE(alloc->font.buffer_end);
     UPDATE(alloc->font.buffer_position);
+    UPDATE(alloc->path);
 
     UPDATE(alloc->font.cache._index);
     UPDATE(alloc->font.cache._lru._base);
-
     return BUFLIB_CB_OK;
 }
 static void lock_font_handle(int handle, bool lock)
 {
     if ( handle < 0 )
         return;
-    struct buflib_alloc_data *alloc = core_get_data(handle);
-    if ( lock )
-        alloc->handle_locks++;
+
+    if (lock)
+        core_pin(handle);
     else
-        alloc->handle_locks--;
+        core_unpin(handle);
 }
 
 void font_lock(int font_id, bool lock)
 {
     if( font_id < 0 || font_id >= MAXFONTS )
         return;
-    if( buflib_allocations[font_id] >= 0 )
+    if( buflib_allocations[font_id] > 0 )
         lock_font_handle(buflib_allocations[font_id], lock);
 }
 
 static struct buflib_callbacks buflibops = {buflibmove_callback, NULL, NULL };
-
-static inline struct font *pf_from_handle(int handle)
-{
-    struct buflib_alloc_data *alloc = core_get_data(handle);
-    struct font *pf = &alloc->font;
-    return pf;
-}
 
 static inline unsigned char *buffer_from_handle(int handle)
 {
@@ -161,7 +167,7 @@ static inline unsigned char *buffer_from_handle(int handle)
 
 /* Font cache structures */
 static void cache_create(struct font* pf);
-static void glyph_cache_load(const char *font_path, struct font *pf);
+static NO_INLINE void glyph_cache_load(const char *font_path, struct font *pf);
 /* End Font cache structures */
 
 void font_init(void)
@@ -182,7 +188,7 @@ void font_init(void)
 
 static short readshort(struct font *pf)
 {
-    unsigned short s;
+    uint16_t s;
 
     s = *pf->buffer_position++ & 0xff;
     s |= (*pf->buffer_position++ << 8);
@@ -326,29 +332,34 @@ static struct font* font_load_cached(struct font* pf,
     return pf;
 }
 
+bool font_filename_matches_loaded_id(int font_id, const char *filename)
+{
+    if ( font_id >= 0 && font_id < MAXFONTS )
+    {
+        int handle = buflib_allocations[font_id];
+        if (handle > 0)
+        {
+            struct buflib_alloc_data *data = core_get_data(handle);
+            logf("%s id: [%d], %s", __func__, font_id, data->path);
+            return strcmp(data->path, filename) == 0;
+        }
+    }
+    return false;
+}
 
 static int find_font_index(const char* path)
 {
-    int index = 0, handle;
-
-    while (index < MAXFONTS)
+    for(int index = 0; index < MAXFONTS; index++)
     {
-        handle = buflib_allocations[index];
-        if (handle > 0 && !strcmp(core_get_name(handle), path))
+        if(font_filename_matches_loaded_id(index, path))
+        {
+            logf("%s Found id: [%d], %s", __func__, index, path);
             return index;
-        index++;
+        }
     }
+    logf("%s %s Not found using id: [%d], FONT_SYSFIXED",
+         __func__, path, FONT_SYSFIXED);
     return FONT_SYSFIXED;
-}
-
-const char* font_filename(int font_id)
-{
-    if ( font_id < 0 || font_id >= MAXFONTS )
-        return NULL;
-    int handle = buflib_allocations[font_id];
-    if (handle > 0)
-        return core_get_name(handle);
-    return NULL;
 }
 
 static size_t font_glyphs_to_bufsize(struct font *pf, int glyphs)
@@ -356,8 +367,8 @@ static size_t font_glyphs_to_bufsize(struct font *pf, int glyphs)
     size_t bufsize;
 
     /* LRU bytes per glyph */
-    bufsize = LRU_SLOT_OVERHEAD + sizeof(struct font_cache_entry) + 
-        sizeof( unsigned short);
+    bufsize = LRU_SLOT_OVERHEAD + sizeof(struct font_cache_entry) +
+        sizeof(unsigned short);
     /* Image bytes per glyph */
     bufsize += glyph_bytes(pf, pf->maxwidth);
     bufsize *= glyphs;
@@ -366,7 +377,7 @@ static size_t font_glyphs_to_bufsize(struct font *pf, int glyphs)
 }
 
 static struct font* font_load_header(int fd, struct font *pheader,
-                                     struct font *pf, 
+                                     struct font *pf,
                                      uint32_t *nwidth, uint32_t *noffset)
 {
     /* Load the header. Readshort() and readlong()              *
@@ -405,21 +416,34 @@ static struct font* font_load_header(int fd, struct font *pheader,
 /* load a font with room for glyphs, limited to bufsize if not zero */
 int font_load_ex( const char *path, size_t buf_size, int glyphs )
 {
+    /* needed to handle the font properly after it's loaded */
+    size_t path_len = strlen(path);
+    if ( path_len >= MAX_PATH )
+        return -1;
+
     //printf("\nfont_load_ex(%s, %d, %d)\n", path, buf_size, glyphs);
     int fd = open(path, O_RDONLY|O_BINARY);
     if ( fd < 0 )
         return -1;
 
+#ifdef UNICODE32
+    if (glyphs && glyphs < 3)
+        glyphs = 3; /* Guarantee we'll always have at least 2 after alignment */
+#else
+    if (glyphs && glyphs < 2)
+        glyphs = 2; /* Guarantee we'll always have at least 1 after alignment */
+#endif
+
     /* load font struct f with file header */
-    int file_size = filesize( fd );
+    int file_size = ffilesize( fd );
     struct font header;
     struct font f;
 
-    uint32_t nwidth, noffset;     
+    uint32_t nwidth, noffset;
     if ( !font_load_header( fd, &header, &f, &nwidth, &noffset )
 #if LCD_DEPTH < 16
         || f.depth
-#endif  
+#endif
     )
     {
         close(fd);
@@ -448,7 +472,7 @@ int font_load_ex( const char *path, size_t buf_size, int glyphs )
         cached = true;
     else
         bufsize = file_size;
-    
+
     /* check already loaded */
     int font_id = find_font_index(path);
 
@@ -456,7 +480,7 @@ int font_load_ex( const char *path, size_t buf_size, int glyphs )
     {
         /* already loaded, no need to reload */
         struct buflib_alloc_data *pd = core_get_data(buflib_allocations[font_id]);
-        if (pd->font.buffer_size < bufsize)
+        if (pd->font.buffer_size < bufsize || pd->path_bufsz < path_len)
         {
             int old_refcount, old_id;
             size_t old_bufsize = pd->font.buffer_size;
@@ -493,7 +517,7 @@ int font_load_ex( const char *path, size_t buf_size, int glyphs )
                 return -1;
         }
         pd->refcount++;
-        //printf("reusing handle %d for %s (count: %d)\n", font_id, path, pd->refcount); 
+        //printf("reusing handle %d for %s (count: %d)\n", font_id, path, pd->refcount);
         close(fd);
         return font_id;
     }
@@ -511,19 +535,22 @@ int font_load_ex( const char *path, size_t buf_size, int glyphs )
     if ( open_slot == -1 )
         return -1;
     font_id = open_slot;
-
-    /* allocate mem */    
-    int handle = core_alloc_ex( path, 
-                     bufsize + sizeof( struct buflib_alloc_data ), 
+    size_t path_bufsz = MAX(path_len + 1, 64); /* enough size for common case */
+    /* allocate mem */
+    int handle = core_alloc_ex(
+                     bufsize + path_bufsz + sizeof( struct buflib_alloc_data ),
                      &buflibops );
     if ( handle <= 0 )
     {
         return -1;
     }
     struct buflib_alloc_data *pdata;
-    pdata = core_get_data(handle);
-    pdata->handle_locks = 1;
+
+    pdata = core_get_data_pinned(handle);
     pdata->refcount     = 1;
+    pdata->path = pdata->buffer + bufsize;
+    /* save load path so we can recognize this font later */
+    memcpy(pdata->path, path, path_len+1);
 
     /* load and init */
     struct font *pf = &pdata->font;
@@ -561,7 +588,7 @@ int font_load_ex( const char *path, size_t buf_size, int glyphs )
         pf->fd_offset = -1;
     }
     else
-    {           
+    {
         lseek( fd, 0, SEEK_SET);
         read(fd, pf->buffer_start, pf->buffer_size);
 
@@ -576,7 +603,8 @@ int font_load_ex( const char *path, size_t buf_size, int glyphs )
     }
     buflib_allocations[font_id] = handle;
     //printf("%s -> [%d] -> %d\n", path, font_id, *handle);
-    lock_font_handle( handle, false );
+    core_put_data_pinned(pdata);
+    logf("%s id: [%d], %s", __func__, font_id, path);
     return font_id; /* success!*/
 }
 
@@ -597,14 +625,13 @@ void font_unload(int font_id)
     pdata->refcount--;
     if (pdata->refcount < 1)
     {
-        //printf("freeing id: %d %s\n", font_id, core_get_name(*handle));
+        logf("%s %s", __func__, pdata->path);
         if (pf && pf->fd >= 0)
         {
             glyph_cache_save(font_id);
             close(pf->fd);
         }
-        if (handle > 0)
-            core_free(handle);
+        core_free(handle);
         buflib_allocations[font_id] = -1;
 
     }
@@ -658,15 +685,15 @@ static void font_enable(int font_id)
     int handle = buflib_allocations[font_id];
     if ( handle < 0 )
         return;
-    struct buflib_alloc_data *pdata = core_get_data(handle);
+    struct buflib_alloc_data *pdata = core_get_data_pinned(handle);
     struct font *pf = &pdata->font;
 
     if (pf->disabled && pf->fd < 0)
     {
-        const char *filename = font_filename(font_id);
-        pf->fd = open(filename, O_RDONLY);
+        pf->fd = open(pdata->path, O_RDONLY);
         pf->disabled = false;
     }
+    core_put_data_pinned(pdata);
 }
 
 void font_enable_all(void)
@@ -683,10 +710,11 @@ void font_enable_all(void)
  */
 struct font* font_get(int font)
 {
+    bool is_ui_font = (font == FONT_UI);
     struct font* pf;
-    if (font == FONT_UI)
-        font = MAXFONTS-1;
-    if (font <= FONT_SYSFIXED)
+    if (is_ui_font)
+        font = ui_font;
+    if (font <= FONT_SYSFIXED || font >= MAXFONTS)
         return &sysfont;
 
     while (1) {
@@ -698,8 +726,28 @@ struct font* font_get(int font)
                 return pf;
         }
         if (--font < 0)
-            return &sysfont;
+        {
+            if (is_ui_font && ui_font != FONT_LASTUSERFONT)
+            {
+                /* The users preferred UI font couldn't be loaded */
+                ui_font = FONT_LASTUSERFONT;
+                font = ui_font; /* try from the top to find something loaded */
+            }
+            else
+                return &sysfont; /* Nothing else is available */
+        }
     }
+}
+
+/* When FONT_UI is supplied to font_get this font will be tried first if it is
+ * not loaded then fall back to default of any loaded font wins */
+void set_ui_font(int font)
+{
+    /* Note: we don't allow setting FONT_SYSFIXED here */
+    if (font > FONT_SYSFIXED && font < MAXFONTS)
+        ui_font = font;
+    else /* default (same as supplying FONT_UI) */
+        ui_font = FONT_LASTUSERFONT;
 }
 
 /*
@@ -710,8 +758,7 @@ load_cache_entry(struct font_cache_entry* p, void* callback_data)
 {
     struct font* pf = callback_data;
 
-    unsigned short char_code = p->_char_code;
-    unsigned char tmp[2];
+    ucschar_t char_code = p->_char_code;
     int fd;
 
     lock_font_handle(pf->handle, true);
@@ -742,11 +789,14 @@ load_cache_entry(struct font_cache_entry* p, void* callback_data)
         else
             fd = pf->fd;
         lseek(fd, offset, SEEK_SET);
-        read (fd, tmp, 2);
-        bitmap_offset = tmp[0] | (tmp[1] << 8);
-        if (pf->long_offset) {
-            read (fd, tmp, 2);
-            bitmap_offset |= (tmp[0] << 16) | (tmp[1] << 24);
+        unsigned char tmp[2];
+        if (read (fd, tmp, 2) == 2)
+        {
+            bitmap_offset = tmp[0] | (tmp[1] << 8);
+            if (pf->long_offset) {
+                if (read (fd, tmp, 2) == 2)
+                    bitmap_offset |= (tmp[0] << 16) | (tmp[1] << 24);
+            }
         }
     }
     else
@@ -773,7 +823,7 @@ static void cache_create(struct font* pf)
      * when the font file is closed during USB */
     unsigned char *cache_buf = pf->buffer_start + bitmap_size;
     size_t cache_size = pf->buffer_size - bitmap_size;
-    ALIGN_BUFFER(cache_buf, cache_size, 2);
+    ALIGN_BUFFER(cache_buf, cache_size, sizeof(ucschar_t));
     memset(pf->buffer_start, 0, bitmap_size);
     /* Initialise cache */
     font_cache_create(&pf->cache, cache_buf, cache_size, bitmap_size);
@@ -782,7 +832,7 @@ static void cache_create(struct font* pf)
 /*
  * Returns width of character
  */
-int font_get_width(struct font* pf, unsigned short char_code)
+int font_get_width(struct font* pf, ucschar_t char_code)
 {
     int width;
     struct font_cache_entry *e;
@@ -805,7 +855,7 @@ int font_get_width(struct font* pf, unsigned short char_code)
     return width;
 }
 
-const unsigned char* font_get_bits(struct font* pf, unsigned short char_code)
+const unsigned char* font_get_bits(struct font* pf, ucschar_t char_code)
 {
     const unsigned char* bits;
 
@@ -816,7 +866,7 @@ const unsigned char* font_get_bits(struct font* pf, unsigned short char_code)
 
     if (pf->fd >= 0 && pf != &sysfont)
     {
-        bits = 
+        bits =
             (unsigned char*)font_cache_get(&pf->cache, char_code,
                                 false, load_cache_entry, pf)->bitmap;
     }
@@ -855,12 +905,14 @@ const unsigned char* font_get_bits(struct font* pf, unsigned short char_code)
     return bits;
 }
 
-static void font_path_to_glyph_path( const char *font_path, char *glyph_path)
+extern int open_pathfmt(char *buf, size_t size, int oflag, const char *pathfmt, ...); /*misc.c*/
+static NO_INLINE int font_path_open_glyphcache(const char *font_path, int oflags)
 {
-    /* take full file name, cut extension, and add .glyphcache */
-    strlcpy(glyph_path, font_path, MAX_PATH);
-    glyph_path[strlen(glyph_path)-4] = '\0';
-    strcat(glyph_path, ".gc");
+    char glyph_path[MAX_PATH];
+    int dotidx = strlen(font_path) - sizeof(FONT_EXT);
+    logf("%s %.*s.%s", __func__, dotidx, font_path, GLYPH_CACHE_EXT);
+    return open_pathfmt(glyph_path, sizeof(glyph_path), oflags, 
+                        "%.*s.%s", dotidx, font_path, GLYPH_CACHE_EXT);
 }
 
 /* call with NULL to flush */
@@ -868,7 +920,7 @@ static void glyph_file_write(void* data)
 {
     struct font_cache_entry* p = data;
     struct font* pf = cache_pf;
-    unsigned short ch;
+    ucschar_t ch;
     static int buffer_pos = 0;
 #define WRITE_BUFFER 256
     static unsigned char buffer[WRITE_BUFFER];
@@ -883,11 +935,19 @@ static void glyph_file_write(void* data)
     }
     if ( p->_char_code == 0xffff )
         return;
-    
+
     ch = p->_char_code + pf->firstchar;
-    buffer[buffer_pos] = ch >> 8;
+#ifdef UNICODE32
+    buffer[buffer_pos] = (ch >> 24) & 0xff;
+    buffer[buffer_pos+1] = (ch >> 16) & 0xff;
+    buffer[buffer_pos+2] = (ch >> 8) & 0xff;
+    buffer[buffer_pos+3] = ch & 0xff;
+    buffer_pos += 4;
+#else
+    buffer[buffer_pos] = (ch >> 8) & 0xff;
     buffer[buffer_pos+1] = ch & 0xff;
     buffer_pos += 2;
+#endif
     return;
 }
 
@@ -902,83 +962,94 @@ static void glyph_cache_save(int font_id)
     if ( handle < 0 )
         return;
 
-    struct font *pf = pf_from_handle(handle);
+    struct buflib_alloc_data *pdata = core_get_data_pinned(handle);
+    struct font *pf = &pdata->font;
+
     if(pf && pf->fd >= 0)
     {
-        char filename[MAX_PATH];
-        font_path_to_glyph_path(font_filename(font_id), filename);
-        fd = open(filename, O_WRONLY|O_CREAT|O_TRUNC, 0666);
-        if (fd < 0)
-            return;
-
-        cache_pf = pf;
-        cache_fd = fd;
-        lru_traverse(&cache_pf->cache._lru, glyph_file_write);
-        glyph_file_write(NULL);
-        if (cache_fd >= 0) 
+        fd = font_path_open_glyphcache(pdata->path, O_WRONLY|O_CREAT|O_TRUNC);
+        if (fd >= 0)
         {
-            close(cache_fd);
-            cache_fd = -1;
+            uint32_t header = FC_HEADER_VAL;
+            write(fd, &header, sizeof(header));
+            cache_pf = pf;
+            cache_fd = fd;
+            lru_traverse(&cache_pf->cache._lru, glyph_file_write);
+            glyph_file_write(NULL);
+            if (cache_fd >= 0)
+            {
+                close(cache_fd);
+                cache_fd = -1;
+            }
         }
     }
+    core_put_data_pinned(pdata);
     return;
 }
 
 
-static int ushortcmp(const void *a, const void *b)
+static int ucscharcmp(const void *a, const void *b)
 {
-    return ((int)(*(unsigned short*)a - *(unsigned short*)b));
+    return ((int)(*(ucschar_t*)a - *(ucschar_t*)b));
 }
-static void glyph_cache_load(const char *font_path, struct font *pf)
+
+static NO_INLINE void glyph_cache_load(const char *font_path, struct font *pf)
 {
 #define MAX_SORT 256
     if (pf->fd >= 0) {
         int i, size, fd;
-        unsigned char tmp[2];
-        unsigned short ch;
-        unsigned short glyphs[MAX_SORT];
-        unsigned short glyphs_lru_order[MAX_SORT];
-        int glyph_file_skip=0, glyph_file_size=0;
-        
-        int sort_size = pf->cache._capacity;        
+        unsigned char tmp[sizeof(ucschar_t)];
+        ucschar_t ch;
+        ucschar_t glyphs[MAX_SORT];
+        ucschar_t glyphs_lru_order[MAX_SORT];
+        unsigned int glyph_file_skip=0, glyph_file_size=0;
+
+        int sort_size = pf->cache._capacity;
         if ( sort_size > MAX_SORT )
              sort_size = MAX_SORT;
 
-        char filename[MAX_PATH];
-        font_path_to_glyph_path(font_path, filename);
-
-        fd = open(filename, O_RDONLY|O_BINARY);
+        fd = font_path_open_glyphcache(font_path, O_RDONLY|O_BINARY);
 #ifdef TRY_DEFAULT_GLYPHCACHE
         /* if font specific file fails, try default */
         if (fd < 0)
             fd = open(GLYPH_CACHE_FILE, O_RDONLY|O_BINARY);
 #endif
         if (fd >= 0) {
+            /* Header */
+            uint32_t hdr = 0;
+            read(fd, &hdr, sizeof(hdr));
+            if (hdr != FC_HEADER_VAL)
+                goto latin;
             /* only read what fits */
-            glyph_file_size = filesize( fd );
-            if ( glyph_file_size > 2*pf->cache._capacity ) {
-                glyph_file_skip = glyph_file_size - 2*pf->cache._capacity;
-                lseek( fd, glyph_file_skip, SEEK_SET );
+            glyph_file_size = ffilesize( fd );
+            if (glyph_file_size < sizeof(uint32_t))
+                goto latin;
+            glyph_file_size -= sizeof(uint32_t);
+            if ( glyph_file_size > (int)sizeof(ucschar_t)*pf->cache._capacity ) {
+                glyph_file_skip = glyph_file_size - sizeof(ucschar_t)*pf->cache._capacity;
+                lseek( fd, glyph_file_skip + sizeof(uint32_t), SEEK_SET );
             }
-
             while(1) {
-
                 for ( size = 0;
-                      read( fd, tmp, 2 ) == 2 && size < sort_size;
-                      size++ ) 
+                      read( fd, tmp, sizeof(tmp) ) == sizeof(tmp) && size < sort_size;
+                      size++ )
                 {
+#ifdef UNICODE32
+                    glyphs[size] = (tmp[0] << 24) | (tmp[1] << 16) | (tmp[2] << 8) | tmp[3];
+#else
                     glyphs[size] = (tmp[0] << 8) | tmp[1];
+#endif
                     glyphs_lru_order[size] = glyphs[size];
                 }
-                
+
                 /* sort glyphs array to make sector cache happy */
-                qsort((void *)glyphs, size, sizeof(unsigned short), 
-                      ushortcmp );
+                qsort((void *)glyphs, size, sizeof(ucschar_t),
+                      ucscharcmp );
 
                 /* load font bitmaps */
                 for( i = 0; i < size ; i++ )
-                         font_get_bits(pf, glyphs[i]);
-                
+                    font_get_bits(pf, glyphs[i]);
+
                 /* redo to fix lru order */
                 for ( i = 0; i < size ; i++)
                     font_get_bits(pf, glyphs_lru_order[i]);
@@ -989,6 +1060,7 @@ static void glyph_cache_load(const char *font_path, struct font *pf)
 
             close(fd);
         } else {
+        latin:
             /* load latin1 chars into cache */
             for ( ch = 32 ; ch < 256  && ch < pf->cache._capacity + 32; ch++ )
                 font_get_bits(pf, ch);
@@ -1020,7 +1092,7 @@ struct font* font_get(int font)
 /*
  * Returns width of character
  */
-int font_get_width(struct font* pf, unsigned short char_code)
+int font_get_width(struct font* pf, ucschar_t char_code)
 {
     /* check input range*/
     if (char_code < pf->firstchar || char_code >= pf->firstchar+pf->size)
@@ -1030,7 +1102,7 @@ int font_get_width(struct font* pf, unsigned short char_code)
     return pf->width? pf->width[char_code]: pf->maxwidth;
 }
 
-const unsigned char* font_get_bits(struct font* pf, unsigned short char_code)
+const unsigned char* font_get_bits(struct font* pf, ucschar_t char_code)
 {
     const unsigned char* bits;
 
@@ -1050,29 +1122,72 @@ const unsigned char* font_get_bits(struct font* pf, unsigned short char_code)
 #endif /* BOOTLOADER */
 
 /*
- * Returns the stringsize of a given string. 
+ * Returns the length (in bytes) of a given NULL terminated string
+ *  stops after maxwidth, maxbytes or NULL (\0) whichever occurs first.
+ * maxbytes = -1 ignores maxbytes and relies on NULL terminator (\0)
+ *  to terminate the string
+ * maxwidth = -1 ignores maxwidth
+ * stringsize pixel width and height will be returned in *w and *h
+ */
+int font_measurestring(const unsigned char *str, size_t maxbytes, size_t maxwidth, int *w, int *h, int fontnum)
+{
+    const unsigned char *start = str;
+    size_t bytes;
+    struct font* pf = font_get(fontnum);
+    font_lock( fontnum, true );
+    ucschar_t ch;
+    size_t width = 0;
+
+    while (true)
+    {
+        bytes = str - start;
+        str = utf8decode(str, &ch);
+        if (ch == 0 || bytes >= maxbytes)
+        {
+            break;
+        }
+        if (IS_DIACRITIC(ch))
+            continue;
+        int fw = font_get_width(pf,ch);
+        width += fw;
+        if (width > maxwidth)
+        {
+            width -= fw;
+            break;
+        }
+    }
+
+    if ( h )
+        *h = pf->height;
+    if ( w )
+        *w = width;
+
+    font_lock( fontnum, false );
+
+    return bytes;
+}
+
+/*
+ * Returns the stringsize of a given NULL terminated string
+ *  stops after maxbytes or NULL (\0) whichever occurs first.
+ * maxbytes = -1 ignores maxbytes and relies on NULL terminator (\0)
+ *  to terminate the string
+ */
+int font_getstringnsize(const unsigned char *str, size_t maxbytes, int *w, int *h, int fontnum)
+{
+    int width = 0;
+    if (!w)
+        w = &width;
+    font_measurestring(str, maxbytes, -1, w, h, fontnum);
+    return *w;
+}
+
+/*
+ * Returns the stringsize of a given NULL terminated string.
  */
 int font_getstringsize(const unsigned char *str, int *w, int *h, int fontnumber)
 {
-    struct font* pf = font_get(fontnumber);
-    unsigned short ch;
-    int width = 0;
-
-    font_lock( fontnumber, true );
-    for (str = utf8decode(str, &ch); ch != 0 ; str = utf8decode(str, &ch))
-    {
-        if (is_diacritic(ch, NULL))
-            continue;
-
-        /* get proportional width and glyph bits*/
-        width += font_get_width(pf,ch);
-    }
-    if ( w )
-        *w = width;
-    if ( h )
-        *h = pf->height;
-    font_lock( fontnumber, false );
-    return width;
+    return font_getstringnsize(str, -1, w, h, fontnumber);
 }
 
 /* -----------------------------------------------------------------

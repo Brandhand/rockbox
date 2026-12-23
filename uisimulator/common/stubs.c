@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Björn Stenberg <bjorn@haxx.se>
  *
@@ -35,118 +34,11 @@
 
 static bool storage_spinning = false;
 
-#if CONFIG_CODEC != SWCODEC
-#include "mp3_playback.h"
-
-void audio_set_buffer_margin(int seconds)
-{
-     (void)seconds;
-}
-
-/* firmware/target/sh/archos/audio-archos.c */
-
-/* list of tracks in memory */
-#define MAX_ID3_TAGS (1<<4) /* Must be power of 2 */
-#define MAX_ID3_TAGS_MASK (MAX_ID3_TAGS - 1)
-
-static bool paused; /* playback is paused */
-static bool playing; /* We are playing an MP3 stream */
-
-bool audio_is_initialized = false;
-
-void mp3_init(int volume, int bass, int treble, int balance, int loudness,
-              int avc, int channel_config, int stereo_width,
-              int mdb_strength, int mdb_harmonics,
-              int mdb_center, int mdb_shape, bool mdb_enable,
-              bool superbass)
-{
-    (void)volume;
-    (void)bass;
-    (void)treble;
-    (void)balance;
-    (void)loudness;
-    (void)avc;
-    (void)channel_config;
-    (void)stereo_width;
-    (void)mdb_strength;
-    (void)mdb_harmonics;
-    (void)mdb_center;
-    (void)mdb_shape;
-    (void)mdb_enable;
-    (void)superbass;
-    audio_is_initialized = true;
-
-    playing = false;
-    paused = true;
-}
-
-void mp3_play_pause(bool play)
-{
-    (void)play;
-}
-
-void mp3_play_stop(void)
-{
-}
-
-unsigned char* mp3_get_pos(void)
-{
-    return NULL;
-}
-
-void mp3_play_data(const void* start, size_t size,
-                   mp3_play_callback_t get_more)
-{
-    (void)start; (void)size; (void)get_more;
-}
-
-void mp3_shutdown(void)
-{
-}
-
-/* firmware/drivers/audio/mas35xx.c */
-#if (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-void audiohw_set_loudness(int value)
-{
-    (void)value;
-}
-
-void audiohw_set_avc(int value)
-{
-    (void)value;
-}
-
-void audiohw_set_mdb_strength(int value)
-{
-    (void)value;
-}
-
-void audiohw_set_mdb_harmonics(int value)
-{
-    (void)value;
-}
-
-void audiohw_set_mdb_center(int value)
-{
-    (void)value;
-}
-
-void audiohw_set_mdb_shape(int value)
-{
-    (void)value;
-}
-
-void audiohw_set_mdb_enable(int value)
-{
-    (void)value;
-}
-
-void audiohw_set_superbass(int value)
-{
-    (void)value;
-}
-#endif /* (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F) */
-#endif /* CODEC != SWCODEC */
+#if defined(HAVE_DEVICEDATA)
+#include "devicedata.h"
+struct device_data_t device_data =
+    {.length = DEVICE_DATA_PAYLOAD_SIZE};
+#endif /* def HAVE_DEVICEDATA */
 
 int fat_startsector(void)
 {
@@ -285,13 +177,6 @@ bool rtc_check_alarm_flag(void)
 }
 #endif
 
-#ifdef HAVE_HEADPHONE_DETECTION
-bool headphones_inserted(void)
-{
-    return true;
-}
-#endif
-
 #ifdef HAVE_SPDIF_POWER
 void spdif_power_enable(bool on)
 {
@@ -301,14 +186,6 @@ void spdif_power_enable(bool on)
 bool spdif_powered(void)
 {
     return false;
-}
-#endif
-
-#ifdef ARCHOS_PLAYER
-bool is_new_player(void)
-{
-    extern char having_new_lcd;
-    return having_new_lcd;
 }
 #endif
 
@@ -325,8 +202,13 @@ bool usb_charging_enable(bool on)
 }
 #endif
 
-#ifndef USB_NONE
-bool usb_inserted(void)
+#if defined(HAVE_HOST_USB_AUDIO)
+void usb_set_audio(int value)
+{
+    (void)value;
+}
+
+bool usb_audio_get_active(void)
 {
     return false;
 }
@@ -343,31 +225,6 @@ void lcd_set_contrast( int x )
 {
     (void)x;
 }
-
-void mpeg_set_pitch(int pitch)
-{
-    (void)pitch;
-}
-
-#ifdef HAVE_LCD_CHARCELLS
-void lcd_clearrect (int x, int y, int nx, int ny)
-{
-  /* Reprint char if you want to change anything */
-  (void)x;
-  (void)y;
-  (void)nx;
-  (void)ny;
-}
-
-void lcd_fillrect (int x, int y, int nx, int ny)
-{
-  /* Reprint char if you want to change display anything */
-  (void)x;
-  (void)y;
-  (void)nx;
-  (void)ny;
-}
-#endif
 
 void cpu_sleep(bool enabled)
 {

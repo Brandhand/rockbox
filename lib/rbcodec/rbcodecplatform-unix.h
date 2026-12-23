@@ -17,7 +17,7 @@
 /* strcasecmp */
 #include <strings.h>
 
-/* abs, atoi, labs, rand */
+/* abs, atoi, strtol, strtoul, labs, rand */
 #include <stdlib.h>
 
 /* swap16, swap32 */
@@ -50,7 +50,7 @@
 #endif
 
 /* filesize */
-off_t filesize(int fd);
+off_t ffilesize(int fd);
 
 /* snprintf */
 #include <stdio.h>

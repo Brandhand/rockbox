@@ -1,5 +1,4 @@
 /*
-** $Id: loslib.c,v 1.19.1.3 2008/01/18 16:38:18 roberto Exp $
 ** Standard Operating System library
 ** See Copyright Notice in lua.h
 */
@@ -17,7 +16,7 @@
 
 #include "lauxlib.h"
 #include "lualib.h"
-
+#include "rocklibc.h" /* ROCKLUA ADDED */
 
 static int os_pushresult (lua_State *L, int i, const char *filename) {
   int en = errno;  /* calls to Lua API may change this value */
@@ -36,14 +35,14 @@ static int os_pushresult (lua_State *L, int i, const char *filename) {
 
 static int os_remove (lua_State *L) {
   const char *filename = luaL_checkstring(L, 1);
-  return os_pushresult(L, rb->remove(filename) == 0, filename);
+  return os_pushresult(L, remove(filename) == 0, filename);
 }
 
 
 static int os_rename (lua_State *L) {
   const char *fromname = luaL_checkstring(L, 1);
   const char *toname = luaL_checkstring(L, 2);
-  return os_pushresult(L, rb->rename(fromname, toname) == 0, fromname);
+  return os_pushresult(L, rename(fromname, toname) == 0, fromname);
 }
 
 
@@ -54,7 +53,7 @@ static int os_rename (lua_State *L) {
 **   wday=%w+1, yday=%j, isdst=? }
 ** =======================================================
 */
-
+#if 0  /* supplied by strfrtime.lua*/
 static void setfield (lua_State *L, const char *key, int value) {
   lua_pushinteger(L, value);
   lua_setfield(L, -2, key);
@@ -66,6 +65,7 @@ static void setboolfield (lua_State *L, const char *key, int value) {
   lua_pushboolean(L, value);
   lua_setfield(L, -2, key);
 }
+#endif
 
 #if CONFIG_RTC
 static int getboolfield (lua_State *L, const char *key) {
@@ -94,10 +94,11 @@ static int getfield (lua_State *L, const char *key, int d) {
 
 
 static int os_date (lua_State *L) {
+#if 0
   const char *s = luaL_optstring(L, 1, "%c");
   time_t t = luaL_opt(L, (time_t)luaL_checknumber, 2,
 #if CONFIG_RTC
-  rb->mktime(rb->get_time())
+  mktime(get_time())
 #else
   0
 #endif
@@ -139,13 +140,18 @@ static int os_date (lua_State *L) {
     luaL_pushresult(&b);
   }
   return 1;
+#else /* supplied by strfrtime.lua*/
+  lua_pushnil(L);
+  return 1;
+#endif
+
 }
 
 static int os_time (lua_State *L) {
   time_t t = -1;
 #if CONFIG_RTC
   if (lua_isnoneornil(L, 1))  /* called without args? */
-    t = rb->mktime(rb->get_time());  /* get current time */
+    t = mktime(get_time());  /* get current time */
   else {
     struct tm ts;
     luaL_checktype(L, 1, LUA_TTABLE);
@@ -157,7 +163,7 @@ static int os_time (lua_State *L) {
     ts.tm_mon = getfield(L, "month", -1) - 1;
     ts.tm_year = getfield(L, "year", -1) - 1900;
     ts.tm_isdst = getboolfield(L, "isdst");
-    t = rb->mktime(&ts);
+    t = mktime(&ts);
   }
 #endif
   if (t == (time_t)(-1))
@@ -172,7 +178,12 @@ static int os_time (lua_State *L) {
 
 
 static int os_exit (lua_State *L) {
-  exit(luaL_optint(L, 1, EXIT_SUCCESS));
+  lua_settop(L, 2);
+  int status = luaL_optint(L, 1, EXIT_SUCCESS);
+  if (status != EXIT_SUCCESS &&  lua_type (L, 2) != LUA_TSTRING)
+    lua_pushfstring(L, "exit (%d)", status);
+  lua_pushvalue(L, 1); /* put exit status on top of stack */
+  exit(status);
   return EXIT_SUCCESS; /* never reached, surpress warning */
 }
 

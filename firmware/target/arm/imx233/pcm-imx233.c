@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 by Amaury Pouly
  *
@@ -25,6 +24,8 @@
 #include "dma-imx233.h"
 #include "pcm-internal.h"
 #include "audioout-imx233.h"
+#include "pcm_sampr.h"
+#include "pcm_sink.h"
 
 struct pcm_dma_command_t
 {
@@ -42,13 +43,12 @@ __ENSURE_STRUCT_CACHE_FRIENDLY(struct pcm_dma_command_t)
 
 static int dac_locked = 0;
 static struct pcm_dma_command_t dac_dma;
-static bool dac_freezed = false;
 
 static const void *dac_buf; /* current buffer */
 static size_t dac_size; /* remaining size */
 
 /* for both recording and playback: maximum transfer size, see
- * pcm_dma_apply_settings */
+ * sink_set_sampr */
 static size_t dma_max_size = CACHEALIGN_UP(1600);
 
 enum
@@ -71,7 +71,7 @@ static void play(void)
 
     dac_dma.dma.next = NULL;
     dac_dma.dma.buffer = (void *)dac_buf;
-    dac_dma.dma.cmd = BF_OR4(APB_CHx_CMD, COMMAND_V(READ),
+    dac_dma.dma.cmd = BF_OR(APB_CHx_CMD, COMMAND_V(READ),
         IRQONCMPLT(1), SEMAPHORE(1), XFER_COUNT(xfer));
     /* dma subsystem will make sure cached stuff is written to memory */
     dac_state = DAC_PLAYING;
@@ -111,33 +111,33 @@ void INT_DAC_ERROR(void)
     imx233_dma_clear_channel_interrupt(APB_AUDIO_DAC);
 }
 
-void pcm_play_lock(void)
+static void sink_lock(void)
 {
     if(dac_locked++ == 0)
         imx233_dma_enable_channel_interrupt(APB_AUDIO_DAC, false);
 }
 
-void pcm_play_unlock(void)
+static void sink_unlock(void)
 {
     if(--dac_locked == 0)
         imx233_dma_enable_channel_interrupt(APB_AUDIO_DAC, true);
 }
 
-void pcm_play_dma_stop(void)
+static void sink_dma_stop(void)
 {
     /* do not interrupt the current transaction because resetting the dma
      * would halt the DAC and clearing RUN causes sound havoc so simply
      * wait for the end of transfer */
-    pcm_play_lock();
+    sink_lock();
     dac_buf = NULL;
     dac_size = 0;
     dac_state = DAC_STOP_PENDING;
-    pcm_play_unlock();
+    sink_unlock();
 }
 
-void pcm_play_dma_start(const void *addr, size_t size)
+static void sink_dma_start(const void *addr, size_t size)
 {
-    pcm_play_lock();
+    sink_lock();
     /* update pending buffer */
     dac_buf = addr;
     dac_size = size;
@@ -146,21 +146,10 @@ void pcm_play_dma_start(const void *addr, size_t size)
         play();
     else
         dac_state = DAC_PLAYING;
-    pcm_play_unlock();
+    sink_unlock();
 }
 
-void pcm_play_dma_pause(bool pause)
-{
-    imx233_dma_freeze_channel(APB_AUDIO_DAC, pause);
-    dac_freezed = pause;
-}
-
-void pcm_play_dma_init(void)
-{
-    audiohw_preinit();
-}
-
-void pcm_play_dma_postinit(void)
+static void sink_dma_postinit(void)
 {
     audiohw_postinit();
     imx233_icoll_enable_interrupt(INT_SRC_DAC_DMA, true);
@@ -169,34 +158,35 @@ void pcm_play_dma_postinit(void)
     imx233_dma_enable_channel_interrupt(APB_AUDIO_DAC, true);
 }
 
-void pcm_dma_apply_settings(void)
+static void sink_set_freq(uint16_t freq)
 {
-    pcm_play_lock();
+    sink_lock();
     /* update frequency */
-    audiohw_set_frequency(pcm_fsel);
+    audiohw_set_frequency(freq);
     /* compute maximum transfer size: aim at ~1/100s stop time maximum, make sure
      * the resulting value is a multiple of cache line. At sample rate F we
      * transfer two samples (2 x 2 bytes) F times per second = 4F b/s */
-    dma_max_size = CACHEALIGN_UP(4 * pcm_sampr / 100);
-    pcm_play_unlock();
+    dma_max_size = CACHEALIGN_UP(4 * hw_freq_sampr[freq] / 100);
+    sink_unlock();
 }
 
-size_t pcm_get_bytes_waiting(void)
-{
-    struct imx233_dma_info_t info = imx233_dma_get_info(APB_AUDIO_DAC, DMA_INFO_AHB_BYTES);
-    return info.ahb_bytes;
-}
-
-const void *pcm_play_dma_get_peak_buffer(int *count)
-{
-    if(!dac_freezed)
-        imx233_dma_freeze_channel(APB_AUDIO_DAC, true);
-    struct imx233_dma_info_t info = imx233_dma_get_info(APB_AUDIO_DAC, DMA_INFO_AHB_BYTES | DMA_INFO_BAR);
-    if(!dac_freezed)
-        imx233_dma_freeze_channel(APB_AUDIO_DAC, false);
-    *count = info.ahb_bytes;
-    return (void *)info.bar;
-}
+struct pcm_sink builtin_pcm_sink = {
+    .caps = {
+        .samprs       = hw_freq_sampr,
+        .num_samprs   = HW_NUM_FREQ,
+        .default_freq = HW_FREQ_DEFAULT,
+        .volume_type  = PCM_NATIVE_VOLUME_TYPE,
+    },
+    .ops = {
+        .init     = audiohw_preinit,
+        .postinit = sink_dma_postinit,
+        .set_freq = sink_set_freq,
+        .lock     = sink_lock,
+        .unlock   = sink_unlock,
+        .play     = sink_dma_start,
+        .stop     = sink_dma_stop,
+    },
+};
 
 /*
  * Recording
@@ -252,7 +242,7 @@ static void rec(void)
 
     adc_dma.dma.next = NULL;
     adc_dma.dma.buffer = (void *)adc_buf;
-    adc_dma.dma.cmd = BF_OR4(APB_CHx_CMD, COMMAND_V(WRITE),
+    adc_dma.dma.cmd = BF_OR(APB_CHx_CMD, COMMAND_V(WRITE),
         IRQONCMPLT(1), SEMAPHORE(1), XFER_COUNT(xfer));
     /* dma subsystem will make sure cached stuff is written to memory */
     adc_state = ADC_RECORDING;

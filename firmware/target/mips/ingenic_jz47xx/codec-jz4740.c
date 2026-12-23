@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Maurus Cuelenaere
  *
@@ -267,6 +266,7 @@ void audiohw_postinit(void)
 
 void audiohw_init(void)
 {
+    __aic_play_lastsample(); /* on FIFO underflow */
     i2s_codec_init();
 }
 

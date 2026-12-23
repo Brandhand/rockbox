@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Maurus Cuelenaere
  *
@@ -36,13 +35,13 @@
 #define MODEL_NUMBER 26
 
 /* define this if you use an ATA controller */
-#define CONFIG_STORAGE STORAGE_ATA
+#define CONFIG_STORAGE STORAGE(0, ATA)
 
 /*define this if the ATA controller and method of USB access support LBA48 */
 #define HAVE_LBA48
 
-/* define this if you have a bitmap LCD display */
-#define HAVE_LCD_BITMAP
+
+
 
 /* define this if you have a colour LCD */
 #define HAVE_LCD_COLOR
@@ -78,39 +77,79 @@
 #define HAVE_HEADPHONE_DETECTION
 //#define HAVE_TOUCHPAD
 
+/* The touchpad reports discrete scroll events via the PIC. Treating them as a
+ * scrollwheel gets list acceleration in apps/action.c and the PLA_SCROLL_*
+ * plugin keymaps, instead of stepping one line per event. */
+#define HAVE_SCROLLWHEEL
+/* lists use the step the strip driver posts (pic-creativezvm.c) */
+#define HAVE_WHEEL_ACCELERATION
+/* buzzer behind the PIC (piezo-creativezvm.c) */
+#define HAVE_HARDWARE_CLICK
+#define WHEEL_ACCEL_START 540
+#define WHEEL_ACCELERATION 1
+
 /* Define this to enable morse code input */
 #define HAVE_MORSE_INPUT
 
-/* Define this if you do software codec */
-#define CONFIG_CODEC SWCODEC
+
+
 
 /* define this if you have a real-time clock */
-//#define CONFIG_RTC RTC_RX5X348AB
+#define CONFIG_RTC RTC_E8564 /* driver: creative-zvm/rtc-creativezvm.c */
 
 /* define this if you have a disk storage, i.e. something
    that needs spinups and can cause skips when shaked */
 #define HAVE_DISK_STORAGE
 
-/* Define this for LCD backlight available */
-//#define HAVE_BACKLIGHT
+/* Define this for LCD backlight available. on/off via PIC
+ * commands 0x17/0x16 (backlight-creativezvm.c), gives the backlight timeout.
+ * */
+#define HAVE_BACKLIGHT
+/* PIC 0x17/0x16 = the KEY backlight, own timeout setting */
+#define HAVE_BUTTON_LIGHT
 
-//#define HAVE_BACKLIGHT_BRIGHTNESS
+/* brightness = DM320 PWM0 duty (backlight-creativezvm.c) */
+#define HAVE_BACKLIGHT_BRIGHTNESS
 
 /* Main LCD backlight brightness range and defaults */
-//#define MIN_BRIGHTNESS_SETTING          0
-//#define MAX_BRIGHTNESS_SETTING          127
-//#define DEFAULT_BRIGHTNESS_SETTING      85 /* OF "full brightness" */
+#define MIN_BRIGHTNESS_SETTING          1
+#define MAX_BRIGHTNESS_SETTING          10
+#define DEFAULT_BRIGHTNESS_SETTING      5  /* = Creative's 50 % (the boot
+                                            * level) */
 //#define DEFAULT_DIMNESS_SETTING         22 /* OF "most dim" */
 
-/* Define this if you have a software controlled poweroff */
-//#define HAVE_SW_POWEROFF
-//TODO: enable this back
+/* Define this if you have a software controlled poweroff. Without it Rockbox
+ * never powers off on a long press of the power switch. power_off() asks the
+ * PIC to shut the player down (PIC command 0x1a). */
+#define HAVE_SW_POWEROFF
 
 /* The number of bytes reserved for loadable codecs */
 #define CODEC_SIZE 0x100000
 
 /* The number of bytes reserved for loadable plugins */
 #define PLUGIN_BUFFER_SIZE 0x100000
+
+/* TEA5761UK FM tuner on the I2C bus. drivers/tuner/tea5760uk.c already detects
+ * the TEA5761UK by chip id alongside the TEA5760UK, so no new tuner driver is
+ * needed -- only the transport in fmradio-i2c-creativezvm.c. */
+#define CONFIG_TUNER TEA5760
+
+/* The tuner's analog output is wired into the TLV320, so FM is an audio input
+ * source (port wiki: "TLV320 / Audio <= TEA5761UK"). Required, not optional:
+ * radio.c calls audio_set_input_source(AUDIO_SRC_FMRADIO, ...)
+ * unconditionally, and AUDIO_SRC_FMRADIO only exists when that source is
+ * declared here.
+ *
+ * Declare the capability, not HAVE_FMRADIO_IN itself: config_caps.h derives
+ * HAVE_FMRADIO_IN *and* the HAVE_FMRADIO_IN_() macro that injects the
+ * enumerator from this bitmask. Defining HAVE_FMRADIO_IN by hand sets the flag
+ * but leaves that macro empty, so the enumerator still never appears.
+ *
+ * FM only: there is no line-in or mic jack on this player. A single bit also
+ * keeps HAVE_MULTI_INPUT_SRC out of the build. This does not imply recording
+ * -- ipodnano2g has SRC_CAP_FMRADIO with HAVE_RECORDING absent, same as here.
+ * */
+#define INPUT_SRC_CAPS SRC_CAP_FMRADIO
 
 /* Define this if you have the TLV320 audio codec -> controlled by the DSP */
 #define HAVE_TLV320
@@ -127,12 +166,22 @@
 #define BATTERY_CAPACITY_MIN 500        /* min. capacity selectable */
 #define BATTERY_CAPACITY_MAX 2500        /* max. capacity selectable */
 #define BATTERY_CAPACITY_INC 100         /* capacity increment */
-#define BATTERY_TYPES_COUNT  1          /* only one type */
+
+/* typical current draw for Rockbox's remaining-time estimate (without it
+ * battery_time() is -1, shown as "0h -1m"). Estimated from the maker's
+ * figures (about 14 h of audio on 1250 mAh, so about 90 mA); the backlight
+ * share is a guess. Not calibrated with a full discharge run. */
+#define CURRENT_NORMAL     90
+#define CURRENT_BACKLIGHT  80
+
 
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 
-/* Hardware controlled charging with monitoring */
-//#define CONFIG_CHARGING CHARGING_MONITOR
+/* Hardware controlled charging with monitoring.
+ * enabled. Monitoring = "external power reported by the PIC"
+ * (power-creativezvm.c); Rockbox neither controls charging nor measures the
+ * battery on this port yet. */
+#define CONFIG_CHARGING CHARGING_MONITOR
 
 /* Define this if you have a TI TMS320DM320 */
 #define CONFIG_CPU DM320
@@ -149,12 +198,6 @@
 /* Define this if you have ATA power-off control */
 #define HAVE_ATA_POWER_OFF
 
-/* Offset ( in the firmware file's header ) to the file CRC */
-#define FIRMWARE_OFFSET_FILE_CRC 0
-
-/* Offset ( in the firmware file's header ) to the real data */
-#define FIRMWARE_OFFSET_FILE_DATA 8
-
 /* Define this if you have adjustable CPU frequency */
 /* #define HAVE_ADJUSTABLE_CPU_FREQ */
 
@@ -164,7 +207,8 @@
 
 #define CONFIG_USBOTG USBOTG_ISP1583
 #define HAVE_USBSTACK
-#define USB_VENDOR_ID 0x041e 
+//#define HAVE_BOOTLOADER_USB_MODE
+#define USB_VENDOR_ID 0x041e
 #define USB_PRODUCT_ID 0x4133
 #define USB_NUM_ENDPOINTS 7
 
@@ -178,3 +222,4 @@
 
 /* Define this if a programmable hotkey is mapped */
 #define HAVE_HOTKEY
+

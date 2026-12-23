@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2012 Amaury Pouly
  *
@@ -18,6 +17,7 @@
  * KIND, either express or implied.
  *
  ****************************************************************************/
+#define _XOPEN_SOURCE 500 /* for strdup */
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
@@ -27,12 +27,10 @@
 #include <stdarg.h>
 #include <ctype.h>
 #include "misc.h"
-#include "elf.h"
 #include <sys/stat.h>
-#include <openssl/md5.h>
-#include "crypt.h"
-#include "fwp.h"
+#include <zlib.h>
 #include "keysig_search.h"
+#include "upg.h"
 
 #ifndef MIN
 #define MIN(a,b) ((a) < (b) ? (a) : (b))
@@ -47,324 +45,275 @@ static int g_model_index = -1;
 static char *g_kas = NULL;
 static char *g_key = NULL;
 static char *g_sig = NULL;
+static int g_nr_threads = 1;
+#define MAX_NR_FILES    32
+bool g_compress[MAX_NR_FILES] = {false};
+const char *g_md5name[MAX_NR_FILES] = {NULL};
 
 enum keysig_search_method_t g_keysig_search = KEYSIG_SEARCH_NONE;
 
-#define let_the_force_flow(x) do { if(!g_force) return x; } while(0)
-#define continue_the_force(x) if(x) let_the_force_flow(x)
+#define cprintf(col, ...) do {color(col); printf(__VA_ARGS__); }while(0)
 
-#define check_field(v_exp, v_have, str_ok, str_bad) \
-    if((v_exp) != (v_have)) \
-    { cprintf(RED, str_bad); let_the_force_flow(__LINE__); } \
-    else { cprintf(RED, str_ok); }
-
-static void print_hex(void *p, int size, int unit)
-{
-    uint8_t *p8 = p;
-    uint16_t *p16 = p;
-    uint32_t *p32 = p;
-    for(int i = 0; i < size; i += unit, p8++, p16++, p32++)
-    {
-        if(i != 0 && (i % 16) == 0)
-            printf("\n");
-        if(unit == 1)
-            printf(" %02x", *p8);
-        else if(unit == 2)
-            printf(" %04x", *p16);
-        else
-            printf(" %08x", *p32);
-    }
-}
+#define cprintf_field(str1, ...) do{ cprintf(GREEN, str1); cprintf(YELLOW, __VA_ARGS__); }while(0)
 
 static void usage(void);
 
-/* key and signature */
-struct nwz_kas_t
+/* user needs to be pointer to a NWZ_KEYSIG_SIZE-byte buffer, on success g_key
+ * and g_sig are updated to point to the key and sig in the buffer */
+static bool upg_notify_keysig(void *user, uint8_t key[NWZ_KEY_SIZE],
+    uint8_t sig[NWZ_SIG_SIZE])
 {
-    char kas[NWZ_KAS_SIZE];
-};
-
-#define HAS_KAS     (1 << 0)
-#define HAS_KEY     (1 << 1)
-#define HAS_SIG     (1 << 2)
-#define CONFIRMED   (1 << 3)
-
-struct nwz_model_t
-{
-    const char *model;
-    unsigned flags;
-    struct nwz_kas_t kas;
-    char key[8];
-    char sig[8];
-};
-
-struct upg_md5_t
-{
-    uint8_t md5[16];
-}__attribute__((packed));
-
-struct upg_header_t
-{
-    char sig[8];
-    uint32_t nr_files;
-    uint32_t pad; // make sure structure size is a multiple of 8
-} __attribute__((packed));
-
-struct upg_entry_t
-{
-    uint32_t offset;
-    uint32_t size;
-} __attribute__((packed));
-
-struct nwz_model_t g_model_list[] =
-{
-    { "nwz-e463", HAS_KAS | HAS_KEY | HAS_SIG | CONFIRMED, {"89d813f8f966efdebd9c9e0ea98156d2"}, "eb4431eb", "4f1d9cac" },
-    { "nwz-a86x", HAS_KEY | HAS_SIG, {""}, "c824e4e2", "7c262bb0" },
-    { "nw-a82x", HAS_KEY | HAS_SIG, {""}, "4df06482", "07fa0b6e" },
-};
-
-static int digit_value(char c)
-{
-    if(c >= '0' && c <= '9') return c - '0';
-    if(c >= 'a' && c <= 'f') return c - 'a' + 10;
-    if(c >= 'A' && c <= 'F') return c - 'A' + 10;
-    return -1;
-}
-
-static char hex_digit(unsigned v)
-{
-    return (v < 10) ? v + '0' : (v < 16) ? v - 10 + 'a' : 'x';
-}
-
-static int decrypt_keysig(char keysig[NWZ_KEYSIG_SIZE])
-{
-    uint8_t src[16];
-    for(int i = 32; i < NWZ_KEYSIG_SIZE; i++)
-        keysig[i] = 0;
-    for(int index = 0; index < 16; index++)
-    {
-        int a = digit_value(keysig[index * 2]);
-        int b = digit_value(keysig[index * 2 + 1]);
-        if(a < 0 || b < 0)
-        {
-            cprintf(GREY, "Invalid KAS !\n");
-            return -1;
-        }
-        src[index] = a << 4 | b;
-    }
-    fwp_setkey("ed295076");
-    fwp_crypt(src, sizeof(src), 1);
-    memcpy(keysig + 33, src, 8);
-    memcpy(keysig + 42, src + 8, 8);
-    return 0;
-}
-
-static bool upg_notify_keysig(void *user, uint8_t key[8], uint8_t sig[8])
-{
-    memcpy(user + 33, key, 8);
-    memcpy(user + 42, sig, 8);
+    g_key = user;
+    g_sig = user + 9;
+    memcpy(g_key, key, NWZ_KEY_SIZE);
+    g_key[8] = 0;
+    memcpy(g_sig, sig, NWZ_SIG_SIZE);
+    g_sig[8] = 0;
     return true;
 }
 
-static int do_upg(void *buf, long size)
+static int get_key_and_sig(bool is_extract, void *buf)
 {
-    struct upg_md5_t *md5 = buf;
-    cprintf(BLUE, "Preliminary\n");
-    cprintf(GREEN, "  MD5: ");
-    for(int i = 0; i < 16; i++)
-        cprintf(YELLOW, "%02x", md5->md5[i]);
-    printf(" ");
+    /* database lookup */
+    if(g_model_index != -1)
+        g_kas = strdup(g_model_list[g_model_index].kas);
 
-    uint8_t actual_md5[MD5_DIGEST_LENGTH];
-    {
-        MD5_CTX c;
-        MD5_Init(&c);
-        MD5_Update(&c, md5 + 1, size - sizeof(struct upg_header_t));
-        MD5_Final(actual_md5, &c);
-    }
-    check_field(memcmp(actual_md5, md5->md5, 16), 0, "Ok\n", "Mismatch\n");
-
-    if(g_model_index == -1 && g_keysig_search == KEYSIG_SEARCH_NONE && g_key == NULL && g_kas == NULL)
-    {
-        cprintf(GREY, "A KAS or a keysig is needed to decrypt the firmware\n");
-        cprintf(GREY, "You have the following options(see help for more details):\n");
-        cprintf(GREY, "- select a model with a known KAS\n");
-        cprintf(GREY, "- specify an explicit KAS or key(+optional sig)\n");
-        cprintf(GREY, "- let me try to find the keysig(slow !)\n");
-        return 1;
-    }
-
-    struct nwz_kas_t kas;
-    char keysig[NWZ_KEYSIG_SIZE];
-
-    memset(kas.kas, '?', NWZ_KAS_SIZE);
-    memset(keysig, '?', NWZ_KEYSIG_SIZE);
-    keysig[32] = keysig[41] = keysig[50] = 0;
-
+    /* always prefer KAS because it contains everything */
     if(g_kas)
     {
-        if(strlen(g_kas) != NWZ_KAS_SIZE)
+        if(strlen(g_kas) != 32 && strlen(g_kas) != 64)
         {
-            cprintf(GREY, "The specified KAS has wrong length (must be %d hex digits)\n", NWZ_KAS_SIZE);
+            cprintf(GREY, "The KAS has wrong length (must be 32 or 64 hex digits)\n");
             return 4;
         }
-        memcpy(keysig, g_kas, NWZ_KAS_SIZE);
-        decrypt_keysig(keysig);
-        g_kas = keysig;
-        g_key = keysig + 33;
-        g_sig = keysig + 42;
+        decrypt_keysig(g_kas, &g_key, &g_sig);
     }
-    else if(g_key)
+    /* Otherwise require key and signature */
+    else if(g_key && g_sig)
     {
-        if(strlen(g_key) != 8)
+        /* check key and signature size */
+        if(strlen(g_key) != 8 && strlen(g_key) != 16)
         {
-            cprintf(GREY, "The specified key has wrong length (must be 8 hex digits)\n");
+            cprintf(GREY, "The specified key has wrong length (must be 8 or 16 hex digits)\n");
             return 4;
         }
-        if(g_sig && strlen(g_sig) != 8)
+        if(strlen(g_sig) != strlen(g_key))
         {
-            cprintf(GREY, "The specified sig has wrong length (must be 8 hex digits)\n");
+            cprintf(GREY, "The specified sig has wrong length (must match key length)\n");
             return 5;
         }
-        
-        memcpy(keysig + 33, g_key, 8);
-        if(!g_sig)
-            cprintf(GREY, "Warning: you have specified a key but no sig, I won't be able to do any checks\n");
-        else
-            memcpy(keysig + 42, g_sig, 8);
-        g_key = keysig + 33;
-        if(g_sig)
-            g_sig = keysig + 42;
     }
-    else if(g_model_index == -1)
+    /* for extraction, we offer a brute force search method from the MD5 */
+    else if(is_extract && g_keysig_search != KEYSIG_SEARCH_NONE)
     {
+        static char keysig[18]; /* 8+NUL+8+NULL */
+        struct upg_md5_t *md5 = (void *)buf;
+        void *encrypted_hdr = (md5 + 1);
         cprintf(BLUE, "keysig Search\n");
         cprintf_field("  Method: ", "%s\n", keysig_search_desc[g_keysig_search].name);
-        bool ok = keysig_search_desc[g_keysig_search].fn((void *)(md5 + 1), &upg_notify_keysig, keysig);
+        bool ok = keysig_search(g_keysig_search, encrypted_hdr, 8,
+            &upg_notify_keysig, keysig, g_nr_threads);
         cprintf(GREEN, "  Result: ");
         cprintf(ok ? YELLOW : RED, "%s\n", ok ? "Key found" : "No key found");
         if(!ok)
             return 2;
-        g_key = keysig + 33;
-        g_sig = keysig + 42;
     }
     else
     {
-        if(g_model_list[g_model_index].flags & HAS_KAS)
-            g_kas = g_model_list[g_model_index].kas.kas;
-        if(g_model_list[g_model_index].flags & HAS_KEY)
-            g_key = g_model_list[g_model_index].key;
-        if(g_model_list[g_model_index].flags & HAS_SIG)
-            g_sig = g_model_list[g_model_index].sig;
-
-        if(g_kas)
-        {
-            memcpy(keysig, g_kas, NWZ_KAS_SIZE);
-            decrypt_keysig(keysig);
-            g_kas = keysig;
-            g_key = keysig + 33;
-            g_sig = keysig + 42;
-        }
-        else
-        {
-            if(g_key)
-            {
-                memcpy(keysig + 33, g_key, 8);
-                g_key = keysig + 33;
-            }
-            if(g_sig)
-            {
-                memcpy(keysig + 42, g_sig, 8);
-                g_sig = keysig + 42;
-            }
-        }
+        cprintf(GREY, "A KAS or a keysig is needed to decrypt the firmware\n");
+        cprintf(GREY, "You have the following options(see help for more details):\n");
+        cprintf(GREY, "- select a model with a known KAS\n");
+        cprintf(GREY, "- specify an explicit KAS or key+sig\n");
+        if(is_extract)
+            cprintf(GREY, "- let me try to find the keysig by brute force\n");
+        return 1;
     }
 
+    /* If we only have the key and signature, we can create a "fake" KAS
+     * that decrypts to the same key and signature. Since it is not unique,
+     * it will generally not match the "official" one from Sony but will produce
+     * valid files anyway */
     if(!g_kas)
     {
-        g_kas = keysig;
-        fwp_setkey("ed295076");
-        if(g_key)
-        {
-            memcpy(kas.kas, g_key, 8);
-            fwp_crypt(kas.kas, 8, 0);
-            for(int i = 0; i < 8; i++)
-            {
-                g_kas[2 * i] = hex_digit((kas.kas[i] >> 4) & 0xf);
-                g_kas[2 * i + 1] = hex_digit(kas.kas[i] & 0xf);
-            }
-        }
-        if(g_sig)
-        {
-            memcpy(kas.kas + 8, g_sig, 8);
-            fwp_crypt(kas.kas + 8, 8, 0);
-            for(int i = 8; i < 16; i++)
-            {
-                g_kas[2 * i] = hex_digit((kas.kas[i] >> 4) & 0xf);
-                g_kas[2 * i + 1] = hex_digit(kas.kas[i] & 0xf);
-            }
-        }
+        /* This is useful to print the KAS for the user when brute-forcing since
+         * the process will produce a key+sig and the database requires a KAS */
+        encrypt_keysig(&g_kas, g_key, g_sig);
     }
 
     cprintf(BLUE, "Keys\n");
-    cprintf_field("  KAS: ", "%."STR(NWZ_KAS_SIZE)"s\n", g_kas);
+    cprintf_field("  KAS: ", "%s\n", g_kas);
     cprintf_field("  Key: ", "%s\n", g_key);
-    if(g_sig)
-        cprintf_field("  Sig: ", "%s\n", g_sig);
+    cprintf_field("  Sig: ", "%s\n", g_sig);
 
-    struct upg_header_t *hdr = (void *)(md5 + 1);
-    int ret = fwp_read(hdr, sizeof(struct upg_header_t), hdr, (void *)g_key);
-    if(ret)
-        return ret;
+    return 0;
+}
 
-    cprintf(BLUE, "Header\n");
-    cprintf_field("  Signature:", " ");
-    for(int i = 0; i < 8; i++)
-        cprintf(YELLOW, "%c", isprint(hdr->sig[i]) ? hdr->sig[i] : '.');
-    if(g_sig)
+static unsigned xdigit2val(char c)
+{
+    if('0' <= c && c <= '9')
+        return c - '0';
+    if('a' <= c && c <= 'f')
+        return c - 'a' + 10;
+    if('A' <= c && c <= 'F')
+        return c - 'A' + 10;
+    return 0;
+}
+
+static bool find_md5_entry(struct upg_file_t *file, const char *name, size_t *out_size, uint8_t *md5)
+{
+    char *content = file->files[1].data;
+    size_t size = file->files[1].size;
+    /* we expect the file to have a terminating zero because it is padded with zeroes, if not, add one */
+    if(content[size - 1] != 0)
     {
-        check_field(memcmp(hdr->sig, g_sig, 8), 0, " OK\n", " Mismatch\n");
+        content = file->files[1].data = realloc(content, size + 1);
+        content[size] = 0;
+        size++;
     }
-    else
-        cprintf(RED, " Can't check\n");
-    cprintf_field("  Files: ", "%d\n", hdr->nr_files);
-    cprintf_field("  Pad: ", "0x%x\n", hdr->pad);
-
-    cprintf(BLUE, "Files\n");
-    struct upg_entry_t *entry = (void *)(hdr + 1);
-    for(unsigned i = 0; i < hdr->nr_files; i++, entry++)
+    /* now we can parse safely by stopping t the first 0 */
+    size_t pos = 0;
+    while(true)
     {
-        int ret = fwp_read(entry, sizeof(struct upg_entry_t), entry, (void *)g_key);
-        if(ret)
-            return ret;
-        cprintf(GREY, "  File");
-        cprintf(RED, " %d\n", i);
-        cprintf_field("    Offset: ", "0x%x\n", entry->offset);
-        cprintf_field("    Size: ", "0x%x\n", entry->size);
-
-        if(g_out_prefix)
+        /* format of each line: filesize md5 name */
+        char *end;
+        if(content[pos] == 0)
+            break; /* stop on zero */
+        if(!isdigit(content[pos]))
+            goto Lskipline;
+        /* parse size */
+        *out_size = strtoul(content + pos, &end, 0);
+        pos = end - content;
+        while(content[pos] == ' ')
+            pos++;
+        /* parse md5 */
+        for(int i = 0; i < NWZ_MD5_SIZE; i++)
         {
-            char *str = malloc(strlen(g_out_prefix) + 32);
-            sprintf(str, "%s%d.bin", g_out_prefix, i);
-            FILE *f = fopen(str, "wb");
-            if(f)
-            {
-                // round up size, there is some padding done with random data
-                int crypt_size = ROUND_UP(entry->size, 8);
-                int ret = fwp_read(buf + entry->offset, crypt_size,
-                    buf + entry->offset, (void *)g_key);
-                if(ret)
-                    return ret;
-                // but write the *good* amount of data
-                fwrite(buf + entry->offset, 1, entry->size, f);
-                
-                fclose(f);
-            }
-            else
-                cprintf(GREY, "Cannot open '%s' for writing\n", str);
+            if(!isxdigit(content[pos]))
+                goto Lskipline;
+            if(!isxdigit(content[pos + 1]))
+                goto Lskipline;
+            md5[i] = xdigit2val(content[pos]) << 4 | xdigit2val(content[pos + 1]);
+            pos += 2;
         }
+        /* parse name: this is a stupid comparison, no trimming */
+        while(content[pos] == ' ')
+            pos++;
+        size_t name_begin = pos;
+        while(content[pos] != 0 && content[pos] != '\n')
+            pos++;
+        if(strlen(name) == pos - name_begin && !memcmp(content + name_begin, name, pos - name_begin))
+            return true;
+        /* fallthrough: eat end of line */
+        Lskipline:
+        while(content[pos] != 0 && content[pos] != '\n')
+            pos++;
+        if(content[pos] == '\n')
+            pos++;
     }
+    return false;
+}
 
+static void compare_md5(struct upg_file_t *file, int idx, size_t filesize, uint8_t *md5)
+{
+    if(g_md5name[idx] == NULL)
+        return;
+    size_t expected_size;
+    uint8_t expected_md5[NWZ_MD5_SIZE * 2];
+    bool found = find_md5_entry(file, g_md5name[idx], &expected_size, expected_md5);
+    cprintf(BLUE, "File %d\n", idx);
+    cprintf_field("  Name: ", "%s ", g_md5name[idx]);
+    cprintf(RED, found ? "Found" : " Not found");
+    printf("\n");
+    cprintf_field("  Size: ", "%lu", (unsigned long)filesize);
+    cprintf(RED, " %s", !found ? "Cannot check" : filesize == expected_size ? "Ok" : "Mismatch");
+    printf("\n");
+    cprintf_field("  MD5:", " ");
+    for(int i = 0; i < NWZ_MD5_SIZE; i++)
+        printf("%02x", md5[i]);
+    bool ok_md5 = !memcmp(md5, expected_md5, NWZ_MD5_SIZE);
+    cprintf(RED, " %s", !found ? "Cannot check" : ok_md5 ? "Ok" : "Mismatch");
+    printf("\n");
+}
+
+static int do_upg(void *buf, long size)
+{
+    int ret = get_key_and_sig(true, buf);
+    if(ret != 0)
+        return ret;
+    struct upg_file_t *file = upg_read_memory(buf, size, g_key, g_sig, NULL,
+        generic_std_printf);
+    if(file == NULL)
+        return ret;
+    for(int i = 0; i < file->nr_files; i++)
+    {
+        if(!g_out_prefix)
+            continue;
+        char *str = malloc(strlen(g_out_prefix) + 32);
+        sprintf(str, "%s%d.bin", g_out_prefix, i);
+        FILE *f = fopen(str, "wb");
+        if(!f)
+        {
+            cprintf(GREY, "Cannot open '%s' for writing\n", str);
+            free(str);
+            continue;
+        }
+        free(str);
+        /* we will compute the MD5 during writing/decompress */
+        if(g_compress[i])
+        {
+            void *md5_obj = md5_start();
+            uint8_t md5[NWZ_MD5_SIZE];
+            void *buf = file->files[i].data;
+            int size = file->files[i].size;
+            int pos = 0;
+            /* the fwpup tool seems to assume that every block decompresses to less than 4096 bytes,
+             * so I guess the encoder splits the input in chunks */
+            int max_chunk_size = 4096;
+            void *chunk = malloc(max_chunk_size);
+            if(g_debug)
+                cprintf(GREY, "decompressing file %d with chunk size %d...\n", i, max_chunk_size);
+            size_t total_size = 0;
+            while(pos + 4 <= size)
+            {
+                int compressed_chunk_size = *(uint32_t *)(buf + pos);
+                if(g_debug)
+                    cprintf(GREY, "%d ", compressed_chunk_size);
+                if(compressed_chunk_size < 0)
+                {
+                    cprintf(RED, "invalid block size when decompressing, something is wrong\n");
+                    break;
+                }
+                if(compressed_chunk_size == 0)
+                    break;
+                uLongf chunk_size = max_chunk_size;
+                int zres = uncompress(chunk, &chunk_size, buf + pos + 4, compressed_chunk_size);
+                if(zres == Z_BUF_ERROR)
+                    cprintf(RED, "the encoder produced a block greater than %d, I can't handle that\n", max_chunk_size);
+                if(zres == Z_DATA_ERROR)
+                    cprintf(RED, "the compressed data seems corrupted\n");
+                if(zres != Z_OK)
+                {
+                    cprintf(RED, "the compressed suffered an error %d\n", zres);
+                    break;
+                }
+                pos += 4 + compressed_chunk_size;
+                md5_update(md5_obj, chunk, chunk_size);
+                fwrite(chunk, 1, chunk_size, f);
+                total_size += chunk_size;
+            }
+            free(chunk);
+            if(g_debug)
+                cprintf(GREY, "done.");
+            md5_final(md5_obj, md5);
+            compare_md5(file, i, total_size, md5);
+        }
+        else
+        {
+            fwrite(file->files[i].data, 1, file->files[i].size, f);
+        }
+        fclose(f);
+    }
+    upg_free(file);
     return 0;
 }
 
@@ -380,10 +329,10 @@ static int extract_upg(int argc, char **argv)
     }
 
     g_in_file = argv[0];
-    FILE *fin = fopen(g_in_file, "r");
+    FILE *fin = fopen(g_in_file, "rb");
     if(fin == NULL)
     {
-        perror("Cannot open boot file");
+        perror("Cannot open UPG file");
         return 1;
     }
     fseek(fin, 0, SEEK_END);
@@ -432,205 +381,120 @@ static int create_upg(int argc, char **argv)
 {
     if(argc == 0)
     {
-        printf("You must specify a firmware filename\n");
+        cprintf(GREY, "You must specify a firmware filename\n");
         usage();
     }
-    
-    if(g_model_index == -1 && (g_key == NULL || g_sig == NULL) && g_kas == NULL)
+
+    int ret = get_key_and_sig(false, NULL);
+    if(ret != 0)
+        return ret;
+
+    struct upg_file_t *upg = upg_new();
+    int nr_files = argc - 1;
+
+    char *md5_prepend = malloc(1);
+    md5_prepend[0] = 0;
+    size_t md5_prepend_sz = 0;
+    for(int i = 0; i < nr_files; i++)
     {
-        cprintf(GREY, "A KAS or a keysig is needed to encrypt the firmware\n");
-        cprintf(GREY, "You have the following options(see help for more details):\n");
-        cprintf(GREY, "- select a model with a known KAS\n");
-        cprintf(GREY, "- specify an explicit KAS or key+sig\n");
-        return 1;
-    }
-
-    struct nwz_kas_t kas;
-    char keysig[NWZ_KEYSIG_SIZE];
-
-    memset(kas.kas, '?', NWZ_KAS_SIZE);
-    memset(keysig, '?', NWZ_KEYSIG_SIZE);
-    keysig[32] = keysig[41] = keysig[50] = 0;
-
-    if(g_kas)
-    {
-        if(strlen(g_kas) != NWZ_KAS_SIZE)
+        FILE *f = fopen(argv[1 + i], "rb");
+        if(f == NULL)
         {
-            cprintf(GREY, "The specified KAS has wrong length (must be %d hex digits)\n", NWZ_KAS_SIZE);
-            return 4;
-        }
-        memcpy(keysig, g_kas, NWZ_KAS_SIZE);
-        decrypt_keysig(keysig);
-        g_kas = keysig;
-        g_key = keysig + 33;
-        g_sig = keysig + 42;
-    }
-    else if(g_key)
-    {
-        if(strlen(g_key) != 8)
-        {
-            cprintf(GREY, "The specified key has wrong length (must be 8 hex digits)\n");
-            return 4;
-        }
-        if(strlen(g_sig) != 8)
-        {
-            cprintf(GREY, "The specified sig has wrong length (must be 8 hex digits)\n");
-            return 5;
-        }
-
-        memcpy(keysig + 33, g_key, 8);
-        if(!g_sig)
-            cprintf(GREY, "Warning: you have specified a key but no sig, I won't be able to do any checks\n");
-        else
-            memcpy(keysig + 42, g_sig, 8);
-        g_key = keysig + 33;
-        g_sig = keysig + 42;
-    }
-    else if(g_model_index != -1)
-    {
-        if(g_model_list[g_model_index].flags & HAS_KAS)
-            g_kas = g_model_list[g_model_index].kas.kas;
-        if(g_model_list[g_model_index].flags & HAS_KEY)
-            g_key = g_model_list[g_model_index].key;
-        if(g_model_list[g_model_index].flags & HAS_SIG)
-            g_sig = g_model_list[g_model_index].sig;
-
-        if(g_key && g_sig)
-        {
-            memcpy(keysig + 33, g_key, 8);
-            g_key = keysig + 33;
-            memcpy(keysig + 42, g_sig, 8);
-            g_sig = keysig + 42;
-        }
-        else if(g_kas)
-        {
-            memcpy(keysig, g_kas, NWZ_KAS_SIZE);
-            decrypt_keysig(keysig);
-            g_kas = keysig;
-            g_key = keysig + 33;
-            g_sig = keysig + 42;
-        }
-        else
-        {
-            printf("Target doesn't have enough information to get key and sig\n");
+            upg_free(upg);
+            cprintf(GREY, "Cannot open input file '%s': %m\n", argv[i + 1]);
             return 1;
         }
+        size_t size = filesize(f);
+        void *buf = malloc(size);
+        if(fread(buf, 1, size, f) != size)
+        {
+            cprintf(GREY, "Cannot read input file '%s': %m\n", argv[i + 1]);
+            fclose(f);
+            upg_free(upg);
+            return 1;
+        }
+        fclose(f);
+        /* add the MD5 of files *before* any kind of treatment. Does nothing if not resquested,
+        * which is important on v1 where the second file might not be the md5 file */
+        if(g_md5name[i])
+        {
+            uint8_t md5[NWZ_MD5_SIZE];
+            MD5_CalculateDigest(md5, buf, size);
+            size_t inc_sz = 16 + NWZ_MD5_SIZE * 2 + strlen(g_md5name[i]);
+            md5_prepend = realloc(md5_prepend, md5_prepend_sz + inc_sz);
+            md5_prepend_sz += sprintf(md5_prepend + md5_prepend_sz, "%lu ", (unsigned long)size);
+            for(int i = 0; i < NWZ_MD5_SIZE; i++)
+                md5_prepend_sz += sprintf(md5_prepend + md5_prepend_sz, "%02x", md5[i]);
+            md5_prepend_sz += sprintf(md5_prepend + md5_prepend_sz, " %s\n", g_md5name[i]);
+        }
+        if(g_compress[i])
+        {
+            /* in the worst case, maybe the compressor will double the size, also we always need
+             * at least 4 bytes to write the size of a block */
+            int out_buf_max_sz = 4 + 2 * size;
+            void *out_buf = malloc(out_buf_max_sz);
+            int out_buf_pos = 0, in_buf_pos = 0;
+            int max_chunk_size = 4096; /* the OF encoder/decoder expect that */
+            while(in_buf_pos < size)
+            {
+                int chunk_size = MIN(size - in_buf_pos, max_chunk_size);
+                uLongf dest_len = out_buf_max_sz - out_buf_pos - 4; /* we reserve 4 for the size */
+                int zres = compress(out_buf + out_buf_pos + 4, &dest_len, buf + in_buf_pos, chunk_size);
+                if(zres == Z_BUF_ERROR)
+                {
+                    cprintf(RED, "the compresser produced a file much greater than its input, I can't handle that\n");
+                    return 1;
+                }
+                else if(zres != Z_OK)
+                {
+                    cprintf(RED, "the compresser suffered an error %d\n", zres);
+                    return 1;
+                }
+                /* write output size in the output buffer */
+                *(uint32_t *)(out_buf + out_buf_pos) = dest_len;
+                out_buf_pos += 4 + dest_len;
+                in_buf_pos += chunk_size;
+            }
+            /* add an extra zero-length chunk */
+            *(uint32_t *)(out_buf + out_buf_pos) = 0;
+            out_buf_pos += 4;
+            upg_append(upg, out_buf, out_buf_pos);
+            free(buf);
+        }
+        else
+            upg_append(upg, buf, size);
     }
-    else
+
+    /* modify md5 file (if any) */
+    upg->files[1].data = realloc(upg->files[1].data, upg->files[1].size + md5_prepend_sz);
+    memmove(upg->files[1].data + md5_prepend_sz, upg->files[1].data, upg->files[1].size);
+    memcpy(upg->files[1].data, md5_prepend, md5_prepend_sz);
+    upg->files[1].size += md5_prepend_sz;
+
+    size_t size = 0;
+    void *buf = upg_write_memory(upg, g_key, g_sig, &size, NULL, generic_std_printf);
+    upg_free(upg);
+    if(buf == NULL)
     {
-        printf("Kill me\n");
+        cprintf(GREY, "Error creating UPG file\n");
         return 1;
     }
-
-    if(!g_kas)
-    {
-        g_kas = keysig;
-        fwp_setkey("ed295076");
-        memcpy(kas.kas, g_key, 8);
-        fwp_crypt(kas.kas, 8, 0);
-        for(int i = 0; i < 8; i++)
-        {
-            g_kas[2 * i] = hex_digit((kas.kas[i] >> 4) & 0xf);
-            g_kas[2 * i + 1] = hex_digit(kas.kas[i] & 0xf);
-        }
-        memcpy(kas.kas + 8, g_sig, 8);
-        fwp_crypt(kas.kas + 8, 8, 0);
-        for(int i = 8; i < 16; i++)
-        {
-            g_kas[2 * i] = hex_digit((kas.kas[i] >> 4) & 0xf);
-            g_kas[2 * i + 1] = hex_digit(kas.kas[i] & 0xf);
-        }
-    }
-
-    cprintf(BLUE, "Keys\n");
-    cprintf_field("  KAS: ", "%."STR(NWZ_KAS_SIZE)"s\n", g_kas);
-    cprintf_field("  Key: ", "%s\n", g_key);
-    if(g_sig)
-        cprintf_field("  Sig: ", "%s\n", g_sig);
-
     FILE *fout = fopen(argv[0], "wb");
     if(fout == NULL)
     {
-        printf("Cannot open output firmware file: %m\n");
+        cprintf(GREY, "Cannot open output firmware file: %m\n");
+        free(buf);
         return 1;
     }
-
-    int nr_files = argc - 1;
-    FILE **files = malloc(nr_files * sizeof(FILE *));
-
-    for(int i = 0; i < nr_files; i++)
+    if(fwrite(buf, 1, size, fout) != size)
     {
-        files[i] = fopen(argv[1 + i], "rb");
-        if(files[i] == NULL)
-        {
-            printf("Cannot open input file '%s': %m\n", argv[i + 1]);
-            return 1;
-        }
-    }
-
-    struct upg_md5_t md5;
-    memset(&md5, 0, sizeof(md5));
-    MD5_CTX c;
-    MD5_Init(&c);
-    // output a dummy md5 sum
-    fwrite(&md5, 1, sizeof(md5), fout);
-    // output the encrypted signature
-    struct upg_header_t hdr;
-    memcpy(hdr.sig, g_sig, 8);
-    hdr.nr_files = nr_files;
-    hdr.pad = 0;
-    
-    int ret = fwp_write(&hdr, sizeof(hdr), &hdr, (void *)g_key);
-    if(ret)
-        return ret;
-    MD5_Update(&c, &hdr, sizeof(hdr));
-    fwrite(&hdr, 1, sizeof(hdr), fout);
-
-    // output file headers
-    long offset = sizeof(md5) + sizeof(hdr) + nr_files * sizeof(struct upg_entry_t);
-    for(int i = 0; i < nr_files; i++)
-    {
-        struct upg_entry_t entry;
-        entry.offset = offset;
-        entry.size = filesize(files[i]);
-        offset += ROUND_UP(entry.size, 8); // do it before encryption !!
-        
-        ret = fwp_write(&entry, sizeof(entry), &entry, (void *)g_key);
-        if(ret)
-            return ret;
-        MD5_Update(&c, &entry, sizeof(entry));
-        fwrite(&entry, 1, sizeof(entry), fout);
-    }
-
-    cprintf(BLUE, "Files\n");
-    for(int i = 0; i < nr_files; i++)
-    {
-        long size = filesize(files[i]);
-        long r_size = ROUND_UP(size, 8);
-        cprintf(GREY, "  File");
-        cprintf(RED, " %d\n", i);
-        cprintf_field("    Offset: ", "0x%lx\n", ftell(fout));
-        cprintf_field("    Size: ", "0x%lx\n", size);
-
-        void *buf = malloc(r_size);
-        memset(buf, 0, r_size);
-        fread(buf, 1, size, files[i]);
-        fclose(files[i]);
-
-        ret = fwp_write(buf, r_size, buf, (void *)g_key);
-        if(ret)
-            return ret;
-        MD5_Update(&c, buf, r_size);
-        fwrite(buf, 1, r_size, fout);
-
+        cprintf(GREY, "Cannot write output file: %m\n");
+        fclose(fout);
         free(buf);
+        return 1;
     }
-
-    fseek(fout, 0, SEEK_SET);
-    MD5_Final(md5.md5, &c);
-    fwrite(&md5, 1, sizeof(md5), fout);
     fclose(fout);
-
+    free(buf);
     return 0;
 }
 
@@ -646,14 +510,20 @@ static void usage(void)
     printf("  -c/--no-color\t\tDisable color output\n");
     printf("  -m/--model <model>\tSelect model (or ? to list them)\n");
     printf("  -l/--search <method>\tTry to find the keysig (implies -e)\n");
+    printf("  -t/--threads <nr>\tSpecify number of threads to find the keysig\n");
     printf("  -a/--kas <kas>\tForce KAS\n");
     printf("  -k/--key <key>\tForce key\n");
     printf("  -s/--sig <sig>\tForce sig\n");
     printf("  -e/--extract\t\tExtract a UPG archive\n");
     printf("  -c/--create\t\tCreate a UPG archive\n");
-    printf("keysig search method:\n");
+    printf("  -z/--compress <idx>\t\t(De)compress file <idx> (starts at 0)\n");
+    printf("  -z/--compress <idx>,<md5name>\t\t(De)compress file <idx> and add it to the MD5 file\n");
+    printf("When using -z <idx>,<md5name>, the file file size and MD5 prior to compression will\n");
+    printf("be prepended to the contect of the second file (index 1). The name can be arbitrary and\n");
+    printf("has meaning only the script, e.g. \"-z 6,system.img\".\n");
+    printf("Keysig search method:\n");
     for(int i = KEYSIG_SEARCH_FIRST; i < KEYSIG_SEARCH_LAST; i++)
-        printf("  %s\t%s\n", keysig_search_desc[i].name, keysig_search_desc[i].comment);
+        printf("  %-10s\t%s\n", keysig_search_desc[i].name, keysig_search_desc[i].comment);
     exit(1);
 }
 
@@ -664,7 +534,7 @@ int main(int argc, char **argv)
 
     if(argc <= 1)
         usage();
-    
+
     while(1)
     {
         static struct option long_options[] =
@@ -680,10 +550,12 @@ int main(int argc, char **argv)
             {"sig", required_argument, 0, 's'},
             {"extract", no_argument, 0, 'e'},
             {"create", no_argument, 0 ,'c'},
+            {"threads", required_argument, 0, 't'},
+            {"compress", required_argument, 0, 'z'},
             {0, 0, 0, 0}
         };
 
-        int c = getopt_long(argc, argv, "?dnfo:m:l:a:k:s:ec", long_options, NULL);
+        int c = getopt_long(argc, argv, "?dnfo:m:l:a:k:s:ect:z:", long_options, NULL);
         if(c == -1)
             break;
         switch(c)
@@ -735,6 +607,35 @@ int main(int argc, char **argv)
             case 'c':
                 create = true;
                 break;
+            case 't':
+                g_nr_threads = strtol(optarg, NULL, 0);
+                if(g_nr_threads < 1 || g_nr_threads > 128)
+                {
+                    cprintf(GREY, "Invalid number of threads\n");
+                    return 1;
+                }
+                break;
+            case 'z':
+            {
+                char *end;
+                int idx = strtol(optarg, &end, 0);
+                if(idx < 0 || idx >= MAX_NR_FILES)
+                {
+                    cprintf(GREY, "Invalid file index\n");
+                    return 1;
+                }
+                g_compress[idx] = true;
+                /* distinguish betwen -z <idx> and -z <idx>,<md5name> */
+                if(*end == 0)
+                    break;
+                if(*end != ',')
+                {
+                    cprintf(GREY, "Invalid file index\n");
+                    return 1;
+                }
+                g_md5name[idx] = end + 1;
+                break;
+            }
             default:
                 abort();
         }
@@ -743,25 +644,13 @@ int main(int argc, char **argv)
     if(g_model && strcmp(g_model, "?") == 0)
     {
         cprintf(BLUE, "Model list:\n");
-        for(unsigned i = 0; i < sizeof(g_model_list) / sizeof(g_model_list[0]); i++)
+        for(unsigned i = 0; g_model_list[i].model; i++)
         {
             cprintf(GREEN, "  %s:", g_model_list[i].model);
-            if(g_model_list[i].flags & HAS_KAS)
-            {
-                cprintf(RED, " kas=");
-                cprintf(YELLOW, "%."STR(NWZ_KAS_SIZE)"s", g_model_list[i].kas.kas);
-            }
-            if(g_model_list[i].flags & HAS_KEY)
-            {
-                cprintf(RED, " key=");
-                cprintf(YELLOW, "%.8s", g_model_list[i].key);
-            }
-            if(g_model_list[i].flags & HAS_SIG)
-            {
-                cprintf(RED, " sig=");
-                cprintf(YELLOW, "%.8s", g_model_list[i].sig);
-            }
-            if(g_model_list[i].flags & CONFIRMED)
+
+            cprintf(RED, " kas=");
+            cprintf(YELLOW, "%s", g_model_list[i].kas);
+            if(g_model_list[i].confirmed)
                 cprintf(RED, " confirmed");
             else
                 cprintf(RED, " guessed");
@@ -772,7 +661,7 @@ int main(int argc, char **argv)
 
     if(g_model)
     {
-        for(unsigned i = 0; i < sizeof(g_model_list) / sizeof(g_model_list[0]); i++)
+        for(unsigned i = 0; g_model_list[i].model; i++)
             if(strcmp(g_model, g_model_list[i].model) == 0)
                 g_model_index = i;
         if(g_model_index == -1)
@@ -788,6 +677,11 @@ int main(int argc, char **argv)
     if(create && extract)
     {
         printf("You cannot specify both create and extract\n");
+        return 1;
+    }
+    if(extract && !g_out_prefix)
+    {
+        printf("You need to  specify output prefix (-o) to extract\n");
         return 1;
     }
 
@@ -806,4 +700,3 @@ int main(int argc, char **argv)
 
     return ret;
 }
-

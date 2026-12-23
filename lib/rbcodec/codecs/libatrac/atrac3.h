@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 Mohamed Tarek
  *
@@ -24,8 +23,8 @@
 #include "codeclib.h"
 
 #if (CONFIG_CPU == PP5022) || (CONFIG_CPU == PP5024) || \
-    (CONFIG_CPU == MCF5250) || defined(CPU_S5L870X)
-/* PP5022/24, MCF5250 and S5L870x have larger IRAM */
+    (CONFIG_CPU == MCF5250) || defined(CPU_S5L87XX)
+/* PP5022/24, MCF5250 and S5L87xx have larger IRAM */
 #define IBSS_ATTR_LARGE_IRAM    IBSS_ATTR
 #define ICODE_ATTR_LARGE_IRAM   ICODE_ATTR
 #define ICONST_ATTR_LARGE_IRAM  ICONST_ATTR
@@ -35,6 +34,13 @@
 #define ICODE_ATTR_LARGE_IRAM
 #define ICONST_ATTR_LARGE_IRAM
 #endif
+
+/* The decoder works on samples with two fractional bits, s15.2. The last
+ * stage of the synthesis filter is scaled up by this many more bits, so the
+ * output has 28 bits below the sign like that of most codecs and the
+ * precision of that stage's multiplications is not thrown away. */
+#define ATRAC3_OUT_SHIFT    11
+#define ATRAC3_OUTPUT_DEPTH (17 + ATRAC3_OUT_SHIFT)
 
 /* These structures are needed to store the parsed gain control data. */
 typedef struct {
@@ -107,7 +113,7 @@ typedef struct {
     //@}
 } ATRAC3Context;
 
-int atrac3_decode_init(ATRAC3Context *q, struct mp3entry *id3);
+int atrac3_decode_init(ATRAC3Context *q, struct mp3entry *id3, uint16_t channels, uint32_t extradata_size);
 
 int atrac3_decode_frame(unsigned long block_align, ATRAC3Context *q,
                         int *data_size, const uint8_t *buf, int buf_size);

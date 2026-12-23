@@ -18,4 +18,9 @@
  *
  ****************************************************************************/
 
+#ifndef __RB_LOADER_H__
+#define __RB_LOADER_H__
+
 int load_firmware(unsigned char* buf, const char* firmware, int buffer_size);
+
+#endif /* __RB_LOADER_H__ */

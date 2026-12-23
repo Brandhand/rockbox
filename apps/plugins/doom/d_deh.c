@@ -63,7 +63,7 @@ char* strlwr(char* str)
 typedef struct {
     const byte *inp; // Pointer to string
     size_t size;     // Bytes remaining in string
-    int fd;          // Current file descriptor 
+    int fd;          // Current file descriptor
 } DEHFILE;
 
 // killough 10/98: emulate IO whether input really comes from a file or not
@@ -106,7 +106,7 @@ int dehfeof(DEHFILE *fp)
 {
    if (fp->fd >= 0)
    {
-      off_t size   = filesize(fp->fd);
+      off_t size   = ffilesize(fp->fd);
       off_t offset = lseek(fp->fd, 0, SEEK_CUR);
       return (size <= 0 || offset < 0 || offset >= size) ? 1 : 0;
    }
@@ -1696,26 +1696,26 @@ uint_64_t getConvertedDEHBits(uint_64_t bits) {
                                           MF_JUSTHIT, // 6 In pain. Will try to attack right back after being hit
                                           MF_JUSTATTACKED, // 7 Steps before attack. Will take at least one step before attacking
                                           MF_SPAWNCEILING, // 8 Hangs from ceiling. When the level starts, this thing will be at ceiling height.
-                                          MF_NOGRAVITY, // 9 No gravity – Gravity does not affect this thing
-                                          MF_DROPOFF, // 10 Travels over cliffs – Monsters normally do not walk off ledges/steps they could not walk up. With this set they can walk off any height of cliff. Usually only used for flying monsters.
-                                          MF_PICKUP, // 11 Pick up items – The thing can pick up gettable items.
+                                          MF_NOGRAVITY, // 9 No gravity â€“ Gravity does not affect this thing
+                                          MF_DROPOFF, // 10 Travels over cliffs â€“ Monsters normally do not walk off ledges/steps they could not walk up. With this set they can walk off any height of cliff. Usually only used for flying monsters.
+                                          MF_PICKUP, // 11 Pick up items â€“ The thing can pick up gettable items.
                                           MF_NOCLIP, // 12 No clipping - Thing can walk through walls.
-                                          MF_SLIDE, // 13 Slides along walls – Keep info about sliding along walls (don’t really know much about this one).
-                                          MF_FLOAT, // 14 Floating – Thing can move to any height
-                                          MF_TELEPORT, // 15 Semi no clipping – Don’t cross lines or look at teleport heights. (don’t really know much about this one either).
-                                          MF_MISSILE, // 16 Projectiles – Behaves like a projectile, explodes when hitting something that blocks movement
-                                          MF_DROPPED, // 17 Disappearing weapon – Dropped, not spawned (like an ammo clip) I have not had much success in using this one.
-                                          MF_SHADOW, // 18 Partial invisibility – Drawn like a spectre.
-                                          MF_NOBLOOD, // 19 Puffs (vs. bleeds) – If hit will spawn bullet puffs instead of blood splats.
-                                          MF_CORPSE, // 20 Sliding helpless – Will slide down steps when dead.
+                                          MF_SLIDE, // 13 Slides along walls â€“ Keep info about sliding along walls (donâ€™t really know much about this one).
+                                          MF_FLOAT, // 14 Floating â€“ Thing can move to any height
+                                          MF_TELEPORT, // 15 Semi no clipping â€“ Donâ€™t cross lines or look at teleport heights. (donâ€™t really know much about this one either).
+                                          MF_MISSILE, // 16 Projectiles â€“ Behaves like a projectile, explodes when hitting something that blocks movement
+                                          MF_DROPPED, // 17 Disappearing weapon â€“ Dropped, not spawned (like an ammo clip) I have not had much success in using this one.
+                                          MF_SHADOW, // 18 Partial invisibility â€“ Drawn like a spectre.
+                                          MF_NOBLOOD, // 19 Puffs (vs. bleeds) â€“ If hit will spawn bullet puffs instead of blood splats.
+                                          MF_CORPSE, // 20 Sliding helpless â€“ Will slide down steps when dead.
                                           MF_INFLOAT, // 21 No auto levelling - float but not to target height (?)
-                                          MF_COUNTKILL, // 22 Affects kill % – counted as a killable enemy and affects percentage kills on level summary.
-                                          MF_COUNTITEM, // 23 Affects item % –affects percentage items gathered on level summary.
+                                          MF_COUNTKILL, // 22 Affects kill % â€“ counted as a killable enemy and affects percentage kills on level summary.
+                                          MF_COUNTITEM, // 23 Affects item % â€“affects percentage items gathered on level summary.
                                           MF_SKULLFLY, // 24 Running - special handling for flying skulls.
                                           MF_NOTDMATCH, // 25 Not in deathmatch - do not spawn in deathmatch (like keys)
                                           MF_TRANSLATION1, // 26 Color 1 (grey / red)
                                           MF_TRANSLATION2, // 27 Color 2 (brown / red)
-                                          MF_TRANSLATION, // 28 and 29 allow the green colours in a thing’s graphics to be remapped to a different colour like the players uniforms in multiplayer games. Leaving all the bits alone, the thing stays green. Setting 26 it becomes grey. Setting 27 it becomes brown. Setting both 26 and 27 it becomes red.
+                                          MF_TRANSLATION, // 28 and 29 allow the green colours in a thingâ€™s graphics to be remapped to a different colour like the players uniforms in multiplayer games. Leaving all the bits alone, the thing stays green. Setting 26 it becomes grey. Setting 27 it becomes brown. Setting both 26 and 27 it becomes red.
                                           MF_TRANSLATION,
                                           0,
                                           0
@@ -2082,7 +2082,7 @@ void deh_procSounds(DEHFILE *fpin, int fpout, char *line)
                S_sfx[indexnum].priority = (int)value;
             else
                if (!strcasecmp(key,deh_sfxinfo[3]))  // Zero 1
-                  S_sfx[indexnum].link = (sfxinfo_t *)((long) value);
+                  S_sfx[indexnum].link = (sfxinfo_t *)((intptr_t) value);
                else
                   if (!strcasecmp(key,deh_sfxinfo[4]))  // Zero 2
                      S_sfx[indexnum].pitch = (int)value;
@@ -2091,7 +2091,7 @@ void deh_procSounds(DEHFILE *fpin, int fpout, char *line)
                         S_sfx[indexnum].volume = (int)value;
                      else
                         if (!strcasecmp(key,deh_sfxinfo[6]))  // Zero 4
-                           S_sfx[indexnum].data = (void *) ((long) value); // killough 5/3/98: changed cast
+                           S_sfx[indexnum].data = (void *) ((intptr_t) value); // killough 5/3/98: changed cast
                         else
                            if (!strcasecmp(key,deh_sfxinfo[7]))  // Neg. One 1
                               S_sfx[indexnum].usefulness = (int)value;
@@ -2868,6 +2868,7 @@ boolean deh_GetData(char *s, char *k, uint_64_t *l, char **strval, int fpout)
       if (*t == '=') break;
       buffer[i] = *t;  // copy it
    }
+   if (i == 0) i = 1; /* Just in case */
    buffer[--i] = '\0';  // terminate the key before the '='
    if (!*t)  // end of string with no equal sign
    {
@@ -2881,7 +2882,7 @@ boolean deh_GetData(char *s, char *k, uint_64_t *l, char **strval, int fpout)
          okrc = FALSE;
       }
       // we've incremented t
-      val = atoi(t);//strtol(t,NULL,0);  // killough 8/9/98: allow hex or octal input
+      val = strtol(t,NULL,0);  // killough 8/9/98: allow hex or octal input
    }
 
    // go put the results in the passed pointers

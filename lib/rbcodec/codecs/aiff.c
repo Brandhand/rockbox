@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (c) 2005 Jvo Studer
  * Copyright (c) 2009 Yoshihisa Uchida
@@ -75,7 +74,7 @@ enum codec_status codec_main(enum codec_entry_call_reason reason)
 /* this is called for each file to process */
 enum codec_status codec_run(void)
 {
-    struct pcm_format format;
+    struct libpcm_pcm_format format;
     uint32_t bytesdone, decodedsamples;
     /* rockbox: comment 'set but unused' variables
     uint32_t num_sample_frames = 0;
@@ -127,7 +126,7 @@ enum codec_status codec_run(void)
     buf += 12;
     n -= 12;
 
-    ci->memset(&format, 0, sizeof(struct pcm_format));
+    ci->memset(&format, 0, sizeof(struct libpcm_pcm_format));
     format.is_signed = true;
     format.is_little_endian = false;
 
@@ -197,6 +196,10 @@ enum codec_status codec_run(void)
             size = 8 + offset2snd; /* advance to the beginning of data */
         } else if (is_aifc && (memcmp(buf, "FVER", 4)==0)) {
             /* Format Version Chunk (AIFC only chunk) */
+            /* skip this chunk */
+        } else if ( (memcmp(buf, "NAME", 4)==0) || (memcmp(buf, "AUTH", 4)==0) 
+                   ||  (memcmp(buf, "ANNO", 4)==0)) {
+            /* Text chunks containing only metadata */
             /* skip this chunk */
         } else {
             DEBUGF("unsupported AIFF chunk: '%c%c%c%c', size=%lu\n",
@@ -305,7 +308,7 @@ enum codec_status codec_run(void)
     endofstream = 0;
 
     while (!endofstream) {
-        enum codec_command_action action = ci->get_command(&param);
+        long action = ci->get_command(&param);
 
         if (action == CODEC_ACTION_HALT)
             break;

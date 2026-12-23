@@ -7,8 +7,13 @@ alarm_menu.c
 #endif
 abrepeat.c
 bookmark.c
+core_keymap.c
 debug_menu.c
 filetypes.c
+fileop.c
+#ifdef HAVE_TOUCHSCREEN
+gesture.c
+#endif
 language.c
 main.c
 menu.c
@@ -19,7 +24,6 @@ menus/plugin_menu.c
 #if CONFIG_TUNER
 menus/radio_menu.c
 #endif
-#if CONFIG_CODEC == SWCODEC
 #ifdef HAVE_WM8978
 menus/audiohw_eq_menu.c
 #endif
@@ -27,9 +31,6 @@ menus/eq_menu.c
 buffering.c
 voice_thread.c
 rbcodec_helpers.c
-#else  /* !SWCODEC */
-mpeg.c
-#endif
 menus/main_menu.c
 menus/playback_menu.c
 menus/playlist_menu.c
@@ -42,6 +43,7 @@ menus/sound_menu.c
 menus/time_menu.c
 #endif
 misc.c
+open_plugin.c
 onplay.c
 playlist.c
 playlist_catalog.c
@@ -60,30 +62,26 @@ tree.c
 tagtree.c
 #endif
 filetree.c
-scrobbler.c
 #ifdef IPOD_ACCESSORY_PROTOCOL
 iap/iap-core.c
+iap/iap-db.c
 iap/iap-lingo0.c
+#ifdef HAVE_LINE_REC
+iap/iap-lingo1.c
+#endif
 iap/iap-lingo2.c
 iap/iap-lingo3.c
 iap/iap-lingo4.c
+#if CONFIG_TUNER
+iap/iap-lingo7.c
 #endif
-
+#endif
 screen_access.c
-#ifdef HAVE_BUTTONBAR
-gui/buttonbar.c
-#endif
-#ifdef HAVE_LCD_BITMAP
 gui/icon.c
-#endif
 gui/list.c
 gui/line.c
-#ifdef HAVE_LCD_BITMAP
 gui/bitmap/list.c
 gui/bitmap/list-skinned.c
-#else
-gui/charcell/list.c
-#endif
 gui/option_select.c
 #ifdef HAVE_PITCHCONTROL
 gui/pitchscreen.c
@@ -92,14 +90,15 @@ gui/pitchscreen.c
 gui/quickscreen.c
 #endif
 gui/folder_select.c
+#if defined(HAVE_BACKLIGHT) || !defined(HAS_BUTTON_HOLD)
+gui/mask_select.c
+#endif
 
 gui/wps.c
 gui/scrollbar.c
 gui/splash.c
 gui/statusbar.c
-#ifdef HAVE_LCD_BITMAP
 gui/statusbar-skinned.c
-#endif
 #if (CONFIG_PLATFORM&PLATFORM_ANDROID)
 hosted/android/yesno.c
 hosted/android/notification.c
@@ -122,15 +121,12 @@ gui/skin_engine/skin_touchsupport.c
 gui/backdrop.c
 #endif
 
-#ifdef HAVE_LCD_CHARCELLS
-player/icons.c
-player/keyboard.c
-#endif
-#ifdef HAVE_LCD_BITMAP
 recorder/bmp.c
 recorder/icons.c
 #if (CONFIG_PLATFORM&PLATFORM_ANDROID)
 hosted/android/keyboard.c
+#elif defined(N3DS)
+hosted/3ds/keyboard.c
 #else
 recorder/keyboard.c
 #endif
@@ -150,7 +146,7 @@ recorder/albumart.c
 #ifdef HAVE_LCD_COLOR
 gui/color_picker.c
 #endif
-#endif
+
 #ifdef HAVE_RECORDING
 recorder/recording.c
 #endif
@@ -164,7 +160,6 @@ radio/radioart.c
 #endif
 #endif
 
-#if CONFIG_CODEC == SWCODEC
 #if INPUT_SRC_CAPS != 0
 audio_path.c
 #endif /* INPUT_SRC_CAPS != 0 */
@@ -172,6 +167,7 @@ audio_thread.c
 pcmbuf.c
 codec_thread.c
 playback.c
+scrobbler.c
 codecs.c
 #ifndef HAVE_HARDWARE_BEEP
 beep.c
@@ -179,7 +175,6 @@ beep.c
 #ifdef HAVE_RECORDING
 enc_config.c
 recorder/pcm_record.c
-#endif
 #endif
 #ifdef USB_ENABLE_HID
 usb_keymaps.c
@@ -200,12 +195,6 @@ keymaps/keymap-h1x0_h3x0.c
     || (CONFIG_KEYPAD == IPOD_3G_PAD) \
     || (CONFIG_KEYPAD == IPOD_1G2G_PAD))
 keymaps/keymap-ipod.c
-#elif CONFIG_KEYPAD == RECORDER_PAD
-keymaps/keymap-recorder.c
-#elif CONFIG_KEYPAD == ONDIO_PAD
-keymaps/keymap-ondio.c
-#elif CONFIG_KEYPAD == PLAYER_PAD
-keymaps/keymap-player.c
 #elif CONFIG_KEYPAD == IAUDIO_X5M5_PAD
 keymaps/keymap-x5.c
 #elif CONFIG_KEYPAD == IAUDIO_M3_PAD
@@ -216,8 +205,6 @@ keymaps/keymap-gigabeat.c
 keymaps/keymap-gigabeat-s.c
 #elif CONFIG_KEYPAD == IRIVER_H10_PAD
 keymaps/keymap-h10.c
-#elif CONFIG_KEYPAD == IRIVER_IFP7XX_PAD
-keymaps/keymap-ifp7xx.c
 #elif CONFIG_KEYPAD == SANSA_E200_PAD
 keymaps/keymap-e200.c
 #elif CONFIG_KEYPAD == SANSA_C200_PAD
@@ -226,18 +213,12 @@ keymaps/keymap-c200.c
 keymaps/keymap-m200.c
 #elif CONFIG_KEYPAD == SANSA_CLIP_PAD
 keymaps/keymap-clip.c
-#elif CONFIG_KEYPAD == ARCHOS_AV300_PAD
-keymaps/keymap-av300.c
 #elif CONFIG_KEYPAD == MROBE500_PAD
 keymaps/keymap-mr500.c
 #elif CONFIG_KEYPAD == MROBE100_PAD
 keymaps/keymap-mr100.c
 #elif CONFIG_KEYPAD == COWON_D2_PAD
 keymaps/keymap-cowond2.c
-#elif CONFIG_KEYPAD == MEIZU_M6SL_PAD
-keymaps/keymap-meizu-m6sl.c
-#elif CONFIG_KEYPAD == MEIZU_M6SP_PAD
-keymaps/keymap-meizu-m6sp.c
 #elif CONFIG_KEYPAD == CREATIVEZVM_PAD
 keymaps/keymap-creativezvm.c
 #elif CONFIG_KEYPAD == CREATIVEZV_PAD
@@ -252,12 +233,6 @@ keymaps/keymap-sa9200.c
 keymaps/keymap-hdd1630.c
 #elif CONFIG_KEYPAD == PHILIPS_HDD6330_PAD
 keymaps/keymap-hdd6330.c
-#elif CONFIG_KEYPAD == IAUDIO67_PAD
-keymaps/keymap-iaudio67.c
-#elif CONFIG_KEYPAD == SANSA_C100_PAD
-keymaps/keymap-c100.c
-#elif CONFIG_KEYPAD == LOGIK_DAX_PAD
-keymaps/keymap-logikdax.c
 #elif CONFIG_KEYPAD == SANSA_FUZE_PAD
 keymaps/keymap-fuze.c
 #elif CONFIG_KEYPAD == ONDAVX747_PAD
@@ -267,10 +242,8 @@ keymaps/keymap-ondavx777.c
 #elif CONFIG_KEYPAD == ONDAVX767_PAD
 keymaps/keymap-ondavx767.c
 #elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) \
-    || (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
+    || (CONFIG_KEYPAD == SAMSUNG_YH92X_PAD)
 keymaps/keymap-yh8xx_yh9xx.c
-#elif CONFIG_KEYPAD == MINI2440_PAD
-keymaps/keymap-mini2440.c
 #elif CONFIG_KEYPAD == PBELL_VIBE500_PAD
 keymaps/keymap-vibe500.c
 #elif CONFIG_KEYPAD == MPIO_HD200_PAD
@@ -295,16 +268,52 @@ keymaps/keymap-sansa-connect.c
 keymaps/keymap-ypr0.c
 #elif CONFIG_KEYPAD == CREATIVE_ZEN_PAD
 keymaps/keymap-zen.c
+#elif CONFIG_KEYPAD == CREATIVE_ZENV_PAD
+keymaps/keymap-zenv.c
 #elif CONFIG_KEYPAD == MA_PAD
 keymaps/keymap-ma.c
 #elif CONFIG_KEYPAD == SONY_NWZ_PAD
 keymaps/keymap-nwz.c
-#elif CONFIG_KEYPAD == SAMSUNG_YPZ5_PAD
-keymaps/keymap-ypz5.c
+#elif CONFIG_KEYPAD == SONY_NWZA860_PAD
+keymaps/keymap-nwza860.c
 #elif CONFIG_KEYPAD == IHIFI_PAD
 keymaps/keymap-ihifi.c
+#elif CONFIG_KEYPAD == IHIFI_770_PAD
+keymaps/keymap-ihifi770.c
+#elif CONFIG_KEYPAD == IHIFI_800_PAD
+keymaps/keymap-ihifi800.c
 #elif CONFIG_KEYPAD == SAMSUNG_YPR1_PAD
 keymaps/keymap-ypr1.c
 #elif CONFIG_KEYPAD == DX50_PAD
 keymaps/keymap-dx50.c
+#elif CONFIG_KEYPAD == AGPTEK_ROCKER_PAD
+keymaps/keymap-agptekrocker.c
+#elif CONFIG_KEYPAD == XDUOO_X3_PAD
+keymaps/keymap-xduoox3.c
+#elif CONFIG_KEYPAD == XDUOO_X3II_PAD
+keymaps/keymap-xduoox3ii.c
+#elif CONFIG_KEYPAD == XDUOO_X20_PAD
+keymaps/keymap-xduoox20.c
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+keymaps/keymap-fiiom3k.c
+#elif CONFIG_KEYPAD == EROSQ_PAD
+keymaps/keymap-erosq.c
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD
+keymaps/keymap-shanlingq1.c
+#elif CONFIG_KEYPAD == ECHO_R1_PAD
+keymaps/keymap-echor1.c
+#elif CONFIG_KEYPAD == SURFANS_F28_PAD
+keymaps/keymap-surfansf28.c
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+keymaps/keymap-rgnano.c
+#elif CONFIG_KEYPAD == N3DS_PAD
+keymaps/keymap-3ds.c
+#elif CONFIG_KEYPAD == HIBY_R3PROII_PAD
+keymaps/keymap-hibyr3proii.c
+#elif CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+keymaps/keymap-hidizsap80max.c
+#elif CONFIG_KEYPAD == PSP_PAD
+keymaps/keymap-psp.c
+#elif CONFIG_KEYPAD == IRIVER_E150_PAD
+keymaps/keymap-iriver-e150.c
 #endif

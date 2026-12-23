@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005-2007 Miika Pekkarinen
  * Copyright (C) 2007-2008 Nicolas Pennequin
@@ -26,6 +25,7 @@
 #include "kernel.h"
 #include "codecs.h"
 #include "codec_thread.h"
+#include "pcm_mixer.h"
 #include "pcmbuf.h"
 #include "audio_thread.h"
 #include "playback.h"
@@ -90,7 +90,16 @@ extern struct codec_api ci; /* from codecs.c */
 static unsigned int codec_thread_id; /* For modifying thread priority later */
 static struct event_queue codec_queue SHAREDBSS_ATTR;
 static struct queue_sender_list codec_queue_sender_list SHAREDBSS_ATTR;
-static long codec_stack[(DEFAULT_STACK_SIZE + 0x2000)/sizeof(long)] IBSS_ATTR;
+
+/* Workaround stack overflow in opus codec on highmem devices (see FS#13060). */
+/* Fixed 2019-8-14 (see FS#13131) */
+#if 0 /*!defined(CPU_COLDFIRE) && (MEMORYSIZE >= 8) && defined(IRAMSIZE) && IRAMSIZE > (32 * 1024)*/
+#define WORKAROUND_FS13060 0x800
+#else
+#define WORKAROUND_FS13060 0
+#endif
+
+static long codec_stack[(DEFAULT_STACK_SIZE + 0x2000 + WORKAROUND_FS13060)/sizeof(long)] IBSS_ATTR;
 static const char codec_thread_name[] = "codec";
 
 static void unload_codec(void);
@@ -125,13 +134,13 @@ static int codec_check_queue__have_msg(void)
     switch (ev.id)
     {
     case Q_CODEC_SEEK:
-        LOGFQUEUE("codec - Q_CODEC_SEEK", ev.id);
+        LOGFQUEUE("codec - Q_CODEC_SEEK %ld", ev.id);
         return -1;
     case Q_CODEC_PAUSE:
-        LOGFQUEUE("codec - Q_CODEC_PAUSE", ev.id);
+        LOGFQUEUE("codec - Q_CODEC_PAUSE %ld", ev.id);
         return -1;
     case Q_CODEC_STOP:
-        LOGFQUEUE("codec - Q_CODEC_STOP", ev.id);
+        LOGFQUEUE("codec - Q_CODEC_STOP %ld", ev.id);
         return -1;
     }
 
@@ -174,14 +183,16 @@ const char * get_codec_filename(int cod_spec)
     /* Can choose decoder or encoder if one available */
     int type = cod_spec & CODEC_TYPE_MASK;
     int afmt = cod_spec & CODEC_AFMT_MASK;
-
+    int tmp_fmt = afmt;
     if ((unsigned)afmt >= AFMT_NUM_CODECS)
+    {
         type = AFMT_UNKNOWN | (type & CODEC_TYPE_MASK);
-
+        tmp_fmt = AFMT_UNKNOWN;
+    }
     fname = (type == CODEC_TYPE_ENCODER) ?
-                audio_formats[afmt].codec_enc_root_fn :
-                audio_formats[afmt].codec_root_fn;
-
+            get_codec_enc_root_fn(tmp_fmt) :
+            audio_formats[tmp_fmt].codec_root_fn;
+    
     logf("%s: %d - %s",
         (type == CODEC_TYPE_ENCODER) ? "Encoder" : "Decoder",
         afmt, fname ? fname : "<unknown>");
@@ -238,7 +249,7 @@ static void codec_pcmbuf_insert_callback(
         }
         else
         {
-            dsp_process(ci.dsp, &src, &dst);
+            dsp_process(ci.dsp, &src, &dst, true);
 
             if (dst.remcount > 0)
             {
@@ -258,6 +269,7 @@ static bool codec_advance_buffer_counters(size_t amount)
 {
     if (bufadvance(ci.audio_hid, amount) < 0)
     {
+        bufseek(ci.audio_hid, ci.filesize);
         ci.curpos = ci.filesize;
         return false;
     }
@@ -269,6 +281,10 @@ static bool codec_advance_buffer_counters(size_t amount)
 /* copy up-to size bytes into ptr and return the actual size copied */
 static size_t codec_filebuf_callback(void *ptr, size_t size)
 {
+    /* bufread() takes a size of 0 as "the rest of the file" */
+    if (size == 0)
+        return 0;
+
     ssize_t copy_n = bufread(ci.audio_hid, size, ptr);
 
     /* Nothing requested OR nothing left */
@@ -349,8 +365,7 @@ static void codec_configure_callback(int setting, intptr_t value)
     dsp_configure(ci.dsp, setting, value);
 }
 
-static enum codec_command_action
-    codec_get_command_callback(intptr_t *param)
+static long codec_get_command_callback(intptr_t *param)
 {
     yield();
 
@@ -361,7 +376,7 @@ static enum codec_command_action
        be expected) */
     while (1)
     {
-        enum codec_command_action action = CODEC_ACTION_NULL;
+        long action = CODEC_ACTION_NULL;
         struct queue_event ev;
 
         queue_peek(&codec_queue, &ev); /* Find out what it is */
@@ -430,6 +445,11 @@ static bool codec_loop_track_callback(void)
     return global_settings.repeat_mode == REPEAT_ONE;
 }
 
+void codec_strip_filesize_callback(off_t size)
+{
+    if (bufstripsize(ci.audio_hid, size) >= 0)
+        ci.filesize = size;
+}
 
 /** --- CODEC THREAD --- **/
 
@@ -458,12 +478,14 @@ static void load_codec(const struct codec_load_info *ev_data)
         dsp_configure(ci.dsp, DSP_RESET, 0);
     }
 
+#if defined(HAVE_CODEC_BUFFERING)
     if (data.hid >= 0)
     {
         /* First try buffer load */
         status = codec_load_buf(data.hid, &ci);
         bufclose(data.hid);
     }
+#endif /* HAVE_CODEC_BUFFERING */
 
     if (status < 0)
     {
@@ -500,7 +522,7 @@ static void run_codec(void)
     codec_queue_ack(Q_CODEC_RUN);
 
     trigger_cpu_boost();
-    dsp_configure(ci.dsp, DSP_SET_OUT_FREQUENCY, pcmbuf_get_frequency());
+    dsp_configure(ci.dsp, DSP_SET_OUT_FREQUENCY, mixer_get_frequency());
 
     if (!encoder)
     {
@@ -637,6 +659,7 @@ void INIT_ATTR codec_thread_init(void)
     ci.configure        = codec_configure_callback;
     ci.get_command      = codec_get_command_callback;
     ci.loop_track       = codec_loop_track_callback;
+    ci.strip_filesize = codec_strip_filesize_callback;
 
     /* Init threading */
     queue_init(&codec_queue, false);

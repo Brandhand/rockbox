@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2013 Thomas Martitz
  *
@@ -41,11 +40,7 @@
 #endif
 
 
-#ifdef HAVE_LCD_CHARCELLS
-#define style_line(d, x, y, l)
-#else
 static void style_line(struct screen *display, int x, int y, struct line_desc *line);
-#endif
 
 static void put_text(struct screen *display, int x, int y, struct line_desc *line,
                       const char *text, bool prevent_scroll, int text_skip_pixels);
@@ -268,8 +263,7 @@ next:
                     else
                     {
                         /* any other character here is an erroneous format string */
-                        snprintf(tempbuf, sizeof(tempbuf), "<E:%c>", ch);
-                        display->putsxy(xpos, y, tempbuf);
+                        display->putsxyf(xpos, y, "<E:%c>", ch);
                         /* Don't consider going forward, fix the caller */
                         return;
                     }
@@ -298,7 +292,6 @@ next:
     }
 }
 
-#ifdef HAVE_LCD_BITMAP
 static void style_line(struct screen *display,
                        int x, int y, struct line_desc *line)
 {
@@ -319,12 +312,13 @@ static void style_line(struct screen *display,
         int sep_height = MIN(line->separator_height, height);
         display->set_drawmode(DRMODE_FG);
 #ifdef HAVE_LCD_COLOR
+        unsigned fg = display->get_foreground();
         display->set_foreground(global_settings.list_separator_color);
 #endif
         display->fillrect(x, y + height - sep_height, width, sep_height);
         bar_height -= sep_height;
 #ifdef HAVE_LCD_COLOR
-        display->set_foreground(global_settings.fg_color);
+        display->set_foreground(fg);
 #endif
     }
 
@@ -351,10 +345,10 @@ static void style_line(struct screen *display,
                                             height*line->line);
             break;
         case STYLE_COLORBAR:
-            display->set_drawmode(DRMODE_FG);
+            /*display->set_drawmode(DRMODE_FG);*/
             display->set_foreground(line->line_color);
-            display->fillrect(x, y, width - x, bar_height);
-            break;
+            /*display->fillrect(x, y, width - x, bar_height);*/
+            /* Fall through */
 #endif
         case STYLE_INVERT:
             display->set_drawmode(DRMODE_FG);
@@ -384,7 +378,6 @@ static void style_line(struct screen *display,
     }
 #endif
 }
-#endif /* HAVE_LCD_BITMAP */
 
 void vput_line(struct screen *display,
               int x, int y, struct line_desc *line,
@@ -403,10 +396,10 @@ void vput_line(struct screen *display,
     print_line(display, x, y, line, fmt, ap);
 #if (LCD_DEPTH > 1 || (defined(LCD_REMOTE_DEPTH) && LCD_REMOTE_DEPTH > 1))
     if (display->depth > 1 && line->style > STYLE_INVERT)
-    {    
-        display->set_foreground(fg);
-        display->set_background(bg);
+    {
+         display->set_drawinfo(DRMODE_SOLID, fg, bg);
     }
+    else
 #endif
     display->set_drawmode(DRMODE_SOLID);
 }

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2004 Jörg Hohensohn
  *
@@ -51,7 +50,24 @@ enum {
     UNIT_KBIT,    /* kilobits per sec */
     UNIT_PM_TICK, /* peak meter units per tick */
     UNIT_TIME,    /* time duration/interval in seconds, says hours,mins,secs */
+    UNIT_DATEYEAR,/* for 1999 say nineteen ninety nine */
     UNIT_LAST     /* END MARKER */
+};
+
+/* Status of loading talk file, shown in debug_menu */
+enum talk_status {
+    TALK_STATUS_OK = 0,
+    TALK_STATUS_ERR_OOM,
+    TALK_STATUS_ERR_ALLOC,
+    TALK_STATUS_ERR_NOFILE,
+    TALK_STATUS_ERR_INCOMPATIBLE
+};
+
+enum talk_speakmode {
+    /* voice mode: 0=off, 1=number, 2=spell */
+    TALK_SPEAK_OFF = 0,
+    TALK_SPEAK_NUMBER,
+    TALK_SPEAK_SPELL
 };
 
 #define UNIT_SHIFT (32-5) /* this many bits left from UNIT_xx enum */
@@ -60,13 +76,13 @@ enum {
 
 /* make a "talkable" ID from number + unit
    unit is upper 4 bits, number the remaining (in regular 2's complement) */
-#define TALK_ID(n,u) (((long)(u))<<UNIT_SHIFT | ((n) & ~(-1L<<UNIT_SHIFT)))
+#define TALK_ID(n,u) (((long)(u))<<UNIT_SHIFT | ((n) & ~(((unsigned int)-1L)<<DECIMAL_SHIFT)))
 
 /* make a "talkable" ID from a decimal number + unit, the decimal number
    is represented like x*10^d where d is the number of decimal digits */
 #define TALK_ID_DECIMAL(n,d,u) (((long)(u))<<UNIT_SHIFT |\
                              ((long)(d))<<DECIMAL_SHIFT |\
-                             ((n) & ~(-1L<<DECIMAL_SHIFT)))
+                             ((n) & ~(((unsigned int)-1L)<<DECIMAL_SHIFT)))
 
 /* convenience macro to have both virtual pointer and ID as arguments */
 #define STR(id) ID2P(id), id
@@ -106,11 +122,13 @@ int talk_file(const char *root, const char *dir, const char *file,
 /* play file's thumbnail or spell name */
 int talk_file_or_spell(const char *dirname, const char* filename,
                        const long *prefix_ids, bool enqueue);
-#if CONFIG_CODEC == SWCODEC
+
 /* play dir's thumbnail or spell name */
 int talk_dir_or_spell(const char* filename,
                       const long *prefix_ids, bool enqueue);
-#endif
+
+/* play thumbnails for each components of full path, or spell */
+int talk_fullpath(const char* path, bool enqueue);
 int talk_number(long n, bool enqueue); /* say a number */
 int talk_value(long n, int unit, bool enqueue); /* say a numeric value */
 int talk_value_decimal(long n, int unit, int decimals, bool enqueue);
@@ -123,14 +141,19 @@ void talk_shutup(void); /* Interrupt voice, as when enqueue is false */
 /* helper function for speaking fractional numbers */
 void talk_fractional(char *tbuf, int value, int unit);
 
-#if CONFIG_RTC
 void talk_time(const struct tm *tm, bool enqueue);
 void talk_date(const struct tm *tm, bool enqueue);
-#endif /* CONFIG_RTC */
+
+#ifdef HAVE_MULTIVOLUME
+int talk_volume_id(int volume);
+#endif
+
+/* speaks hr, min, sec, ms; unit_idx is lowest or base unit of the time value */
+int talk_time_intervals(long time, int unit_idx, bool enqueue);
 
 /* This (otherwise invalid) ID signals the end of the array. */
 #define TALK_FINAL_ID LANG_LAST_INDEX_IN_ARRAY
-
+#define TALK_FINAL_ID_VOICEONLY LANG_LAST_VOICEONLY_INDEX_IN_ARRAY
 /* Enqueue next utterance even if enqueue parameter is false: don't
    interrupt the current utterance. */
 void talk_force_enqueue_next(void);
@@ -170,7 +193,10 @@ struct talk_debug_data {
     int  cached_clips;
     int  cache_hits;
     int  cache_misses;
+    enum talk_status status;
 };
+
+void talk_announce_voice_invalid(void);
 
 bool talk_get_debug_data(struct talk_debug_data *data);
 

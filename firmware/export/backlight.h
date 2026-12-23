@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Daniel Stenberg
  *
@@ -22,7 +21,7 @@
 #define BACKLIGHT_H
 
 #include "config.h"
-
+#include <stdbool.h>
 
 
 #if !defined(BOOTLOADER)
@@ -31,6 +30,7 @@
 #endif
 
 bool is_backlight_on(bool ignore_always_off);
+void backlight_on_ignore(bool value, int timeout);
 void backlight_on(void);
 void backlight_off(void);
 void backlight_set_timeout(int value);
@@ -38,7 +38,6 @@ void backlight_set_timeout(int value);
 #ifdef HAVE_BACKLIGHT
 void backlight_init(void) INIT_ATTR;
 void backlight_close(void);
-
 int  backlight_get_current_timeout(void);
 
 #if defined(HAVE_BACKLIGHT_FADING_INT_SETTING)
@@ -53,11 +52,15 @@ void backlight_set_timeout_plugged(int value);
 
 #ifdef HAS_BUTTON_HOLD
 void backlight_hold_changed(bool hold_button);
-void backlight_set_on_button_hold(int index);
 #endif
+void backlight_set_on_button_hold(int index);
 
 #if defined(HAVE_LCD_SLEEP) && defined(HAVE_LCD_SLEEP_SETTING)
-void lcd_set_sleep_after_backlight_off(int index);
+void lcd_set_sleep_after_backlight_off(int timeout_seconds);
+#endif
+
+#ifdef HAVE_LCD_SLEEP
+void lcd_awake(void);
 #endif
 
 #else /* !HAVE_BACKLIGHT */
@@ -94,15 +97,12 @@ extern int backlight_brightness;
 void backlight_set_brightness(int val);
 #endif /* HAVE_BACKLIGHT_BRIGHTNESS */
 
-#ifdef HAVE_BUTTONLIGHT_BRIGHTNESS
 void buttonlight_set_brightness(int val);
-#endif /* HAVE_BUTTONLIGHT_BRIGHTNESS */
 
-#ifdef HAVE_BUTTON_LIGHT
+void buttonlight_on_ignore(bool value, int timeout);
 void buttonlight_on(void);
 void buttonlight_off(void);
 void buttonlight_set_timeout(int value);
-#endif
 
 /* Private API for use in target tree backlight code only */
 #ifdef HAVE_BUTTON_LIGHT

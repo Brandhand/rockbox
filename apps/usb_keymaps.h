@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 Tomer Shalev
  *
@@ -23,6 +22,6 @@
 
 int get_hid_usb_action(void);
 
-int keypad_mode_name_get(void);
+int keypad_mode_name_get(unsigned int mode);
 
 #endif

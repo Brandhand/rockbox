@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Greg White
  *
@@ -23,6 +22,7 @@
 
 #include "system-arm.h"
 #include "mmu-arm.h"
+#include "cpucache-arm.h"
 
 /* NB: These values must match the register settings in s3c2440/crt0.S */
 
@@ -46,20 +46,6 @@
         #define UNCACHED_BASE_ADDR 0x30000000
         #define UNCACHED_ADDR(a)  ((typeof(a))((unsigned int)(a) | UNCACHED_BASE_ADDR ))
     #endif /* BOOTLOADER */
-
-#elif defined(MINI2440)
-
-    /* Uses 1:4:8 */
-    #define FCLK 406000000
-    #define HCLK (FCLK/4)   /* = 101,250,000 */
-    #define PCLK (HCLK/2)   /* =  50,625,000 */
-
-    #define CPUFREQ_DEFAULT FCLK    /* 406 MHz */
-    #define CPUFREQ_NORMAL  (FCLK/4)/* 101.25 MHz */   
-    #define CPUFREQ_MAX     FCLK    /* 406 MHz */
-    
-    #define UNCACHED_BASE_ADDR 0x30000000
-    #define UNCACHED_ADDR(a)  ((typeof(a))((unsigned int)(a) | UNCACHED_BASE_ADDR ))
 
 #else
     #error Unknown target

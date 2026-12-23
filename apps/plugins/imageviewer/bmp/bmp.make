@@ -4,14 +4,13 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 
 BMPSRCDIR := $(IMGVSRCDIR)/bmp
 BMPBUILDDIR := $(IMGVBUILDDIR)/bmp
 
 BMP_SRC := $(call preprocess, $(BMPSRCDIR)/SOURCES)
-BMP_OBJ := $(call c2obj, $(BMP_SRC))
+BMP_OBJ := $(call c2obj, $(BMP_SRC)) $(IMGV_PLUGIN_CRT0)
 
 OTHER_SRC += $(BMP_SRC)
 

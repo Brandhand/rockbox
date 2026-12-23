@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * user intereface of image viewer
  *
@@ -64,7 +63,8 @@ static struct imgview_settings settings =
     COLOURMODE_COLOUR,
     DITHER_NONE,
 #endif
-    SS_DEFAULT_TIMEOUT
+    SS_DEFAULT_TIMEOUT,
+    true
 };
 static struct imgview_settings old_settings;
 
@@ -78,6 +78,7 @@ static struct configdata config[] =
 #endif
     { TYPE_INT, SS_MIN_TIMEOUT, SS_MAX_TIMEOUT,
         { .int_p = &settings.ss_timeout }, "Slideshow Time", NULL },
+    { TYPE_BOOL, 0, 1, { .bool_p = &settings.hide_info }, "Hide Info", NULL },
 };
 
 static void cb_progress(int current, int total);
@@ -127,20 +128,32 @@ static int curfile = -1, direction = DIR_NEXT, entries = 0;
 /* list of the supported image files */
 static char **file_pt;
 
+/* progress update tick */
+static long next_progress_tick;
+
 static const struct image_decoder *imgdec = NULL;
 static enum image_type image_type = IMAGE_UNKNOWN;
 
 /************************* Implementation ***************************/
 
 /* Read directory contents for scrolling. */
-static void get_pic_list(void)
+static void get_pic_list(bool single_file)
 {
+    file_pt = (char **) buf;
+
+    if (single_file)
+    {
+        file_pt[0] = np_file;
+        buf_size -= sizeof(file_pt);
+        entries = 1;
+        curfile = 0;
+        return;
+    }
+
     struct tree_context *tree = rb->tree_get_context();
     struct entry *dircache = rb->tree_get_entries(tree);
     int i;
     char *pname;
-
-    file_pt = (char **) buf;
 
     /* Remove path and leave only the name.*/
     pname = rb->strrchr(np_file,'/');
@@ -192,7 +205,11 @@ static int change_filename(int direct)
         return PLUGIN_ERROR;
     }
 
-    rb->strcpy(rb->strrchr(np_file, '/')+1, file_pt[curfile]);
+    size_t np_file_length = rb->strlen(np_file);
+    size_t np_file_name_length = rb->strlen(rb->strrchr(np_file, '/')+1);
+    size_t avail_length = sizeof(np_file) - (np_file_length - np_file_name_length);
+
+    rb->snprintf(rb->strrchr(np_file, '/')+1, avail_length, "%s", file_pt[curfile]);
 
     return PLUGIN_OTHER;
 }
@@ -218,28 +235,42 @@ static bool set_option_grayscale(void)
 static bool set_option_dithering(void)
 {
     static const struct opt_items dithering[DITHER_NUM_MODES] = {
-        [DITHER_NONE]      = { "Off",       -1 },
-        [DITHER_ORDERED]   = { "Ordered",   -1 },
-        [DITHER_DIFFUSION] = { "Diffusion", -1 },
+        [DITHER_NONE]      = { STR(LANG_OFF) },
+        [DITHER_ORDERED]   = { STR(LANG_ORDERED) },
+        [DITHER_DIFFUSION] = { STR(LANG_DIFFUSION) },
     };
 
-    rb->set_option("Dithering (Jpeg)", &settings.jpeg_dither_mode, INT,
+    rb->set_option(rb->str(LANG_DITHERING), &settings.jpeg_dither_mode, RB_INT,
                    dithering, DITHER_NUM_MODES, NULL);
     return false;
 }
 
-MENUITEM_FUNCTION(grayscale_item, 0, "Greyscale (Jpeg)",
-                  set_option_grayscale, NULL, NULL, Icon_NOICON);
-MENUITEM_FUNCTION(dithering_item, 0, "Dithering (Jpeg)",
-                  set_option_dithering, NULL, NULL, Icon_NOICON);
-MAKE_MENU(display_menu, "Display Options", NULL, Icon_NOICON,
-            &grayscale_item, &dithering_item);
+MENUITEM_FUNCTION(grayscale_item, 0, ID2P(LANG_GRAYSCALE),
+                  set_option_grayscale, NULL, Icon_NOICON);
+MENUITEM_FUNCTION(dithering_item, 0, ID2P(LANG_DITHERING),
+                  set_option_dithering, NULL, Icon_NOICON);
+
+#endif /* HAVE_LCD_COLOR */
+
+static bool set_option_hide_info(void)
+{
+    rb->set_bool(rb->str(LANG_HIDE_INFO), &settings.hide_info);
+    return false;
+}
+
+MENUITEM_FUNCTION(hide_info_item, 0, ID2P(LANG_HIDE_INFO),
+                  set_option_hide_info, NULL, Icon_NOICON);
+MAKE_MENU(display_menu, ID2P(LANG_MENU_DISPLAY_OPTIONS), NULL, Icon_NOICON,
+#ifdef HAVE_LCD_COLOR
+          &grayscale_item,
+          &dithering_item,
+#endif /* HAVE_LCD_COLOR */
+          &hide_info_item);
 
 static void display_options(void)
 {
     rb->do_menu(&display_menu, NULL, NULL, false);
 }
-#endif /* HAVE_LCD_COLOR */
 
 static int show_menu(void) /* return 1 to quit */
 {
@@ -253,26 +284,23 @@ static int show_menu(void) /* return 1 to quit */
 #ifdef USE_PLUG_BUF
         MIID_SHOW_PLAYBACK_MENU,
 #endif
-#ifdef HAVE_LCD_COLOR
         MIID_DISPLAY_OPTIONS,
-#endif
         MIID_QUIT,
     };
 
-    MENUITEM_STRINGLIST(menu, "Image Viewer Menu", NULL,
-                        "Return", "Toggle Slideshow Mode",
-                        "Change Slideshow Time",
+    MENUITEM_STRINGLIST(menu, "Image Viewer", NULL,
+                        ID2P(LANG_RETURN),
+                        ID2P(LANG_SLIDESHOW_MODE),
+                        ID2P(LANG_SLIDESHOW_TIME),
 #ifdef USE_PLUG_BUF
-                        "Show Playback Menu",
+                        ID2P(LANG_PLAYBACK_CONTROL),
 #endif
-#ifdef HAVE_LCD_COLOR
-                        "Display Options",
-#endif
-                        "Quit");
+                        ID2P(LANG_MENU_DISPLAY_OPTIONS),
+                        ID2P(LANG_MENU_QUIT));
 
     static const struct opt_items slideshow[2] = {
-        { "Disable", -1 },
-        { "Enable", -1 },
+        { STR(LANG_OFF) },
+        { STR(LANG_ON) },
     };
 
     result=rb->do_menu(&menu, NULL, NULL, false);
@@ -282,11 +310,11 @@ static int show_menu(void) /* return 1 to quit */
         case MIID_RETURN:
             break;
         case MIID_TOGGLE_SS_MODE:
-            rb->set_option("Toggle Slideshow", &iv_api.slideshow_enabled, BOOL,
+            rb->set_option(rb->str(LANG_SLIDESHOW_MODE), &iv_api.slideshow_enabled, RB_BOOL,
                            slideshow , 2, NULL);
             break;
         case MIID_CHANGE_SS_MODE:
-            rb->set_int("Slideshow Time", "s", UNIT_SEC,
+            rb->set_int(rb->str(LANG_SLIDESHOW_TIME), "s", UNIT_SEC,
                         &settings.ss_timeout, NULL, 1,
                         SS_MIN_TIMEOUT, SS_MAX_TIMEOUT, NULL);
             break;
@@ -299,15 +327,13 @@ static int show_menu(void) /* return 1 to quit */
             }
             else
             {
-                rb->splash(HZ, "Cannot restart playback");
+                rb->splash(HZ, ID2P(LANG_CANNOT_RESTART_PLAYBACK));
             }
             break;
 #endif
-#ifdef HAVE_LCD_COLOR
         case MIID_DISPLAY_OPTIONS:
             display_options();
             break;
-#endif
         case MIID_QUIT:
             return 1;
             break;
@@ -325,19 +351,13 @@ static int show_menu(void) /* return 1 to quit */
             /* slideshow times < 10s keep disk spinning */
             rb->storage_spindown(0);
         }
-        else if (!rb->mp3_is_playing())
+        else if (rb->mixer_channel_status(PCM_MIXER_CHAN_PLAYBACK) != CHANNEL_PLAYING)
         {
             /* slideshow times > 10s and not playing: ata_off after load */
             iv_api.immediate_ata_off = true;
         }
     }
 #endif
-#if LCD_DEPTH > 1
-    rb->lcd_set_backdrop(NULL);
-    rb->lcd_set_foreground(LCD_WHITE);
-    rb->lcd_set_background(LCD_BLACK);
-#endif
-    rb->lcd_clear_display();
     return 0;
 }
 
@@ -345,7 +365,7 @@ static int show_menu(void) /* return 1 to quit */
 static int ask_and_get_audio_buffer(const char *filename)
 {
     int button;
-#if defined(IMGVIEW_ZOOM_PRE)
+#if defined(IMGVIEW_ZOOM_PRE) || defined(IMGVIEW_QUIT_PRE)
     int lastbutton = BUTTON_NONE;
 #endif
     rb->lcd_setfont(FONT_SYSFIXED);
@@ -384,7 +404,12 @@ static int ask_and_get_audio_buffer(const char *filename)
 #endif
 #ifdef IMGVIEW_QUIT
             case IMGVIEW_QUIT:
+#ifdef IMGVIEW_QUIT_PRE
+            if (lastbutton != IMGVIEW_QUIT_PRE)
+                break;
 #endif
+#endif
+            /* Intentional fallthrough */
             case IMGVIEW_MENU:
                 return PLUGIN_OK;
 
@@ -416,7 +441,7 @@ static int ask_and_get_audio_buffer(const char *filename)
                         == SYS_USB_CONNECTED)
                     return PLUGIN_USB_CONNECTED;
         }
-#if defined(IMGVIEW_ZOOM_PRE)
+#if defined(IMGVIEW_ZOOM_PRE) || defined(IMGVIEW_QUIT_PRE)
         if (button != BUTTON_NONE)
             lastbutton = button;
 #endif
@@ -427,7 +452,18 @@ static int ask_and_get_audio_buffer(const char *filename)
 /* callback updating a progress meter while image decoding */
 static void cb_progress(int current, int total)
 {
-    rb->yield(); /* be nice to the other threads */
+    /* do not yield or update the progress bar if we did so too recently */
+    long now = *rb->current_tick;
+
+    if (total == 0)
+        next_progress_tick = now + HZ/4; /* delay by 250ms initially */
+
+    if(!TIME_AFTER(now, next_progress_tick))
+        return;
+
+    /* limit to 20fps */
+    next_progress_tick = now + HZ/20;
+
 #ifndef USEGSLIB
     /* in slideshow mode, keep gui interference to a minimum */
     const int size = (!iv_api.running_slideshow ? 8 : 4);
@@ -441,6 +477,8 @@ static void cb_progress(int current, int total)
                             total, 0, current, HORIZONTAL);
         rb->lcd_update_rect(0, LCD_HEIGHT-size, LCD_WIDTH, size);
     }
+
+    rb->yield(); /* be nice to the other threads */
 }
 
 #define VSCROLL (LCD_HEIGHT/8)
@@ -508,6 +546,13 @@ static void pan_view_up(struct image_info *info)
    the bottom */
 static void pan_view_down(struct image_info *info)
 {
+    static fb_data *lcd_fb = NULL;
+    if (!lcd_fb)
+    {
+        struct viewport *vp_main = *(rb->screens[SCREEN_MAIN]->current_viewport);
+        lcd_fb = vp_main->buffer->fb_ptr;
+    }
+
     int move;
 
     move = MIN(VSCROLL, info->height - info->y - LCD_HEIGHT);
@@ -525,7 +570,7 @@ static void pan_view_down(struct image_info *info)
              */
             move++, info->y--;
             rb->memcpy(rgb_linebuf,
-                    rb->lcd_framebuffer + (LCD_HEIGHT - move)*LCD_WIDTH,
+                    lcd_fb + (LCD_HEIGHT - move)*LCD_WIDTH,
                     LCD_WIDTH*sizeof (fb_data));
         }
 #endif
@@ -538,7 +583,7 @@ static void pan_view_down(struct image_info *info)
          && settings.jpeg_dither_mode == DITHER_DIFFUSION)
         {
             /* Cover the first row drawn with previous image data. */
-            rb->memcpy(rb->lcd_framebuffer + (LCD_HEIGHT - move)*LCD_WIDTH,
+            rb->memcpy(lcd_fb + (LCD_HEIGHT - move)*LCD_WIDTH,
                         rgb_linebuf, LCD_WIDTH*sizeof (fb_data));
             info->y++;
         }
@@ -548,13 +593,19 @@ static void pan_view_down(struct image_info *info)
 }
 
 /* interactively scroll around the image */
-static int scroll_bmp(struct image_info *info)
+static int scroll_bmp(struct image_info *info, bool initial_frame)
 {
     static long ss_timeout = 0;
 
     int button;
-#if defined(IMGVIEW_ZOOM_PRE) || defined(IMGVIEW_MENU_PRE)
-    int lastbutton = BUTTON_NONE;
+#if defined(IMGVIEW_ZOOM_PRE) || defined(IMGVIEW_MENU_PRE) \
+    || defined(IMGVIEW_SLIDE_SHOW_PRE) || defined(IMGVIEW_QUIT_PRE)
+    static int lastbutton;
+    if (initial_frame)
+        lastbutton = BUTTON_NONE;
+
+#else
+    (void) initial_frame;
 #endif
 
     if (!ss_timeout && iv_api.slideshow_enabled)
@@ -590,7 +641,12 @@ static int scroll_bmp(struct image_info *info)
         case IMGVIEW_LEFT:
             if (entries > 1 && info->width <= LCD_WIDTH
                             && info->height <= LCD_HEIGHT)
-                return change_filename(DIR_PREV);
+            {
+                int result = change_filename(DIR_PREV);
+                if (entries > 1)
+                    return result;
+            }
+            /* fallthrough */
         case IMGVIEW_LEFT | BUTTON_REPEAT:
             pan_view_left(info);
             break;
@@ -598,18 +654,31 @@ static int scroll_bmp(struct image_info *info)
         case IMGVIEW_RIGHT:
             if (entries > 1 && info->width <= LCD_WIDTH
                             && info->height <= LCD_HEIGHT)
-                return change_filename(DIR_NEXT);
+            {
+                int result = change_filename(DIR_NEXT);
+                if (entries > 1)
+                    return result;
+            }
+            /* fallthrough */
         case IMGVIEW_RIGHT | BUTTON_REPEAT:
             pan_view_right(info);
             break;
 
         case IMGVIEW_UP:
         case IMGVIEW_UP | BUTTON_REPEAT:
+#ifdef IMGVIEW_SCROLL_UP
+        case IMGVIEW_SCROLL_UP:
+        case IMGVIEW_SCROLL_UP | BUTTON_REPEAT:
+#endif
             pan_view_up(info);
             break;
 
         case IMGVIEW_DOWN:
         case IMGVIEW_DOWN | BUTTON_REPEAT:
+#ifdef IMGVIEW_SCROLL_DOWN
+        case IMGVIEW_SCROLL_DOWN:
+        case IMGVIEW_SCROLL_DOWN | BUTTON_REPEAT:
+#endif
             pan_view_down(info);
             break;
 
@@ -642,6 +711,13 @@ static int scroll_bmp(struct image_info *info)
 
 #ifdef IMGVIEW_SLIDE_SHOW
         case IMGVIEW_SLIDE_SHOW:
+#ifdef IMGVIEW_SLIDE_SHOW_PRE
+            if (lastbutton != IMGVIEW_SLIDE_SHOW_PRE)
+                break;
+#endif
+#ifdef IMGVIEW_SLIDE_SHOW2
+        case IMGVIEW_SLIDE_SHOW2:
+#endif
             iv_api.slideshow_enabled = !iv_api.slideshow_enabled;
             break;
 #endif
@@ -666,6 +742,7 @@ static int scroll_bmp(struct image_info *info)
 #ifdef IMGVIEW_ZOOM_PRE
             if (lastbutton != IMGVIEW_ZOOM_PRE)
                 break;
+            lastbutton = button;
 #endif
             return ZOOM_IN;
             break;
@@ -674,6 +751,7 @@ static int scroll_bmp(struct image_info *info)
 #ifdef IMGVIEW_ZOOM_PRE
             if (lastbutton != IMGVIEW_ZOOM_PRE)
                 break;
+            lastbutton = button;
 #endif
             return ZOOM_OUT;
             break;
@@ -689,8 +767,21 @@ static int scroll_bmp(struct image_info *info)
 #ifdef USEGSLIB
             grey_show(false); /* switch off greyscale overlay */
 #endif
-            if (show_menu() == 1)
+            FOR_NB_SCREENS(i)
+                rb->viewportmanager_theme_enable(i, true, NULL);
+            int ret = show_menu();
+            FOR_NB_SCREENS(i)
+                rb->viewportmanager_theme_undo(i, false);
+
+            if (ret == 1)
                 return PLUGIN_OK;
+
+#if LCD_DEPTH > 1
+            rb->lcd_set_backdrop(NULL);
+            rb->lcd_set_foreground(LCD_WHITE);
+            rb->lcd_set_background(LCD_BLACK);
+#endif
+            rb->lcd_clear_display();
 
 #ifdef USEGSLIB
             grey_show(true); /* switch on greyscale overlay */
@@ -703,6 +794,10 @@ static int scroll_bmp(struct image_info *info)
 
 #ifdef IMGVIEW_QUIT
             case IMGVIEW_QUIT:
+#ifdef IMGVIEW_QUIT_PRE
+            if (lastbutton != IMGVIEW_QUIT_PRE)
+                break;
+#endif
             return PLUGIN_OK;
             break;
 #endif
@@ -714,7 +809,8 @@ static int scroll_bmp(struct image_info *info)
             break;
 
         } /* switch */
-#if defined(IMGVIEW_ZOOM_PRE) || defined(IMGVIEW_MENU_PRE)
+#if defined(IMGVIEW_ZOOM_PRE) || defined(IMGVIEW_MENU_PRE) ||\
+    defined(IMGVIEW_SLIDE_SHOW_PRE) || defined(IMGVIEW_QUIT_PRE)
         if (button != BUTTON_NONE)
             lastbutton = button;
 #endif
@@ -780,21 +876,21 @@ static void get_view(struct image_info *info, int *p_cx, int *p_cy)
 }
 
 /* load, decode, display the image */
-static int load_and_show(char* filename, struct image_info *info)
+static int load_and_show(char *filename, struct image_info *info,
+                         int offset, int filesize, int status)
 {
-    int status;
     int cx, cy;
     ssize_t remaining;
 
-    rb->lcd_clear_display();
-
-    /* suppress warning while running slideshow */
-    status = get_image_type(filename, iv_api.running_slideshow);
     if (status == IMAGE_UNKNOWN) {
         /* file isn't supported image file, skip this. */
         file_pt[curfile] = NULL;
         return change_filename(direction);
     }
+
+reload_decoder:
+    rb->lcd_clear_display();
+
     if (image_type != status) /* type of image is changed, load decoder. */
     {
         struct loader_info loader_info = {
@@ -821,7 +917,13 @@ static int load_and_show(char* filename, struct image_info *info)
     if (rb->button_get(false) == IMGVIEW_MENU)
         status = PLUGIN_ABORT;
     else
-        status = imgdec->load_image(filename, info, buf, &remaining);
+        status = imgdec->load_image(filename, info, buf, &remaining, offset, filesize);
+
+    if (status == PLUGIN_JPEG_PROGRESSIVE)
+    {
+        status = IMAGE_JPEG_PROGRESSIVE;
+        goto reload_decoder;
+    }
 
     if (status == PLUGIN_OUTOFMEM)
     {
@@ -871,7 +973,7 @@ static int load_and_show(char* filename, struct image_info *info)
             return change_filename(direction);
         }
     }
-    else if (ds_max < ds_min)
+    else if (ds_max < ds_min && !(ds_max == 1 && imgdec->unscaled_avail))
         ds_max = ds_min;
 
     ds = ds_max; /* initialize setting */
@@ -880,8 +982,10 @@ static int load_and_show(char* filename, struct image_info *info)
 
     /* used to loop through subimages in animated gifs */
     int frame = 0;
+    bool initial_frame = true;
     do  /* loop the image prepare and decoding when zoomed */
     {
+        cb_progress(0, 0); /* delay showing progress bar*/
         status = imgdec->get_image(info, frame, ds); /* decode or fetch from cache */
         if (status == PLUGIN_ERROR)
         {
@@ -890,14 +994,16 @@ static int load_and_show(char* filename, struct image_info *info)
         }
 
         set_view(info, cx, cy);
-
-        if(!iv_api.running_slideshow && (info->frames_count == 1))
+        if(!settings.hide_info &&
+           !iv_api.running_slideshow &&
+           (info->frames_count == 1))
         {
             rb->lcd_putsf(0, 3, "showing %dx%d", info->width, info->height);
             rb->lcd_update();
         }
 
-        mylcd_ub_clear_display();
+        if (frame == 0)
+            mylcd_ub_clear_display();
         imgdec->draw_image_rect(info, 0, 0,
                         info->width-info->x, info->height-info->y);
         mylcd_ub_update();
@@ -911,7 +1017,8 @@ static int load_and_show(char* filename, struct image_info *info)
          */
         while (1)
         {
-            status = scroll_bmp(info);
+            status = scroll_bmp(info, initial_frame);
+            initial_frame = false;
 
             if (status == ZOOM_IN)
             {
@@ -938,6 +1045,7 @@ static int load_and_show(char* filename, struct image_info *info)
                     get_view(info, &cx, &cy);
                     cx /= zoom; /* prepare the position in the new image */
                     cy /= zoom;
+                    mylcd_ub_clear_display();
                 }
                 else
                     continue;
@@ -950,6 +1058,10 @@ static int load_and_show(char* filename, struct image_info *info)
             break;
         }
 
+#ifdef USEGSLIB
+        if (info->frames_count <= 1)
+            grey_show(false); /* switch off overlay */
+#endif
         rb->lcd_clear_display();
     }
     while (status > PLUGIN_OTHER);
@@ -958,6 +1070,53 @@ static int load_and_show(char* filename, struct image_info *info)
     rb->lcd_update();
 #endif
     return status;
+}
+
+static bool find_album_art(int *offset, int *filesize, int *status)
+{
+#ifndef HAVE_ALBUMART
+    (void)offset;(void)filesize;(void)status;
+    return false;
+#else
+    struct mp3entry *current_track = rb->audio_current_track();
+
+    if (current_track == NULL)
+    {
+        return false;
+    }
+
+    switch (current_track->albumart.type)
+    {
+        case AA_TYPE_BMP:
+            (*status) = IMAGE_BMP;
+            break;
+        case AA_TYPE_PNG:
+            (*status) = IMAGE_PNG;
+            break;
+        case AA_TYPE_JPG:
+            (*status) = IMAGE_JPEG;
+            break;
+        default:
+            (*status) = IMAGE_UNKNOWN;
+    }
+
+    if (IMAGE_UNKNOWN == *status
+        || AA_PREFER_IMAGE_FILE == rb->global_settings->album_art)
+    {
+        if (rb->search_albumart_files(current_track, "", np_file, MAX_PATH))
+        {
+            (*status) = get_image_type(np_file, false);
+            return true;
+        }
+
+        if (*status == IMAGE_UNKNOWN)
+            return false;
+    }
+    rb->strcpy(np_file, current_track->path);
+    (*offset) = current_track->albumart.pos;
+    (*filesize) = current_track->albumart.size;
+    return true;
+#endif
 }
 
 /******************** Plugin entry point *********************/
@@ -969,13 +1128,27 @@ enum plugin_status plugin_start(const void* parameter)
     long greysize; /* helper */
 #endif
 
-    if(!parameter) return PLUGIN_ERROR;
+    int offset = 0, filesize = 0, status;
 
-    rb->strcpy(np_file, parameter);
-    if (get_image_type(np_file, false) == IMAGE_UNKNOWN)
+    bool is_album_art = false;
+    if (!parameter)
     {
-        rb->splash(HZ*2, "Unsupported file");
+        if (!find_album_art(&offset, &filesize, &status))
+    {
+        rb->splash(HZ * 2, "No file");
         return PLUGIN_ERROR;
+    }
+
+        is_album_art = true;
+    }
+    else
+    {
+        rb->strcpy(np_file, parameter);
+        if ((status = get_image_type(np_file, false)) == IMAGE_UNKNOWN)
+            {
+                rb->splash(HZ * 2, "Unsupported file");
+                return PLUGIN_ERROR;
+            }
     }
 
 #ifdef USE_PLUG_BUF
@@ -984,10 +1157,7 @@ enum plugin_status plugin_start(const void* parameter)
     decoder_buf = rb->plugin_get_buffer(&decoder_buf_size);
     buf = rb->plugin_get_audio_buffer(&buf_size);
 #endif
-
-    get_pic_list();
-
-    if(!entries) return PLUGIN_ERROR;
+    get_pic_list(is_album_art);
 
 #ifdef USEGSLIB
     if (!grey_init(buf, buf_size, GREY_ON_COP,
@@ -1027,8 +1197,18 @@ enum plugin_status plugin_start(const void* parameter)
 
     do
     {
-        condition = load_and_show(np_file, &image_info);
-    } while (condition >= PLUGIN_OTHER);
+        condition = load_and_show(np_file, &image_info, offset, filesize, status);
+        if (condition >= PLUGIN_OTHER)
+        {
+            if(!is_album_art)
+            {
+                /* suppress warning while running slideshow */
+                status = get_image_type(np_file, iv_api.running_slideshow);
+            }
+            continue;
+        }
+        break;
+    } while (true);
     release_decoder();
 
     if (rb->memcmp(&settings, &old_settings, sizeof (settings)))

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2014 by Chiwen Chang
  *
@@ -27,17 +26,19 @@
 #include "dsp_filter.h"
 #include "core_alloc.h"
 
-static bool surround_enabled = false;
 static int surround_balance = 0;
 static bool surround_side_only = false;
 static int surround_mix = 100;
-static int surround_strength = 0;
+static int surround_delay_ms = 0;
 /*1 sample ~ 11ns */
-#define DLY_5MS  454
-#define DLY_8MS  727
-#define DLY_10MS 909
-#define DLY_15MS 1363
-#define DLY_30MS 2727
+#define DLY_1US  90900
+#define DLY_5MS  ((DLY_1US * 5)/1000) /*(454)*/
+/* No longer needed but kept for reference */
+/*#define DLY_8MS  727*/
+/*#define DLY_10MS 909*/
+/*#define DLY_15MS 1363*/
+#define DLY_30MS ((DLY_1US * 30)/1000) /*(2727)*/
+#define MIN_DLY DLY_5MS
 #define MAX_DLY DLY_30MS
 
 #define B0_DLY  (MAX_DLY/8 + 1)
@@ -45,10 +46,6 @@ static int surround_strength = 0;
 #define BB_DLY  (MAX_DLY/4 + 1)
 #define HH_DLY  (MAX_DLY/2 + 1)
 #define CL_DLY  B2_DLY
-/*only need to buffer right channel */
-static int32_t *b0, *b2, *bb, *hh, *cl;
-static int32_t temp_buffer[2];
-static int32_t mid, side;
 
 /*voice from 300hz - 3400hz ?*/
 static int32_t tcoef1,tcoef2,bcoef,hcoef;
@@ -64,41 +61,27 @@ static int b0_r=0,b0_w=0,
            cl_r=0,cl_w=0;
 static int handle = -1;
 
-static void surround_buffer_alloc(void)
+#define SURROUND_BUFSIZE ((B0_DLY + B2_DLY + BB_DLY + HH_DLY + CL_DLY)*sizeof (int32_t))
+
+static int surround_buffer_alloc(void)
 {
-    if (handle > 0)
-        return; /* already-allocated */
-
-    unsigned int total_len = B0_DLY + B2_DLY + BB_DLY + HH_DLY + CL_DLY;
-    handle = core_alloc("dsp_surround_buffer",sizeof(int32_t) * total_len);
-
-    if (handle < 0)
-    {
-        surround_enabled = false;
-        return;
-    }
-    memset(core_get_data(handle),0,sizeof(int32_t) * total_len);
+    handle = core_alloc(SURROUND_BUFSIZE);
+    return handle;
 }
 
-static void surround_buffer_get_data(void)
+static void surround_buffer_free(void)
 {
     if (handle < 0)
         return;
-    b0 = core_get_data(handle);
-    b2 = b0 + B0_DLY;
-    bb = b2 + B2_DLY;
-    hh = bb + BB_DLY;
-    cl = hh + HH_DLY;
+
+    core_free(handle);
+    handle = -1;
 }
 
 static void dsp_surround_flush(void)
 {
-    if (!surround_enabled)
-        return;
-
-    unsigned int total_len = B0_DLY + B2_DLY + BB_DLY + HH_DLY + CL_DLY;
-    if (handle > 0)
-        memset(core_get_data(handle),0,sizeof(int32_t) * total_len);
+    if (handle >= 0)
+        memset(core_get_data(handle), 0, SURROUND_BUFSIZE);
 }
 
 static void surround_update_filter(unsigned int fout)
@@ -116,7 +99,6 @@ void dsp_surround_set_balance(int var)
 
 void dsp_surround_side_only(bool var)
 {
-    dsp_surround_flush();
     surround_side_only = var;
 }
 
@@ -127,59 +109,52 @@ void dsp_surround_mix(int var)
 
 void dsp_surround_set_cutoff(int frq_l, int frq_h)
 {
+    if (cutoff_l == frq_l && cutoff_h == frq_h)
+        return; /* No settings change */
+
     cutoff_l = frq_l;/*fx2*/
     cutoff_h = frq_h;/*fx1*/
 
     struct dsp_config *dsp = dsp_get_config(CODEC_IDX_AUDIO);
-    unsigned int fout = dsp_get_output_frequency(dsp);
-    surround_update_filter(fout);
+    if (!dsp_proc_enabled(dsp, DSP_PROC_SURROUND))
+        return;
+
+    surround_update_filter(dsp_get_output_frequency(dsp));
 }
 
-static void surround_set_stepsize(int surround_strength)
+static void surround_set_delay(int surround_delay_ms)
 {
-    dsp_surround_flush();
-    switch(surround_strength)
-    {
-    case 1:
-        dly_size =  DLY_5MS;
-        break;
-    case 2:
-        dly_size =  DLY_8MS;
-        break;
-    case 3:
-        dly_size =  DLY_10MS;
-        break;
-    case 4:
-        dly_size =  DLY_15MS;
-        break;
-    case 5:
-        dly_size =  DLY_30MS;
-        break;
-    }
+    if (handle >= 0)
+        dsp_surround_flush();
+
+    dly_size =  ((DLY_1US * surround_delay_ms) /1000);
+
+    if (dly_size < MIN_DLY)
+        dly_size = MIN_DLY;
+    else if (dly_size > MAX_DLY)
+        dly_size = MAX_DLY;
 }
 
-void dsp_surround_enable(int var)
+void dsp_surround_enable(int delay_ms)
 {
-    if (var == surround_strength)
+    if (delay_ms == surround_delay_ms)
         return; /* No setting change */
 
-    bool was_enabled = surround_strength > 0;
-    surround_strength = var;
-    surround_set_stepsize(surround_strength);
-
-    bool now_enabled = var > 0;
-
-    if (was_enabled == now_enabled && !now_enabled)
-        return; /* No change in enabled status */
-
-    if (now_enabled == false && handle > 0)
-    {
-        core_free(handle);
-        handle = -1;
-    }
-    surround_enabled = now_enabled;
+    surround_delay_ms = delay_ms;
 
     struct dsp_config *dsp = dsp_get_config(CODEC_IDX_AUDIO);
+    bool was_enabled = dsp_proc_enabled(dsp, DSP_PROC_SURROUND);
+    bool now_enabled = delay_ms > 0;
+
+    if (now_enabled)
+        surround_set_delay(delay_ms);
+
+    if (was_enabled == now_enabled)
+        return; /* No change in enabled status */
+
+    /* If changing status, enable or disable it; if already enabled push
+       additional DSP_PROC_INIT messages with value = 1 to force-update the
+       filters */
     dsp_proc_enable(dsp, DSP_PROC_SURROUND, now_enabled);
 }
 
@@ -197,90 +172,125 @@ static void surround_process(struct dsp_proc_entry *this,
     int i;
     int32_t x;
 
-    surround_buffer_get_data();
+    /*only need to buffer right channel */
+    static int32_t *b0, *b2, *bb, *hh, *cl;
+
+    b0 = core_get_data(handle);
+    b2 = b0 + B0_DLY;
+    bb = b2 + B2_DLY;
+    hh = bb + BB_DLY;
+    cl = hh + HH_DLY;
 
     for (i = 0; i < count; i++)
     {
-        mid = buf->p32[0][i] /2 + buf->p32[1][i] /2;
-        side = buf->p32[0][i] - buf->p32[1][i];
+        int32_t mid = buf->p32[0][i] / 2 + buf->p32[1][i] / 2;
+        int32_t side = buf->p32[0][i] - buf->p32[1][i];
+        int32_t temp0, temp1;
 
         if (!surround_side_only)
         {
             /*clone the left channal*/
-            temp_buffer[0]= buf->p32[0][i];
+            temp0 = buf->p32[0][i];
             /*keep the middle band of right channel*/
-            temp_buffer[1]= FRACMUL(buf->p32[1][i], tcoef1) -
-                            FRACMUL(buf->p32[1][i], tcoef2);
+            temp1 = FRACMUL(buf->p32[1][i], tcoef1) -
+                    FRACMUL(buf->p32[1][i], tcoef2);
         }
         else /* apply haas to side only*/
         {
-            temp_buffer[0] = side / 2;
-            temp_buffer[1] = FRACMUL(-side,tcoef1)/2 -
-                             FRACMUL(-side, tcoef2)/2;
+            temp0 = side / 2;
+            temp1 = FRACMUL(-side, tcoef1) / 2 -
+                    FRACMUL(-side, tcoef2) / 2;
         }
 
         /* inverted crossfeed delay (left channel) to make sound wider*/
-        x = temp_buffer[1]/100 * 35;
-        temp_buffer[0] += dequeue(cl, &cl_r, dly);
+        x = temp1/100 * 35;
+        temp0 += dequeue(cl, &cl_r, dly);
         enqueue(-x, cl, &cl_w, dly);
 
         /* apply 1/8 delay to frequency below fx2 */
         x = buf->p32[1][i] - FRACMUL(buf->p32[1][i], tcoef1);
-        temp_buffer[1] += dequeue(b0, &b0_r, dly_shift3);
+        temp1 += dequeue(b0, &b0_r, dly_shift3);
         enqueue(x, b0, &b0_w, dly_shift3 );
 
         /* cut frequency below half fx2*/
-        temp_buffer[1] = FRACMUL(temp_buffer[1], bcoef);
+        temp1 = FRACMUL(temp1, bcoef);
 
         /* apply 1/4 delay to frequency below half fx2 */
         /* use different delay to fake the sound direction*/
         x = buf->p32[1][i] - FRACMUL(buf->p32[1][i], bcoef);
-        temp_buffer[1] += dequeue(bb, &bb_r, dly_shift2);
+        temp1 += dequeue(bb, &bb_r, dly_shift2);
         enqueue(x, bb, &bb_w, dly_shift2 );
 
         /* apply full delay to higher band */
         x = FRACMUL(buf->p32[1][i], tcoef2);
-        temp_buffer[1] += dequeue(b2, &b2_r, dly);
+        temp1 += dequeue(b2, &b2_r, dly);
         enqueue(x, b2, &b2_w, dly );
 
         /* do the same direction trick again */
-        temp_buffer[1] -= FRACMUL(temp_buffer[1], hcoef);
+        temp1 -= FRACMUL(temp1, hcoef);
 
         x = FRACMUL(buf->p32[1][i], hcoef);
-        temp_buffer[1] += dequeue(hh, &hh_r, dly_shift1);
+        temp1 += dequeue(hh, &hh_r, dly_shift1);
         enqueue(x, hh, &hh_w, dly_shift1 );
         /*balance*/
         if (surround_balance > 0  && !surround_side_only)
         {
-            temp_buffer[0] -= temp_buffer[0]/200  * surround_balance;
-            temp_buffer[1] += temp_buffer[1]/200  * surround_balance;
+            temp0 -= temp0/200  * surround_balance;
+            temp1 += temp1/200  * surround_balance;
         }
         else if (surround_balance > 0)
         {
-            temp_buffer[0] += temp_buffer[0]/200  * surround_balance;
-            temp_buffer[1] -= temp_buffer[1]/200  * surround_balance;
+            temp0 += temp0/200  * surround_balance;
+            temp1 -= temp1/200  * surround_balance;
         }
 
         if  (surround_side_only)
         {
-            temp_buffer[0] += mid;
-            temp_buffer[1] += mid;
+            temp0 += mid;
+            temp1 += mid;
         }
 
         if (surround_mix == 100)
         {
-            buf->p32[0][i] = temp_buffer[0];
-            buf->p32[1][i] = temp_buffer[1];
+            buf->p32[0][i] = temp0;
+            buf->p32[1][i] = temp1;
         }
         else
         {
             /*dry wet mix*/
             buf->p32[0][i] = buf->p32[0][i]/100 * (100-surround_mix) +
-                             temp_buffer[0]/100 * surround_mix;
+                             temp0/100 * surround_mix;
             buf->p32[1][i] = buf->p32[1][i]/100 * (100-surround_mix) +
-                             temp_buffer[1]/100 * surround_mix;
+                             temp1/100 * surround_mix;
         }
     }
+    (void)this;
+}
+
+/* Handle format changes and verify the format compatibility */
+static intptr_t surround_new_format(struct dsp_proc_entry *this,
+                                    struct dsp_config *dsp,
+                                    struct sample_format *format)
+{
+    DSP_PRINT_FORMAT(DSP_PROC_SURROUND, *format);
+
+    /* Stereo mode only */
+    bool was_active = dsp_proc_active(dsp, DSP_PROC_SURROUND);
+    bool now_active = format->num_channels > 1;
+    dsp_proc_activate(dsp, DSP_PROC_SURROUND, now_active);
+
+    if (now_active)
+    {
+        if (!was_active)
+            dsp_surround_flush(); /* Going online */
+
+        return PROC_NEW_FORMAT_OK;
+    }
+
+    /* Can't do this. Sleep until next change. */
+    DEBUGF("  DSP_PROC_SURROUND- deactivated\n");
+    return PROC_NEW_FORMAT_DEACTIVATED;
+
     (void)this;
 }
 
@@ -290,36 +300,49 @@ static intptr_t surround_configure(struct dsp_proc_entry *this,
                                      unsigned int setting,
                                      intptr_t value)
 {
-    unsigned int fout = dsp_get_output_frequency(dsp);
+    intptr_t retval = 0;
+
     switch (setting)
     {
     case DSP_PROC_INIT:
-        if (value == 0)
-        {
-            this->process = surround_process;
-            surround_buffer_alloc();
-            dsp_surround_flush();
-            dsp_proc_activate(dsp, DSP_PROC_SURROUND, true);
-        }
-        else
-            surround_update_filter(fout);
+        /* Coming online; was disabled */
+        retval = surround_buffer_alloc();
+        if (retval < 0)
+            break;
+
+        this->process = surround_process;
+
+        dsp_surround_flush();
+
+        /* Wouldn't have been getting frequency updates */
+        surround_update_filter(dsp_get_output_frequency(dsp));
         break;
+
+    case DSP_PROC_CLOSE:
+        /* Being disabled (called also if init fails) */
+        surround_buffer_free();
+        break;
+
     case DSP_FLUSH:
+        /* Discontinuity; clear filters */
         dsp_surround_flush();
         break;
-   case DSP_SET_OUT_FREQUENCY:
+
+    case DSP_SET_OUT_FREQUENCY:
+        /* New output frequency */
         surround_update_filter(value);
         break;
-   case DSP_PROC_CLOSE:
+
+    case DSP_PROC_NEW_FORMAT:
+        /* Source buffer format is changing (also sent when first enabled) */
+        retval = surround_new_format(this, dsp, (struct sample_format *)value);
         break;
     }
 
-    return 1;
-    (void)dsp;
+    return retval;
 }
 
 /* Database entry */
 DSP_PROC_DB_ENTRY(
     SURROUND,
     surround_configure);
-

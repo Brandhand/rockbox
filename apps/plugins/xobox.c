@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Eli Sherer
  *               2007 Antoine Cellerier
@@ -38,23 +37,14 @@
 
 #define RC_QUIT BUTTON_RC_STOP
 
-#elif (CONFIG_KEYPAD == ARCHOS_AV300_PAD)
-
-#define QUIT BUTTON_OFF
-#define LEFT BUTTON_LEFT
-#define RIGHT BUTTON_RIGHT
-#define PAUSE BUTTON_ON
-#define UP BUTTON_UP
-#define DOWN BUTTON_DOWN
-
 #elif (CONFIG_KEYPAD == IPOD_4G_PAD) || \
       (CONFIG_KEYPAD == IPOD_3G_PAD) || \
       (CONFIG_KEYPAD == IPOD_1G2G_PAD)
 
-#define QUIT (BUTTON_SELECT | BUTTON_MENU)
+#define QUIT (BUTTON_SELECT | BUTTON_REPEAT)
 #define LEFT BUTTON_LEFT
 #define RIGHT BUTTON_RIGHT
-#define PAUSE BUTTON_SELECT
+#define PAUSE (BUTTON_SELECT | BUTTON_REL)
 #define MENU_UP BUTTON_SCROLL_FWD
 #define MENU_DOWN BUTTON_SCROLL_BACK
 #define UP BUTTON_MENU
@@ -124,24 +114,6 @@
 #define DOWN BUTTON_SCROLL_DOWN
 #define PAUSE BUTTON_PLAY
 
-#elif CONFIG_KEYPAD == RECORDER_PAD
-
-#define QUIT BUTTON_OFF
-#define LEFT BUTTON_LEFT
-#define RIGHT BUTTON_RIGHT
-#define DOWN BUTTON_DOWN
-#define UP BUTTON_UP
-#define PAUSE BUTTON_PLAY
-
-#elif CONFIG_KEYPAD == ONDIO_PAD
-
-#define QUIT BUTTON_OFF
-#define LEFT BUTTON_LEFT
-#define RIGHT BUTTON_RIGHT
-#define DOWN BUTTON_DOWN
-#define UP BUTTON_UP
-#define PAUSE BUTTON_MENU
-
 #elif (CONFIG_KEYPAD == GIGABEAT_S_PAD)
 
 #define QUIT BUTTON_BACK
@@ -172,15 +144,6 @@
 #elif CONFIG_KEYPAD == COWON_D2_PAD
 
 #define QUIT BUTTON_POWER
-
-#elif CONFIG_KEYPAD == IAUDIO67_PAD
-
-#define QUIT BUTTON_POWER
-#define LEFT BUTTON_LEFT
-#define RIGHT BUTTON_RIGHT
-#define UP BUTTON_STOP
-#define DOWN BUTTON_PLAY
-#define PAUSE BUTTON_MENU
 
 #elif CONFIG_KEYPAD == CREATIVEZVM_PAD
 
@@ -233,9 +196,9 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define QUIT BUTTON_POWER
 
 #elif CONFIG_KEYPAD == SAMSUNG_YH820_PAD || \
-      CONFIG_KEYPAD == SAMSUNG_YH920_PAD
+      CONFIG_KEYPAD == SAMSUNG_YH92X_PAD
 
-#define QUIT  BUTTON_REC
+#define QUIT  BUTTON_REW
 #define LEFT  BUTTON_LEFT
 #define RIGHT BUTTON_RIGHT
 #define UP    BUTTON_UP
@@ -330,11 +293,107 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define DOWN     BUTTON_VOL_DOWN
 #define PAUSE    BUTTON_PLAY
 
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+#define QUIT     BUTTON_POWER
+#define PAUSE    BUTTON_MENU
+
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+#define QUIT     BUTTON_POWER
+#define LEFT     BUTTON_LEFT
+#define RIGHT    BUTTON_RIGHT
+#define UP       BUTTON_UP
+#define DOWN     BUTTON_DOWN
+#define PAUSE    BUTTON_SELECT
+
+#elif CONFIG_KEYPAD == XDUOO_X3_PAD || CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
+
+#define QUIT     BUTTON_POWER
+#define LEFT     BUTTON_PREV
+#define RIGHT    BUTTON_NEXT
+#define UP       BUTTON_HOME
+#define DOWN     BUTTON_OPTION
+#define PAUSE    BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == IHIFI_770_PAD || CONFIG_KEYPAD == IHIFI_800_PAD
+
+#define QUIT     BUTTON_POWER
+#define LEFT     BUTTON_HOME
+#define RIGHT    BUTTON_VOL_DOWN
+#define UP       BUTTON_PREV
+#define DOWN     BUTTON_NEXT
+#define PAUSE    BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == EROSQ_PAD
+
+#define QUIT     BUTTON_POWER
+#define LEFT     BUTTON_SCROLL_BACK
+#define RIGHT    BUTTON_SCROLL_FWD
+#define UP       BUTTON_PREV
+#define DOWN     BUTTON_NEXT
+#define PAUSE    BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+
+#define QUIT    BUTTON_POWER
+#define LEFT    BUTTON_LEFT
+#define RIGHT   BUTTON_RIGHT
+#define UP      BUTTON_UP
+#define DOWN    BUTTON_DOWN
+#define PAUSE   BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == MA_PAD
+
+#define QUIT    BUTTON_BACK
+#define LEFT    BUTTON_LEFT
+#define RIGHT   BUTTON_RIGHT
+#define UP      BUTTON_UP
+#define DOWN    BUTTON_DOWN
+#define PAUSE   BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+/* use touchscreen */
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+
+#define QUIT    BUTTON_START
+#define LEFT    BUTTON_LEFT
+#define RIGHT   BUTTON_RIGHT
+#define UP      BUTTON_UP
+#define DOWN    BUTTON_DOWN
+#define PAUSE   BUTTON_A
+
+#elif CONFIG_KEYPAD == N3DS_PAD
+
+#define QUIT  BUTTON_BACK
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define UP    BUTTON_UP
+#define DOWN  BUTTON_DOWN
+#define PAUSE BUTTON_SELECT
+
+#elif CONFIG_KEYPAD == ECHO_R1_PAD
+
+#define QUIT  BUTTON_POWER
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define UP    BUTTON_UP
+#define DOWN  BUTTON_DOWN
+#define PAUSE BUTTON_START
+
+#elif CONFIG_KEYPAD == PSP_PAD
+
+#define QUIT  BUTTON_BACK
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define UP    BUTTON_UP
+#define DOWN  BUTTON_DOWN
+#define PAUSE BUTTON_SELECT
+
 #else
-#error No keymap defined!
+#error "No keymap defined!"
 #endif
 
-#ifdef HAVE_TOUCHSCREEN
+#if defined(HAVE_TOUCHSCREEN)
 #ifndef QUIT
 #define QUIT  BUTTON_TOPLEFT
 #endif
@@ -565,12 +624,6 @@ static inline int get_newy (int y, int len, int deg)
         return y - len * 2;
 }
 
-/* make random function get it's value from the device ticker */
-static inline void randomize (void)
-{
-    rb->srand (*rb->current_tick);
-}
-
 /* get a random number between 0 and range-1 */
 static int t_rand (int range)
 {
@@ -695,7 +748,7 @@ static void refresh_board (void)
 #else
     x = BOARD_X + CUBE_SIZE * BOARD_W - 40;
 #endif
-    rb->lcd_putsxyf (x, BOARD_Y + CUBE_SIZE * BOARD_H - 8, 
+    rb->lcd_putsxyf (x, BOARD_Y + CUBE_SIZE * BOARD_H - 8,
                  (player.lives != 1) ? "%d Lives" : "%d Life", player.lives);
 
 #if LCD_DEPTH>=2
@@ -1106,8 +1159,11 @@ static bool save_game(void)
 }
 
 /* the main menu */
-static int xobox_menu_cb(int action, const struct menu_item_ex *this_item)
+static int xobox_menu_cb(int action,
+                         const struct menu_item_ex *this_item,
+                         struct gui_synclist *this_list)
 {
+    (void)this_list;
     intptr_t item = (intptr_t)this_item;
     if(action == ACTION_REQUEST_MENUITEM
        && !_ingame && (item == 0 || item == 6))
@@ -1118,9 +1174,9 @@ static int xobox_menu_cb(int action, const struct menu_item_ex *this_item)
 static int xobox_menu(bool ingame)
 {
     rb->button_clear_queue();
-    
+
     int selection = 0;
-    MENUITEM_STRINGLIST(main_menu, "Xobox Menu", xobox_menu_cb,
+    MENUITEM_STRINGLIST(main_menu, "Xobox", xobox_menu_cb,
                         "Resume Game", "Start New Game",
                         "Speed", "Difficulty",
                         "High Scores", "Playback Control",
@@ -1279,11 +1335,11 @@ enum plugin_status plugin_start (const void *parameter)
         rb->splash(HZ, "Failed to load saved game");
     }
 
-    randomize ();
     ret = xobox_loop ();
 
     /* Turn on backlight timeout (revert to settings) */
     backlight_use_settings();
+
     rb->lcd_setfont (FONT_UI);
 
     highscore_save(SCORE_FILE, highscores, NUM_SCORES);

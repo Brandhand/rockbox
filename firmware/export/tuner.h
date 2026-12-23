@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  * Tuner abstraction layer
  *
  * Copyright (C) 2004 Jörg Hohensohn
@@ -22,8 +21,13 @@
 #ifndef __TUNER_H__
 #define __TUNER_H__
 
+#include <stdbool.h>
+
 #include "config.h"
-#include "hwcompat.h"
+
+#ifdef HAVE_RDS_CAP
+#include <sys/types.h>
+#endif
 
 /** Settings to the tuner layer **/
 enum
@@ -45,8 +49,6 @@ enum
     RADIO_PRESENT = 0,
     RADIO_TUNED,
     RADIO_STEREO,
-    /* RADIO_EVENT is an event that requests a screen update */
-    RADIO_EVENT,
     RADIO_RSSI,
     RADIO_RSSI_MIN,
     RADIO_RSSI_MAX,
@@ -57,15 +59,20 @@ enum
 
 #ifdef HAVE_RDS_CAP
 /** Readback from the tuner RDS layer **/
-enum
+/* returns needed size if buffer size is inadequate */
+size_t tuner_get_rds_info(int setting, void *dst, size_t dstsize);
+
+enum RADIO_RDS_INFO
 {
-    RADIO_RDS_NAME,
-    RADIO_RDS_TEXT,
+    RADIO_RDS_NAME,         /* dst: array of char, dstsize: buffer size */
+    RADIO_RDS_TEXT,         /* dst: array of char, dstsize: buffer size */
+    RADIO_RDS_PROGRAM_INFO, /* dst: uint16_t *, dstsize: >= sizeof(uint16_t) */
+    RADIO_RDS_CURRENT_TIME, /* dst: time_t *, dstsize: >= sizeof(time_t) */
 
     /* Put new general-purpose readback values above this line */
     __RADIO_GET_RDS_INFO_STANDARD_LAST
 };
-#endif
+#endif /* HAVE_RDS_CAP */
 
 /** Tuner regions **/
 
@@ -107,12 +114,6 @@ extern int (*tuner_get)(int setting);
 #include "lv24020lp.h"
 #endif
 
-/** Samsung S1A0903X01 **/
-#if (CONFIG_TUNER & S1A0903X01)
-/* Ondio FM, FM Recorder */
-#include "s1a0903x01.h"
-#endif
-
 /** Philips TEA5760 **/
 #if (CONFIG_TUNER & TEA5760)
 #include "tea5760.h"
@@ -139,7 +140,16 @@ extern int (*tuner_get)(int setting);
 #include "ipod_remote_tuner.h"
 #endif
 
+/* Sanyo LV24230LP */
+#if (CONFIG_TUNER & LV24230LP)
+#include "lv24230.h"
+#endif
+
 /* SigmaTel/Freescale STFM1000 */
+#if (CONFIG_TUNER & RBVP_TUNER)
+#include "rbvp-tuner.h"
+#endif
+
 #if (CONFIG_TUNER & STFM1000)
 #include "stfm1000.h"
 #endif

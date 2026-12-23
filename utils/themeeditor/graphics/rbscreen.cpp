@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Robert Bieber
  *
@@ -31,7 +30,7 @@
 
 RBScreen::RBScreen(const RBRenderInfo& info, bool remote,
                    QGraphicsItem *parent)
-                       :QGraphicsItem(parent), backdrop(0), project(project),
+                       :QGraphicsItem(parent), backdrop(0), project(info.project()),
                        albumArt(0), customUI(0), defaultView(0), ax(false)
 {
 
@@ -141,7 +140,8 @@ void RBScreen::paint(QPainter *painter, const QStyleOptionGraphicsItem *option,
     {
         painter->fillRect(0, 0, width, height, bgColor);
     }
-
+    (void)option;
+    (void)widget;
 }
 
 void RBScreen::loadViewport(QString name, RBViewport *view)
@@ -227,7 +227,7 @@ void RBScreen::makeCustomUI(QString id)
 
 void RBScreen::endSbsRender()
 {
-    sbsChildren = children();
+    sbsChildren = childItems();
 
     QList<int> keys = fonts.keys();
     for(QList<int>::iterator i = keys.begin(); i != keys.end(); i++)
@@ -259,7 +259,7 @@ QColor RBScreen::stringToColor(QString str, QColor fallback)
     {
         for(int i = 0; i < 6; i++)
         {
-            char c = str[i].toAscii();
+            char c = str[i].toLatin1();
             if(!((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') ||
                  isdigit(c)))
             {
@@ -274,9 +274,9 @@ QColor RBScreen::stringToColor(QString str, QColor fallback)
     }
     else if(str.length() == 1)
     {
-        if(isdigit(str[0].toAscii()) && str[0].toAscii() <= '3')
+        if(isdigit(str[0].toLatin1()) && str[0].toLatin1() <= '3')
         {
-            int shade = 255 * (str[0].toAscii() - '0') / 3;
+            int shade = 255 * (str[0].toLatin1() - '0') / 3;
             retval = QColor(shade, shade, shade);
         }
         else

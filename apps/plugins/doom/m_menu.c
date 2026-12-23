@@ -1,7 +1,6 @@
 // Emacs style mode select   -*- C++ -*-
 //-----------------------------------------------------------------------------
 //
-// $Id$
 //
 // Copyright (C) 1993-1996 by id Software, Inc.
 //
@@ -878,7 +877,6 @@ void M_SystemVol(int choice)
       {
          systemvol-=5;
          rb->sound_set(SOUND_VOLUME, systemvol);
-         rb->global_settings->volume = systemvol;
       }
       break;
    case 1:
@@ -886,7 +884,6 @@ void M_SystemVol(int choice)
       {
          systemvol+=5;
          rb->sound_set(SOUND_VOLUME, systemvol);
-         rb->global_settings->volume = systemvol;
       }
       break;
    }

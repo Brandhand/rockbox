@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Michael Sevakis
  *
@@ -18,7 +17,9 @@
  * KIND, either express or implied.
  *
  ****************************************************************************/
+ #include "rbcodecconfig.h"
 
+ .syntax unified
 /****************************************************************************
  *  void sample_output_mono(struct sample_io_data *this,
  *                          struct dsp_buffer *src,
@@ -56,7 +57,7 @@ sample_output_mono:
     stmia   r3!, { r12, r14 }          @ store So0, So1
     bgt     1b                         @
                                        @
-    ldmltfd sp!, { r4, pc }            @ if count was even, we're done
+    ldmfdlt sp!, { r4, pc }            @ if count was even, we're done
                                        @
 2:                                     @
     ldr     r12, [r2]                  @ round, scale, saturate
@@ -69,6 +70,7 @@ sample_output_mono:
     ldmfd   sp!, { r4, pc }            @
     .size   sample_output_mono, .-sample_output_mono
 
+#ifndef CPU_ARM_MICRO
 /****************************************************************************
  * void sample_output_stereo(struct sample_io_data *this,
  *                           struct dsp_buffer *src,
@@ -113,7 +115,7 @@ sample_output_stereo:
     stmia   r3!, { r6, r7 }            @ store So0, So1
     bgt     1b                         @
                                        @
-    ldmltfd sp!, { r4-r7, pc }         @ if count was even, we're done
+    ldmfdlt sp!, { r4-r7, pc }         @ if count was even, we're done
                                        @
 2:                                     @
     ldr     r6, [r2]                   @ r6 = Li
@@ -129,3 +131,4 @@ sample_output_stereo:
                                        @
     ldmfd   sp!, { r4-r7, pc }         @
     .size   sample_output_stereo, .-sample_output_stereo
+#endif /* CPU_ARM_MICRO */

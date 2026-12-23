@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Michael Sevakis
  *
@@ -30,6 +29,7 @@
 #define MAIN_LCD
 #endif
 
+#if !defined(BOOTLOADER)
 static struct scrollinfo LCDFN(scroll)[LCDM(SCROLLABLE_LINES)];
 
 struct scroll_screen_info LCDFN(scroll_info) =
@@ -39,13 +39,7 @@ struct scroll_screen_info LCDFN(scroll_info) =
     .ticks        = 12,
     .delay        = HZ/2,
     .bidir_limit  = 50,
-#ifdef HAVE_LCD_BITMAP
     .step         = 6,
-#endif
-#ifdef HAVE_LCD_CHARCELLS
-    .jump_scroll_delay = HZ/4,
-    .jump_scroll       = 0,
-#endif
 };
 
 
@@ -70,8 +64,8 @@ void LCDFN(scroll_stop_viewport_rect)(const struct viewport *vp, int x, int y, i
         struct scrollinfo *s = &LCDFN(scroll_info).scroll[i];
         /* check if the specified area crosses the viewport in some way */
         if (s->vp == vp
-            && (x < (s->x+s->width) && (x+width) >= s->x)
-            && (y < (s->y+s->height) && (y+height) >= s->y))
+            && (x < (s->x+s->width) && (x+width) > s->x)
+            && (y < (s->y+s->height) && (y+height) > s->y))
         {
             /* inform scroller about end of scrolling */
             s->line = NULL;
@@ -104,12 +98,10 @@ void LCDFN(scroll_speed)(int speed)
     LCDFN(scroll_info).ticks = scroll_tick_table[speed];
 }
 
-#if defined(HAVE_LCD_BITMAP)
 void LCDFN(scroll_step)(int step)
 {
     LCDFN(scroll_info).step = step;
 }
-#endif
 
 void LCDFN(scroll_delay)(int ms)
 {
@@ -121,17 +113,6 @@ void LCDFN(bidir_scroll)(int percent)
     LCDFN(scroll_info).bidir_limit = percent;
 }
 
-#ifdef HAVE_LCD_CHARCELLS
-void LCDFN(jump_scroll)(int mode) /* 0=off, 1=once, ..., JUMP_SCROLL_ALWAYS */
-{
-    LCDFN(scroll_info).jump_scroll = mode;
-}
-
-void LCDFN(jump_scroll_delay)(int ms)
-{
-    LCDFN(scroll_info).jump_scroll_delay = ms / (HZ / 10);
-}
-#endif
 
 /* This renders the scrolling line described by s immediatly.
  * This can be called to update a scrolling line if the text has changed
@@ -140,7 +121,9 @@ void LCDFN(jump_scroll_delay)(int ms)
  * Returns true if the text scrolled to the end */
 bool LCDFN(scroll_now)(struct scrollinfo *s)
 {
-    int width = LCDFN(getstringsize)(s->linebuffer, NULL, NULL);
+    int width = s->line_stringsize; /* Calculated by LCDFN puts_scroll_worker() */
+    /*int width = font_getstringsize(s->linebuffer, NULL, NULL, s->vp->font);*/
+
     bool ended = false;
     /* assume s->scroll_func() don't yield; otherwise this buffer might need
      * to be mutex'd (the worst case would be minor glitches though) */
@@ -164,10 +147,11 @@ bool LCDFN(scroll_now)(struct scrollinfo *s)
     }
     else
     {
+        s->backward = false; /* bugfix we only account for forward scrolling here */
         snprintf(line_buf, sizeof(line_buf)-1, "%s%s%s",
             s->linebuffer, "   ", s->linebuffer);
         s->line = line_buf;
-        width += LCDFN(getstringsize)("   ", NULL, NULL);
+        width += font_getstringsize(" ", NULL, NULL, s->vp->font) * 3;
         /* scroll forward the whole time */
         if (s->offset >= width) {
             s->offset = 0;
@@ -175,9 +159,9 @@ bool LCDFN(scroll_now)(struct scrollinfo *s)
         }
     }
 
-    /* Stash and restore these three, so that the scroll_func
+    /* Stash and restore these four, so that the scroll_func
      * can do whatever it likes without destroying the state */
-#ifdef HAVE_LCD_BITMAP
+    struct frame_buffer_t *framebuf = s->vp->buffer;
     unsigned drawmode;
 #if LCD_DEPTH > 1
     unsigned fg_pattern, bg_pattern;
@@ -185,18 +169,16 @@ bool LCDFN(scroll_now)(struct scrollinfo *s)
     bg_pattern = s->vp->bg_pattern;
 #endif
     drawmode   = s->vp->drawmode;
-#endif
     s->scroll_func(s);
 
     LCDFN(update_viewport_rect)(s->x, s->y, s->width, s->height);
 
-#ifdef HAVE_LCD_BITMAP
 #if LCD_DEPTH > 1
     s->vp->fg_pattern = fg_pattern;
     s->vp->bg_pattern = bg_pattern;
 #endif
     s->vp->drawmode = drawmode;
-#endif
+    s->vp->buffer = framebuf;
 
     return ended;
 }
@@ -204,50 +186,53 @@ bool LCDFN(scroll_now)(struct scrollinfo *s)
 static void LCDFN(scroll_worker)(void)
 {
     int index;
-    bool makedelay;
-    bool is_default;
     struct scroll_screen_info *si = &LCDFN(scroll_info);
-    struct scrollinfo *s;
-    struct viewport *vp;
-    int step;
+    struct viewport *oldvp;
+
+    if (global_settings.disable_mainmenu_scrolling
+        && get_current_activity() == ACTIVITY_MAINMENU) {
+        /* No scrolling on the main menu if disabled
+         (to not break themes with lockscreens) */
+        return;
+    }
 
     for ( index = 0; index < si->lines; index++ )
     {
-        s = &si->scroll[index];
+        struct scrollinfo *s = &si->scroll[index];
 
         /* check pause */
-        if (TIME_BEFORE(current_tick, s->start_tick))
+        if (TIME_BEFORE(current_tick, s->start_tick)) {
             continue;
+        }
 
         s->start_tick = current_tick;
 
-        /* this runs out of the ui thread, thus we need to
-         * save and restore the current viewport since the ui thread
-         * is unaware of the swapped viewports. the vp must
-         * be switched early so that lcd_getstringsize() picks the
-         * correct font */
-        vp = LCDFN(get_viewport)(&is_default);
-        LCDFN(set_viewport)(s->vp);
-
-        makedelay = false;
-#ifdef HAVE_LCD_BITMAP
-        step = si->step;
-#else
-        step = 1;
-#endif
-
-
         if (s->backward)
-            s->offset -= step;
+            s->offset -= si->step;
         else
-            s->offset += step;
+            s->offset += si->step;
+
+        /* this runs out of the ui thread, thus we need to
+         * save and restore the current viewport since the
+         * ui thread is unaware of the swapped viewports. */
+        oldvp = LCDFN(set_viewport_ex)(s->vp, 0); /* don't mark the last vp as dirty */
 
         /* put the line onto the display now */
-        makedelay = LCDFN(scroll_now(s));
-
-        LCDFN(set_viewport)(vp);
-
+        bool makedelay = LCDFN(scroll_now(s));
         if (makedelay)
+        {
+#if 0 /* haven't found a case in which this matters .. yet?? --Bilgus */
+            /* re-calculate stringsize in case the font changed */
+            s->line_stringsize = font_getstringsize(s->linebuffer, NULL, NULL, s->vp->font);
+#endif
             s->start_tick += si->delay + si->ticks;
+        }
+
+#ifdef SIMULATOR /* Bugfix sim won't update screen unless called from active thread */
+        LCDFN(set_viewport)(oldvp);
+#else
+        LCDFN(set_viewport_ex)(oldvp, 0); /* don't mark the last vp as dirty */
+#endif
     }
 }
+#endif /*!BOOTLOADER*/

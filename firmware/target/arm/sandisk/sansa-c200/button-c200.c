@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id:$
  *
  * Copyright (C) 2007 by Mark Arigo
  *
@@ -40,10 +39,12 @@ int button_read_device(void)
 {
     int btn = BUTTON_NONE;
     static bool hold_button = false;
+#ifndef BOOTLOADER
     bool hold_button_old;
 
     /* Hold */
     hold_button_old = hold_button;
+#endif
     hold_button = button_hold();
 
 #ifndef BOOTLOADER

@@ -18,8 +18,8 @@
 
 #define HAVE_DUMMY_CODEC
 #define CODEC_SLAVE
-/* define this if you have a bitmap LCD display */
-#define HAVE_LCD_BITMAP
+
+
 
 /* define this if you can flip your LCD */
 /* #define HAVE_LCD_FLIP */
@@ -48,7 +48,13 @@
 /* define this if you have a flash memory storage */
 #define HAVE_FLASH_STORAGE
 
-#define CONFIG_STORAGE (STORAGE_SD | STORAGE_NAND)
+/* The NAND's FTL scheme is not known yet, so the NAND is not storage here:
+ * only the FTL scheme finder is built (Debug > View FTL scheme). Once a
+ * report confirms the scheme, define CONFIG_RK27XX_FTL and add STORAGE(1, NAND),
+ * as config/hifimanhm60x.h does. */
+#define CONFIG_STORAGE STORAGE(0, SD)
+#define SDMMC_HOST_NUM_SD_CONTROLLERS 1
+#define NUM_DRIVES 1
 
 #define CONFIG_NAND NAND_RK27XX
 #define HAVE_SW_TONE_CONTROLS
@@ -58,7 +64,6 @@
 /* commented for now */
 /* #define HAVE_HOTSWAP */
 
-#define NUM_DRIVES 1
 #define SECTOR_SIZE 512
 
 /* for small(ish) SD cards */
@@ -90,8 +95,8 @@
 /* Define this to enable morse code input */
 #define HAVE_MORSE_INPUT
 
-/* Define this if you do software codec */
-#define CONFIG_CODEC SWCODEC
+
+
 
 /* define this if you have a real-time clock */
 /* #define CONFIG_RTC RTC_NANO2G */
@@ -118,7 +123,7 @@
 #define HAVE_SW_POWEROFF
 
 /* The number of bytes reserved for loadable codecs */
-#define CODEC_SIZE 0x100000
+#define CODEC_SIZE 0x80000
 
 /* The number of bytes reserved for loadable plugins */
 #define PLUGIN_BUFFER_SIZE 0x80000
@@ -128,7 +133,7 @@
 #define BATTERY_CAPACITY_MIN     300 /* min. capacity selectable */
 #define BATTERY_CAPACITY_MAX     600 /* max. capacity selectable */
 #define BATTERY_CAPACITY_INC      10 /* capacity increment */
-#define BATTERY_TYPES_COUNT        1 /* only one type */
+
 
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 
@@ -168,14 +173,6 @@
 /* define this if the hardware can be powered off while charging */
 /* #define HAVE_POWEROFF_WHILE_CHARGING */
 
-/* Offset ( in the firmware file's header ) to the file CRC */
-#define FIRMWARE_OFFSET_FILE_CRC 0
-
-/* Offset ( in the firmware file's header ) to the real data */
-#define FIRMWARE_OFFSET_FILE_DATA 8
-
-#define STORAGE_NEEDS_ALIGN
-
 /* Define this if you have adjustable CPU frequency */
 #define HAVE_ADJUSTABLE_CPU_FREQ
 
@@ -185,4 +182,3 @@
 #define RKW_FORMAT
 #define BOOTFILE_EXT "rkw"
 #define BOOTFILE "rockbox." BOOTFILE_EXT
-#define BOOTDIR "/.rockbox"

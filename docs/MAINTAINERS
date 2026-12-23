@@ -1,4 +1,3 @@
-$Id$
                __________               __   ___.
      Open      \______   \ ____   ____ |  | _\_ |__   _______  ___
      Source     |       _//  _ \_/ ___\|  |/ /| __ \ /  _ \  \/  /
@@ -6,17 +5,20 @@ $Id$
      Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
                        \/            \/     \/    \/            \/
 
-
 Rockbox Maintainers
 ===================
 
 This file lists the people maintaining the different parts of the
 Rockbox project.
 
+Note that there as of 2024-07, this file is pretty out of date.  There
+are only a handful of active contributors that try to maintain
+everything, and the best way to reach them is via the #rockbox IRC
+channel on libera.chat.
+
 Syntax used:
 
   :area name: maintainer 1,maintainer 2
-
 
 Port maintainers
 ----------------
@@ -25,28 +27,26 @@ NOTE: Port maintainers are simply developers who use a particular
 target on a daily basis and are therefore able to report issues
 specific to that target.
 
-:Archos Player/Studio: Jens Arnold
-:Archos Recorder v1: Jens Arnold
-:Archos Recorder 8MB:
-:Archos FM Recorder: Linus Nielsen Feltzing
-:Archos Recorder v2: Linus Nielsen Feltzing
-:Archos Ondio FM: Jens Arnold, Marianne Arnold
-:Archos Ondio SP:
+:AGPTek Rocker: Solomon Peachy
 :Creative Zen Vision:
 :Creative Zen Vision:M: Maurus Cuelenaere
 :Creative Zen Vision:M 60GB:
+:Eros Q / K (hosted): Solomon Peachy
+:Eros Q / K (native): Dana Conrad
+:FiiO M3K: Aidan MacDonald
 :Iriver H100/H115: Linus Nielsen Feltzing
 :Iriver H120/H140: Miika Pekkarinen, Linus Nielsen Feltzing
 :Iriver H320/H340: Peter D'Hoye
-:Ipod 1st Gen: Jens Arnold
-:Ipod 2nd Gen: Jens Arnold
-:Ipod 3rd Gen:
-:Ipod 4th Gen Grayscale:
-:Ipod Color/Photo: Dave Chapman
-:Ipod Video:
-:Ipod Mini 1st Gen:
-:Ipod Mini 2nd Gen: Jens Arnold
-:Ipod Nano 1st Gen: Thom Johansen
+:iPod 1st Gen: Jens Arnold
+:iPod 2nd Gen: Jens Arnold
+:iPod 3rd Gen:
+:iPod 4th Gen Grayscale:
+:iPod Color/Photo: Dave Chapman
+:iPod Video:
+:iPod Classic:
+:iPod Mini 1st Gen:
+:iPod Mini 2nd Gen: Jens Arnold
+:iPod Nano 1st Gen: Thom Johansen
 :Iriver H10 20GB: Barry Wardell
 :Iriver H10 5GB/6GB:
 :Iaudio X5: Linus Nielsen Feltzing
@@ -54,24 +54,28 @@ specific to that target.
 :Iaudio M5: Marianne Arnold
 :Iaudio M3: Jens Arnold
 :Onda VX747: Maurus Cuelenaere
+:Shanling Q1: Aidan MacDonald
 :Sansa E200: Michael Sevakis, Barry Wardell
 :Sansa E200R:
 :Sansa C200:
 :Toshiba Gigabeat F: Michael Sevakis
 :Toshiba Gigabeat X:
+:xDuoo X3:Solomon Peachy
+:xDuoo X3ii:Solomon Peachy
+:xDuoo X20:Solomon Peachy
 
 
 Core code (low-level)
 ---------------------
 
-:Kernel: Miika Pekkarinen,Michael Sevakis
+:Kernel: Miika Pekkarinen, Michael Sevakis
 :LCD drivers: Michael Sevakis, Jens Arnold
 :Button drivers: Michael Sevakis
 :Rolo:
-:ATA driver: Michael Sevakis
+:ATA driver: Solomon Peachy
 :MMC driver: Jens Arnold
 :SD driver: Barry Wardell
-:FAT driver: Linus Nielsen Feltzing
+:FAT filesystem: Solomon Peachy
 :Battery/Power Management:
 :FM Tuner drivers: Michael Sevakis
 :Audio codec drivers: Michael Sevakis
@@ -83,33 +87,32 @@ Core code (Mid-level)
 :DSP: Michael Sevakis,Thom Johansen
 :LCD/Graphics API: Jens Arnold
 :Buffering engine: Nicolas Pennequin
-:Playback engine (HWCODEC):
-:Playback engine (SWCODEC): Michael Sevakis, Nicolas Pennequin
-:PCM playback API (SWCODEC): Michael Sevakis
-:PCM recording API (SWCODEC): Michael Sevakis
-:Recording API (HWCODEC):
-:Fonts and Unicode:
+:Playback engine: Michael Sevakis, Nicolas Pennequin
+:PCM playback API: Michael Sevakis
+:PCM recording API: Michael Sevakis
+:Fonts and Unicode: Solomon Peachy
 :Replaygain: Magnus Holmgren
 :Profiling:
 :Screens API and GUI widgets: Kévin Ferrare
 :Settings API: Jonathan Gordon
-:Language API:
+:Language API: Solomon Peachy
 :Menu API: Jonathan Gordon
-:Button actions: Jonathan Gordon
+:Button actions: William Wilgus, Jonathan Gordon
 
 
 Core code (high-level)
 ----------------------
 
 :Bookmarks: Magnus Holmgren
-:Cuesheet support: Nicolas Pennequin
+:Cuesheet support: William Wilgus, Nicolas Pennequin
 :Database: Miika Pekkarinen
+:General User interface: William Wilgus, Jonathan Gordon
+:Internationalization: Solomon Peachy
 :Playlists:
 :Radio UI:
 :Recording UI: Peter D'Hoye
-:Voice UI: Stéphane Doyon
+:Voice Subsystem: Solomon Peachy
 :WPS: Nicolas Pennequin
-:User interface: Jonathan Gordon
 
 
 Metadata parsing
@@ -119,7 +122,7 @@ NOTE: Format-specific container format parsing is maintained by the
 relevant codec maintainer.
 
 :General:
-:ID3v1/v2: Linus Nielsen Feltzing
+:ID3v1/v2: William Wilgus, Linus Nielsen Feltzing
 :Vorbis Comments:
 :APEv2:
 
@@ -129,18 +132,10 @@ Translations
 NOTE: Any languages without a dedicated maintainer are maintained by
 the person(s) named next to "General".
 
-:General: Jonas Häggqvist
+:General: Solomon Peachy
+:German: Wilfried Winkler
 :Italian: Alessio Lenzi
-:Dutch: Peter D'Hoye
-:Swedish: Magnus Holmgren
-:Danish: Jonas Häggqvist
-:German: Marianne Arnold
-:Finnish: Jani Kinnunen
-:Français: Mustapha Senhaji
-:Hebrew: Tomer Shalev
-:Tagalog: Melba Sitjar
-:Español: Francisco Vila
-
+:Polish: Adam Rak
 
 Plugins
 -------
@@ -151,8 +146,11 @@ Plugins
 :XLCD library:
 
 :alpine_cdc:
+:announce_status: William Wilgus
+:amaze: Solomon Peachy
 :battery_bench:
 :blackjack:
+:boomshine: William Wilgus
 :bounce: Daniel Stenberg
 :brickmania:
 :bubbles:
@@ -166,6 +164,7 @@ Plugins
 :credits:
 :cube:
 :demystify: Kévin Ferrare
+:db_commit: William Wilgus
 :dice:
 :dict:
 :disktidy:
@@ -184,18 +183,24 @@ Plugins
 :jewels: Antoine Cellerier
 :jpeg:
 :keybox: Nils Wallménius
+:keyremap: William Wilgus
+:lastfm_scrobbler: William Wilgus
 :logo:
+:lua: William Wilgus
 :mandelbrot: Jens Arnold
 :maze:
 :mazezam:
 :metronome:
 :midi2wav: Stepan Moskovchenko (though it's deprecated in favor of midiplay)
 :midiplay: Stepan Moskovchenko
+:mikmod: Solomon Peachy
 :minesweeper: Antoine Cellerier
 :mosaique:
 :mp3_encoder:
 :mpegplayer: Michael Sevakis
+:multiboot_select:
 :nim:
+:open_plugins: William Wilgus
 :oscilloscope: Jens Arnold
 :pacbox: Dave Chapman
 :plasma:
@@ -208,6 +213,7 @@ Plugins
 :rockboy:
 :rocklife: Antoine Cellerier
 :rockpaint: Antoine Cellerier
+:sdl: Franklin Wei
 :search: Linus Nielsen Feltzing
 :sliding_puzzle:
 :snake:
@@ -239,6 +245,7 @@ Plugins
 :wavview: Peter D'Hoye
 :wormlet:
 :xobox: Antoine Cellerier
+:xrick: Solomon Peachy
 :zxbox:
 
 
@@ -257,6 +264,7 @@ Codecs (Playback)
 :Musepack: Thom Johansen
 :NSF:
 :Ogg Vorbis:
+:Opus:
 :Shorten:
 :SID:
 :SPC: Michael Sevakis
@@ -279,34 +287,38 @@ Codecs (Recording)
 Bootloaders
 -----------
 
+:HibyOS: Solomon Peachy
 :Iriver H1xx/H3xx: Miika Pekkarinen, Linus Nielsen Feltzing
 :Iaudio X5/M5: Linus Nielsen Feltzing
-:PortalPlayer (not ipod): Barry Wardell
-:Ipod: Dave Chapman
+:PortalPlayer (not iPod): Barry Wardell
+:iPod: Dave Chapman
 :Gigabeat F/X: Barry Wardell
+:xDuoo X3: Solomon Peachy
+:x1000: Aidan MacDonald
 
 
 Build Tools
 -----------
 
-:configure script and build system: Daniel Stenberg
-:genlang: Daniel Stenberg
+:configure script and general build system: Solomon Peachy
+:toolchain maintenance: Solomon Peachy
 :bdf2bmp:
 :bmp2rb: Daniel Stenberg
-:checkwps: Nicolas Pennequin
+:checkwps: Solomon Peachy
 :mkboot: Linus Nielsen Feltzing
 :database:
 :rdf2binary:
-:convbdf: Daniel Stenberg
+:convbdf: Solomon Peachy
 :codepages:
-:player_unifont:
 :uclpack:
 :wavtrim: Linus Nielsen Feltzing
-:voicefont:
+:voicefont: Solomon Peachy
 :scramble: Linus Nielsen Feltzing
 :descramble: Linus Nielsen Feltzing
 :mkinfo: Daniel Stenberg
-:voice perl script: Jonas Häggqvist
+:voice.pl: Solomon Peachy
+:genlang: Solomon Peachy
+:updatelang: Solomon Peachy
 
 Install Tools
 -------------
@@ -316,11 +328,10 @@ Install Tools
 :sansapatcher: Dave Chapman, Barry Wardell
 :e200rpatcher: Dave Chapman
 
-
 Manual
 ------
 
-:Manual build system:
+:Manual build system: Solomon Peachy
 [What to put here - maintainers for chapters?]
 
 Utilities
@@ -332,4 +343,4 @@ Utilities
 Web site stuff
 --------------
 
-:web site scripts and server-side admin:Daniel Stenberg,Björn Stenberg,Linus Nielsen Feltzing
+:web site, buildserver, general scripts, and server-side admin:Solomon Peachy

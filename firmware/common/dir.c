@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Björn Stenberg
  * Copyright (C) 2014 by Michael Sevakis
@@ -26,18 +25,16 @@
 #include "debug.h"
 #include "dir.h"
 #include "pathfuncs.h"
+#include "timefuncs.h"
 #include "fileobj_mgr.h"
-#include "dircache_redirect.h"
+#include "rb_namespace.h"
 
 /* structure used for open directory streams */
 static struct dirstr_desc
 {
     struct filestr_base stream; /* basic stream info (first!) */
-    struct dirscan_info scan;   /* directory scan cursor */
+    struct ns_scan_info scan;   /* directory scan cursor */
     struct dirent       entry;  /* current parsed entry information */
-#ifdef HAVE_MULTIVOLUME
-    int                 volumecounter; /* counter for root volume entries */
-#endif
 } open_streams[MAX_OPEN_DIRS];
 
 /* check and return a struct dirstr_desc* from a DIR* */
@@ -47,7 +44,7 @@ static struct dirstr_desc * get_dirstr(DIR *dirp)
 
     if (!PTR_IN_ARRAY(open_streams, dir, MAX_OPEN_DIRS))
         dir = NULL;
-    else if (dir->stream.flags & FDO_BUSY)
+    else if (dir->stream.flags & (FDO_BUSY|FD_VALID))
         return dir;
 
     int errnum;
@@ -56,7 +53,7 @@ static struct dirstr_desc * get_dirstr(DIR *dirp)
     {
         errnum = EFAULT;
     }
-    else if (dir->stream.flags == FV_NONEXIST)
+    else if (dir->stream.flags & FD_NONEXIST)
     {
         DEBUGF("dir #%d: nonexistant device\n", (int)(dir - open_streams));
         errnum = ENXIO;
@@ -104,54 +101,10 @@ static struct dirstr_desc * alloc_dirstr(void)
     return NULL;
 }
 
-#ifdef HAVE_MULTIVOLUME
-static int readdir_volume_inner(struct dirstr_desc *dir, struct dirent *entry)
-{
-    /* Volumes (secondary file systems) get inserted into the system root
-     * directory. If the path specified volume 0, enumeration will not
-     * include other volumes, but just its own files and directories.
-     *
-     * Fake special directories, which don't really exist, that will get
-     * redirected upon opendir()
-     */
-    while (++dir->volumecounter < NUM_VOLUMES)
-    {
-        /* on the system root */
-        if (!fat_ismounted(dir->volumecounter))
-            continue;
-
-        get_volume_name(dir->volumecounter, entry->d_name);
-        dir->entry.info.attr    = ATTR_MOUNT_POINT;
-        dir->entry.info.size    = 0;
-        dir->entry.info.wrtdate = 0;
-        dir->entry.info.wrttime = 0;
-        return 1;
-    }
-
-    /* do normal directory entry fetching */
-    return 0;
-}
-#endif /* HAVE_MULTIVOLUME */
-
-static inline int readdir_volume(struct dirstr_desc *dir,
-                                 struct dirent *entry)
-{
-#ifdef HAVE_MULTIVOLUME
-    /* fetch virtual volume entries? */
-    if (dir->volumecounter < NUM_VOLUMES)
-        return readdir_volume_inner(dir, entry);
-#endif /* HAVE_MULTIVOLUME */
-
-    /* do normal directory entry fetching */
-    return 0;
-    (void)dir; (void)entry;
-}
-
-
 /** POSIX interface **/
 
 /* open a directory */
-DIR * opendir(const char *dirname)
+DIR * rbfs_opendir(const char *dirname)
 {
     DEBUGF("opendir(dirname=\"%s\"\n", dirname);
 
@@ -165,20 +118,12 @@ DIR * opendir(const char *dirname)
     if (!dir)
         FILE_ERROR(EMFILE, RC);
 
-    rc = open_stream_internal(dirname, FF_DIR, &dir->stream, NULL);
+    rc = ns_open_stream(dirname, FF_DIR, &dir->stream, &dir->scan);
     if (rc < 0)
     {
         DEBUGF("Open failed: %d\n", rc);
         FILE_ERROR(ERRNO, RC);
     }
-
-#ifdef HAVE_MULTIVOLUME
-    /* volume counter is relevant only to the system root */
-    dir->volumecounter = rc > 1 ? 0 : INT_MAX;
-#endif /* HAVE_MULTIVOLUME */
-
-    fat_rewind(&dir->stream.fatstr);
-    rewinddir_dirent(&dir->scan);
 
     dirp = (DIR *)dir;
 file_error:
@@ -187,7 +132,7 @@ file_error:
 }
 
 /* close a directory stream */
-int closedir(DIR *dirp)
+int rbfs_closedir(DIR *dirp)
 {
     int rc;
 
@@ -204,7 +149,7 @@ int closedir(DIR *dirp)
         FILE_ERROR(EBADF, -2);
     }
 
-    rc = close_stream_internal(&dir->stream);
+    rc = ns_close_stream(&dir->stream);
     if (rc < 0)
         FILE_ERROR(ERRNO, rc * 10 - 3);
 
@@ -214,7 +159,7 @@ file_error:
 }
 
 /* read a directory */
-struct dirent * readdir(DIR *dirp)
+struct dirent * rbfs_readdir(DIR *dirp)
 {
     struct dirstr_desc * const dir = GET_DIRSTR(READER, dirp);
     if (!dir)
@@ -222,16 +167,11 @@ struct dirent * readdir(DIR *dirp)
 
     struct dirent *res = NULL;
 
-    int rc = readdir_volume(dir, &dir->entry);
-    if (rc == 0)
-    {
-        rc = readdir_dirent(&dir->stream, &dir->scan, &dir->entry);
-        if (rc < 0)
-            FILE_ERROR(EIO, RC);
-    }
-
+    int rc = ns_readdir_dirent(&dir->stream, &dir->scan, &dir->entry);
     if (rc > 0)
         res = &dir->entry;
+    else if (rc < 0)
+        FILE_ERROR(EIO, RC);
 
 file_error:
     RELEASE_DIRSTR(READER, dir);
@@ -244,7 +184,7 @@ file_error:
 
 #if 0 /* not included now but probably should be */
 /* read a directory (reentrant) */
-int readdir_r(DIR *dirp, struct dirent *entry, struct dirent **result)
+int rbfs_readdir_r(DIR *dirp, struct dirent *entry, struct dirent **result)
 {
     if (!result)
         FILE_ERROR_RETURN(EFAULT, -2);
@@ -258,13 +198,9 @@ int readdir_r(DIR *dirp, struct dirent *entry, struct dirent **result)
     if (!dir)
         FILE_ERROR_RETURN(ERRNO, -1);
 
-    int rc = readdir_volume(dir, entry);
-    if (rc == 0)
-    {
-        rc = readdir_dirent(&dir->stream, &dir->scan, entry);
-        if (rc < 0)
-            FILE_ERROR(EIO, rc * 10 - 4);
-    }
+    int rc = ns_readdir_dirent(&dir->stream, &dir->scan, entry);
+    if (rc < 0)
+        FILE_ERROR(EIO, rc * 10 - 4);
 
 file_error:
     RELEASE_DIRSTR(READER, dir);
@@ -282,18 +218,13 @@ file_error:
 }
 
 /* reset the position of a directory stream to the beginning of a directory */
-void rewinddir(DIR *dirp)
+void rbfs_rewinddir(DIR *dirp)
 {
     struct dirstr_desc * const dir = GET_DIRSTR(READER, dirp);
     if (!dir)
         FILE_ERROR_RETURN(ERRNO);
 
-    rewinddir_dirent(&dir->scan);
-
-#ifdef HAVE_MULTIVOLUME
-    if (dir->volumecounter != INT_MAX)
-        dir->volumecounter = 0;
-#endif /* HAVE_MULTIVOLUME */
+    ns_dirscan_rewind(&dir->scan);
 
     RELEASE_DIRSTR(READER, dir);
 }
@@ -301,7 +232,7 @@ void rewinddir(DIR *dirp)
 #endif /* 0 */
 
 /* make a directory */
-int mkdir(const char *path)
+int rbfs_mkdir(const char *path)
 {
     DEBUGF("mkdir(path=\"%s\")\n", path);
 
@@ -311,7 +242,8 @@ int mkdir(const char *path)
 
     struct filestr_base stream;
     struct path_component_info compinfo;
-    rc = open_stream_internal(path, FF_DIR, &stream, &compinfo);
+    rc = open_stream_internal(path, FF_DIR | FF_PARENTINFO, &stream,
+                              &compinfo);
     if (rc < 0)
     {
         DEBUGF("Can't open parent dir or path is not a directory\n");
@@ -337,7 +269,7 @@ file_error:
 }
 
 /* remove a directory */
-int rmdir(const char *name)
+int rbfs_rmdir(const char *name)
 {
     DEBUGF("rmdir(name=\"%s\")\n", name);
 
@@ -363,7 +295,7 @@ int rmdir(const char *name)
 /** Extended interface **/
 
 /* return if two directory streams refer to the same directory */
-int samedir(DIR *dirp1, DIR *dirp2)
+int rbfs_samedir(DIR *dirp1, DIR *dirp2)
 {
     struct dirstr_desc * const dir1 = GET_DIRSTR(WRITER, dirp1);
     if (!dir1)
@@ -380,7 +312,7 @@ int samedir(DIR *dirp1, DIR *dirp2)
 }
 
 /* test directory existence (returns 'false' if a file) */
-bool dir_exists(const char *dirname)
+bool rbfs_dir_exists(const char *dirname)
 {
     file_internal_lock_WRITER();
     bool rc = test_stream_exists_internal(dirname, FF_DIR) > 0;
@@ -389,7 +321,7 @@ bool dir_exists(const char *dirname)
 }
 
 /* get the portable info from the native entry */
-struct dirinfo dir_get_info(DIR *dirp, struct dirent *entry)
+struct dirinfo rbfs_dir_get_info(DIR *dirp, struct dirent *entry)
 {
     int rc;
     if (!dirp || !entry)
@@ -405,9 +337,15 @@ struct dirinfo dir_get_info(DIR *dirp, struct dirent *entry)
     {
         .attribute = entry->info.attr,
         .size      = entry->info.size,
-        .mtime     = fattime_mktime(entry->info.wrtdate, entry->info.wrttime),
+        .mtime     = dostime_mktime(entry->info.wrtdate, entry->info.wrttime),
     };
 
 file_error:
     return (struct dirinfo){ .attribute = 0 };
+}
+
+const char* rbfs_root_realpath(void)
+{
+    /* Native only, for APP and SIM see respective filesystem-.c files */
+    return root_get_realpath(); /* rb_namespace.c */
 }

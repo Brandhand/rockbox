@@ -1,4 +1,3 @@
-% $Id$
 
 \newcommand{\ButtonLeft}{\btnfnt{Left}}
 \newcommand{\ButtonRight}{\btnfnt{Right}}
@@ -40,8 +39,9 @@
 \newcommand{\ActionWpsContext}{Long \ButtonSelect}
 \newcommand{\ActionWpsBrowse}{\ButtonSelect}
 \newcommand{\ActionWpsPitchScreen}{Long \ButtonUp}
-\newcommand{\ActionWpsPlaylist}{Long \ButtonDown}
+\newcommand{\ActionWpsPlaylist}{\ButtonDown}
 \newcommand{\ActionWpsIdThreeScreen}{\ButtonSelect{} + \ButtonDown}
+\newcommand{\ActionWpsHotkey}{Long \ButtonDown}
 
 \newcommand{\ActionWpsAbSetBNextDir}{\ButtonPower{} + \ButtonRight}
 \newcommand{\ActionWpsAbSetAPrevDir}{\ButtonPower{} + \ButtonLeft}
@@ -52,6 +52,7 @@
 \newcommand{\ActionTreeStop}{\ButtonPower}
 \newcommand{\ActionTreeEnter}{\ButtonSelect{} or \ButtonRight}
 \newcommand{\ActionTreeParentDirectory}{\ButtonLeft}
+\newcommand{\ActionTreeHotkey}{\ButtonHome{} + \ButtonDown}
 
 %Button actions, YesNo context
 \newcommand{\ActionYesNoAccept}{\ButtonSelect}
@@ -74,15 +75,15 @@
 \newcommand{\ActionKbdPageFlip}{}
 
 %Button actions, Pitch Screen context
-\newcommand{\ActionPsToggleMode}{\ButtonHome}
+\newcommand{\ActionPsToggleMode}{\ButtonSelect}
 \newcommand{\ActionPsIncSmall}{\ButtonUp}
 \newcommand{\ActionPsIncBig}{Long \ButtonUp}
 \newcommand{\ActionPsDecSmall}{\ButtonDown}
 \newcommand{\ActionPsDecBig}{Long \ButtonDown}
 \newcommand{\ActionPsNudgeLeft}{\ButtonLeft}
 \newcommand{\ActionPsNudgeRight}{\ButtonRight}
-\newcommand{\ActionPsReset}{\ButtonSelect}
-\newcommand{\ActionPsExit}{\ButtonPower}
+\newcommand{\ActionPsReset}{Long \ButtonHome or Long \ButtonSelect}
+\newcommand{\ActionPsExit}{\ButtonPower or \ButtonHome}
 
 %Button actions, Recording screen context
 \newcommand{\ActionRecPause}{\ButtonSelect}

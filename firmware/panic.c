@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by wavey@wavey.org
  *
@@ -31,30 +30,35 @@
 #include "power.h"
 #include "system.h"
 #include "logf.h"
+#include "rbversion.h"
 
-#if defined(CPU_ARM)
+#ifdef HAVE_RB_BACKTRACE
 #include "gcc_extensions.h"
-#include <backtrace.h>
+#include "backtrace.h"
 #endif
 
+#if (defined(CPU_MIPS) && (CONFIG_PLATFORM & PLATFORM_NATIVE)) || defined(RBVP)
+/* TODO: see comment above exception_dump in system-mips.c */
+char panic_buf[128];
+#else
 static char panic_buf[128];
+#endif
+
 #define LINECHARS (LCD_WIDTH/SYSFONT_WIDTH) - 2
 
-#if defined(CPU_ARM)
-void panicf_f( const char *fmt, ...);
+#if defined(CPU_ARM) && defined(HAVE_RB_BACKTRACE)
+void panicf_f( const char *fmt, ...) USED_ATTR;
 
 /* we wrap panicf() here with naked function to catch SP value */
-void __attribute__((naked)) panicf( const char *fmt, ...)
+void __attribute__((naked)) panicf( const char *fmt __attribute__((unused)), ...)
 {
-    (void)fmt;
     asm volatile ("mov r4, sp \n"
                   "b panicf_f \n"
                  );
-    while (1);
 }
 
 /*
- * "Dude. This is pretty fucked-up, right here." 
+ * "Dude. This is pretty fucked-up, right here."
  */
 void panicf_f( const char *fmt, ...)
 {
@@ -65,6 +69,12 @@ void panicf_f( const char *fmt, ...)
                  );
 
     int pc = (int)__builtin_return_address(0);
+#elif defined(BACKTRACE_MIPSUNWINDER)
+void panicf( const char *fmt, ... )
+{
+    /* NOTE: these are obtained by the backtrace lib */
+    const int pc = 0;
+    const int sp = 0;
 #else
 void panicf( const char *fmt, ...)
 {
@@ -73,7 +83,7 @@ void panicf( const char *fmt, ...)
 
 #if (CONFIG_PLATFORM & PLATFORM_NATIVE)
     /* Disable interrupts */
-#ifdef CPU_ARM
+#if defined(CPU_ARM_CLASSIC)
     disable_interrupt(IRQ_FIQ_STATUS);
 #else
     set_irq_level(DISABLE_INTERRUPTS);
@@ -86,23 +96,16 @@ void panicf( const char *fmt, ...)
 
     lcd_set_viewport(NULL);
 
-#ifdef HAVE_LCD_CHARCELLS
-    lcd_double_height(false);
-    lcd_puts(0, 0, "*PANIC*");
-    lcd_puts(0, 1, panic_buf);
-#elif defined(HAVE_LCD_BITMAP)
     int y = 1;
 
 #if LCD_DEPTH > 1
     lcd_set_backdrop(NULL);
-    lcd_set_drawmode(DRMODE_SOLID);
-    lcd_set_foreground(LCD_BLACK);
-    lcd_set_background(LCD_WHITE);
+    lcd_set_drawinfo(DRMODE_SOLID, LCD_BLACK, LCD_WHITE);
 #endif
 
     lcd_clear_display();
     lcd_setfont(FONT_SYSFIXED);
-    lcd_puts(1, y++, (unsigned char *)"*PANIC*");
+    lcd_puts(1, y++, (unsigned char *) "*PANIC* (" RBVERSION ")");
     {
         /* wrap panic line */
         int i, len = strlen(panic_buf);
@@ -114,21 +117,24 @@ void panicf( const char *fmt, ...)
         }
     }
 
-#if defined(CPU_ARM)
-    backtrace(pc, sp, &y);
+#if defined(HAVE_RB_BACKTRACE)
+    rb_backtrace(pc, sp, &y);
 #endif
 #ifdef ROCKBOX_HAS_LOGF
     logf_panic_dump(&y);
-#endif
-#else
-    /* no LCD */
 #endif
 
     lcd_update();
     DEBUGF("%s", panic_buf);
 
-    set_cpu_frequency(0);
-    
+#ifdef HAVE_ADJUSTABLE_CPU_FREQ
+    if (cpu_boost_lock())
+    {
+        set_cpu_frequency(0);
+        cpu_boost_unlock();
+    }
+#endif /* HAVE_ADJUSTABLE_CPU_FREQ */
+
 #ifdef HAVE_ATA_POWER_OFF
     ide_power_enable(false);
 #endif

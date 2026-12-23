@@ -4,15 +4,15 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
-CFLAGS += -I../include
+CFLAGS += -I../include -I..
 
 ifndef V
 SILENT = @
 endif
 
 ifeq ($(OS),Windows_NT)
+SHELL = cmd.exe
 mkdir = if not exist $(subst /,\,$(1)) mkdir $(subst /,\,$(1))
 else
 mkdir = mkdir -p $(1)
@@ -36,6 +36,9 @@ ifeq ($(findstring APPLE,$(CPPDEFINES)),APPLE)
 # that to determine if we need to set arch and isysroot.
 ifeq ($(findstring __clang__,$(CPPDEFINES)),__clang__)
 CFLAGS += -mmacosx-version-min=10.5
+ifneq ($(ISYSROOT),)
+CFLAGS += -isysroot $(ISYSROOT)
+endif
 else
 # when building libs for OS X 10.4+ build for both i386 and ppc at the same time.
 # This creates fat objects, and ar can only create the archive but not operate
@@ -58,7 +61,7 @@ $(info Compiler creates $(COMPILETARGET) binaries)
 TARGET_DIR ?= $(shell pwd)/
 OBJDIR = $(TARGET_DIR)build$(RBARCH)
 
-SOURCES = alloc.c io.c n2b_99.c n2b_d.c n2b_ds.c n2b_to.c n2d_99.c	\
+SOURCES = alloc.c n2b_99.c n2b_d.c n2b_ds.c n2b_to.c n2d_99.c	\
 	n2d_d.c n2d_ds.c n2d_to.c n2e_99.c n2e_d.c n2e_ds.c n2e_to.c ucl_crc.c	\
 	ucl_init.c ucl_ptr.c ucl_str.c ucl_util.c #ucl_dll.c
 

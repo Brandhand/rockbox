@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Philipp Pertermann
  *
@@ -19,9 +18,6 @@
  *
  ****************************************************************************/
 #include "config.h"
-#if defined(SIMULATOR) && (CONFIG_CODEC != SWCODEC)
-#include <stdlib.h> /* sim uses rand for peakmeter simulation */
-#endif
 #include "thread.h"
 #include "kernel.h"
 #include "settings.h"
@@ -42,7 +38,6 @@
 #endif
 #include "action.h"
 
-#if CONFIG_CODEC == SWCODEC
 #include "pcm.h"
 #include "pcm_mixer.h"
 
@@ -51,15 +46,8 @@
 #endif
 
 static bool pm_playback = true; /* selects between playback and recording peaks */
-#endif
 
 static struct meter_scales scales[NB_SCREENS];
-
-#if !defined(SIMULATOR) && CONFIG_CODEC != SWCODEC
-/* Data source */
-static int pm_src_left = MAS_REG_DQPEAK_L;
-static int pm_src_right = MAS_REG_DQPEAK_R;
-#endif
 
 /* Current values and cumulation */
 static int pm_cur_left;        /* current values (last peak_meter_peek) */
@@ -69,6 +57,8 @@ static int pm_max_right;
 #if defined(HAVE_AGC) || defined(HAVE_HISTOGRAM)
 static int pm_peakhold_left;   /* max. peak values between peakhold calls */
 static int pm_peakhold_right;  /* used for AGC and histogram display */
+#endif
+#ifdef HAVE_HISTOGRAM
 static long next_histogram_update;
 #endif
 
@@ -97,10 +87,10 @@ static unsigned short pm_db_min = 0;      /* minimum of range in 1/100 dB */
 static unsigned short pm_db_max = 9000;   /* maximum of range in 1/100 dB */
 static unsigned short pm_db_range = 9000; /* range width in 1/100 dB */
 /* Timing behaviour */
-static int pm_peak_hold = 1;          /* peak hold timeout index */
-static int pm_peak_release = 8;       /* peak release in units per read */
-static int pm_clip_hold = 16;         /* clip hold timeout index */
-static bool pm_clip_eternal = false;  /* true if clip timeout is disabled */
+static int pm_peak_hold     = HZ / 5;  /* peak hold timeout ticks */
+static int pm_peak_release  = 8;       /* peak release in units per read */
+static int pm_clip_hold     = HZ * 60; /* clip hold timeout ticks */
+static bool pm_clip_eternal = false;   /* true if clip timeout is disabled */
 
 #ifdef HAVE_RECORDING
 static unsigned short trig_strt_threshold;
@@ -143,7 +133,9 @@ static int hist_l = 0;
 static int hist_r = 0;
 static unsigned char history_l[HIST_BUF_SIZE];
 static unsigned char history_r[HIST_BUF_SIZE];
+#ifdef HAVE_LCD_COLOR
 static const char hist_level_marks[6] = { 29, 26, 23, 17, 9, 2};
+#endif
 static int history_pos = 0;
 #define HIST_W (LCD_WIDTH / 2)
 #if LCD_DEPTH > 1
@@ -172,22 +164,6 @@ static int history_pos = 0;
 static void peak_meter_draw(struct screen *display, struct meter_scales *meter_scales,
                             int x, int y, int width, int height);
 
-/* time out values for max */
-static const short peak_time_out[] = {
-    0 * HZ, HZ / 5, 30, HZ / 2, HZ, 2 * HZ, 
-    3 * HZ, 4 * HZ, 5 * HZ, 6 * HZ, 7 * HZ, 8 * HZ,
-    9 * HZ, 10 * HZ, 15 * HZ, 20 * HZ, 30 * HZ, 60 * HZ
-};
-
-/* time out values for clip */
-static const long clip_time_out[] = {
-    0 * HZ, 1  * HZ, 2 * HZ, 3 * HZ, 4 * HZ, 5 * HZ, 
-    6 * HZ, 7 * HZ, 8 * HZ, 9 * HZ, 10 * HZ, 15 * HZ,
-    20 * HZ, 25 * HZ, 30 * HZ, 45 * HZ, 60 * HZ, 90 * HZ,
-    120 * HZ, 180 * HZ, 300 * HZ, 600L * HZ, 1200L * HZ,
-    2700L * HZ, 5400L * HZ
-};
-
 /* precalculated peak values that represent magical
    dBfs values. Used to draw the scale */
 static const short db_scale_src_values[DB_SCALE_SRC_VALUES_SIZE] = {
@@ -209,7 +185,7 @@ static int db_scale_count = DB_SCALE_SRC_VALUES_SIZE;
 
 /**
  * Calculates dB Value for the peak meter, uses peak value as input
- * @param int sample - The input value 
+ * @param int sample - The input value
  *                    Make sure that 0 <= value < SAMPLE_RANGE
  *
  * @return int - The 2 digit fixed point result of the euation
@@ -219,92 +195,74 @@ static int db_scale_count = DB_SCALE_SRC_VALUES_SIZE;
  *               The calculation is based on the results of a linear
  *               approximation tool written specifically for this problem
  *               by Andreas Zwirtes (radhard@gmx.de). The result has an
- *               accurracy of better than 2%. It is highly runtime optimized,
- *               the cascading if-clauses do an successive approximation on
- *               the input value. This avoids big lookup-tables and
- *               for-loops.
+ *               accurracy of better than 2%.
+ *
+ *               The search tree does a binary search on the input value.
+ *
+ *               Marked "NO_INLINE" because GCC really wants to inline it
+ *               in some cases.
+ *.
  *               Improved by Jvo Studer for errors < 0.2dB for critical
  *               range of -12dB to 0dB (78.0 to 90.0dB).
  */
 
-static int calc_db (int isample) 
+static NO_INLINE int calc_db (int isample)
 {
-    /* return n+m*(isample-istart)/100 */
-    int n;
-    long m;
-    int istart;
+    /* Search tree:
+     *
+     *            ________2308_______
+     *       ___115___             _12932_
+     *    __24__   __534__     _6394_   _22450_
+     *   _5_   d0 d1     d2   d3    d4 d5     d6
+     *  d7 d8
+     */
+    static const int16_t keys[] =
+    {
+            0, /* 1-based array */
+         2308,
+          115,
+        12932,
+           24,
+          534,
+         6394,
+        22450,
+            5,
+    };
 
-    if (isample < 2308) { /* Range 1-5 */
+    /* To ensure no overflow in the computations throughout the operational
+       range, M_FRAC_BITS must be 20 or less. The full range of isample for
+       20 fractional bits without overflowing int32_t is [-4, 90903]. */
+    #define M_FRAC_BITS 20
+    #define M_FIXED(m)  ((int32_t)(((int64_t)(m) << M_FRAC_BITS) / 100))
 
-        if (isample < 115) { /* Range 1-3 */
+    static const struct {
+        int16_t istart;
+        int16_t n;
+        int32_t m;
+    } data[] =
+    {
+        { .istart =    24, .n = 2858, .m = M_FIXED( 1498) },
+        { .istart =   114, .n = 4207, .m = M_FIXED(  319) },
+        { .istart =   588, .n = 5583, .m = M_FIXED(   69) },
+        { .istart =  2608, .n = 6832, .m = M_FIXED(   21) },
+        { .istart =  7000, .n = 7682, .m = M_FIXED(    9) },
+        { .istart = 13000, .n = 8219, .m = M_FIXED(    5) },
+        { .istart = 22636, .n = 8697, .m = M_FIXED(    3) },
+        { .istart =     1, .n =   98, .m = M_FIXED(34950) },
+        { .istart =     5, .n = 1496, .m = M_FIXED( 7168) },
+    };
 
-            if (isample < 24) {
+    int i = 1;
 
-                if (isample < 5) {
-                    istart = 1; /* Range 1 */
-                    n = 98;
-                    m = 34950;
-                }
-                else {
-                    istart = 5; /* Range 2 */
-                    n = 1496;
-                    m = 7168;
-                }
-            }
-            else {
-                istart = 24;  /* Range 3 */
-                n = 2858;
-                m = 1498;
-            }
-        }
-        else { /* Range 4-5 */
-
-            if (isample < 534) {
-                istart = 114; /* Range 4 */
-                n = 4207;
-                m = 319;
-            }
-            else {
-                istart = 588; /* Range 5 */
-                n = 5583;
-                m = 69;
-            }
-        }
+    /* Runs 3 times if isample >= 24, else 4 */
+    while (i < 9) {
+        i = 2*i + (isample >= keys[i]);
     }
 
-    else {  /* Range 6-9 */
+    i -= 9;
 
-        if (isample < 12932) {
-
-            if (isample < 6394) {
-                istart = 2608; /* Range 6 */
-                n = 6832;
-                m = 21;
-            }
-            else {
-                istart = 7000; /* Range 7 */
-                n = 7682;
-                m = 9;
-            }
-        }
-        else {
-
-            if (isample < 22450) {
-                istart = 13000; /* Range 8 */
-                n = 8219;
-                m = 5;
-            }
-            else {
-                istart = 22636; /* Range 9 */
-                n = 8697;
-                m = 3;
-            }
-        }
-    }
-
-    return n + (m * (long)(isample - istart)) / 100L;
+    return data[i].n + (data[i].m * (isample - data[i].istart) >> M_FRAC_BITS);
 }
-
 
 /**
  * A helper function for peak_meter_db2sample. Don't call it separately but
@@ -337,10 +295,10 @@ static int db_to_sample_bin_search(int min, int max, int db)
  * Converts a value representing dBfs to a linear
  * scaled volume info as it is used by the MAS.
  * An incredibly inefficiant function which is
- * the vague inverse of calc_db. This really 
+ * the vague inverse of calc_db. This really
  * should be replaced by something better soon.
- * 
- * @param int db - A dBfs * 100 value with 
+ *
+ * @param int db - A dBfs * 100 value with
  *                 -9000 < value <= 0
  * @return int - The return value is in the range of
  *               0 <= return value < MAX_PEAK
@@ -366,10 +324,10 @@ int peak_meter_db2sample(int db)
     else {
         retval = db_to_sample_bin_search(0, MAX_PEAK, max_peak_db + db);
 
-        /* as this is a dirty function anyway, we want to adjust the 
+        /* as this is a dirty function anyway, we want to adjust the
            full scale hit manually to avoid users complaining that when
-           they adjust maximum for 0 dBfs and display it in percent it 
-           shows 99%. That is due to precision loss and this is the 
+           they adjust maximum for 0 dBfs and display it in percent it
+           shows 99%. That is due to precision loss and this is the
            optical fix */
     }
 
@@ -383,7 +341,7 @@ int peak_meter_db2sample(int db)
  * for dBfs: -9000 < newmin <= 0
  * for linear: 0 <= newmin <= 100
  */
-static void peak_meter_set_min(int newmin) 
+static void peak_meter_set_min(int newmin)
 {
     if (pm_use_dbfs) {
         peak_meter_range_min = peak_meter_db2sample(newmin);
@@ -409,13 +367,13 @@ static void peak_meter_set_min(int newmin)
 }
 
 /**
- * Returns the minimum value of the range the meter 
+ * Returns the minimum value of the range the meter
  * displays. If the scale is set to dBfs it returns
  * dBfs values * 100 or linear percent values.
  * @return: using dBfs : -9000 < value <= 0
  *          using linear scale: 0 <= value <= 100
  */
-int peak_meter_get_min(void) 
+int peak_meter_get_min(void)
 {
     int retval = 0;
     if (pm_use_dbfs) {
@@ -433,7 +391,7 @@ int peak_meter_get_min(void)
  * for dBfs: -9000 < newmax <= 0
  * for linear: 0 <= newmax <= 100
  */
-static void peak_meter_set_max(int newmax) 
+static void peak_meter_set_max(int newmax)
 {
     if (pm_use_dbfs) {
         peak_meter_range_max = peak_meter_db2sample(newmax);
@@ -458,13 +416,13 @@ static void peak_meter_set_max(int newmax)
 }
 
 /**
- * Returns the minimum value of the range the meter 
+ * Returns the minimum value of the range the meter
  * displays. If the scale is set to dBfs it returns
  * dBfs values * 100 or linear percent values
  * @return: using dBfs : -9000 < value <= 0
  *          using linear scale: 0 <= value <= 100
  */
-int peak_meter_get_max(void) 
+int peak_meter_get_max(void)
 {
     int retval = 0;
     if (pm_use_dbfs) {
@@ -488,7 +446,7 @@ bool peak_meter_get_use_dbfs(void)
 /**
  * Specifies whether the values displayed are scaled
  * as dBfs or as linear percent values.
- * @param use - set to true for dBfs, 
+ * @param use - set to true for dBfs,
  *              set to false for linear scaling in percent
  */
 void peak_meter_set_use_dbfs(bool use)
@@ -502,12 +460,12 @@ void peak_meter_set_use_dbfs(bool use)
  * Initialize the range of the meter. Only values
  * that are in the range of [range_min ... range_max]
  * are displayed.
- * @param bool dbfs - set to true for dBfs, 
- *                    set to false for linear scaling in percent 
- * @param int range_min - Specifies the lower value of the range. 
+ * @param bool dbfs - set to true for dBfs,
+ *                    set to false for linear scaling in percent
+ * @param int range_min - Specifies the lower value of the range.
  *                        Pass a value dBfs * 100 when dbfs is set to true.
  *                        Pass a percent value when dbfs is set to false.
- * @param int range_max - Specifies the upper value of the range. 
+ * @param int range_max - Specifies the upper value of the range.
  *                        Pass a value dBfs * 100 when dbfs is set to true.
  *                        Pass a percent value when dbfs is set to false.
  */
@@ -522,18 +480,24 @@ void peak_meter_init_range( bool dbfs, int range_min, int range_max)
  * Initialize the peak meter with all relevant values concerning times.
  * @param int release - Set the maximum amount of pixels the meter is allowed
  *                      to decrease with each redraw
- * @param int hold - Select the time preset for the time the peak indicator 
- *                   is reset after a peak occurred. The preset values are 
- *                   stored in peak_time_out.
- * @param int clip_hold - Select the time preset for the time the peak 
- *                        indicator is reset after a peak occurred. The preset 
- *                        values are stored in clip_time_out.
+ * @param int hold_ms - Select the time in ms for the time the peak indicator
+ *                      is reset after a peak occurred.
+ * @param int clip_hold_sec - Select the time in seconds for the time the peak
+ *                            indicator is reset after a peak occurred.
  */
-void peak_meter_init_times(int release, int hold, int clip_hold) 
+void peak_meter_init_times(int release, int hold_ms, int clip_hold_sec)
 {
-    pm_peak_hold = hold;
+    pm_peak_hold = hold_ms/(1000UL/HZ); /* convert ms to ticks */
     pm_peak_release = release;
-    pm_clip_hold = clip_hold;
+    pm_clip_hold = HZ * clip_hold_sec;
+}
+
+/* The release, in pixels per tick, and the peak hold time in ticks, as set
+ * by peak_meter_init_times(): for peak meters drawn elsewhere */
+void peak_meter_get_times(int *release, int *hold_ticks)
+{
+    *release = pm_peak_release;
+    *hold_ticks = pm_peak_hold;
 }
 
 #ifdef HAVE_RECORDING
@@ -554,7 +518,7 @@ int pm_get_clipcount(void)
 }
 
 /**
- * Set clipping counter to zero (typically at start of recording or playback) 
+ * Set clipping counter to zero (typically at start of recording or playback)
  */
 void pm_reset_clipcount(void)
 {
@@ -563,26 +527,14 @@ void pm_reset_clipcount(void)
 #endif
 
 /**
- * Set the source of the peak meter to playback or to 
+ * Set the source of the peak meter to playback or to
  * record.
  * @param: bool playback - If true playback peak meter is used.
  *         If false recording peak meter is used.
  */
 void peak_meter_playback(bool playback)
 {
-#if (CONFIG_PLATFORM & PLATFORM_HOSTED)
-    (void)playback;
-#elif CONFIG_CODEC == SWCODEC
     pm_playback = playback;
-#else
-    if (playback) {
-        pm_src_left = MAS_REG_DQPEAK_L;
-        pm_src_right = MAS_REG_DQPEAK_R;
-    } else {
-        pm_src_left = MAS_REG_QPEAK_L;
-        pm_src_right = MAS_REG_QPEAK_R;
-    }
-#endif
     /* reset the scales just in case recording and playback
        use different viewport sizes. Normally we should be checking viewport
        sizes every time but this will do for now */
@@ -591,7 +543,7 @@ void peak_meter_playback(bool playback)
 }
 
 #ifdef HAVE_RECORDING
-static void set_trig_status(int new_state) 
+static void set_trig_status(int new_state)
 {
     if (trig_status != new_state) {
         trig_status = new_state;
@@ -604,9 +556,9 @@ static void set_trig_status(int new_state)
 #endif
 
 /**
- * Reads peak values from the MAS, and detects clips. The 
+ * Reads peak values from the MAS, and detects clips. The
  * values are stored in pm_max_left pm_max_right for later
- * evauluation. Consecutive calls to peak_meter_peek detect 
+ * evauluation. Consecutive calls to peak_meter_peek detect
  * that ocurred. This function could be used by a thread for
  * busy reading the MAS.
  */
@@ -617,7 +569,6 @@ void peak_meter_peek(void)
     bool was_clipping = pm_clip_left || pm_clip_right;
 #endif
    /* read current values */
-#if CONFIG_CODEC == SWCODEC
     if (pm_playback)
     {
         static struct pcm_peaks chan_peaks; /* *MUST* be static */
@@ -632,15 +583,6 @@ void peak_meter_peek(void)
 #endif
     left  = pm_cur_left;
     right = pm_cur_right;
-#else
-#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
-    pm_cur_left  = left  = mas_codec_readreg(pm_src_left);
-    pm_cur_right = right = mas_codec_readreg(pm_src_right);
-#else
-    pm_cur_left  = left  = 8000;
-    pm_cur_right = right = 9000;
-#endif
-#endif
 
     /* check for clips
        An clip is assumed when two consecutive readouts
@@ -650,26 +592,14 @@ void peak_meter_peek(void)
        a real clip. For software codecs, the peak is already
        the max of a bunch of samples, so use one max value
        or you fail to detect clipping! */
-#if CONFIG_CODEC == SWCODEC
     if (left == MAX_PEAK - 1) {
-#else
-    if ((left == pm_max_left) &&
-        (left == MAX_PEAK - 1)) {
-#endif
         pm_clip_left = true;
-        pm_clip_timeout_l = 
-            current_tick + clip_time_out[pm_clip_hold];
+        pm_clip_timeout_l = current_tick + pm_clip_hold;
     }
 
-#if CONFIG_CODEC == SWCODEC
     if (right == MAX_PEAK - 1) {
-#else
-    if ((right == pm_max_right) &&
-        (right == MAX_PEAK - 1)) {
-#endif
         pm_clip_right = true;
-        pm_clip_timeout_r = 
-            current_tick + clip_time_out[pm_clip_hold];
+        pm_clip_timeout_r = current_tick + pm_clip_hold;
     }
 
 #ifdef HAVE_RECORDING
@@ -688,20 +618,18 @@ void peak_meter_peek(void)
     pm_max_right = MAX(pm_max_right, right);
 
 #ifdef HAVE_RECORDING
-#if CONFIG_CODEC == SWCODEC
     /* Ignore any unread peakmeter data */
 #define MAX_DROP_TIME HZ/7 /* this value may need tweaking. Increase if you are
                               getting trig events when you shouldn't with
                               trig_stp_hold = 0 */
     if (!trig_stp_hold)
         trig_stp_hold = MAX_DROP_TIME;
-#endif
 
     switch (trig_status) {
         case TRIG_READY:
             /* no more changes, if trigger was activated as release trigger */
             /* threshold exceeded? */
-            if ((left > trig_strt_threshold) 
+            if ((left > trig_strt_threshold)
                 || (right > trig_strt_threshold)) {
                     /* reset trigger duration */
                     trig_hightime = current_tick;
@@ -751,15 +679,11 @@ void peak_meter_peek(void)
         case TRIG_GO:
         case TRIG_CONTINUE:
             /* threshold exceeded? */
-            if ((left > trig_stp_threshold) 
+            if ((left > trig_stp_threshold)
                 || (right > trig_stp_threshold)) {
                 /* restart hold time countdown */
                 trig_lowtime = current_tick;
-#if CONFIG_CODEC == SWCODEC
             } else if (current_tick - trig_lowtime > MAX_DROP_TIME){
-#else
-            } else {
-#endif
                 set_trig_status(TRIG_POSTREC);
                 trig_hightime = current_tick;
             }
@@ -769,7 +693,7 @@ void peak_meter_peek(void)
             /* gap time expired? */
             if (current_tick - trig_lowtime > trig_rstrt_gap){
                 /* start threshold exceeded? */
-                if ((left > trig_strt_threshold) 
+                if ((left > trig_strt_threshold)
                     || (right > trig_strt_threshold)) {
 
                     set_trig_status(TRIG_RETRIG);
@@ -779,7 +703,7 @@ void peak_meter_peek(void)
                 else
 
                 /* stop threshold exceeded */
-                if ((left > trig_stp_threshold) 
+                if ((left > trig_stp_threshold)
                     || (right > trig_stp_threshold)) {
                     if (current_tick - trig_hightime > trig_stp_hold){
                         trig_lowtime = current_tick;
@@ -817,11 +741,9 @@ void peak_meter_peek(void)
             }
             break;
     }
-#if CONFIG_CODEC == SWCODEC
     /* restore stop hold value */
     if (trig_stp_hold == MAX_DROP_TIME)
         trig_stp_hold = 0;
-#endif
 #endif
     /* check levels next time peakmeter drawn */
     level_check = true;
@@ -841,11 +763,6 @@ static int peak_meter_read_l(void)
     /* pm_max_left contains the maximum of all peak values that were read
        by peak_meter_peek since the last call of peak_meter_read_l */
     int retval;
-
-#if defined(SIMULATOR) && (CONFIG_CODEC != SWCODEC)
-    srand(current_tick);
-    pm_max_left = rand()%MAX_PEAK;
-#endif
 
     retval = pm_max_left;
 
@@ -874,11 +791,6 @@ static int peak_meter_read_r(void)
     /* peak_meter_r contains the maximum of all peak values that were read
        by peak_meter_peek since the last call of peak_meter_read_r */
     int retval;
-
-#if defined(SIMULATOR) && (CONFIG_CODEC != SWCODEC)
-    srand(current_tick);
-    pm_max_right = rand()%MAX_PEAK;
-#endif
 
     retval = pm_max_right;
 
@@ -927,7 +839,7 @@ void peak_meter_get_peakhold(int *peak_left, int *peak_right)
  * @param int unused - This parameter was added to
  * make the function compatible with set_int
  */
-void peak_meter_set_clip_hold(int time) 
+void peak_meter_set_clip_hold(int time)
 {
     pm_clip_left = false;
     pm_clip_right = false;
@@ -967,7 +879,7 @@ unsigned short peak_meter_scale_value(unsigned short val, int meterwidth)
     else
     {
         /* scale the samples */
-        retval  = ((retval - peak_meter_range_min) * meterwidth) 
+        retval  = ((retval - peak_meter_range_min) * meterwidth)
                   / pm_range;
     }
     return retval;
@@ -984,7 +896,7 @@ void peak_meter_current_vals(int *left, int *right)
     static int left_level = 0, right_level = 0;
     if (level_check){
         /* only read the volume info from MAS if peek since last read*/
-        left_level  = peak_meter_read_l(); 
+        left_level  = peak_meter_read_l();
         right_level = peak_meter_read_r();
         level_check = false;
     }
@@ -994,9 +906,9 @@ void peak_meter_current_vals(int *left, int *right)
 
 /**
  * Draws a peak meter in the specified size at the specified position.
- * @param int x - The x coordinate. 
+ * @param int x - The x coordinate.
  *                Make sure that 0 <= x and x + width < display->getwidth()
- * @param int y - The y coordinate. 
+ * @param int y - The y coordinate.
  *                Make sure that 0 <= y and y + height < display->getheight()
  * @param int width - The width of the peak meter. Note that for display
  *                    of clips a 3 pixel wide area is used ->
@@ -1004,7 +916,7 @@ void peak_meter_current_vals(int *left, int *right)
  * @param int height - The height of the peak meter. height > 3
  */
 static void peak_meter_draw(struct screen *display, struct meter_scales *scales,
-                         int x, int y, int width, int height) 
+                         int x, int y, int width, int height)
 {
     int left_level = 0, right_level = 0;
     int left = 0, right = 0;
@@ -1028,11 +940,11 @@ static void peak_meter_draw(struct screen *display, struct meter_scales *scales,
 
         peak_meter_current_vals(&left_level, &right_level);
 
-        /* scale the samples dBfs */    
+        /* scale the samples dBfs */
         left  = peak_meter_scale_value(left_level, meterwidth);
         right = peak_meter_scale_value(right_level, meterwidth);
 
-         /*if the scale has changed -> recalculate the scale 
+         /*if the scale has changed -> recalculate the scale
            (The scale becomes invalid when the range changed.) */
         if (!scales->db_scale_valid){
 
@@ -1046,7 +958,7 @@ static void peak_meter_draw(struct screen *display, struct meter_scales *scales,
                             peak_meter_scale_value(
                                 db_scale_src_values[i],
                                 meterwidth - 1);
-                } 
+                }
             }
 
             /* when scaling linear we simly make 10% steps */
@@ -1085,12 +997,12 @@ static void peak_meter_draw(struct screen *display, struct meter_scales *scales,
         }
 
         if (!pm_clip_eternal) {
-            if (pm_clip_left && 
+            if (pm_clip_left &&
                 TIME_AFTER(current_tick, pm_clip_timeout_l)){
                 pm_clip_left = false;
             }
 
-            if (pm_clip_right && 
+            if (pm_clip_right &&
                 TIME_AFTER(current_tick, pm_clip_timeout_r)){
                 pm_clip_right = false;
             }
@@ -1099,14 +1011,12 @@ static void peak_meter_draw(struct screen *display, struct meter_scales *scales,
         /* check for new max values */
         if (left > scales->pm_peak_left) {
             scales->pm_peak_left = left - 1;
-            scales->pm_peak_timeout_l =
-                current_tick + peak_time_out[pm_peak_hold];
+            scales->pm_peak_timeout_l = current_tick + pm_peak_hold;
         }
 
         if (right > scales->pm_peak_right) {
             scales->pm_peak_right = right - 1;
-            scales->pm_peak_timeout_r = 
-                current_tick + peak_time_out[pm_peak_hold];
+            scales->pm_peak_timeout_r = current_tick + pm_peak_hold;
         }
     }
 
@@ -1138,7 +1048,7 @@ static void peak_meter_draw(struct screen *display, struct meter_scales *scales,
 
     /* draw dots for scale marks */
     for (i = 0; i < db_scale_count; i++) {
-        /* The x-coordinates of interesting scale mark points 
+        /* The x-coordinates of interesting scale mark points
            have been calculated before */
         display->drawpixel(x + scales->db_scale_lcd_coord[i],
                            y + height / 2 - 1);
@@ -1148,13 +1058,10 @@ static void peak_meter_draw(struct screen *display, struct meter_scales *scales,
 
 #ifdef HAVE_BACKLIGHT
     /* cliplight */
-    if ((pm_clip_left || pm_clip_right) && 
-        global_settings.cliplight &&
-#if CONFIG_CODEC == SWCODEC        
-        !pm_playback)
-#else
-        !(audio_status() & (AUDIO_STATUS_PLAY | AUDIO_STATUS_ERROR)))
-#endif
+    if ((pm_clip_left || pm_clip_right) &&
+        global_settings.cliplight
+        && !pm_playback
+	    )
     {
         /* if clipping, cliplight setting on and in recording screen */
         if (global_settings.cliplight <= 2)
@@ -1205,7 +1112,7 @@ static void peak_meter_draw(struct screen *display, struct meter_scales *scales,
         ticks_per_redraw[tmp] ++;
     }
 
-    /* display a bar to show how many ticks have passed since 
+    /* display a bar to show how many ticks have passed since
        the last redraw */
     display->fillrect(x, y + height / 2, current_tick - pm_tick, 2);
     pm_tick = current_tick;
@@ -1276,7 +1183,7 @@ void peak_meter_define_trigger(
  * Enables or disables the trigger.
  * @param on - If true the trigger is turned on.
  */
-void peak_meter_trigger(bool on) 
+void peak_meter_trigger(bool on)
 {
     /* don't use set_trigger here as that would fire an undesired event */
     trig_status = on ? TRIG_READY : TRIG_OFF;
@@ -1287,7 +1194,7 @@ void peak_meter_trigger(bool on)
  * @param listener - The function that is called with each change of
  *                   trig_status. May be set to NULL if no callback is desired.
  */
-void peak_meter_set_trigger_listener(void (*listener)(int status)) 
+void peak_meter_set_trigger_listener(void (*listener)(int status))
 {
     trigger_listener = listener;
 }
@@ -1304,7 +1211,7 @@ void peak_meter_set_trigger_listener(void (*listener)(int status))
  * peak_meter_release_trigger. To turn the trigger off call
  * peak_meter_trigger_off.
  */
-int peak_meter_trigger_status(void) 
+int peak_meter_trigger_status(void)
 {
    return trig_status; /* & TRIG_PIT_MASK;*/
 }
@@ -1384,7 +1291,7 @@ void peak_meter_draw_trig(int xpos[], int ypos[],
                                HORIZONTAL);
 
         screens[i].mono_bitmap(bitmap_icons_7x8[icon], ixpos[i], ypos[i],
-                        ICON_PLAY_STATE_WIDTH, STATUSBAR_HEIGHT);
+                        ICON_PLAY_STATE_WIDTH, SB_ICON_HEIGHT);
     }
 }
 #endif
@@ -1397,16 +1304,7 @@ int peak_meter_draw_get_btn(int action_context, int x[], int y[],
     long next_refresh = current_tick;
     long next_big_refresh = current_tick + HZ / 10;
     int i;
-#if (CONFIG_CODEC == SWCODEC)
     bool highperf = false;
-#else
-    /* On MAS targets, we need to poll as often as possible in order to not
-     * miss a peak, as the MAS does only provide a quasi-peak. When the disk
-     * is active, it must not draw too much CPU power or a buffer overrun can
-     * happen when saving a recording. As a compromise, poll only once per tick
-     * when the disk is active, otherwise spin around as fast as possible. */
-    bool highperf = !storage_disk_is_active();
-#endif
     bool dopeek = true;
 
     while (TIME_BEFORE(current_tick, next_big_refresh)) {
@@ -1424,7 +1322,7 @@ int peak_meter_draw_get_btn(int action_context, int x[], int y[],
         if (TIME_AFTER(current_tick, next_refresh)) {
             for(i = 0; i < nb_screens; i++)
             {
-                screens[i].set_viewport(&vps[i]);                                
+                screens[i].set_viewport(&vps[i]);
                 peak_meter_screen(&screens[i], x[i], y[i], height[i]);
                 screens[i].update_viewport_rect(x[i], y[i],
                                                 screens[i].getwidth() - x[i],
@@ -1451,7 +1349,7 @@ static void peak_meter_clear_histogram(void)
     }
 }
 
-bool peak_meter_histogram(void) 
+bool peak_meter_histogram(void)
 {
     int i;
     int btn = BUTTON_NONE;
@@ -1564,4 +1462,3 @@ void histogram_draw(int x1, int x2, int y1, int y2, int width, int height)
 #endif
 }
 #endif /* HAVE_HISTOGRAM */
-

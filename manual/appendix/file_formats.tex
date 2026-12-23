@@ -1,109 +1,78 @@
-% $Id$ %
+\newcommand{\includeicon}{\Ifpdfoutput{\includegraphics[width=0.37cm]}{\includegraphics}}
 \chapter{File formats}
 \section{\label{ref:Supportedfileformats}Supported file formats}
 \begin{rbtabular}{\textwidth}{cl>{\raggedright}p{7em}X}%
-{\textbf{Icon} & \textbf{File Type} & \textbf{Extension} 
+{\textbf{Icon} & \textbf{File Type} & \textbf{Extension}
   & \textbf{Action when selected}}{}{}
-\includegraphics[width=0.37cm]{appendix/images/icon-directory.png} 
+\includeicon{appendix/images/icon-directory.png}
   & Directory & \emph{none} & Enter the directory \tabularnewline
-\opt{recorder,recorderv2fm,ondiofm,ondiosp}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-rolo.png} 
-  & Rockbox firmware & \fname{.ajz} & Load the new firmware with ROLO \tabularnewline
-}
-\opt{swcodec}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-audio-file.png} 
+  \includeicon{appendix/images/icon-audio-file.png}
   & Audio file & \emph{various}\newline%
   (see \ref{ref:Supportedaudioformats})%
   % do NOT use \reference{} here as that will break the table.
   & Start playing the file and show the WPS\tabularnewline
-}
   & Bookmark & \fname{.bmark} & Display all bookmarks for an audio file\tabularnewline
-\opt{lcd_bitmap}{
   & Game of Life & \fname{.cells} & Show the configuration with the
      ``Rocklife'' plugin\tabularnewline
-}
-\includegraphics[width=0.37cm]{appendix/images/icon-config.png} 
+\includeicon{appendix/images/icon-config.png}
   & Configuration File & \fname{.cfg} & Load the settings file\tabularnewline
-\includegraphics[width=0.37cm]{appendix/images/icon-chip8.png} 
+\includeicon{appendix/images/icon-chip8.png}
   & Chip8 game & \fname{.ch8} & Play the Chip8 game \tabularnewline
 \opt{lcd_color}{
   & Colours & \fname{.colours} & Open the colours file for editing.
     See \reference{ref:ChangingFiletypeColours}.\tabularnewline
 }
-\includegraphics[width=0.37cm]{appendix/images/icon-cuesheet.png} 
+\includeicon{appendix/images/icon-cuesheet.png}
   & Cuesheet & \fname{.cue} & View the cuesheet file \tabularnewline
 \opt{radio}{
   & FM Presets & \fname{.fmr} & Load the FM Presets (previous are discarded)\tabularnewline
 }
-\includegraphics[width=0.37cm]{appendix/images/icon-font.png} 
+\includeicon{appendix/images/icon-font.png}
   & Font & \fname{.fnt} & Change the user interface font to this one\tabularnewline
 \opt{gigabeat}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-rolo.png} 
+  \includeicon{appendix/images/icon-rolo.png}
   & Rockbox firmware & \fname{.gigabeat} & Load the new firmware with ROLO \tabularnewline
 }
 \opt{iaudio}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-rolo.png} 
+  \includeicon{appendix/images/icon-rolo.png}
   & Rockbox firmware & \fname{.iaudio} & Load the new firmware with ROLO \tabularnewline
 }
 \opt{ipod}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-rolo.png} 
+  \includeicon{appendix/images/icon-rolo.png}
   & Rockbox firmware & \fname{.ipod} & Load the new firmware with ROLO \tabularnewline
 }
 \opt{iriverh100,iriverh300}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-rolo.png} 
+  \includeicon{appendix/images/icon-rolo.png}
   & Rockbox firmware & \fname{.iriver} & Load the new firmware with ROLO \tabularnewline
 }
-\includegraphics[width=0.37cm]{appendix/images/icon-image-file.png} 
+\includeicon{appendix/images/icon-image-file.png}
   & Image & \fname{.jpg} & View the JPEG image \tabularnewline
   & Link & \fname{.link} & Display list of target files and directories;
     selecting one jumps to the target. See \reference{ref:Shortcutsplugin}.\tabularnewline
-\includegraphics[width=0.37cm]{appendix/images/icon-lang.png} 
+\includeicon{appendix/images/icon-lang.png}
   & Language File & \fname{.lng} & Load the language file \tabularnewline
-\includegraphics[width=0.37cm]{appendix/images/icon-playlist.png}
-  & Playlist & \fname{.m3u}, \fname{.m3u8} & Load the playlist and start playing 
+\includeicon{appendix/images/icon-playlist.png}
+  & Playlist & \fname{.m3u}, \fname{.m3u8} & Load the playlist and start playing
     the first file \tabularnewline
 \opt{iriverh10,iriverh10_5gb,sansa,mrobe100,vibe500,samsungyh}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-rolo.png} 
+  \includeicon{appendix/images/icon-rolo.png}
   & Rockbox firmware & \fname{.mi4} & Load the new firmware with ROLO \tabularnewline
 }
-\opt{player}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-rolo.png} 
-  & Rockbox firmware & \fname{.mod} & Load the new firmware with ROLO \tabularnewline
-}
-\opt{masd,masf}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-audio-file.png} 
-  & Audio file & \fname{.mp2}, \fname{.mp3} & Start playing the file and show the WPS\tabularnewline
-}
-\opt{swcodec}{
- \includegraphics[width=0.37cm]{appendix/images/icon-movie-file.png}
+ \includeicon{appendix/images/icon-movie-file.png}
  & Video & \fname{.mpg}, \fname{.mpeg}, \fname{.mpv}, \fname{.m2v} & Play the MPEG1/2 video \tabularnewline
-}
-\includegraphics[width=0.37cm]{appendix/images/icon-rock.png} 
+\includeicon{appendix/images/icon-rock.png}
   & Plugin & \fname{.rock} & Start the plugin\tabularnewline
-\opt{masf}{\opt{lcd_bitmap}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-movie-file.png} 
-    & Rockbox Video & \fname{.rvf} & View the movie (Rockbox format)\tabularnewline}
-}
 \opt{sansaAMS}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-rolo.png} 
+  \includeicon{appendix/images/icon-rolo.png}
   & Rockbox firmware & \fname{.sansa} & Load the new firmware with ROLO \tabularnewline
 }
-\includegraphics[width=0.37cm]{appendix/images/icon-text.png} 
+\includeicon{appendix/images/icon-text.png}
   & Text File & \fname{.txt} & Display the text file using the text viewer plugin\tabularnewline
-\opt{archos}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-ucl.png} 
-    & Flash Image & \fname{.ucl} & Flash the Rockbox image into the ROM \tabularnewline
-  }
   & Voice file & \fname{.voice} & Allow Rockbox to speak menus\tabularnewline
-\opt{masf}{
-  \includegraphics[width=0.37cm]{appendix/images/icon-wav-file.png} 
-    & Wave Audio File & \fname{.wav} & Play the WAV file \tabularnewline%
-}
-\includegraphics[width=0.37cm]{appendix/images/icon-wps.png} 
+\includeicon{appendix/images/icon-wps.png}
   & While Playing Screen & \fname{.wps} & Load the new WPS display configuration\tabularnewline
 \end{rbtabular}
 
-\opt{swcodec}{
   \chapter{Audio and metadata formats}
   \section{\label{ref:Supportedaudioformats}Supported audio formats}
   \subsection{Lossy Codecs}
@@ -113,24 +82,24 @@
         & \fname{.a52}, \fname{.ac3}, \fname{.rm}, \fname{.ra}, \fname{.rmvb}
         & Supports downmixing for playback of 5.1 streams in stereo\\
     ADX
-        & \fname{.adx} 
+        & \fname{.adx}
         & Encrypted ADX is not supported.\\
     Advanced Audio Coding
-        & \fname{.m4a}, \fname{.m4b}, \fname{.mp4}, \fname{.rm}, \fname{.ra}, \fname{.rmvb}
-        \nopt{clipv1,c200v2}{
+        & \fname{.aac}, \fname{.m4a}, \fname{.m4b}, \fname{.mp4}, \fname{.rm}, \fname{.ra}, \fname{.rmvb}
+        \opt{codec_aac_he}{
             & Supports AAC-LC, -HEv1, and -HEv2 profiles\\}
-        \opt{clipv1,c200v2}{ % low memory targets (CODEC_SIZE <= 512 KB)
+        \nopt{codec_aac_he}{ % low memory (CODEC_SIZE <= 512 KB) or slow cpu targets
             & Supports AAC-LC profile\\}
     MPEG audio
-        & \fname{.mpa}, \fname{.mp1}, \fname{.mp2}, \fname{.mp3} 
+        & \fname{.mpa}, \fname{.mpga}, \fname{.mp1}, \fname{.mp2}, \fname{.mp3}
         & MPEG 1/2/2.5 Layer 1/2/3\\
     Musepack
-        & \fname{.mpc} 
+        & \fname{.mpc}
         & Supports SV7 and SV8 in mono/stereo \\
     OGG/Vorbis
-        & \fname{.ogg}, \fname{.oga} 
+        & \fname{.ogg}, \fname{.oga}
         & Playback of some old ``floor 0'' files may fail on low memory targets.
-          Files with album art larger than available RAM will be skipped. 
+          Files with album art larger than available RAM will be skipped.
           Chained Ogg files are not supported.\\
     Sony Audio
         & \fname{.oma}, \fname{.aa3}, \fname{.rm}, \fname{.ra}, \fname{.rmvb}
@@ -139,32 +108,36 @@
         & \fname{.rm}, \fname{.ra}, \fname{.rmvb}
         & Supports RealAudio G2 (Cook)\\
     Speex
-        & \fname{.spx} 
+        & \fname{.spx}
         & \\
     Dialogic telephony type
-        & \fname{.vox} 
+        & \fname{.vox}
         & \\
     Windows Media Audio Standard
-        & \fname{.wma}, \fname{.wmv}, \fname{.asf} 
+        & \fname{.wma}, \fname{.wmv}, \fname{.asf}
         & \\
     Windows Media Audio Professional
-        & \fname{.wma}, \fname{.wmv}, \fname{.asf} 
+        & \fname{.wma}, \fname{.wmv}, \fname{.asf}
         & \\
+    Direct Stream Digital (DSD)
+        & \fname{.dsf}, \fname{.dff}, \fname{.iso}
+        & DSD64 and beyond are decodable but may require downsampling.
+        Also supports SACD ISOs \\
   \end{rbtabular}
-  
-  \note{AAC-HE profiles might not play in realtime on all devices due to CPU 
+
+  \note{AAC-HE profiles \opt{codec_aac_he}{might not play in realtime on all devices}\nopt{codec_aac_he}{are disabled on this device} due to CPU
   performance requirements.}
 
   \subsection{Lossless Codecs}
   \begin{rbtabular}{\textwidth}{lp{6em}X}%
   {\textbf{Format} & \textbf{Extension} & \textbf{Notes}}{}{}
     Audio Interchange File Format
-        & \fname{.aif}, \fname{.aiff} 
+        & \fname{.aif}, \fname{.aiff}
         & Linear PCM 8/16/24/32 bit, IEEE float 32/64 bit, ITU-T G.711 a-law/$\mu$-law,
           QuickTime IMA ADPCM\\
     Monkey's Audio
-        & \fname{.ape}, \fname{.mac} 
-        & 
+        & \fname{.ape}, \fname{.mac}
+        &
         \opt{gigabeatf,iriverh100,iriverh300,iaudiox5,iaudiom5,iaudiom3,ipodnano2g,clipv1}{
             -c1000 to -c3000 files decode fast enough to be useful.}
         \opt{gigabeats}{}
@@ -172,45 +145,48 @@
             \nopt{ipodnano2g}{Only -c1000 files decode fast enough to be useful.}}
             \\
     Sun Audio
-        & \fname{.au}, \fname{.snd} 
+        & \fname{.au}, \fname{.snd}
         & Linear PCM 8/16/24/32 bit, IEEE float 32/64 bit, ITU-T G.711 a-law/$\mu$-law\\
     Free Lossless Audio
-        & \fname{.flac} 
-        & Supports multichannel playback including downmixing to stereo.\\
+        & \fname{.flac}
+        & Multichannel and/or high-resolution files will be downmixed to 16-bit stereo.
+	\opt{ipod,iriverh10,sansaclip,sansam200v4,sansac200v2,iriverh100,iriverh300,iaudiox5,iaudiom5,iaudiom3,mpiohd200,mpiphd300,cowond2}{
+	    \nopt{ipodnano2g,ipod6g}{Due to resource constraints, files with large block sizes are not supported, and realtime playback may not be possible where downmixing is necessary.}}
+	\\
     Apple Lossless
-        & \fname{.m4a}, \fname{.mp4} 
+        & \fname{.m4a}, \fname{.mp4}
         & \\
     Shorten
-        & \fname{.shn} 
+        & \fname{.shn}
         & Seeking not supported.\\
     True Audio
-        & \fname{.tta} 
+        & \fname{.tta}
         & \\
     Wave64
-        & \fname{.w64} 
+        & \fname{.w64}
         & Supports same formats as Waveform audio format.\\
     Waveform audio format
-        & \fname{.wav} 
+        & \fname{.wav}
         & Linear PCM 8/16/24/32 bit, IEEE float 32/64 bit, ITU-T G.711 a-law/$\mu$-law,
           Microsoft ADPCM, Intel DVI ADPCM (IMA ADPCM) 2/3/4/5 bit, Dialogic OKI ADPCM,
           YAMAHA ADPCM, Adobe SWF ADPCM\\
     Wavpack
-        & \fname{.wv} 
+        & \fname{.wv}
         & \\
   \end{rbtabular}
-  
-  \note{Free Lossless Audio multichannel tracks may not play in realtime on all devices due to CPU 
+
+  \note{Free Lossless Audio multichannel tracks may not play in realtime on all devices due to CPU
   performance requirements.}
 
   \subsection{Other Codecs}
   \begin{rbtabular}{\textwidth}{l>{\raggedright}p{6em}X}%
   {\textbf{Format} & \textbf{Extension} & \textbf{Notes}}{}{}
     Atari Sound Format
-        & \fname{.cmc}, \fname{.cm3}, \fname{.cmr}, \fname{.cms}, \fname{.dmc}, 
-          \fname{.dlt}, \fname{.mpt}, \fname{.mpd} 
+        & \fname{.cmc}, \fname{.cm3}, \fname{.cmr}, \fname{.cms}, \fname{.dmc},
+          \fname{.dlt}, \fname{.mpt}, \fname{.mpd}
         & \\
     Synthetic music Mobile Application Format
-        & \fname{.mmf} 
+        & \fname{.mmf}
         & PCM/ADPCM only \\
     Game Boy Sound Format
         & \fname{.gbs}
@@ -228,7 +204,7 @@
         & Progress bar and seek use subtracks instead of seconds.\\}
     SMS/GG/CV Sound Format
         & \fname{.sgc}
-        & Supports Sega Master System and Game Gear Sound Format. 
+        & Supports Sega Master System and Game Gear Sound Format.
           Progress bar and seek use subtracks instead of seconds.\\
     Video Game Music Format
         & \fname{.vgm}
@@ -237,25 +213,26 @@
         & \fname{.vgz}
         & \\
     MOD
-        & \fname{.mod} 
+        & \fname{.mod}
         & \\
     NES Sound Format
-        & \fname{.nsf}, \fname{.nsfe} 
+        & \fname{.nsf}, \fname{.nsfe}
         & Progress bar and seek use subtracks instead of seconds.\\
     Atari SAP
-        & \fname{.sap} 
+        & \fname{.sap}
         & \\
+    \nopt{clipv1,c200v2}{
     Sound Interface Device
-        & \fname{.sid} 
-        & Progress bar and seek use subtracks instead of seconds.\\
+        & \fname{.sid}
+        & Progress bar and seek use subtracks instead of seconds.\\}
     SPC700
-        & \fname{.spc} 
+        & \fname{.spc}
         & \\
   \end{rbtabular}
-  
-  \note{NSF and VGM might not play in realtime on all devices due to CPU 
+
+  \note{NSF, VGM, and SID might not play in realtime on all devices due to CPU
   performance requirements.}
-  
+
   \subsection{Codec featureset}
   \begin{rbtabular}{.95\textwidth}{lXXX}%
   {\textbf{Format} & \textbf{Seek} & \textbf{Resume} & \textbf{Gapless}}{}{}
@@ -266,6 +243,7 @@
     Musepack                                    & x & x & x \\
     OGG/Vorbis                                  & x & x & x \\
     Sony Audio                                  & x & x &   \\
+    Direct Stream Digital                       & x & x & x \\
     RealAudio                                   & x & x &   \\
     Dialogic telephony type                     & x & x &   \\
     Windows Media Audio Standard                & x & x &   \\
@@ -295,26 +273,27 @@
     Sound Interface Device                      & x &   &   \\
     SPC700                                      & x &   &   \\
   \end{rbtabular}
-  
+
   \note{The seek implementations of NES Sound Format, Sound Interface Device,
   Game Boy Sound Format, AY Sound Chip Music, Hudson Entertainment System Sound,
   Format, MSX Konami Sound System and SMS/GG/CV Sound Format use subtracks
   instead of seconds, whereas each subtrack equals a second.}
-  
+
   \section{\label{ref:SupportedMetadata}Supported metadata tags}
     Rockbox supports different metadata formats. In general those tag formats
-    are ID3 (v1.0, v1.1, v2.2, v2.3 and v2.4), APE (v1 and v2), Vorbis, MP4 and 
-    ASF. Few codecs use codec specific tags, several codecs do not use any tags 
-    yet. The following table gives an overview about what tag types rockbox 
+    are ID3 (v1.0, v1.1, v2.2, v2.3 and v2.4), APE (v1 and v2), Vorbis, MP4 and
+    ASF. Few codecs use codec specific tags, several codecs do not use any tags
+    yet. The following table gives an overview about what tag types rockbox
     supports for which audio file extension.
-    
+
     \note{There is always only \emph{one} tag type supported for each file
     extension.}
-    
+
     \begin{rbtabular}{\textwidth}{lX}%
     {\textbf{Tag type} & \textbf{File extension}}{}{}
       ID3               & \fname{.mp1}, \fname{.mpa}, \fname{.mp2}, \fname{.mp3},
-                          \fname{.rm}, \fname{.ra}, \fname{.rmvb}, \fname{.tta} \\
+                          \fname{.rm}, \fname{.ra}, \fname{.rmvb}, \fname{.tta},
+                          \fname{.dsf} \\
       APE               & \fname{.mpc}, \fname{.ape}, \fname{.mac}, \fname{.wv} \\
       Vorbis            & \fname{.ogg}, \fname{.oga}, \fname{.spx}, \fname{.flac} \\
       MP4               & \fname{.m4a}, \fname{.m4b}, \fname{.mp4} \\
@@ -327,18 +306,19 @@
                           \fname{.snd}, \fname{.shn}, \fname{.vox}, \fname{.w64},
                           \fname{.wav}, \fname{.cmc}, \fname{.cm3}, \fname{.cmr},
                           \fname{.cms}, \fname{.dmc}, \fname{.dlt}, \fname{.mpt},
-                          \fname{.mpd}, \fname{.hes}, \fname{.vgz} \\
+                          \fname{.mpd}, \fname{.hes}, \fname{.vgz}, \fname{.dff} \\
     \end{rbtabular}
-    
+
     \subsection{Featureset for generic metadata tags}
     \label{ref:featureset_for_generic_metadata_tags}
     \begin{rbtabular}{0.90\textwidth}{lXXXXX}%
-    {\textbf{Feature} & \textbf{ID3} & \textbf{APE} & \textbf{Vorbis} & 
+    {\textbf{Feature} & \textbf{ID3} & \textbf{APE} & \textbf{Vorbis} &
      \textbf{MP4} & \textbf{ASF}}{}{}
-     Embedded albumart \fname{.bmp}     &   &   &   &   &   \\
+     Embedded albumart \fname{.bmp}     &   & x &   &   &   \\
      Embedded albumart \fname{.jpg}     & x & x &   & x & x \\
-     Embedded albumart \fname{.png}     &   &   &   &   &   \\
-     Embedded cuesheet                  & x &   & x &   &   \\
+     Embedded albumart \fname{.png}     &   & x &   &   &   \\
+     Embedded cuesheet                  & x & x & x &   &   \\
+     Chapters                           & x &   &   & x &   \\
      Replaygain information             & x & x & x & x & x \\
      Title (string)                     & x & x & x & x & x \\
      Artist (string)                    & x & x & x & x & x \\
@@ -352,9 +332,9 @@
      Albumartist (string)               & x & x & x & x & x \\
      Grouping (string)                  &   & x & x & x &   \\
     \end{rbtabular}
-    
+
     \note{Embedded album art for ASF is limited to pictures of maximum 64 KB size.}
-    
+
     \subsection{Featureset for codec specific metadata}
     \begin{rbtabular}{\textwidth}{lX}%
     {\textbf{Feature} & \textbf{Codec specific metadata (file extension)}}{}{}
@@ -362,12 +342,12 @@
      Embedded \fname{.jpg}  & None \\
      Embedded \fname{.png}  & None \\
      Replaygain             & \fname{.mpc}\\
-     Title                  & \fname{.tta}, \fname{.spc}, \fname{.mmf}, \fname{.sid}, 
-                              \fname{.rm}, \fname{.ra}, \fname{.rmvb}, \fname{.nsf}, 
+     Title                  & \fname{.tta}, \fname{.spc}, \fname{.mmf}, \fname{.sid},
+                              \fname{.rm}, \fname{.ra}, \fname{.rmvb}, \fname{.nsf},
                               \fname{.nsfe}, \fname{.mod}, \fname{.sap}, \fname{.gbs},
                               \fname{.ay}, \fname{.sgc}, \fname{.vgm} \\
-     Artist                 & \fname{.tta}, \fname{.spc}, \fname{.mmf}, \fname{.sid}, 
-                              \fname{.rm}, \fname{.ra}, \fname{.rmvb}, \fname{.nsf}, 
+     Artist                 & \fname{.tta}, \fname{.spc}, \fname{.mmf}, \fname{.sid},
+                              \fname{.rm}, \fname{.ra}, \fname{.rmvb}, \fname{.nsf},
                               \fname{.nsfe}, \fname{.sap}, \fname{.gbs}, \fname{.ay},
                               \fname{.sgc}, \fname{.vgm} \\
      Album                  & \fname{.spc}, \fname{.sid}, \fname{.nsf}, \fname{.nsfe},
@@ -382,21 +362,56 @@
      Albumartist            & None \\
      Grouping               & None \\
     \end{rbtabular}
-    
+
+    \subsection{\label{ref:Cuesheets}Cuesheets and chapters}\index{Cuesheet}
+    A track can be divided into several parts by a cuesheet or by chapters.
+    The parts are shown as markers on the progressbar, the
+    \ActionWpsSkipPrev{} and \ActionWpsSkipNext{} buttons skip between them,
+    and the title and artist of the current part replace those from the
+    track's own tags.
+
+    A cuesheet file should have the same file name as the audio file it
+    references, except with the extension \fname{.cue}. It can either reside
+    in the same directory as the audio file (checked first), or within the
+    \fname{.rockbox/cue} directory. The contents of a cuesheet can also be
+    embedded in the \emph{CUESHEET} Vorbis comment or APE tag, or in an ID3v2
+    \emph{TXXX CUESHEET} frame.
+
+    Chapters are read from ID3v2 \emph{CHAP} frames in MP3 files, and from
+    Nero chapter lists or Apple chapter tracks in MP4 files such as
+    \fname{.m4b} audiobooks. Chapters or an embedded cuesheet are used
+    instead of a \fname{.cue} file, and an ID3v2 \emph{TXXX CUESHEET} frame
+    is used instead of \emph{CHAP} frames. Up to 99 parts are read from a
+    track.
+
     \subsection{Limitations of metadata handling}
     \begin{enumerate}
-        \item Multiple tags (e.g. for Genre) are not supported. The first tag 
+        \item Multiple tags (e.g. for Genre) are not supported. The first tag
               item of a set of multiple tags is used.
         \item Only one tag type is supported for each audio format.
-    \nopt{clipv1,c200v2}{
+    \nopt{lowmem,himem}{
         \item Overall there are 900 bytes available to load metadata strings.
-        \item The maximum size of each metadata item (e.g. Artists) is limited 
+        \item The maximum size of each metadata item (e.g. Artists) is limited
               to 240 bytes.
     }
-    \opt{clipv1,c200v2}{
+    \opt{himem}{
+        \item Overall there are 1800 bytes available to load metadata strings.
+        \item The maximum size of each metadata item (e.g. Artists) is limited
+              to 500 bytes.
+    }
+    \opt{lowmem}{
         \item Overall there are 300 bytes available to load metadata strings.
-        \item The maximum size of each metadata item (e.g. Artists) is limited 
+        \item The maximum size of each metadata item (e.g. Artists) is limited
               to 90 bytes.
     }
+    \opt{utf8proc}{
+        \item All textual metadata is normalized into most compact Unicode
+              NFC form. This simplifies font/glpyh rendering, and makes
+              it possible to compare/sort strings that use different
+              normalization forms.
+    }
+    \nopt{utf8proc}{
+        \item Due to RAM limitations, the \playertype does not process or
+              normalize textual metadata in any way.
+    }
     \end{enumerate}
-}

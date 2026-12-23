@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2004-2007 Antoine Cellerier <dionoea @t videolan d.t org>
  *
@@ -32,68 +31,8 @@
  * Key definitions
  */
 
-#if CONFIG_KEYPAD == RECORDER_PAD
-#   define SOL_QUIT         BUTTON_OFF
-#   define SOL_UP           BUTTON_UP
-#   define SOL_DOWN         BUTTON_DOWN
-#   define SOL_LEFT         BUTTON_LEFT
-#   define SOL_RIGHT        BUTTON_RIGHT
-#   define SOL_MOVE         BUTTON_ON
-#   define SOL_DRAW         BUTTON_F1
-#   define SOL_REM2CUR      BUTTON_PLAY
-#   define SOL_CUR2STACK    BUTTON_F2
-#   define SOL_REM2STACK    BUTTON_F3
-#   define HK_MOVE         "ON"
-#   define HK_DRAW         "F1"
-#   define HK_REM2CUR      "PLAY"
-#   define HK_CUR2STACK    "F2"
-#   define HK_REM2STACK    "F3"
-
-#elif CONFIG_KEYPAD == ARCHOS_AV300_PAD
-#   define SOL_QUIT         BUTTON_OFF
-#   define SOL_UP           BUTTON_UP
-#   define SOL_DOWN         BUTTON_DOWN
-#   define SOL_LEFT         BUTTON_LEFT
-#   define SOL_RIGHT        BUTTON_RIGHT
-#   define SOL_MOVE         BUTTON_ON
-#   define SOL_DRAW         BUTTON_F1
-#   define SOL_REM2CUR      BUTTON_SELECT
-#   define SOL_CUR2STACK    BUTTON_F2
-#   define SOL_REM2STACK    BUTTON_F3
-#   define HK_MOVE         "ON"
-#   define HK_DRAW         "F1"
-#   define HK_REM2CUR      "SELECT"
-#   define HK_CUR2STACK    "F2"
-#   define HK_REM2STACK    "F3"
-
-#elif CONFIG_KEYPAD == ONDIO_PAD
-#   define SOL_QUIT         BUTTON_OFF
-#   define SOL_UP_PRE       BUTTON_UP
-#   define SOL_UP           (BUTTON_UP | BUTTON_REL)
-#   define SOL_DOWN_PRE     BUTTON_DOWN
-#   define SOL_DOWN         (BUTTON_DOWN | BUTTON_REL)
-#   define SOL_LEFT_PRE     BUTTON_LEFT
-#   define SOL_LEFT         (BUTTON_LEFT | BUTTON_REL)
-#   define SOL_RIGHT_PRE    BUTTON_RIGHT
-#   define SOL_RIGHT        (BUTTON_RIGHT | BUTTON_REL)
-#   define SOL_MOVE_PRE     BUTTON_MENU
-#   define SOL_MOVE         (BUTTON_MENU | BUTTON_REL)
-#   define SOL_DRAW_PRE     BUTTON_MENU
-#   define SOL_DRAW         (BUTTON_MENU | BUTTON_REPEAT)
-#   define SOL_REM2CUR_PRE  BUTTON_DOWN
-#   define SOL_REM2CUR      (BUTTON_DOWN | BUTTON_REPEAT)
-#   define SOL_CUR2STACK_PRE BUTTON_UP
-#   define SOL_CUR2STACK    (BUTTON_UP | BUTTON_REPEAT)
-#   define SOL_REM2STACK_PRE BUTTON_RIGHT
-#   define SOL_REM2STACK    (BUTTON_RIGHT | BUTTON_REPEAT)
-#   define HK_MOVE         "MODE"
-#   define HK_DRAW         "MODE.."
-#   define HK_REM2CUR      "DOWN.."
-#   define HK_CUR2STACK    "UP.."
-#   define HK_REM2STACK    "RIGHT.."
-
-#elif (CONFIG_KEYPAD == IRIVER_H100_PAD) || \
-      (CONFIG_KEYPAD == IRIVER_H300_PAD)
+#if (CONFIG_KEYPAD == IRIVER_H100_PAD) || \
+    (CONFIG_KEYPAD == IRIVER_H300_PAD)
 #   define SOL_QUIT         BUTTON_OFF
 #   define SOL_UP           BUTTON_UP
 #   define SOL_DOWN         BUTTON_DOWN
@@ -116,7 +55,7 @@
 
 #elif (CONFIG_KEYPAD == IPOD_4G_PAD) || (CONFIG_KEYPAD == IPOD_3G_PAD) || \
       (CONFIG_KEYPAD == IPOD_1G2G_PAD)
-#   define SOL_QUIT         (BUTTON_SELECT | BUTTON_MENU)
+#   define SOL_QUIT         (BUTTON_SELECT | BUTTON_REPEAT)
 #   define SOL_UP           BUTTON_SCROLL_BACK
 #   define SOL_DOWN         BUTTON_SCROLL_FWD
 #   define SOL_LEFT_PRE     BUTTON_LEFT
@@ -452,23 +391,40 @@
 CONFIG_KEYPAD == MROBE500_PAD
 #   define SOL_QUIT          BUTTON_POWER
 
-#elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
-#   define SOL_QUIT          BUTTON_REC
+#elif CONFIG_KEYPAD == SAMSUNG_YH820_PAD
+#   define SOL_QUIT          BUTTON_REW
 #   define SOL_UP            BUTTON_UP
 #   define SOL_DOWN          BUTTON_DOWN
 #   define SOL_LEFT          BUTTON_LEFT
 #   define SOL_RIGHT         BUTTON_RIGHT
 #   define SOL_MOVE          BUTTON_PLAY
 #   define SOL_DRAW          BUTTON_FFWD
-#   define SOL_REM2CUR       (BUTTON_FFWD | BUTTON_LEFT)
-#   define SOL_CUR2STACK     BUTTON_REW
-#   define SOL_REM2STACK     (BUTTON_REW | BUTTON_LEFT)
+#   define SOL_REM2CUR       (BUTTON_REC | BUTTON_DOWN)
+#   define SOL_CUR2STACK     (BUTTON_REC | BUTTON_UP)
+#   define SOL_REM2STACK     (BUTTON_REC | BUTTON_RIGHT)
 #   define HK_MOVE           "PLAY"
-#   define HK_DRAW           "REW.."
-#   define HK_REM2CUR        "FFWD"
-#   define HK_CUR2STACK      "REW"
-#   define HK_REM2STACK      "FFWD.."
+#   define HK_DRAW           "FFWD"
+#   define HK_REM2CUR        "REC+DOWN"
+#   define HK_CUR2STACK      "REC+UP"
+#   define HK_REM2STACK      "REC+RIGHT"
+
+#elif CONFIG_KEYPAD == SAMSUNG_YH92X_PAD
+#   define SOL_QUIT          BUTTON_REW
+#   define SOL_UP            BUTTON_UP
+#   define SOL_DOWN          BUTTON_DOWN
+#   define SOL_LEFT          BUTTON_LEFT
+#   define SOL_RIGHT         BUTTON_RIGHT
+#   define SOL_MOVE_PRE      BUTTON_PLAY
+#   define SOL_MOVE          (BUTTON_PLAY | BUTTON_REL)
+#   define SOL_DRAW          BUTTON_FFWD
+#   define SOL_REM2CUR       (BUTTON_PLAY | BUTTON_DOWN)
+#   define SOL_CUR2STACK     (BUTTON_PLAY | BUTTON_UP)
+#   define SOL_REM2STACK     (BUTTON_PLAY | BUTTON_RIGHT)
+#   define HK_MOVE           "PLAY"
+#   define HK_DRAW           "FFWD"
+#   define HK_REM2CUR        "PLAY+DOWN"
+#   define HK_CUR2STACK      "PLAY+UP"
+#   define HK_REM2STACK      "PLAY+RIGHT"
 
 #elif CONFIG_KEYPAD == PBELL_VIBE500_PAD
 #   define SOL_QUIT          BUTTON_REC
@@ -630,6 +586,23 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define HK_CUR2STACK  "Option+Left"
 #define HK_REM2STACK  "Option+Right"
 
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+#define SOL_QUIT      BUTTON_POWER
+#define SOL_UP        BUTTON_UP
+#define SOL_DOWN      BUTTON_DOWN
+#define SOL_LEFT      BUTTON_LEFT
+#define SOL_RIGHT     BUTTON_RIGHT
+#define SOL_MOVE      BUTTON_SELECT
+#define SOL_DRAW      (BUTTON_VOLUP|BUTTON_UP)
+#define SOL_REM2CUR   (BUTTON_VOLUP|BUTTON_DOWN)
+#define SOL_CUR2STACK (BUTTON_VOLUP|BUTTON_LEFT)
+#define SOL_REM2STACK (BUTTON_VOLUP|BUTTON_RIGHT)
+#define HK_MOVE       "Select"
+#define HK_DRAW       "Option+Up"
+#define HK_REM2CUR    "Option+Down"
+#define HK_CUR2STACK  "Option+Left"
+#define HK_REM2STACK  "Option+Right"
+
 #elif (CONFIG_KEYPAD == CREATIVE_ZEN_PAD)
 #define SOL_QUIT      BUTTON_POWER
 #define SOL_UP        BUTTON_UP
@@ -649,6 +622,198 @@ CONFIG_KEYPAD == MROBE500_PAD
 
 #elif (CONFIG_KEYPAD == DX50_PAD)
 #   define SOL_QUIT          (BUTTON_POWER | BUTTON_REL)
+
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+#   define SOL_QUIT         BUTTON_POWER
+
+#elif CONFIG_KEYPAD == XDUOO_X3_PAD
+#   define SOL_QUIT          BUTTON_POWER
+#   define SOL_UP            BUTTON_HOME
+#   define SOL_DOWN          BUTTON_OPTION
+#   define SOL_LEFT          BUTTON_PREV
+#   define SOL_RIGHT         BUTTON_NEXT
+#   define SOL_MOVE_PRE      BUTTON_PLAY
+#   define SOL_MOVE          (BUTTON_PLAY | BUTTON_REL)
+#   define SOL_DRAW          (BUTTON_POWER | BUTTON_REPEAT)
+#   define SOL_REM2CUR       BUTTON_VOL_DOWN
+#   define SOL_CUR2STACK_PRE BUTTON_PLAY
+#   define SOL_CUR2STACK     (BUTTON_PLAY | BUTTON_REPEAT)
+#   define SOL_REM2STACK     BUTTON_VOL_UP
+#   define HK_MOVE           "PLAY"
+#   define HK_DRAW           "DBL HOME"
+#   define HK_REM2CUR        "PREV"
+#   define HK_CUR2STACK      "DBL PLAY"
+#   define HK_REM2STACK      "NEXT"
+
+#elif CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
+#   define SOL_QUIT          BUTTON_POWER
+#   define SOL_UP            BUTTON_HOME
+#   define SOL_DOWN          BUTTON_OPTION
+#   define SOL_LEFT          BUTTON_PREV
+#   define SOL_RIGHT         BUTTON_NEXT
+#   define SOL_MOVE_PRE      BUTTON_PLAY
+#   define SOL_MOVE          (BUTTON_PLAY | BUTTON_REL)
+#   define SOL_DRAW          (BUTTON_POWER | BUTTON_REPEAT)
+#   define SOL_REM2CUR       BUTTON_VOL_DOWN
+#   define SOL_CUR2STACK_PRE BUTTON_PLAY
+#   define SOL_CUR2STACK     (BUTTON_PLAY | BUTTON_REPEAT)
+#   define SOL_REM2STACK     BUTTON_VOL_UP
+#   define HK_MOVE           "PLAY"
+#   define HK_DRAW           "DBL HOME"
+#   define HK_REM2CUR        "PREV"
+#   define HK_CUR2STACK      "DBL PLAY"
+#   define HK_REM2STACK      "NEXT"
+
+#elif CONFIG_KEYPAD == IHIFI_770_PAD || CONFIG_KEYPAD == IHIFI_800_PAD
+#   define SOL_QUIT          BUTTON_POWER
+#   define SOL_UP            BUTTON_PREV
+#   define SOL_DOWN          BUTTON_NEXT
+#   define SOL_LEFT          BUTTON_HOME
+#   define SOL_RIGHT         BUTTON_VOL_DOWN
+#   define SOL_MOVE_PRE      BUTTON_VOL_UP
+#   define SOL_MOVE          (BUTTON_PLAY | BUTTON_REL)
+#   define SOL_DRAW          (BUTTON_POWER | BUTTON_REPEAT)
+#   define SOL_REM2CUR       (BUTTON_POWER | BUTTON_VOL_DOWN)
+#   define SOL_CUR2STACK_PRE BUTTON_PLAY
+#   define SOL_CUR2STACK     (BUTTON_PLAY | BUTTON_REPEAT)
+#   define SOL_REM2STACK     (BUTTON_POWER | BUTTON_VOL_UP)
+#   define HK_MOVE           "PLAY"
+#   define HK_DRAW           "DBL POWER"
+#   define HK_REM2CUR        "POWER"
+#   define HK_CUR2STACK      "DBL PLAY"
+#   define HK_REM2STACK      "POWER+"
+
+#elif CONFIG_KEYPAD == EROSQ_PAD
+#   define SOL_QUIT          BUTTON_POWER
+#   define SOL_UP            BUTTON_PREV
+#   define SOL_DOWN          BUTTON_NEXT
+#   define SOL_LEFT          BUTTON_SCROLL_BACK
+#   define SOL_RIGHT         BUTTON_SCROLL_FWD
+#   define SOL_MOVE_PRE      BUTTON_PLAY
+#   define SOL_MOVE          (BUTTON_PLAY | BUTTON_REL)
+#   define SOL_DRAW          (BUTTON_POWER | BUTTON_REPEAT)
+#   define SOL_REM2CUR       BUTTON_VOL_DOWN
+#   define SOL_CUR2STACK_PRE BUTTON_PLAY
+#   define SOL_CUR2STACK     (BUTTON_PLAY | BUTTON_REPEAT)
+#   define SOL_REM2STACK     BUTTON_VOL_UP
+#   define HK_MOVE           "PLAY"
+#   define HK_DRAW           "DBL HOME"
+#   define HK_REM2CUR        "PREV"
+#   define HK_CUR2STACK      "DBL PLAY"
+#   define HK_REM2STACK      "NEXT"
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+#   define SOL_QUIT         BUTTON_POWER
+#   define SOL_UP           BUTTON_UP
+#   define SOL_DOWN         BUTTON_DOWN
+#   define SOL_LEFT         BUTTON_LEFT
+#   define SOL_RIGHT        BUTTON_RIGHT
+#   define SOL_MOVE_PRE     BUTTON_SELECT
+#   define SOL_MOVE         (BUTTON_SELECT|BUTTON_REL)
+#   define SOL_DRAW         BUTTON_PLAY
+#   define SOL_REM2CUR      BUTTON_VOL_DOWN
+#   define SOL_CUR2STACK_PRE BUTTON_SELECT
+#   define SOL_CUR2STACK    (BUTTON_SELECT|BUTTON_REPEAT)
+#   define SOL_REM2STACK    BUTTON_VOL_UP
+#   define HK_MOVE          "SELECT"
+#   define HK_DRAW          "PLAY"
+#   define HK_REM2CUR       "VOL-"
+#   define HK_CUR2STACK     "HOLD SELECT"
+#   define HK_REM2STACK     "VOL+"
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+#   define SOL_QUIT         BUTTON_POWER
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+#   define SOL_QUIT          BUTTON_START
+#   define SOL_UP            BUTTON_UP
+#   define SOL_DOWN          BUTTON_DOWN
+#   define SOL_LEFT          BUTTON_LEFT
+#   define SOL_RIGHT         BUTTON_RIGHT
+#   define SOL_MOVE          BUTTON_A
+#   define SOL_DRAW          BUTTON_X
+#   define SOL_REM2CUR       BUTTON_L
+#   define SOL_CUR2STACK     BUTTON_B
+#   define SOL_REM2STACK     BUTTON_R
+#   define HK_MOVE           "A"
+#   define HK_DRAW           "X"
+#   define HK_REM2CUR        "L"
+#   define HK_CUR2STACK      "B"
+#   define HK_REM2STACK      "R"
+
+#elif (CONFIG_KEYPAD == N3DS_PAD)
+#   define SOL_QUIT         BUTTON_BACK
+#   define SOL_UP           BUTTON_UP
+#   define SOL_DOWN         BUTTON_DOWN
+#   define SOL_LEFT         BUTTON_LEFT
+#   define SOL_RIGHT        BUTTON_RIGHT
+#   define SOL_MOVE_PRE     BUTTON_SELECT
+#   define SOL_MOVE         (BUTTON_SELECT | BUTTON_REL)
+#   define SOL_DRAW         BUTTON_MENU
+#   define SOL_REM2CUR      (BUTTON_USER | BUTTON_REPEAT)
+#   define SOL_CUR2STACK    (BUTTON_SELECT | BUTTON_REPEAT)
+#   define SOL_REM2STACK    BUTTON_POWER
+#   define HK_MOVE         "A"
+#   define HK_DRAW         "X"
+#   define HK_REM2CUR      "Long Y"
+#   define HK_CUR2STACK    "Long A.."
+#   define HK_REM2STACK    "Start"
+
+#elif CONFIG_KEYPAD == MA_PAD
+#   define SOL_QUIT         (BUTTON_LEFT|BUTTON_REPEAT)
+#   define SOL_UP           BUTTON_UP
+#   define SOL_DOWN         BUTTON_DOWN
+#   define SOL_LEFT         BUTTON_LEFT
+#   define SOL_RIGHT        BUTTON_RIGHT
+#   define SOL_MOVE_PRE     BUTTON_MENU
+#   define SOL_MOVE         (BUTTON_MENU|BUTTON_REPEAT)
+#   define SOL_DRAW         BUTTON_PLAY
+#   define SOL_REM2CUR      (BUTTON_MENU|BUTTON_DOWN)
+#   define SOL_CUR2STACK_PRE BUTTON_BACK
+#   define SOL_CUR2STACK    (BUTTON_BACK|BUTTON_REPEAT)
+#   define SOL_REM2STACK    (BUTTON_MENU|BUTTON_UP)
+#   define HK_MOVE          "MENU"
+#   define HK_DRAW          "PLAY"
+#   define HK_REM2CUR       "MENU+DOWN"
+#   define HK_CUR2STACK     "BACK"
+#   define HK_REM2STACK     "MENU+UP"
+
+
+#elif (CONFIG_KEYPAD == ECHO_R1_PAD)
+#   define SOL_QUIT         BUTTON_POWER
+#   define SOL_UP           BUTTON_UP
+#   define SOL_DOWN         BUTTON_DOWN
+#   define SOL_LEFT         BUTTON_LEFT
+#   define SOL_RIGHT        BUTTON_RIGHT
+#   define SOL_MOVE_PRE     BUTTON_A
+#   define SOL_MOVE         (BUTTON_A | BUTTON_REL)
+#   define SOL_DRAW         BUTTON_X
+#   define SOL_REM2CUR      (BUTTON_Y | BUTTON_REPEAT)
+#   define SOL_CUR2STACK    (BUTTON_A | BUTTON_REPEAT)
+#   define SOL_REM2STACK    BUTTON_START
+#   define HK_MOVE         "A"
+#   define HK_DRAW         "X"
+#   define HK_REM2CUR      "Long Y"
+#   define HK_CUR2STACK    "Long A.."
+#   define HK_REM2STACK    "Start"
+
+#elif (CONFIG_KEYPAD == PSP_PAD)
+#   define SOL_QUIT         BUTTON_BACK
+#   define SOL_UP           BUTTON_UP
+#   define SOL_DOWN         BUTTON_DOWN
+#   define SOL_LEFT         BUTTON_LEFT
+#   define SOL_RIGHT        BUTTON_RIGHT
+#   define SOL_MOVE_PRE     BUTTON_SELECT
+#   define SOL_MOVE         (BUTTON_SELECT | BUTTON_REL)
+#   define SOL_DRAW         BUTTON_MENU
+#   define SOL_REM2CUR      (BUTTON_USER | BUTTON_REPEAT)
+#   define SOL_CUR2STACK    (BUTTON_SELECT | BUTTON_REPEAT)
+#   define SOL_REM2STACK    BUTTON_POWER
+#   define HK_MOVE         "Cross"
+#   define HK_DRAW         "Square"
+#   define HK_REM2CUR      "Long Triangle"
+#   define HK_CUR2STACK    "Long Cross.."
+#   define HK_REM2STACK    "Start"
 
 #else
 #error No keymap defined!
@@ -859,8 +1024,8 @@ static void draw_card( card_t *card, int x, int y,
     if( card->known )
     {
         rb->lcd_bitmap_part( card_deck, CARD_GFX_WIDTH * card->num,
-                             CARD_GFX_HEIGHT * card->suit, 
-                             STRIDE(SCREEN_MAIN, 
+                             CARD_GFX_HEIGHT * card->suit,
+                             STRIDE(SCREEN_MAIN,
                                     BMPWIDTH_card_deck, BMPHEIGHT_card_deck),
                              x+1, y+1, CARD_GFX_WIDTH, CARD_GFX_HEIGHT );
     }
@@ -876,7 +1041,7 @@ static void draw_card( card_t *card, int x, int y,
 static void draw_empty_stack( int s, int x, int y, bool cursor )
 {
     rb->lcd_bitmap_part( solitaire_suitsi, 0,
-                 CARD_GFX_HEIGHT * s, 
+                 CARD_GFX_HEIGHT * s,
                  STRIDE( SCREEN_MAIN,
                          BMPWIDTH_solitaire_suitsi, BMPHEIGHT_solitaire_suitsi),
                  x+1, y+1, CARD_GFX_WIDTH, CARD_GFX_HEIGHT );
@@ -945,8 +1110,11 @@ void solitaire_init(void);
 enum { MENU_RESUME, MENU_SAVE_AND_QUIT, MENU_QUIT, MENU_USB };
 
 static bool _ingame;
-static int solitaire_menu_cb(int action, const struct menu_item_ex *this_item)
+static int solitaire_menu_cb(int action,
+                             const struct menu_item_ex *this_item,
+                             struct gui_synclist *this_list)
 {
+    (void)this_list;
     int i = (intptr_t)this_item;
     if( action == ACTION_REQUEST_MENUITEM )
     {
@@ -961,11 +1129,11 @@ static int solitaire_menu(bool in_game)
     int selected = 0;
     int result = -1;
 
-    MENUITEM_STRINGLIST(menu, "Solitaire Menu", solitaire_menu_cb,
+    MENUITEM_STRINGLIST(menu, "Solitaire", solitaire_menu_cb,
                         "Resume Game", "Start New Game",
                         "Draw Cards Option",
                         "Help", "Playback Control",
-                        "Save and Quit", "Quit");
+                        "Quit without Saving", "Quit");
     _ingame = in_game;
 
     while (result < 0)
@@ -991,7 +1159,7 @@ static int solitaire_menu(bool in_game)
 
             case 2:
                 if (rb->set_option("Draw Cards Option", &sol.draw_type,
-                                   INT, drawcards, 2, NULL))
+                                   RB_INT, drawcards, 2, NULL))
                     result = MENU_USB;
                 break;
 
@@ -1005,11 +1173,11 @@ static int solitaire_menu(bool in_game)
                  break;
 
             case 5:
-                result = MENU_SAVE_AND_QUIT;
+                result = MENU_QUIT;
                 break;
 
             case 6:
-                result = MENU_QUIT;
+                result = MENU_SAVE_AND_QUIT;
                 break;
         }
     }
@@ -1524,13 +1692,13 @@ static int save_game( void )
 static int load_game( void )
 {
     int checksum, retval;
-    
+
     int fd = open_save_file( O_RDONLY );
     if( fd < 0 )
         return -1;
-    
+
     retval = 0; /* Assume good case */
-    if(    ( rb->lseek( fd, -sizeof( int ), SEEK_END ) == -((ssize_t)sizeof( int ))-1 )
+    if(    ( rb->lseek( fd, -(off_t)sizeof( int ), SEEK_END ) == -((ssize_t)sizeof( int ))-1 )
         || ( rb->read( fd, &checksum, sizeof( int ) ) < ((ssize_t)sizeof( int )) )
         || ( rb->lseek( fd, 0, SEEK_SET ) == -1 )
         || save_read( fd, &cur_card, sizeof( int ), &checksum )
@@ -1552,7 +1720,7 @@ static int load_game( void )
         rb->splash( 2*HZ, "Save file was corrupted. Aborting." );
         retval = -3;
     }
-    
+
     rb->close( fd );
     delete_save_file();
     return retval;
@@ -1576,12 +1744,12 @@ static int solitaire( int skipmenu )
     int c,h,prevcard;
     int biggest_col_length;
 
-    rb->srand( *rb->current_tick );
+
     if( skipmenu != SOLITAIRE_QUIT )
     {
         switch( solitaire_menu(false) )
         {
-            case MENU_QUIT:
+            case MENU_SAVE_AND_QUIT:
                 return SOLITAIRE_QUIT;
 
             case MENU_USB:
@@ -2052,6 +2220,7 @@ static int solitaire( int skipmenu )
                 break;
 
             case SYS_POWEROFF:
+            case SYS_REBOOT:
                 return SOLITAIRE_SAVE_AND_QUIT;
 
             default:

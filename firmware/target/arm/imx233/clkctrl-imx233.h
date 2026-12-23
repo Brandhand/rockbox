@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright © 2011 by Amaury Pouly
  *
@@ -25,11 +24,11 @@
 #include "system.h"
 #include "cpu.h"
 
-#include "regs/regs-clkctrl.h"
+#include "regs/clkctrl.h"
 
 static inline void core_sleep(void)
 {
-    BF_WR(CLKCTRL_CPU, INTERRUPT_WAIT, 1);
+    BF_WR(CLKCTRL_CPU, INTERRUPT_WAIT(1));
     asm volatile (
         "mcr p15, 0, %0, c7, c0, 4 \n" /* Wait for interrupt */
         "nop\n" /* Datasheet unclear: "The lr sent to handler points here after RTI"*/
@@ -68,7 +67,7 @@ int imx233_clkctrl_get_div(enum imx233_clock_t clk);
 #if IMX233_SUBTARGET >= 3700
 /* call with fracdiv=0 to disable it */
 void imx233_clkctrl_set_frac_div(enum imx233_clock_t clk, int fracdiv);
-/* 0 means fractional dividor disable */
+/* 0 means fractional dividor disabled */
 int imx233_clkctrl_get_frac_div(enum imx233_clock_t clk);
 void imx233_clkctrl_set_bypass(enum imx233_clock_t clk, bool bypass);
 bool imx233_clkctrl_get_bypass(enum imx233_clock_t clk);

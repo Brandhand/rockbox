@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 by Thomas Martitz
  *
@@ -27,7 +26,7 @@
 #ifdef HAVE_LCD_SLEEP
 extern void lcd_awake(void);
 #endif
-/* in uisimulator/sdl/lcd-bitmap.c and lcd-charcell.c */
+/* in uisimulator/sdl/lcd-bitmap.c */
 extern void sim_backlight(int value);
 
 bool backlight_hw_init(void)

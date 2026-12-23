@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2012 Amaury Pouly
  *
@@ -23,6 +22,6 @@
 
 #include <stdint.h>
 
-uint8_t para_noise[1024];
+extern uint8_t para_noise[1024];
 
 #endif /* __para_noise_h__ */

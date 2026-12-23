@@ -13,13 +13,11 @@ FIXEDPOINTLIB_OBJ := $(call c2obj, $(FIXEDPOINTLIB_SRC))
 INCLUDES += -I$(FIXEDPOINTLIB_DIR)
 OTHER_SRC += $(FIXEDPOINTLIB_SRC)
 
-# If not SOFTWARECODECS, then only plugins depend upon us
-ifdef SOFTWARECODECS
 CORE_LIBS += $(FIXEDPOINTLIB)
 CORE_GCSECTIONS := yes
-endif
 
-FIXEDPOINTLIB_FLAGS := $(CFLAGS) $(SHARED_CFLAGS)
+# linked into the core and into codecs and plugins
+FIXEDPOINTLIB_FLAGS := $(CFLAGS) $(SHARED_CFLAGS) $(MODULE_CFLAGS)
 
 # Do not use '-ffunction-sections' and '-fdata-sections' when compiling sdl-sim
 ifneq ($(findstring sdl-sim, $(APP_TYPE)), sdl-sim)

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Alan Korr
  *
@@ -35,13 +34,6 @@ long cpu_frequency SHAREDBSS_ATTR = CPU_FREQ;
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
 static int boost_counter SHAREDBSS_ATTR = 0;
 static bool cpu_idle SHAREDBSS_ATTR = false;
-#if NUM_CORES > 1
-static struct corelock boostctrl_cl SHAREDBSS_ATTR;
-void cpu_boost_init(void)
-{
-    corelock_init(&boostctrl_cl);
-}
-#endif
 
 int get_cpu_boost_counter(void)
 {
@@ -60,7 +52,7 @@ int cpu_boost_log_getcount(void)
 char * cpu_boost_log_getlog_first(void)
 {
     char *first;
-    corelock_lock(&boostctrl_cl);
+    cpu_boost_lock();
 
     first = NULL;
 
@@ -70,7 +62,7 @@ char * cpu_boost_log_getlog_first(void)
         first = cpu_boost_calls[cpu_boost_first];
     }
 
-    corelock_unlock(&boostctrl_cl);
+    cpu_boost_unlock();
     return first;
 }
 
@@ -79,7 +71,7 @@ char * cpu_boost_log_getlog_next(void)
     int message;
     char *next;
 
-    corelock_lock(&boostctrl_cl);
+    cpu_boost_lock();
 
     message = (cpu_boost_track_message+cpu_boost_first)%MAX_BOOST_LOG;
     next = NULL;
@@ -90,13 +82,15 @@ char * cpu_boost_log_getlog_next(void)
         next = cpu_boost_calls[message];
     }
 
-    corelock_unlock(&boostctrl_cl);
+    cpu_boost_unlock();
     return next;
 }
 
 void cpu_boost_(bool on_off, char* location, int line)
 {
-    corelock_lock(&boostctrl_cl);
+    int item = cpu_boost_calls_count;
+    if (!cpu_boost_lock())
+        return;
 
     if (cpu_boost_calls_count == MAX_BOOST_LOG)
     {
@@ -104,24 +98,31 @@ void cpu_boost_(bool on_off, char* location, int line)
         cpu_boost_calls_count--;
         if (cpu_boost_calls_count < 0)
             cpu_boost_calls_count = 0;
+        item += cpu_boost_first;
     }
     if (cpu_boost_calls_count < MAX_BOOST_LOG)
     {
         int message = (cpu_boost_first+cpu_boost_calls_count)%MAX_BOOST_LOG;
-        snprintf(cpu_boost_calls[message], MAX_PATH,
-                    "%c %s:%d",on_off?'B':'U',location,line);
+        snprintf(cpu_boost_calls[message], MAX_PATH,"%d.) %c %d %s:%d",
+                 item,on_off?'B':'U',boost_counter,location,line);
         cpu_boost_calls_count++;
     }
 #else
 void cpu_boost(bool on_off)
 {
-    corelock_lock(&boostctrl_cl);
+    if (!cpu_boost_lock())
+        return;
+
 #endif /* CPU_BOOST_LOGGING */
     if(on_off)
     {
-        /* Boost the frequency if not already boosted */
+        /* Boost the frequency if not already boosted.
+         * USB idle on the 8720 is already faster than boost. */
         if(++boost_counter == 1)
-            set_cpu_frequency(CPUFREQ_MAX);
+#if CONFIG_CPU == S5L8720
+            if (!cpu_idle)
+#endif
+                set_cpu_frequency(CPUFREQ_MAX);
     }
     else
     {
@@ -129,7 +130,11 @@ void cpu_boost(bool on_off)
         if(--boost_counter <= 0)
         {
             if(cpu_idle)
+#if CONFIG_CPU == S5L8720
+                set_cpu_frequency(CPUFREQ_USB);
+#else
                 set_cpu_frequency(CPUFREQ_DEFAULT);
+#endif
             else
                 set_cpu_frequency(CPUFREQ_NORMAL);
 
@@ -141,12 +146,13 @@ void cpu_boost(bool on_off)
         }
     }
 
-    corelock_unlock(&boostctrl_cl);
+    cpu_boost_unlock();
 }
 
 void cpu_idle_mode(bool on_off)
 {
-    corelock_lock(&boostctrl_cl);
+    if (!cpu_boost_lock())
+        return;
 
     cpu_idle = on_off;
 
@@ -155,51 +161,15 @@ void cpu_idle_mode(bool on_off)
     if(boost_counter == 0)
     {
         if(cpu_idle)
+#if CONFIG_CPU == S5L8720
+            set_cpu_frequency(CPUFREQ_USB);
+#else
             set_cpu_frequency(CPUFREQ_DEFAULT);
+#endif
         else
             set_cpu_frequency(CPUFREQ_NORMAL);
     }
 
-    corelock_unlock(&boostctrl_cl);
+    cpu_boost_unlock();
 }
 #endif /* HAVE_ADJUSTABLE_CPU_FREQ */
-
-
-#ifdef HAVE_FLASHED_ROCKBOX
-static bool detect_flash_header(uint8_t *addr)
-{
-#ifndef BOOTLOADER
-    int oldmode = system_memory_guard(MEMGUARD_NONE);
-#endif
-    struct flash_header hdr;
-    memcpy(&hdr, addr, sizeof(struct flash_header));
-#ifndef BOOTLOADER
-    system_memory_guard(oldmode);
-#endif
-    return hdr.magic == FLASH_MAGIC;
-}
-#endif
-
-bool detect_flashed_romimage(void)
-{
-#ifdef HAVE_FLASHED_ROCKBOX
-    return detect_flash_header((uint8_t *)FLASH_ROMIMAGE_ENTRY);
-#else
-    return false;
-#endif /* HAVE_FLASHED_ROCKBOX */
-}
-
-bool detect_flashed_ramimage(void)
-{
-#ifdef HAVE_FLASHED_ROCKBOX
-    return detect_flash_header((uint8_t *)FLASH_RAMIMAGE_ENTRY);
-#else
-    return false;
-#endif /* HAVE_FLASHED_ROCKBOX */
-}
-
-bool detect_original_firmware(void)
-{
-    return !(detect_flashed_ramimage() || detect_flashed_romimage());
-}
-

@@ -6,7 +6,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 Jonathan Gordon
  *
@@ -30,9 +29,11 @@ enum shortcut_type {
     SHORTCUT_FILE,
     SHORTCUT_DEBUGITEM,
     SHORTCUT_BROWSER,
+    SHORTCUT_SETTING_APPLY,
     SHORTCUT_PLAYLISTMENU,
     SHORTCUT_SEPARATOR,
     SHORTCUT_SHUTDOWN,
+    SHORTCUT_REBOOT,
     SHORTCUT_TIME,
 
     SHORTCUT_TYPE_COUNT

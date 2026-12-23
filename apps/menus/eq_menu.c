@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Dan Everton
  *
@@ -30,8 +29,8 @@
 #include "list.h"
 #include "menu.h"
 #include "action.h"
-#include "mp3_playback.h"
 #include "settings.h"
+#include "rbpaths.h"
 #include "screens.h"
 #include "icons.h"
 #include "font.h"
@@ -39,6 +38,7 @@
 #include "talk.h"
 #include "misc.h"
 #include "sound.h"
+#include "plugin.h"
 #include "dsp_proc_settings.h"
 #include "tree.h"
 #include "screen_access.h"
@@ -49,6 +49,9 @@
 #include "exported_menus.h"
 #include "pcmbuf.h"
 #include "option_select.h"
+#include "string-extra.h"
+
+static void eq_apply(void);
 
 /*
  * Utility functions
@@ -68,6 +71,12 @@ const char* eq_precut_format(char* buffer, size_t buffer_size, int value, const 
     return buffer;
 }
 
+void eq_enabled_option_callback(bool enabled)
+{
+    (void)enabled;
+    eq_apply();
+}
+
 /*
  * Settings functions
  */
@@ -81,16 +90,19 @@ static void eq_apply(void)
     }
 }
 
-static int eq_setting_callback(int action, const struct menu_item_ex *this_item)
+static int eq_setting_callback(int action,
+                               const struct menu_item_ex *this_item,
+                               struct gui_synclist *this_list)
 {
+    (void)this_list;
     switch (action)
     {
         case ACTION_ENTER_MENUITEM:
-            action = lowlatency_callback(action, this_item);
+            action = lowlatency_callback(action, this_item, NULL);
             break;
         case ACTION_EXIT_MENUITEM:
             eq_apply();
-            action = lowlatency_callback(action, this_item);
+            action = lowlatency_callback(action, this_item, NULL);
             break;
     }
 
@@ -142,9 +154,9 @@ static int32_t get_dec_talkid(int value, int unit)
 static const struct int_setting gain_int_setting = {
     .option_callback = NULL,
     .unit = UNIT_DB,
+    .step = EQ_GAIN_STEP,
     .min = EQ_GAIN_MIN,
     .max = EQ_GAIN_MAX,
-    .step = EQ_GAIN_STEP,
     .formatter = db_format,
     .get_talk_id = get_dec_talkid,
 };
@@ -152,9 +164,9 @@ static const struct int_setting gain_int_setting = {
 static const struct int_setting q_int_setting = {
     .option_callback = NULL,
     .unit = UNIT_INT,
+    .step = EQ_Q_STEP,
     .min = EQ_Q_MIN,
     .max = EQ_Q_MAX,
-    .step = EQ_Q_STEP,
     .formatter = eq_q_format,
     .get_talk_id = get_dec_talkid,
 };
@@ -162,11 +174,22 @@ static const struct int_setting q_int_setting = {
 static const struct int_setting cutoff_int_setting = {
     .option_callback = NULL,
     .unit = UNIT_HERTZ,
+    .step = EQ_CUTOFF_STEP,
     .min = EQ_CUTOFF_MIN,
     .max = EQ_CUTOFF_MAX,
-    .step = EQ_CUTOFF_STEP,
     .formatter = NULL,
     .get_talk_id = NULL,
+};
+
+static const struct choice_setting type_choice_setting = {
+    .option_callback = NULL,
+    .count = 3,
+    .cfg_vals = "low_shelf,peaking,high_shelf",
+    {.desc = (const unsigned char*[]) {
+        ID2P(LANG_EQUALIZER_BAND_LOW_SHELF),
+        ID2P(LANG_EQUALIZER_BAND_PEAK),
+        ID2P(LANG_EQUALIZER_BAND_HIGH_SHELF),
+    }}
 };
 
 static int simplelist_action_callback(int action, struct gui_synclist *lists)
@@ -186,7 +209,8 @@ static int eq_do_simple_menu(void * param)
 
     simplelist_info_init(&info, str(LANG_EQUALIZER_GAIN), EQ_NUM_BANDS, NULL);
     info.get_name = (list_get_name*)gainitem_get_name;
-    info.get_talk = gainitem_speak_item;
+    if(global_settings.talk_menu)
+        info.get_talk = gainitem_speak_item;
     info.get_icon = gainitem_get_icon;
     info.action_callback = simplelist_action_callback;
     info.selection = -1;
@@ -210,8 +234,8 @@ static int eq_do_simple_menu(void * param)
     }
     return 0;
 }
-MENUITEM_FUNCTION(gain_menu, 0, ID2P(LANG_EQUALIZER_GAIN), eq_do_simple_menu,
-                    NULL, NULL, Icon_Submenu);
+MENUITEM_FUNCTION(gain_menu, 0, ID2P(LANG_EQUALIZER_GAIN),
+	              eq_do_simple_menu, NULL, Icon_Submenu);
 
 static void selection_to_banditem(int selection, int expanded_band, int *band, int *item)
 {
@@ -222,7 +246,7 @@ static void selection_to_banditem(int selection, int expanded_band, int *band, i
         *item = 0;
         *band = selection;
     }
-    else if (diff < 4)
+    else if (diff < 5)
     {
         *item = selection - expanded_band;
         *band = expanded_band;
@@ -230,50 +254,48 @@ static void selection_to_banditem(int selection, int expanded_band, int *band, i
     else
     {
         *item = 0;
-        *band = expanded_band + diff - 3;
+        *band = expanded_band + diff - 4;
     }
 }
 
 static char *advancedmenu_item_get_name(int selected_item, void *data, char *buffer, size_t len)
 {
-    (void)len;
     int band;
     int item;
-    char *lang = NULL;
+    int lang = -1;
 
     selection_to_banditem(selected_item, *(intptr_t*)data, &band, &item);
 
-    strcpy(buffer, "\t");
     switch (item)
     {
     case 0: /* Band title */
-        if (band == 0)
-            return str(LANG_EQUALIZER_BAND_LOW_SHELF);
-        else if (band == EQ_NUM_BANDS - 1)
-            return str(LANG_EQUALIZER_BAND_HIGH_SHELF);
-        else
-        {
-            snprintf(buffer, MAX_PATH, str(LANG_EQUALIZER_BAND_PEAK), band);
-            return buffer;
-        }
-        break;
+        snprintf(buffer, len, str(LANG_EQUALIZER_BAND), band);
+        return buffer;
     case 1: /* cutoff */
-        if (band == 0)
-            lang = str(LANG_EQUALIZER_BAND_CUTOFF);
-        else if (band == EQ_NUM_BANDS - 1)
-            lang = str(LANG_EQUALIZER_BAND_CUTOFF);
+        if (global_settings.eq_band_settings[band].type == EQ_FILTER_PEAK)
+            lang = LANG_EQUALIZER_BAND_CENTER;
         else
-            lang = str(LANG_EQUALIZER_BAND_CENTER);
+            lang = LANG_EQUALIZER_BAND_CUTOFF;
         break;
     case 2: /* Q */
-        lang = str(LANG_EQUALIZER_BAND_Q);
+        lang = LANG_EQUALIZER_BAND_Q;
         break;
     case 3: /* Gain */
-        lang = str(LANG_GAIN);
+        lang = LANG_GAIN;
+        break;
+    case 4: /* Type */
+        lang = LANG_EQUALIZER_FILTER_TYPE;
         break;
     }
 
-    return strcat(buffer, lang);;
+    if(lang < 0)
+        buffer[0] = 0;
+    else {
+        buffer[0] = '\t';
+        strmemccpy(&buffer[1], str(lang), len - 1);
+    }
+
+    return buffer;
 }
 
 static int advancedmenu_speak_item(int selected_item, void *data)
@@ -288,24 +310,14 @@ static int advancedmenu_speak_item(int selected_item, void *data)
     switch (item)
     {
     case 0: /* Band title */
-        if (band == 0)
-            lang = LANG_EQUALIZER_BAND_LOW_SHELF;
-        else if (band == EQ_NUM_BANDS - 1)
-            lang = LANG_EQUALIZER_BAND_HIGH_SHELF;
-        else
-        {
-            talk_id(LANG_EQUALIZER_BAND_PEAK, false);
-            talk_number(band, true);
-            return -1;
-        }
-        break;
+        talk_id(LANG_EQUALIZER_BAND, false);
+        talk_number(band, true);
+        return -1;
     case 1: /* cutoff */
-        if (band == 0)
-            lang = LANG_EQUALIZER_BAND_CUTOFF;
-        else if (band == EQ_NUM_BANDS - 1)
-            lang = LANG_EQUALIZER_BAND_CUTOFF;
-        else
+        if (global_settings.eq_band_settings[band].type == EQ_FILTER_PEAK)
             lang = LANG_EQUALIZER_BAND_CENTER;
+        else
+            lang = LANG_EQUALIZER_BAND_CUTOFF;
         break;
     case 2: /* Q */
         lang = LANG_EQUALIZER_BAND_Q;
@@ -345,12 +357,12 @@ static int eq_do_advanced_menu(void * param)
     simplelist_info_init(&info, str(LANG_EQUALIZER_ADVANCED),
             EQ_NUM_BANDS, &selected_band);
     info.get_name = (list_get_name*)advancedmenu_item_get_name;
-    info.get_talk = advancedmenu_speak_item;
+    if(global_settings.talk_menu)
+        info.get_talk = advancedmenu_speak_item;
     info.get_icon = advancedmenu_get_icon;
     info.action_callback = simplelist_action_callback;
     info.selection = -1;
     info.title_icon = Icon_EQ;
-    setting.flags = F_BANFROMQS|F_INT_SETTING|F_T_INT|F_NO_WRAP;
 
     while (true)
     {
@@ -370,7 +382,7 @@ static int eq_do_advanced_menu(void * param)
                 }
                 else
                 {
-                    extra = 3;
+                    extra = 4;
                     selected_band = band;
                 }
                 info.selection = band;
@@ -378,7 +390,8 @@ static int eq_do_advanced_menu(void * param)
                 continue;
             }
             case 1: /* cutoff */
-                if (band == 0 || band == EQ_NUM_BANDS - 1)
+                setting.flags = F_BANFROMQS|F_INT_SETTING|F_T_INT|F_NO_WRAP;
+                if (global_settings.eq_band_settings[band].type != EQ_FILTER_PEAK)
                     setting.lang_id = LANG_EQUALIZER_BAND_CUTOFF;
                 else
                     setting.lang_id = LANG_EQUALIZER_BAND_CENTER;
@@ -387,16 +400,25 @@ static int eq_do_advanced_menu(void * param)
                 setting.setting = &global_settings.eq_band_settings[band].cutoff;
                 break;
             case 2: /* Q */
+                setting.flags = F_BANFROMQS|F_INT_SETTING|F_T_INT|F_NO_WRAP;
                 setting.lang_id = LANG_EQUALIZER_BAND_Q;
                 setting.default_val.int_ = eq_defaults[band].q;
                 setting.int_setting = &q_int_setting;
                 setting.setting = &global_settings.eq_band_settings[band].q;
                 break;
             case 3: /* Gain */
+                setting.flags = F_BANFROMQS|F_INT_SETTING|F_T_INT|F_NO_WRAP;
                 setting.lang_id = LANG_GAIN;
                 setting.default_val.int_ = eq_defaults[band].gain;
                 setting.int_setting = &gain_int_setting;
                 setting.setting = &global_settings.eq_band_settings[band].gain;
+                break;
+            case 4: /* Type */
+                setting.flags = F_BANFROMQS|F_CHOICE_SETTING|F_T_INT;
+                setting.lang_id = LANG_EQUALIZER_FILTER_TYPE;
+                setting.default_val.int_ = eq_defaults[band].type;
+                setting.choice_setting = &type_choice_setting;
+                setting.setting = &global_settings.eq_band_settings[band].type;
                 break;
         }
         pcmbuf_set_low_latency(true);
@@ -409,27 +431,20 @@ static int eq_do_advanced_menu(void * param)
     return 0;
 }
 MENUITEM_FUNCTION(advanced_menu, 0, ID2P(LANG_EQUALIZER_ADVANCED),
-                  eq_do_advanced_menu, NULL, NULL, Icon_EQ);
+                  eq_do_advanced_menu, NULL, Icon_EQ);
 
 enum eq_slider_mode {
+    TYPE,
     GAIN,
     CUTOFF,
     Q,
 };
 
-enum eq_type {
-    LOW_SHELF,
-    PEAK,
-    HIGH_SHELF
-};
-
-/* Size of just the slider/srollbar */
-#define SCROLLBAR_SIZE 6
-
 /* Draw the UI for a whole EQ band */
 static int draw_eq_slider(struct screen * screen, int x, int y,
     int width, int cutoff, int q, int gain, bool selected,
-    enum eq_slider_mode mode, int band)
+    enum eq_slider_mode mode, int band, int scrollbar_size,
+    enum eq_filter_type type)
 {
     char buf[26];
     int steps, min_item, max_item;
@@ -438,6 +453,11 @@ static int draw_eq_slider(struct screen * screen, int x, int y,
     int w, h;
 
     switch(mode) {
+    case TYPE:
+        steps = 5;
+        min_item = (type * 2);
+        max_item = (type * 2) + 1;
+        break;
     case Q:
         steps = EQ_Q_MAX - EQ_Q_MIN;
         min_item = q - EQ_Q_STEP - EQ_Q_MIN;
@@ -461,19 +481,26 @@ static int draw_eq_slider(struct screen * screen, int x, int y,
     y1 = y + 2;
 
     /* Print out the band label */
-    if (band == 0) {
-        screen->putsxy(x1, y1, "LS: ");
-        screen->getstringsize("LS:", &w, &h);
-    } else if (band == EQ_NUM_BANDS - 1) {
-        screen->putsxy(x1, y1, "HS: ");
-        screen->getstringsize("HS:", &w, &h);
+    if (mode == TYPE && selected)
+        screen->set_drawmode(DRMODE_SOLID | DRMODE_INVERSEVID);
+    else
+        screen->set_drawmode(DRMODE_SOLID);
+    if (type == EQ_FILTER_LOW_SHELF) {
+        snprintf(buf, sizeof(buf),  "LS%d:", band);
+        screen->putsxy(x1, y1, buf);
+        /*screen->getstringsize("LS:", &w, &h); UNUSED*/
+    } else if (type == EQ_FILTER_HIGH_SHELF) {
+        snprintf(buf, sizeof(buf),  "HS%d:", band);
+        screen->putsxy(x1, y1, buf);
+        /*screen->getstringsize("HS:", &w, &h); UNUSED*/
     } else {
         snprintf(buf, sizeof(buf),  "PK%d:", band);
         screen->putsxy(x1, y1, buf);
-        screen->getstringsize(buf, &w, &h);
+        /*screen->getstringsize(buf, &w, &h); UNUSED*/
     }
 
-    screen->getstringsize("A", &w, &h);
+    w = screen->getstringsize("A", NULL, &h);
+
     x1 += 5*w; /* 4 chars for label + 1 space = 5 */
 
     /* Print out gain part of status line (left justify after label) */
@@ -486,7 +513,7 @@ static int draw_eq_slider(struct screen * screen, int x, int y,
         abs_gain / EQ_USER_DIVISOR, abs_gain % EQ_USER_DIVISOR,
         screen->lcdwidth >= 160 ? "dB" : "");
     screen->putsxy(x1, y1, buf);
-    screen->getstringsize(buf, &w, &h);
+    w = screen->getstringsize(buf, NULL, NULL);
     x1 += w;
 
     /* Print out Q part of status line (right justify) */
@@ -497,7 +524,7 @@ static int draw_eq_slider(struct screen * screen, int x, int y,
 
     snprintf(buf, sizeof(buf), "%d.%d%s", q / EQ_USER_DIVISOR,
              q % EQ_USER_DIVISOR, screen->lcdwidth >= 160 ? " Q" : "");
-    screen->getstringsize(buf, &w, &h);
+    w = screen->getstringsize(buf, NULL, NULL);
     x2 = x + width - w - 2;
     screen->putsxy(x2, y1, buf);
 
@@ -509,19 +536,19 @@ static int draw_eq_slider(struct screen * screen, int x, int y,
 
     snprintf(buf, sizeof(buf),  "%5d%s", cutoff,
              screen->lcdwidth >= 160 ? "Hz" : "");
-    screen->getstringsize(buf, &w, &h);
+    w = screen->getstringsize(buf, NULL, NULL);
     x1 = x1 + (x2 - x1 - w)/2;
     screen->putsxy(x1, y1, buf);
 
     /* Draw selection box */
-    total_height = 3 + h + 1 + SCROLLBAR_SIZE + 3;
+    total_height = 3 + h + 1 + scrollbar_size + 3;
     screen->set_drawmode(DRMODE_SOLID);
     if (selected) {
         screen->drawrect(x, y, width, total_height);
     }
 
     /* Draw horizontal slider. Reuse scrollbar for this */
-    gui_scrollbar_draw(screen, x + 3, y1 + h + 1, width - 6, SCROLLBAR_SIZE,
+    gui_scrollbar_draw(screen, x + 3, y1 + h + 1, width - 6, scrollbar_size,
                        steps, min_item, max_item, HORIZONTAL);
 
     return total_height;
@@ -530,7 +557,7 @@ static int draw_eq_slider(struct screen * screen, int x, int y,
 /* Draw's all the EQ sliders. Returns the total height of the sliders drawn */
 static void draw_eq_sliders(struct screen * screen, int x, int y,
                             int nb_eq_sliders, int start_item,
-                            int current_band, enum eq_slider_mode mode)
+                            int current_band, enum eq_slider_mode mode, int scrollbar_size)
 {
     int height = y;
 
@@ -541,6 +568,7 @@ static void draw_eq_sliders(struct screen * screen, int x, int y,
         int cutoff = setting->cutoff;
         int q      = setting->q;
         int gain   = setting->gain;
+        enum eq_filter_type type = setting->type;
 
         if (i == start_item + nb_eq_sliders)
             break;
@@ -548,14 +576,14 @@ static void draw_eq_sliders(struct screen * screen, int x, int y,
         if (i >= start_item) {
             height += draw_eq_slider(screen, x, height, screen->lcdwidth - x - 1,
                                      cutoff, q, gain, i == current_band, mode,
-                                     i);
+                                     i, scrollbar_size, type);
             /* add a margin */
             height++;
         }
     }
 
     if (nb_eq_sliders != EQ_NUM_BANDS)
-        gui_scrollbar_draw(screen, 0, y, SCROLLBAR_SIZE - 1,
+        gui_scrollbar_draw(screen, 0, y, scrollbar_size - 1,
                            screen->lcdheight - y, EQ_NUM_BANDS,
                            start_item, start_item + nb_eq_sliders,
                            VERTICAL);
@@ -563,7 +591,7 @@ static void draw_eq_sliders(struct screen * screen, int x, int y,
 }
 
 /* Provides a graphical means of editing the EQ settings */
-bool eq_menu_graphical(void)
+int eq_menu_graphical(void)
 {
     bool exit_request = false;
     bool result = true;
@@ -572,22 +600,24 @@ bool eq_menu_graphical(void)
     int *setting;
     int current_band, x, y, step, fast_step, min, max;
     enum eq_slider_mode mode;
-    char buf[24];
-    int w, h, height, start_item, nb_eq_sliders[NB_SCREENS];
+    int h, height, start_item, nb_eq_sliders[NB_SCREENS];
+    int scrollbar_size[NB_SCREENS];
+
     FOR_NB_SCREENS(i)
         viewportmanager_theme_enable(i, false, NULL);
 
-
     FOR_NB_SCREENS(i) {
         screens[i].set_viewport(NULL);
-        screens[i].setfont(FONT_SYSFIXED);
         screens[i].clear_display();
 
         /* Figure out how many sliders can be drawn on the screen */
-        screens[i].getstringsize("A", &w, &h);
+        h = screens[i].getcharheight();
+        scrollbar_size[i] = h * 3 / 4;
+        if (scrollbar_size[i] < 6)
+            scrollbar_size[i] = 6;
 
         /* Total height includes margins (1), text, slider, and line selector (1) */
-        height = 3 + h + 1 + SCROLLBAR_SIZE + 3;
+        height = 3 + h + 1 + scrollbar_size[i] + 3;
         nb_eq_sliders[i] = screens[i].lcdheight / height;
 
         /* Make sure the "Edit Mode" text fits too */
@@ -611,7 +641,18 @@ bool eq_menu_graphical(void)
             screens[i].clear_display();
 
             /* Set pointer to the band data currently editable */
-            if (mode == GAIN) {
+            if (mode == TYPE) {
+                /* type */
+                setting = (int*) &global_settings.eq_band_settings[current_band].type;
+
+                step = 1;
+                fast_step = 1;
+                min = EQ_FILTER_LOW_SHELF;
+                max = EQ_FILTER_HIGH_SHELF;
+
+                screens[i].putsxyf(0, 0, str(LANG_SYSFONT_EQUALIZER_EDIT_MODE),
+                         str(LANG_EQUALIZER_FILTER_TYPE), "");
+            } else if (mode == GAIN) {
                 /* gain */
                 setting = &global_settings.eq_band_settings[current_band].gain;
 
@@ -620,10 +661,8 @@ bool eq_menu_graphical(void)
                 min = EQ_GAIN_MIN;
                 max = EQ_GAIN_MAX;
 
-                snprintf(buf, sizeof(buf), str(LANG_SYSFONT_EQUALIZER_EDIT_MODE),
-                         str(LANG_SYSFONT_GAIN), "(dB)");
-
-                screens[i].putsxy(0, 0, buf);
+                screens[i].putsxyf(0, 0, str(LANG_SYSFONT_EQUALIZER_EDIT_MODE),
+                         str(LANG_GAIN), "(dB)");
             } else if (mode == CUTOFF) {
                 /* cutoff */
                 setting = &global_settings.eq_band_settings[current_band].cutoff;
@@ -633,10 +672,8 @@ bool eq_menu_graphical(void)
                 min = EQ_CUTOFF_MIN;
                 max = EQ_CUTOFF_MAX;
 
-                snprintf(buf, sizeof(buf), str(LANG_SYSFONT_EQUALIZER_EDIT_MODE),
+                screens[i].putsxyf(0, 0, str(LANG_SYSFONT_EQUALIZER_EDIT_MODE),
                          str(LANG_SYSFONT_EQUALIZER_BAND_CUTOFF), "(Hz)");
-
-                screens[i].putsxy(0, 0, buf);
             } else {
                 /* Q */
                 setting = &global_settings.eq_band_settings[current_band].q;
@@ -646,10 +683,8 @@ bool eq_menu_graphical(void)
                 min = EQ_Q_MIN;
                 max = EQ_Q_MAX;
 
-                snprintf(buf, sizeof(buf), str(LANG_SYSFONT_EQUALIZER_EDIT_MODE),
-                         str(LANG_SYSFONT_EQUALIZER_BAND_Q), "");
-
-                screens[i].putsxy(0, 0, buf);
+                screens[i].putsxyf(0, 0, str(LANG_SYSFONT_EQUALIZER_EDIT_MODE),
+                         str(LANG_EQUALIZER_BAND_Q), "");
             }
 
             /* Draw scrollbar if needed */
@@ -657,19 +692,19 @@ bool eq_menu_graphical(void)
             {
                 if (current_band == 0) {
                     start_item = 0;
-                } else if (current_band == 9) {
+                } else if (current_band == EQ_NUM_BANDS - 1) {
                     start_item = EQ_NUM_BANDS - nb_eq_sliders[i];
                 } else {
                     start_item = current_band - 1;
                 }
-                x = SCROLLBAR_SIZE;
+                x = scrollbar_size[i];
             } else {
                 x = 1;
                 start_item = 0;
             }
             /* Draw equalizer band details */
             draw_eq_sliders(&screens[i], x, y, nb_eq_sliders[i], start_item,
-                            current_band, mode);
+                            current_band, mode, scrollbar_size[i]);
 
             screens[i].update();
         }
@@ -722,7 +757,7 @@ bool eq_menu_graphical(void)
         case ACTION_STD_OK:
             mode++;
             if (mode > Q)
-                mode = GAIN; /* wrap around */
+                mode = TYPE; /* wrap around */
             break;
 
         case ACTION_STD_CANCEL:
@@ -748,15 +783,14 @@ bool eq_menu_graphical(void)
     /* Reset screen settings */
     FOR_NB_SCREENS(i)
     {
-        screens[i].setfont(FONT_UI);
         screens[i].clear_display();
         screens[i].set_viewport(NULL);
         viewportmanager_theme_undo(i, false);
     }
-    return result;
+    return (result) ? 1 : 0;
 }
 
-static bool eq_save_preset(void)
+static int eq_save_preset(void)
 {
     /* make sure that the eq is enabled for setting saving */
     bool enabled = global_settings.eq_enabled;
@@ -766,21 +800,40 @@ static bool eq_save_preset(void)
 
     global_settings.eq_enabled = enabled;
 
-    return result;
+    return (result) ? 1 : 0;
 }
 /* Allows browsing of preset files */
 static struct browse_folder_info eqs = { EQS_DIR, SHOW_CFG };
 
+static void eq_reset_defaults(void)
+{
+    for (int i = 0; i < EQ_NUM_BANDS; i++) {
+        global_settings.eq_band_settings[i].type = eq_defaults[i].type;
+        global_settings.eq_band_settings[i].cutoff = eq_defaults[i].cutoff;
+        global_settings.eq_band_settings[i].q = eq_defaults[i].q;
+        global_settings.eq_band_settings[i].gain = eq_defaults[i].gain;
+    }
+    eq_apply();
+}
+
+static int eq_optimizer(void)
+{
+    plugin_load(PLUGIN_APPS_DIR "/eq_optimizer.rock", NULL);
+    return 0;
+}
+
 MENUITEM_FUNCTION(eq_graphical, 0, ID2P(LANG_EQUALIZER_GRAPHICAL),
-                    (int(*)(void))eq_menu_graphical, NULL, lowlatency_callback,
-                    Icon_EQ);
+                  eq_menu_graphical, lowlatency_callback, Icon_EQ);
 MENUITEM_FUNCTION(eq_save, 0, ID2P(LANG_EQUALIZER_SAVE),
-                    (int(*)(void))eq_save_preset, NULL, NULL, Icon_NOICON);
-MENUITEM_FUNCTION(eq_browse, MENU_FUNC_USEPARAM, ID2P(LANG_EQUALIZER_BROWSE),
-                    browse_folder, (void*)&eqs, lowlatency_callback,
-                    Icon_NOICON);
+                  eq_save_preset, NULL, Icon_NOICON);
+MENUITEM_FUNCTION(eq_reset, 0, ID2P(LANG_RESET_EQUALIZER),
+                  eq_reset_defaults, NULL, Icon_NOICON);
+MENUITEM_FUNCTION_W_PARAM(eq_browse, 0, ID2P(LANG_EQUALIZER_BROWSE),
+                          browse_folder, (void*)&eqs,
+                          lowlatency_callback, Icon_NOICON);
+MENUITEM_FUNCTION(eq_optimize, 0, ID2P(LANG_EQUALIZER_OPTIMIZER),
+                  eq_optimizer, NULL, Icon_NOICON);
 
 MAKE_MENU(equalizer_menu, ID2P(LANG_EQUALIZER), NULL, Icon_EQ,
         &eq_enable, &eq_graphical, &eq_precut, &gain_menu,
-        &advanced_menu, &eq_save, &eq_browse);
-
+        &advanced_menu, &eq_save, &eq_browse, &eq_optimize, &eq_reset);

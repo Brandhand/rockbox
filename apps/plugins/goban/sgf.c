@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007-2009 Joshua Simmons <mud at majidejima dot com>
  *
@@ -1261,8 +1260,8 @@ read_comment_sgf (char *buffer, size_t buffer_size)
         return -1;
     }
 
-    if (!read_char_no_whitespace (unhandled_fd) == 'C' ||
-        !read_char_no_whitespace (unhandled_fd) == '[')
+    if (!(read_char_no_whitespace (unhandled_fd) == 'C') ||
+        !(read_char_no_whitespace (unhandled_fd) == '['))
     {
         DEBUGF ("comment prop points to incorrect place in unhandled_fd!!\n");
         return -1;
@@ -1304,7 +1303,7 @@ read_comment_sgf (char *buffer, size_t buffer_size)
             {
                 break;
             }
-
+            /* Intentional fallthrough */
         default:
             *buffer = temp;
             ++buffer;
@@ -1360,8 +1359,8 @@ write_comment_sgf (char *string)
 
     if (overwriting)
     {
-        if (!read_char_no_whitespace (unhandled_fd) == 'C' ||
-            !read_char_no_whitespace (unhandled_fd) == '[')
+        if (!(read_char_no_whitespace (unhandled_fd) == 'C') ||
+            !(read_char_no_whitespace (unhandled_fd) == '['))
         {
             DEBUGF ("non-comment while overwriting!!\n");
             return -1;

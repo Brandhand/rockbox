@@ -1,4 +1,3 @@
-% $Id$
 
 \newcommand{\ButtonLeft}{\btnfnt{Prev}}
 \newcommand{\ButtonRight}{\btnfnt{Next}}
@@ -46,7 +45,7 @@
 \newcommand{\ActionTreeHotkey}{\ButtonSelect + \ButtonPlay}
 
 %Button actions, YesNo context
-\newcommand{\ActionYesNoAccept}{\ButtonPlay}
+\newcommand{\ActionYesNoAccept}{\ButtonSelect}
 
 %Button actions, Setting context
 \newcommand{\ActionSettingInc}{\ButtonScrollFwd}
@@ -77,8 +76,8 @@
 \newcommand{\ActionPsDecBig}{Long \ButtonScrollBack}
 \newcommand{\ActionPsNudgeLeft}{\ButtonLeft}
 \newcommand{\ActionPsNudgeRight}{\ButtonRight}
-\newcommand{\ActionPsReset}{\ButtonMenu}
-\newcommand{\ActionPsExit}{\ButtonSelect}
+\newcommand{\ActionPsReset}{Long \ButtonSelect}
+\newcommand{\ActionPsExit}{\ButtonMenu{} or \ButtonSelect}
 
 %Button actions, Bookmark screen context
 \newcommand{\ActionBmDelete}{Long \ButtonMenu}

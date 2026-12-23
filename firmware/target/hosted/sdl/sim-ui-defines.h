@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Dan Everton
  *
@@ -28,35 +27,7 @@
 
 /* colour definitions are R, G, B */
 
-#if defined(ARCHOS_RECORDER)
-#define UI_TITLE                    "Jukebox Recorder"
-#define UI_WIDTH                    270 /* width of GUI window */
-#define UI_HEIGHT                   406 /* height of GUI window */
-#define UI_LCD_POSX                 80 /* x position of lcd */
-#define UI_LCD_POSY                 104 /* y position of lcd */
-
-#elif defined(ARCHOS_PLAYER)
-#define UI_TITLE                    "Jukebox Player"
-#define UI_WIDTH                    284 /* width of GUI window */
-#define UI_HEIGHT                   420 /* height of GUI window */
-#define UI_LCD_POSX                 75 /* x position of lcd */
-#define UI_LCD_POSY                 116 /* y position of lcd */
-
-#elif defined(ARCHOS_FMRECORDER) || defined(ARCHOS_RECORDERV2)
-#define UI_TITLE                    "Jukebox FM Recorder"
-#define UI_WIDTH                    285 /* width of GUI window */
-#define UI_HEIGHT                   414 /* height of GUI window */
-#define UI_LCD_POSX                 87 /* x position of lcd */
-#define UI_LCD_POSY                 77 /* y position of lcd */
-
-#elif defined(ARCHOS_ONDIOSP) || defined(ARCHOS_ONDIOFM)
-#define UI_TITLE                    "Ondio"
-#define UI_WIDTH                    155 /* width of GUI window */
-#define UI_HEIGHT                   334 /* height of GUI window */
-#define UI_LCD_POSX                 21 /* x position of lcd */
-#define UI_LCD_POSY                 82 /* y position of lcd */
-
-#elif defined(IRIVER_H120) || defined(IRIVER_H100)
+#if defined(IRIVER_H120) || defined(IRIVER_H100)
 #define UI_TITLE                    "iriver H1x0"
 #define UI_WIDTH                    379 /* width of GUI window */
 #define UI_HEIGHT                   508 /* height of GUI window */
@@ -195,6 +166,13 @@
 #define UI_REMOTE_POSY              615 /* y position of remote lcd */
 #endif
 
+#elif defined(IRIVER_E150)
+#define UI_TITLE                    "iriver E150"
+#define UI_WIDTH                    345 /* width of GUI window */
+#define UI_HEIGHT                   647 /* height of GUI window */
+#define UI_LCD_POSX                 52
+#define UI_LCD_POSY                 47
+
 #elif defined(IRIVER_H10)
 #define UI_TITLE                    "iriver H10 20Gb"
 #define UI_WIDTH                    392 /* width of GUI window */
@@ -231,21 +209,6 @@
 #define UI_LCD_POSX                 42 /* x position of lcd */
 #define UI_LCD_POSY                 35  /* y position of lcd */
 
-#elif defined(IRIVER_IFP7XX)
-#define UI_TITLE                    "iriver iFP7xx"
-#define UI_WIDTH                    425 /* width of GUI window */
-#define UI_HEIGHT                   183 /* height of GUI window */
-#define UI_LCD_POSX                 115 /* x position of lcd */
-#define UI_LCD_POSY                 54 /* y position of lcd */
-
-#elif defined(ARCHOS_AV300)
-#define UI_TITLE                    "Archos AV300"
-/* We are temporarily using a 2bpp LCD driver and dummy bitmap */
-#define UI_WIDTH                    420 /* width of GUI window */
-#define UI_HEIGHT                   340 /* height of GUI window */
-#define UI_LCD_POSX                 50 /* x position of lcd */
-#define UI_LCD_POSY                 50 /* y position of lcd */
-
 #elif defined(MROBE_100)
 #define UI_TITLE                    "Olympus M:Robe 100"
 #define UI_WIDTH                    247 /* width of GUI window */
@@ -261,13 +224,6 @@
 #define UI_HEIGHT                   368 /* height of GUI window */
 #define UI_LCD_POSX                 58 /* x position of lcd */
 #define UI_LCD_POSY                 67 /* y position of lcd */
-
-#elif defined(IAUDIO_7)
-#define UI_TITLE                    "iAudio7"
-#define UI_WIDTH                    494 /* width of GUI window */
-#define UI_HEIGHT                   214 /* height of GUI window */
-#define UI_LCD_POSX                 131 /* x position of lcd */
-#define UI_LCD_POSY                 38 /* y position of lcd */
 
 #elif defined(CREATIVE_ZVM) || defined(CREATIVE_ZVM60GB)
 #ifdef CREATIVE_ZVM
@@ -286,13 +242,6 @@
 #define UI_HEIGHT                   643 /* height of GUI window */
 #define UI_LCD_POSX                 129 /* x position of lcd */
 #define UI_LCD_POSY                 85 /* y position of lcd */
-
-#elif defined(MEIZU_M6SL)
-#define UI_TITLE                    "Meizu M6"
-#define UI_WIDTH                    512 /* width of GUI window */
-#define UI_HEIGHT                   322 /* height of GUI window */
-#define UI_LCD_POSX                 39 /* x position of lcd */
-#define UI_LCD_POSY                 38 /* y position of lcd */
 
 #elif defined(SANSA_FUZEPLUS)
 #define UI_TITLE                    "Sansa Fuze+"
@@ -322,8 +271,8 @@
 #define UI_TITLE                    "Sansa Clip"CLIP_VERSION
 #define UI_WIDTH                    205 /* width of GUI window */
 #define UI_HEIGHT                   325 /* height of GUI window */
-#define UI_LCD_POSX                 38 /* x position of lcd */
-#define UI_LCD_POSY                 38 /* y position of lcd */
+#define UI_LCD_POSX                 42 /* x position of lcd */
+#define UI_LCD_POSY                 42 /* y position of lcd */
 
 #elif defined(SANSA_CLIPPLUS)
 #define UI_TITLE                    "Sansa Clip+"
@@ -403,13 +352,6 @@
 #define UI_LCD_POSX                 124 /* x position of lcd */
 #define UI_LCD_POSY                 42  /* y position of lcd */
 
-#elif defined(MINI2440)
-#define UI_TITLE                    "Mini2440"
-#define UI_WIDTH                    441 /* width of GUI window */
-#define UI_HEIGHT                   436 /* height of GUI window */
-#define UI_LCD_POSX                 148 /* x position of lcd */
-#define UI_LCD_POSY                 50 /* y position of lcd */
-
 #elif defined(PBELL_VIBE500)
 #define UI_TITLE                    "Packard Bell Vibe 500"
 #define UI_WIDTH                    287 /* width of GUI window */
@@ -473,6 +415,13 @@
 #define UI_WIDTH                    LCD_WIDTH
 #define UI_HEIGHT                   LCD_HEIGHT
 
+#elif defined(SAMSUNG_YPCP3)
+#define UI_TITLE                    "Samsung YP-CP3"
+#define UI_WIDTH                    614 /* width of GUI window */
+#define UI_HEIGHT                   324 /* height of GUI window */
+#define UI_LCD_POSX                 40
+#define UI_LCD_POSY                 37
+
 #elif defined(SAMSUNG_YPR0)
 #define UI_TITLE                    "Samsung YP-R0"
 #define UI_WIDTH                    313 /* width of GUI window */
@@ -508,9 +457,115 @@
 #define UI_LCD_POSX                 46
 #define UI_LCD_POSY                 40
 
+#elif defined(SONY_NWZA860)
+#define UI_TITLE                    "Sony NWZ-A860 Series"
+#define UI_WIDTH                    390 /* width of GUI window */
+#define UI_HEIGHT                   690/* height of GUI window */
+#define UI_LCD_POSX                 78
+#define UI_LCD_POSY                 92
+
+#elif defined(AGPTEK_ROCKER) || defined(AGPTEK_ROCKER_NATIVE)
+#define UI_TITLE                    "Agptek Rocker"
+#define UI_WIDTH                    186
+#define UI_HEIGHT                   380
+#define UI_LCD_POSX                 29
+#define UI_LCD_POSY                 25
+
+#elif defined(XDUOO_X3)
+#define UI_TITLE                    "xDuoo X3"
+#define UI_WIDTH                    192 /* width of GUI window */
+#define UI_HEIGHT                   457 /* height of GUI window */
+#define UI_LCD_POSX                 34
+#define UI_LCD_POSY                 73
+
+#elif defined(XDUOO_X3II)
+#define UI_TITLE                    "xDuoo X3ii"
+#define UI_WIDTH                    299 /* width of GUI window */
+#define UI_HEIGHT                   600 /* height of GUI window */
+#define UI_LCD_POSX                 28
+#define UI_LCD_POSY                 56
+
+#elif defined(XDUOO_X20)
+#define UI_TITLE                    "xDuoo X20"
+#define UI_WIDTH                    299 /* width of GUI window */
+#define UI_HEIGHT                   602 /* height of GUI window */
+#define UI_LCD_POSX                 32
+#define UI_LCD_POSY                 60
+
+#elif defined(IHIFI770)
+#define UI_TITLE                    "iHiFi 770"
+#define UI_WIDTH                    382 /* width of GUI window */
+#define UI_HEIGHT                   690 /* height of GUI window */
+#define UI_LCD_POSX                 32
+#define UI_LCD_POSY                 86
+
+#elif defined(IHIFI770C)
+#define UI_TITLE                    "iHiFi 770C"
+#define UI_WIDTH                    382 /* width of GUI window */
+#define UI_HEIGHT                   690 /* height of GUI window */
+#define UI_LCD_POSX                 32
+#define UI_LCD_POSY                 86
+
+#elif defined(IHIFI800)
+#define UI_TITLE                    "iHiFi 800"
+#define UI_WIDTH                    300 /* width of GUI window */
+#define UI_HEIGHT                   670 /* height of GUI window */
+#define UI_LCD_POSX                 26
+#define UI_LCD_POSY                 40
+
+#elif defined(EROS_Q) || defined(EROS_QN)
+#define UI_TITLE                    "AIGO EROS Q"
+#define UI_WIDTH                    400 /* width of GUI window */
+#define UI_HEIGHT                   653 /* height of GUI window */
+#define UI_LCD_POSX                 45
+#define UI_LCD_POSY                 50
+
+#elif defined(FIIO_M3K)
+#define UI_TITLE                    "FiiO M3K"
+#define UI_WIDTH                    334 /* width of GUI window */
+#define UI_HEIGHT                   684 /* height of GUI window */
+#define UI_LCD_POSX                 49
+#define UI_LCD_POSY                 37
+
+
+#elif defined(SHANLING_Q1)
+#define UI_TITLE                    "Shanling Q1"
+#define UI_WIDTH                    466
+#define UI_HEIGHT                   526
+#define UI_LCD_POSX                 46
+#define UI_LCD_POSY                 61
+
+#elif defined(RG_NANO)
+#define UI_TITLE                    "Anbernic RG Nano"
+#define UI_WIDTH                    370
+#define UI_HEIGHT                   604
+#define UI_LCD_POSX                 64
+#define UI_LCD_POSY                 78
+
+
+#elif defined(HIBY_R3PROII)
+#define UI_TITLE                    "Hiby R3 Pro II"
+#define UI_WIDTH                    645
+#define UI_HEIGHT                   924
+#define UI_LCD_POSX                 79
+#define UI_LCD_POSY                 63
+
+#elif defined(HIBY_R1) || defined(HIBY_R1_NATIVE)
+#define UI_TITLE                    "Hiby R1"
+#define UI_WIDTH                    634
+#define UI_HEIGHT                   1016
+#define UI_LCD_POSX                 77
+#define UI_LCD_POSY                 74
+
+#elif defined(HIDIZS_AP80MAX)
+#define UI_TITLE                    "Hidizs AP80 Pro Max"
+#define UI_WIDTH                    580
+#define UI_HEIGHT                   880
+#define UI_LCD_POSX                 100
+#define UI_LCD_POSY                 100
+
 #elif defined(SIMULATOR)
 #error no UI defines
 #endif
 
 #endif /* #ifndef __UISDL_H__ */
-

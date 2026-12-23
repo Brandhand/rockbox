@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005-2007 Miika Pekkarinen
  * Copyright (C) 2007-2008 Nicolas Pennequin
@@ -27,6 +26,8 @@
 #include "usb.h"
 #include "pcm.h"
 #include "sound.h"
+#include "pcmbuf.h"
+#include "appevents.h"
 #include "audio_thread.h"
 #ifdef AUDIO_HAVE_RECORDING
 #include "pcm_record.h"
@@ -99,13 +100,20 @@ static void NORETURN_ATTR audio_thread(void)
         case SYS_USB_CONNECTED:
             LOGFQUEUE("audio < SYS_USB_CONNECTED");
             voice_stop();
-            usb_acknowledge(SYS_USB_CONNECTED_ACK);
+            usb_acknowledge(SYS_USB_CONNECTED_ACK, ev.data);
             usb_wait_for_disconnect(&audio_queue);
             break;
         }
 
         queue_wait(&audio_queue, &ev);
     }
+}
+
+void audio_voice_event(unsigned short id, void *data)
+{
+    (void)id;
+    /* Make audio play softly while voice is speaking */
+    pcmbuf_soft_mode(*(bool *)data);
 }
 
 void audio_queue_post(long id, intptr_t data)
@@ -169,6 +177,8 @@ void INIT_ATTR audio_init(void)
 #ifdef AUDIO_HAVE_RECORDING
     recording_init();
 #endif
+
+    add_event(VOICE_EVENT_IS_PLAYING, audio_voice_event);
 
    /* Probably safe to say */
     audio_is_initialized = true;

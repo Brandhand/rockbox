@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 by Amaury Pouly
  *
@@ -27,13 +26,14 @@
 #include "pinctrl-imx233.h"
 #include "partitions-imx233.h"
 #include "button-target.h"
-#include "fat.h"
 #include "disk.h"
 #include "usb.h"
 #include "debug.h"
 #include "string.h"
 #include "ata_idle_notify.h"
 #include "led.h"
+
+#include "regs/ssp.h"
 
 /** NOTE For convenience, this drivers relies on the many similar commands
  * between SD and MMC. The following assumptions are made:
@@ -53,6 +53,7 @@
 #error SD/MMC mismatch
 #endif
 
+/* static configuration */
 struct sdmmc_config_t
 {
     const char *name; /* name(for debug) */
@@ -83,7 +84,7 @@ struct sdmmc_config_t
 #define PIN2BANK(v) ((v) >> 5)
 #define PIN2PIN(v) ((v) & 0x1f)
 
-struct sdmmc_config_t sdmmc_config[] =
+const struct sdmmc_config_t sdmmc_config[] =
 {
 #ifdef SANSA_FUZEPLUS
     /* The Fuze+ uses pin #B0P8 for power */
@@ -179,6 +180,15 @@ struct sdmmc_config_t sdmmc_config[] =
 #endif
 };
 
+/* drive status */
+struct sdmmc_status_t
+{
+    int bus_width; /* bus width (1, 4 or 8) */
+    bool hs_capable; /* HS capable device */
+    bool hs_enabled; /* HS enabled */
+    bool has_sbc; /* support SET_BLOCK_COUNT */
+};
+
 #define SDMMC_NUM_DRIVES    (sizeof(sdmmc_config) / sizeof(sdmmc_config[0]))
 
 #define SDMMC_CONF(drive) sdmmc_config[drive]
@@ -192,29 +202,27 @@ struct sdmmc_config_t sdmmc_config[] =
  * the RCA is the 16-bit msb. Be careful that this is not the actuall RCA ! */
 
 /* common */
-static unsigned window_start[SDMMC_NUM_DRIVES];
-static unsigned window_end[SDMMC_NUM_DRIVES];
+static sector_t window_start[SDMMC_NUM_DRIVES];
+static sector_t window_end[SDMMC_NUM_DRIVES];
 static uint8_t aligned_buffer[SDMMC_NUM_DRIVES][512] CACHEALIGN_ATTR;
 static tCardInfo sdmmc_card_info[SDMMC_NUM_DRIVES];
 static struct mutex mutex[SDMMC_NUM_DRIVES];
 static int disk_last_activity[SDMMC_NUM_DRIVES];
-static bool support_set_block_count[SDMMC_NUM_DRIVES];
+static struct sdmmc_status_t sdmmc_status[SDMMC_NUM_DRIVES];
 #define MIN_YIELD_PERIOD    5
 
 #define SDMMC_INFO(drive) sdmmc_card_info[drive]
 #define SDMMC_RCA(drive) SDMMC_INFO(drive).rca
+#define SDMMC_STATUS(drive) sdmmc_status[drive]
 
 /* sd only */
-static long sdmmc_stack[(DEFAULT_STACK_SIZE*2 + 0x200)/sizeof(long)];
-static const char sdmmc_thread_name[] = "sdmmc";
-static struct event_queue sdmmc_queue;
-#if CONFIG_STORAGE & STORAGE_SD
+#if CONFIG_STORAGE_HAS(SD)
 static int sd_first_drive;
 static unsigned _sd_num_drives;
 static int sd_map[SDMMC_NUM_DRIVES]; /* sd->sdmmc map */
 #endif
 /* mmc only */
-#if CONFIG_STORAGE & STORAGE_MMC
+#if CONFIG_STORAGE_HAS(MMC)
 static int mmc_first_drive;
 static unsigned _mmc_num_drives;
 static int mmc_map[SDMMC_NUM_DRIVES]; /* mmc->sdmmc map */
@@ -248,10 +256,38 @@ static void sdmmc_detect_callback(int ssp)
 {
     /* This is called only if the state was stable for 300ms - check state
      * and post appropriate event. */
-    if(imx233_ssp_sdmmc_detect(ssp))
-        queue_broadcast(SYS_HOTSWAP_INSERTED, 0);
-    else
-        queue_broadcast(SYS_HOTSWAP_EXTRACTED, 0);
+    long evid = imx233_ssp_sdmmc_detect(ssp) ?
+                    SYS_HOTSWAP_INSERTED : SYS_HOTSWAP_EXTRACTED;
+
+    /* Have to reverse lookup the ssp */
+    for (unsigned drive = 0; drive < SDMMC_NUM_DRIVES; drive++)
+    {
+        if (SDMMC_SSP(drive) != ssp)
+            continue;
+
+        int first_drive, *map;
+        switch (SDMMC_MODE(drive))
+        {
+#if CONFIG_STORAGE_HAS(MMC)
+        case MMC_MODE:
+            first_drive = mmc_first_drive;
+            map = mmc_map;
+            break;
+#endif
+#if CONFIG_STORAGE_HAS(SD)
+        case SD_MODE:
+            first_drive = sd_first_drive;
+            map = sd_map;
+            break;
+#endif
+        default:
+            continue;
+        }
+
+        /* message requires logical drive number as data */
+        queue_broadcast(evid, first_drive + map[drive]);
+    }
+
     imx233_ssp_sdmmc_setup_detect(ssp, true, sdmmc_detect_callback, false,
         imx233_ssp_sdmmc_is_detect_inverted(ssp));
 }
@@ -319,7 +355,7 @@ static bool send_cmd(int drive, uint8_t cmd, uint32_t arg, uint32_t flags, uint3
 
 static int wait_for_state(int drive, unsigned state)
 {
-    unsigned long response;
+    uint32_t response;
     unsigned int timeout = current_tick + 5*HZ;
     int cmd_retry = 10;
     int next_yield = current_tick + MIN_YIELD_PERIOD;
@@ -349,7 +385,7 @@ static int wait_for_state(int drive, unsigned state)
     return 0;
 }
 
-#if CONFIG_STORAGE & STORAGE_SD
+#if CONFIG_STORAGE_HAS(SD)
 static int init_sd_card(int drive)
 {
     int ssp = SDMMC_SSP(drive);
@@ -387,21 +423,21 @@ static int init_sd_card(int drive)
 
         /* ACMD41 For v2 cards set HCS bit[30] & send host voltage range to all */
         if(!send_cmd(drive, SD_APP_OP_COND, (0x00FF8000 | (sd_v2 ? 1<<30 : 0)),
-                MCI_ACMD|MCI_NOCRC|MCI_RESP, &SDMMC_INFO(drive).ocr))
+                MCI_ACMD|MCI_NOCRC|MCI_RESP, (uint32_t*)&SDMMC_INFO(drive).ocr))
             return -100;
     } while(!(SDMMC_INFO(drive).ocr & (1<<31)));
 
     /* CMD2 send CID */
-    if(!send_cmd(drive, SD_ALL_SEND_CID, 0, MCI_RESP|MCI_LONG_RESP, SDMMC_INFO(drive).cid))
+    if(!send_cmd(drive, SD_ALL_SEND_CID, 0, MCI_RESP|MCI_LONG_RESP, (uint32_t*)SDMMC_INFO(drive).cid))
         return -3;
 
     /* CMD3 send RCA */
-    if(!send_cmd(drive, SD_SEND_RELATIVE_ADDR, 0, MCI_RESP, &SDMMC_INFO(drive).rca))
+    if(!send_cmd(drive, SD_SEND_RELATIVE_ADDR, 0, MCI_RESP, (uint32_t*)&SDMMC_INFO(drive).rca))
         return -4;
 
     /* CMD9 send CSD */
     if(!send_cmd(drive, SD_SEND_CSD, SDMMC_RCA(drive), MCI_RESP|MCI_LONG_RESP,
-            SDMMC_INFO(drive).csd))
+            (uint32_t*)SDMMC_INFO(drive).csd))
         return -9;
 
     sd_parse_csd(&SDMMC_INFO(drive));
@@ -423,6 +459,7 @@ static int init_sd_card(int drive)
 
     /* Switch to 4-bit */
     imx233_ssp_set_bus_width(ssp, 4);
+    SDMMC_STATUS(drive).bus_width = 4;
 
     /* Try to switch V2 cards to HS timings, non HS seem to ignore this */
     if(sd_v2)
@@ -439,7 +476,7 @@ static int init_sd_card(int drive)
     }
 
     /* probe for CMD23 support */
-    support_set_block_count[drive] = false;
+    SDMMC_STATUS(drive).has_sbc = false;
     /* ACMD51, only transfer 8 bytes */
     imx233_ssp_set_block_size(ssp, /*log2(8)*/3);
     if(send_cmd(drive, SD_APP_CMD, SDMMC_RCA(drive), MCI_RESP, &resp))
@@ -448,7 +485,7 @@ static int init_sd_card(int drive)
             aligned_buffer[drive], 1, true, true, NULL) == SSP_SUCCESS)
         {
             if(aligned_buffer[drive][3] & 2)
-                support_set_block_count[drive] = true;
+                SDMMC_STATUS(drive).has_sbc = true;
         }
     }
     imx233_ssp_set_block_size(ssp, /*log2(512)*/9);
@@ -456,18 +493,64 @@ static int init_sd_card(int drive)
     /* SSPCLK @ 96MHz
      * gives bitrate of 96 / 4 / 1 = 24MHz
      * gives bitrate of 96 / 2 / 1 = 48MHz */
+    SDMMC_STATUS(drive).hs_capable = sd_hs;
+    SDMMC_STATUS(drive).hs_enabled = false;
     if(/*sd_hs*/false)
         imx233_ssp_set_timings(ssp, 2, 0, 0xffff);
     else
         imx233_ssp_set_timings(ssp, 4, 0, 0xffff);
-
+    /* deselect card */
+    if(!send_cmd(drive, SD_DESELECT_CARD, 0, MCI_NO_RESP, NULL))
+        return -13;
+    /* successfully initialised */
     SDMMC_INFO(drive).initialized = 1;
 
     return 0;
 }
-#endif
 
-#if CONFIG_STORAGE & STORAGE_MMC
+int sd_event(long id, intptr_t data)
+{
+    int rc = 0;
+
+    switch (id)
+    {
+#ifdef HAVE_HOTSWAP
+    case SYS_HOTSWAP_INSERTED:
+    case SYS_HOTSWAP_EXTRACTED:;
+        const int drive = sd_map[data];
+
+        /* Skip non-removable drivers */
+        if(!sdmmc_removable(drive))
+        {
+            rc = -1;
+            break;
+        }
+
+        mutex_lock(&mutex[drive]); /* lock-out card activity */
+
+        /* Force card init for new card, re-init for re-inserted one or
+         * clear if the last attempt to init failed with an error. */
+        SDMMC_INFO(drive).initialized = 0;
+
+        if(id == SYS_HOTSWAP_INSERTED)
+            rc = init_drive(drive);
+
+        /* unlock card */
+        mutex_unlock(&mutex[drive]);
+        /* Access is now safe */
+        break;
+#endif /* HAVE_HOTSWAP */
+    default:
+        rc = storage_event_default_handler(id, data, sd_last_disk_activity(),
+                                           STORAGE_SD_BIT);
+        break;
+    }
+
+    return rc;
+}
+#endif /* CONFIG_STORAGE_HAS(SD) */
+
+#if CONFIG_STORAGE_HAS(MMC)
 static int init_mmc_drive(int drive)
 {
     int ssp = SDMMC_SSP(drive);
@@ -532,6 +615,9 @@ static int init_mmc_drive(int drive)
     /* SSPCLK @ 96MHz
      * gives bitrate of 96 / 2 / 1 = 48MHz */
     imx233_ssp_set_timings(ssp, 2, 0, 0xffff);
+    SDMMC_STATUS(drive).bus_width = 8;
+    SDMMC_STATUS(drive).hs_capable = true;
+    SDMMC_STATUS(drive).hs_enabled = true;
 
     /* read extended CSD */
     {
@@ -547,15 +633,21 @@ static int init_mmc_drive(int drive)
         return -13;
 
     /* MMC always support CMD23 */
-    support_set_block_count[drive] = false;
+    SDMMC_STATUS(drive).has_sbc = true;
     SDMMC_INFO(drive).initialized = 1;
 
     return 0;
 }
-#endif
+
+int mmc_event(long id, intptr_t data)
+{
+    return storage_event_default_handler(id, data, mmc_last_disk_activity(),
+                                         STORAGE_MMC_BIT);
+}
+#endif /* CONFIG_STORAGE_HAS(MMC) */
 
 /* low-level function, don't call directly! */
-static int __xfer_sectors(int drive, unsigned long start, int count, void *buf, bool read)
+static int __xfer_sectors(int drive, sector_t start, int count, void *buf, bool read)
 {
     uint32_t resp;
     int ret = 0;
@@ -563,11 +655,11 @@ static int __xfer_sectors(int drive, unsigned long start, int count, void *buf, 
     {
         int this_count = MIN(count, IMX233_MAX_SINGLE_DMA_XFER_SIZE / 512);
         bool need_stop = true;
-        if(support_set_block_count[drive] && send_cmd(drive, 23, this_count, MCI_RESP, &resp))
+        if(SDMMC_STATUS(drive).has_sbc && send_cmd(drive, 23, this_count, MCI_RESP, &resp))
             need_stop = false;
         /* Set bank_start to the correct unit (blocks or bytes).
          * MMC drives use block addressing, SD cards bytes or blocks */
-        int bank_start = start;
+        sector_t bank_start = start;
         if(SDMMC_MODE(drive) == SD_MODE && !(SDMMC_INFO(drive).ocr & (1<<30)))   /* not SDHC */
             bank_start *= SD_BLOCK_SIZE;
         /* issue read/write
@@ -593,7 +685,7 @@ static int __xfer_sectors(int drive, unsigned long start, int count, void *buf, 
     return ret;
 }
 
-static int transfer_sectors(int drive, unsigned long start, int count, void *buf, bool read)
+static int transfer_sectors(int drive, sector_t start, int count, void *buf, bool read)
 {
     int ret = 0;
     /* the function doesn't work when count is 0 */
@@ -610,7 +702,7 @@ static int transfer_sectors(int drive, unsigned long start, int count, void *buf
     led(true);
 
     /* for SD cards, init if necessary */
-#if CONFIG_STORAGE & STORAGE_SD
+#if CONFIG_STORAGE_HAS(SD)
     if(SDMMC_MODE(drive) == SD_MODE && SDMMC_INFO(drive).initialized <= 0)
     {
         ret = init_drive(drive);
@@ -713,7 +805,7 @@ static int transfer_sectors(int drive, unsigned long start, int count, void *buf
 }
 
 /* user specifies the sdmmc drive */
-static int part_read_fn(intptr_t user, unsigned long start, int count, void* buf)
+static int part_read_fn(intptr_t user, sector_t start, int count, void* buf)
 {
     return transfer_sectors(user, start, count, buf, true);
 }
@@ -723,10 +815,10 @@ static int init_drive(int drive)
     int ret;
     switch(SDMMC_MODE(drive))
     {
-#if CONFIG_STORAGE & STORAGE_SD
+#if CONFIG_STORAGE_HAS(SD)
         case SD_MODE: ret = init_sd_card(drive); break;
 #endif
-#if CONFIG_STORAGE & STORAGE_MMC
+#if CONFIG_STORAGE_HAS(MMC)
         case MMC_MODE: ret = init_mmc_drive(drive); break;
 #endif
         default: ret = 0;
@@ -749,98 +841,6 @@ static int init_drive(int drive)
     return 0;
 }
 
-static void sdmmc_thread(void) NORETURN_ATTR;
-static void sdmmc_thread(void)
-{
-    struct queue_event ev;
-    bool idle_notified = false;
-    int timeout = 0;
-
-    while (1)
-    {
-        queue_wait_w_tmo(&sdmmc_queue, &ev, HZ);
-
-        switch(ev.id)
-        {
-#if CONFIG_STORAGE & STORAGE_SD
-        case SYS_HOTSWAP_INSERTED:
-        case SYS_HOTSWAP_EXTRACTED:
-        {
-            int microsd_init = ev.id == SYS_HOTSWAP_INSERTED ? 0 : 1;
-
-            /* We now have exclusive control of fat cache and sd.
-             * Release "by force", ensure file
-             * descriptors aren't leaked and any busy
-             * ones are invalid if mounting. */
-            for(unsigned sd_drive = 0; sd_drive < _sd_num_drives; sd_drive++)
-            {
-                int drive = sd_map[sd_drive];
-                /* Skip non-removable drivers */
-                if(!sdmmc_removable(drive))
-                    continue;
-
-                disk_unmount(sd_first_drive + sd_drive);
-
-                mutex_lock(&mutex[drive]); /* lock-out card activity */
-
-                /* Force card init for new card, re-init for re-inserted one or
-                 * clear if the last attempt to init failed with an error. */
-                SDMMC_INFO(sd_map[sd_drive]).initialized = 0;
-
-                int rc = -1;
-                if(ev.id == SYS_HOTSWAP_INSERTED)
-                {
-                    rc = init_drive(drive);
-                    if(rc < 0) /* initialisation failed */
-                        panicf("%s init failed : %d", SDMMC_CONF(sd_map[sd_drive]).name, rc);
-                }
-
-                /* unlock card */
-                mutex_unlock(&mutex[drive]);
-
-                if (rc >= 0)
-                    microsd_init += disk_mount(sd_first_drive + sd_drive); /* 0 if fail */
-            }
-            /* Access is now safe */
-           /*
-            * One or more mounts succeeded, or this was an EXTRACTED event,
-            * in both cases notify the system about the changed filesystems
-            */
-            if(microsd_init)
-                queue_broadcast(SYS_FS_CHANGED, 0);
-
-            break;
-        }
-#endif
-        case SYS_TIMEOUT:
-#if CONFIG_STORAGE & STORAGE_SD
-            timeout = MAX(timeout, sd_last_disk_activity()+(3*HZ));
-#endif
-#if CONFIG_STORAGE & STORAGE_MMC
-            timeout = MAX(timeout, mmc_last_disk_activity()+(3*HZ));
-#endif
-            if(TIME_BEFORE(current_tick, timeout))
-            {
-                idle_notified = false;
-            }
-            else
-            {
-                if(!idle_notified)
-                {
-                    call_storage_idle_notifys(false);
-                    idle_notified = true;
-                }
-            }
-            break;
-        case SYS_USB_CONNECTED:
-            usb_acknowledge(SYS_USB_CONNECTED_ACK);
-            /* Wait until the USB cable is extracted again */
-            usb_wait_for_disconnect(&sdmmc_queue);
-            break;
-        }
-    }
-}
-
 static int sdmmc_init(void)
 {
     static int is_initialized = false;
@@ -849,10 +849,6 @@ static int sdmmc_init(void)
     is_initialized = true;
     for(unsigned drive = 0; drive < SDMMC_NUM_DRIVES; drive++)
         mutex_init(&mutex[drive]);
-
-    queue_init(&sdmmc_queue, true);
-    create_thread(sdmmc_thread, sdmmc_stack, sizeof(sdmmc_stack), 0,
-            sdmmc_thread_name IF_PRIO(, PRIORITY_USER_INTERFACE) IF_COP(, CPU));
 
     for(unsigned drive = 0; drive < SDMMC_NUM_DRIVES; drive++)
     {
@@ -864,7 +860,7 @@ static int sdmmc_init(void)
     return 0;
 }
 
-#if CONFIG_STORAGE & STORAGE_SD
+#if CONFIG_STORAGE_HAS(SD)
 int sd_init(void)
 {
     int ret = sdmmc_init();
@@ -920,7 +916,7 @@ void sd_enable(bool on)
     (void) on;
 }
 
-int sd_read_sectors(IF_MD(int sd_drive,) unsigned long start, int count, void *buf)
+int sd_read_sectors(IF_MD(int sd_drive,) sector_t start, int count, void *buf)
 {
 #ifndef HAVE_MULTIDRIVE
     int sd_drive = 0;
@@ -928,7 +924,7 @@ int sd_read_sectors(IF_MD(int sd_drive,) unsigned long start, int count, void *b
     return transfer_sectors(sd_map[sd_drive], start, count, buf, true);
 }
 
-int sd_write_sectors(IF_MD(int sd_drive,) unsigned long start, int count, const void* buf)
+int sd_write_sectors(IF_MD(int sd_drive,) sector_t start, int count, const void* buf)
 {
 #ifndef HAVE_MULTIDRIVE
     int sd_drive = 0;
@@ -937,7 +933,7 @@ int sd_write_sectors(IF_MD(int sd_drive,) unsigned long start, int count, const 
 }
 #endif
 
-#if CONFIG_STORAGE & STORAGE_MMC
+#if CONFIG_STORAGE_HAS(MMC)
 int mmc_init(void)
 {
     int ret = sdmmc_init();
@@ -1003,10 +999,6 @@ void mmc_enable(bool on)
     (void) on;
 }
 
-void mmc_sleep(void)
-{
-}
-
 void mmc_sleepnow(void)
 {
 }
@@ -1046,7 +1038,7 @@ int mmc_spinup_time(void)
     return 0;
 }
 
-int mmc_read_sectors(IF_MD(int mmc_drive,) unsigned long start, int count, void *buf)
+int mmc_read_sectors(IF_MD(int mmc_drive,) sector_t start, int count, void *buf)
 {
 #ifndef HAVE_MULTIDRIVE
     int mmc_drive = 0;
@@ -1054,7 +1046,7 @@ int mmc_read_sectors(IF_MD(int mmc_drive,) unsigned long start, int count, void 
     return transfer_sectors(mmc_map[mmc_drive], start, count, buf, true);
 }
 
-int mmc_write_sectors(IF_MD(int mmc_drive,) unsigned long start, int count, const void* buf)
+int mmc_write_sectors(IF_MD(int mmc_drive,) sector_t start, int count, const void* buf)
 {
 #ifndef HAVE_MULTIDRIVE
     int mmc_drive = 0;
@@ -1067,4 +1059,46 @@ tCardInfo *mmc_card_info(int card_no)
     return &SDMMC_INFO(mmc_map[card_no]);
 }
 
+#endif
+
+/** Information about SD/MMC slot */
+struct sdmmc_info_t
+{
+    int drive; /* drive number (for queries like storage_removable(drive) */
+    const char *slot_name; /* name of the slot: 'internal' or 'microsd' */
+    bool window; /* is window enabled for this slot? */
+    int bus_width; /* current bus width */
+    bool hs_capable; /* is device high-speed capable? */
+    bool hs_enabled; /* is high-speed enabled? */
+    bool has_sbc; /* device support SET_BLOCK_COUNT */
+};
+
+struct sdmmc_info_t imx233_sdmmc_get_info(int drive, int storage_drive)
+{
+    struct sdmmc_info_t info;
+    memset(&info, 0, sizeof(info));
+    info.drive = storage_drive;
+    info.slot_name = SDMMC_CONF(drive).name;
+    info.window = !!(SDMMC_CONF(drive).flags & WINDOW);
+    info.bus_width = SDMMC_STATUS(drive).bus_width;
+    info.hs_capable = SDMMC_STATUS(drive).hs_capable;
+    info.hs_enabled = SDMMC_STATUS(drive).hs_enabled;
+    info.has_sbc = SDMMC_STATUS(drive).has_sbc;
+    return info;
+}
+
+#if CONFIG_STORAGE_HAS(SD)
+/* return information about a particular sd device (use regular drive number) */
+struct sdmmc_info_t imx233_sd_get_info(int card_no)
+{
+    return imx233_sdmmc_get_info(sd_map[card_no], sd_first_drive + card_no);
+}
+#endif
+
+#if CONFIG_STORAGE_HAS(MMC)
+/* return information about a particular mmc device (use regular drive number) */
+struct sdmmc_info_t imx233_mmc_get_info(int card_no)
+{
+    return imx233_sdmmc_get_info(mmc_map[card_no], mmc_first_drive + card_no);
+}
 #endif

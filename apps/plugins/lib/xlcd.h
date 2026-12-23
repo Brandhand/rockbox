@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Additional LCD routines not present in the core itself
 *
@@ -26,11 +25,16 @@
 
 #include "plugin.h"
 
-#ifdef HAVE_LCD_BITMAP
-
 void xlcd_filltriangle(int x1, int y1, int x2, int y2, int x3, int y3);
 void xlcd_filltriangle_screen(struct screen* display,
                          int x1, int y1, int x2, int y2, int x3, int y3);
+void xlcd_fillcircle(int cx, int cy, int radius);
+void xlcd_fillcircle_screen(struct screen* display, int cx, int cy, int radius);
+void xlcd_drawcircle(int cx, int cy, int radius);
+void xlcd_drawcircle_screen(struct screen* display, int cx, int cy, int radius);
+
+fb_data* get_framebuffer(struct viewport *vp, size_t *stride); /*CORE*/
+
 #if LCD_DEPTH >= 8
 void xlcd_gray_bitmap_part(const unsigned char *src, int src_x, int src_y,
                            int stride, int x, int y, int width, int height);
@@ -49,6 +53,5 @@ void xlcd_scroll_right(int count);
 void xlcd_scroll_up(int count);
 void xlcd_scroll_down(int count);
 
-#endif /* HAVE_LCD_BITMAP */
 #endif /* __XLCD_H__ */
 

@@ -4,7 +4,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 
 PBMPINCDIR = $(BUILDDIR)/pluginbitmaps
@@ -26,15 +25,21 @@ endif
 
 ifdef PBMP # does player use bitmaps?
 
-PLUGIN_BITMAPS := $(PBMP:$(ROOTDIR)/%.bmp=$(BUILDDIR)/%.o)
+PBMP_BUILD := $(call full_path_subst,$(ROOTDIR)/%,$(BUILDDIR)/%,$(PBMP))
+
+PLUGIN_BITMAPS := $(PBMP_BUILD:%.bmp=%.o)
 
 PLUGINBITMAPLIB := $(BUILDDIR)/apps/plugins/bitmaps/libpluginbitmaps.a
 PLUGINBITMAPDIR := $(dir $(PLUGINBITMAPLIB))
 
-PBMPHFILES := $(subst $(ROOTDIR),$(BUILDDIR),$(PBMP))
-PBMPHFILES := $(shell echo $(PBMPHFILES) | sed  -e 's/\.[0-9x]*\.bmp/.h/g' -e 's/\.bmp/.h/g' | awk "{ gsub(/apps\/plugins\/bitmaps\/(mono|native|remote_mono|remote_native)/, \"pluginbitmaps\"); print }" )
+# each header is written by bmp2rb along with its .c (not by the objects, which
+# include it: that made a dependency cycle once -MMD records the include)
+pbmp_hdr = $(PBMPINCDIR)/$(firstword $(subst ., ,$(notdir $(1)))).h
+$(foreach c,$(PBMP_BUILD:%.bmp=%.c),$(eval $(call pbmp_hdr,$(c)): $(c)))
+$(sort $(foreach c,$(PBMP_BUILD:%.bmp=%.c),$(call pbmp_hdr,$(c)))): ;
 
-$(PBMPHFILES): $(PLUGIN_BITMAPS)
+# bmp2rb writes the header while generating the .c (see bitmaps.make)
+GENERATED_HEADERS += $(PBMP_BUILD:%.bmp=%.c)
 
 $(PLUGINBITMAPLIB): $(PLUGIN_BITMAPS)
 	$(SILENT)$(shell rm -f $@)
@@ -56,5 +61,15 @@ $(BUILDDIR)/apps/plugins/bitmaps/remote_mono/%.c: $(ROOTDIR)/apps/plugins/bitmap
 $(BUILDDIR)/apps/plugins/bitmaps/remote_native/%.c: $(ROOTDIR)/apps/plugins/bitmaps/remote_native/%.bmp $(TOOLSDIR)/bmp2rb
 	$(SILENT)mkdir -p $(dir $@) $(PBMPINCDIR)
 	$(call PRINTS,BMP2RB $(<F))$(BMP2RB_REMOTENATIVE) -b -h $(PBMPINCDIR) $< > $@
+
+ifdef APP_TYPE
+ifeq (,$(findstring psp, $(MODELNAME)))
+# Bitmaps must be explicitly Position independent to avoid linker warnings
+$(BUILDDIR)/apps/plugins/bitmaps/native/%.o: CFLAGS += -fPIC
+$(BUILDDIR)/apps/plugins/bitmaps/mono/%.o: CFLAGS += -fPIC
+$(BUILDDIR)/apps/plugins/bitmaps/remote_mono/%.o: CFLAGS += -fPIC
+$(BUILDDIR)/apps/plugins/bitmaps/remote_native/%.o: CFLAGS += -fPIC
+endif
+endif
 
 endif

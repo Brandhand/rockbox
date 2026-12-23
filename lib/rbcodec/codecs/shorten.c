@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id:
  *
  * Copyright (C) 2005 Mark Arigo
  *
@@ -110,7 +109,7 @@ seek_start:
     samplesdone = 0;
     buf = ci->request_buffer(&bytesleft, MAX_BUFFER_SIZE);
     while (bytesleft) {
-        enum codec_command_action action = ci->get_command(&param);
+        long action = ci->get_command(&param);
 
         if (action == CODEC_ACTION_HALT)
             break;
@@ -145,7 +144,7 @@ seek_start:
 
                 /* Update the elapsed-time indicator */
                 samplesdone += nsamples;
-                elapsedtime = (samplesdone*10) / (sc.sample_rate/100);
+                elapsedtime = samplesdone*1000LL/sc.sample_rate;
                 ci->set_elapsed(elapsedtime);
             }
 

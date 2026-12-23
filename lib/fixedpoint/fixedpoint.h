@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Jens Arnold
  *
@@ -44,9 +43,6 @@
  *
  *  Take square root of a fixed point number:
  *      fp_sqrt(x, fracbits)
- *
- *  Take the square root of an integer:
- *      isqrt(x)
  *
  *  Calculate sin or cos of an angle (very fast, from a table):
  *      fp14_sin(angle)
@@ -88,7 +84,7 @@ long fp14_sin(int val);
 long fp16_log(int x);
 long fp16_exp(int x);
 
-unsigned long isqrt(unsigned long x);
+long ipow(long x, long y);
 
 /* fast unsigned multiplication (16x16bit->32bit or 32x32bit->32bit,
  * whichever is faster for the architecture) */

@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Copyright (C) 2009 by Andrew Mahone
 *
@@ -49,6 +48,7 @@
 #ifdef HAVE_JPEG
 #define read_jpeg_file rb->read_jpeg_file
 #define read_jpeg_fd rb->read_jpeg_fd
+#define clip_jpeg_fd rb->clip_jpeg_fd
 #else
 #endif
 

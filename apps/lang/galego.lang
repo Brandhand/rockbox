@@ -4,7 +4,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License
@@ -1067,16 +1066,13 @@
   desc: in setting_menu()
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Font"
+    *: "Font"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Tipo de letra"
+    *: "Tipo de letra"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Tipo de letra"
+    *: "Tipo de letra"
   </voice>
 </phrase>
 <phrase>
@@ -1265,15 +1261,15 @@
   user: core
   <source>
     *: none
-    recording,archosplayer: "Line In"
+    recording: "Line In"
   </source>
   <dest>
     *: none
-    recording,archosplayer: "Liña de entrada"
+    recording: "Liña de entrada"
   </dest>
   <voice>
     *: none
-    recording,archosplayer: "Liña de entrada"
+    recording: "Liña de entrada"
   </voice>
 </phrase>
 <phrase>
@@ -1484,15 +1480,15 @@
   user: core
   <source>
     *: none
-    recording,play_frequency: "Frequency"
+    play_frequency,recording: "Frequency"
   </source>
   <dest>
     *: none
-    recording,play_frequency: "Frecuencia"
+    play_frequency,recording: "Frecuencia"
   </dest>
   <voice>
     *: none
-    recording,play_frequency: "Frecuencia"
+    play_frequency,recording: "Frecuencia"
   </voice>
 </phrase>
 <phrase>
@@ -1518,18 +1514,18 @@
   user: core
   <source>
     *: none
-    recording: "Microphone"
     iriverh100,iriverh120,iriverh300: "Internal Microphone"
+    recording: "Microphone"
   </source>
   <dest>
     *: none
-    recording: "Micrófono"
     iriverh100,iriverh120,iriverh300: "Micrófono interno"
+    recording: "Micrófono"
   </dest>
   <voice>
     *: none
-    recording: "Micrófono"
     iriverh100,iriverh120,iriverh300: "Micrófono interno"
+    recording: "Micrófono"
   </voice>
 </phrase>
 <phrase>
@@ -1763,16 +1759,13 @@
   desc: in settings_menu, option to turn display+buttos by 180 degrees
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Upside Down"
+    *: "Upside Down"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Boca abaixo"
+    *: "Boca abaixo"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Boca abaixo"
+    *: "Boca abaixo"
   </voice>
 </phrase>
 <phrase>
@@ -1780,16 +1773,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Line Selector Type"
+    *: "Line Selector Type"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Selector da liña"
+    *: "Selector da liña"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Selector da liña"
+    *: "Selector da liña"
   </voice>
 </phrase>
 <phrase>
@@ -1797,16 +1787,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Pointer"
+    *: "Pointer"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Punteiro"
+    *: "Punteiro"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Punteiro"
+    *: "Punteiro"
   </voice>
 </phrase>
 <phrase>
@@ -1814,16 +1801,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Bar (Inverse)"
+    *: "Bar (Inverse)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Barra (cor invertido)"
+    *: "Barra (cor invertido)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Barra (cor invertido)"
+    *: "Barra (cor invertido)"
   </voice>
 </phrase>
 <phrase>
@@ -1915,16 +1899,13 @@
   desc: display menu, F3 substitute
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Scroll Bar"
+    *: "Scroll Bar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Barra de desprazamento"
+    *: "Barra de desprazamento"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Barra de desprazamento"
+    *: "Barra de desprazamento"
   </voice>
 </phrase>
 <phrase>
@@ -1932,16 +1913,13 @@
   desc: display menu, F3 substitute
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Status Bar"
+    *: "Status Bar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Barra de estado"
+    *: "Barra de estado"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Barra de estado"
+    *: "Barra de estado"
   </voice>
 </phrase>
 <phrase>
@@ -1966,16 +1944,13 @@
   desc: Volume type title
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Volume Display"
+    *: "Volume Display"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Amosar volume"
+    *: "Amosar volume"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Amosar volume"
+    *: "Amosar volume"
   </voice>
 </phrase>
 <phrase>
@@ -1983,16 +1958,13 @@
   desc: Battery type title
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Battery Display"
+    *: "Battery Display"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Amosar batería"
+    *: "Amosar batería"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Amosar batería"
+    *: "Amosar batería"
   </voice>
 </phrase>
 <phrase>
@@ -2000,16 +1972,13 @@
   desc: Label for type of icon display
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Graphic"
+    *: "Graphic"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Gráfico"
+    *: "Gráfico"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Gráfico"
+    *: "Gráfico"
   </voice>
 </phrase>
 <phrase>
@@ -2017,16 +1986,13 @@
   desc: Label for type of icon display
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Numeric"
+    *: "Numeric"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Numérico"
+    *: "Numérico"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Numérico"
+    *: "Numérico"
   </voice>
 </phrase>
 <phrase>
@@ -2153,7 +2119,7 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Minimum Of Range"
+    *: "Minimum of Range"
     masd: none
   </source>
   <dest>
@@ -2170,7 +2136,7 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Maximum Of Range"
+    *: "Maximum of Range"
     masd: none
   </source>
   <dest>
@@ -2214,7 +2180,7 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BATTERY_TYPE_ALKALINE
+  id: LANG_BATTERY_TYPE_1
   desc: in battery settings
   user: core
   <source>
@@ -2231,7 +2197,7 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BATTERY_TYPE_NIMH
+  id: LANG_BATTERY_TYPE_2
   desc: in battery settings
   user: core
   <source>
@@ -2283,16 +2249,13 @@
   desc: select the time format of time in status bar
   user: core
   <source>
-    *: none
-    rtc: "Time Format"
+    *: "Time Format"
   </source>
   <dest>
-    *: none
-    rtc: "Formato da hora"
+    *: "Formato da hora"
   </dest>
   <voice>
-    *: none
-    rtc: "Formato da hora"
+    *: "Formato da hora"
   </voice>
 </phrase>
 <phrase>
@@ -2300,16 +2263,13 @@
   desc: option for 12 hour clock
   user: core
   <source>
-    *: none
-    rtc: "12 Hour Clock"
+    *: "12 Hour Clock"
   </source>
   <dest>
-    *: none
-    rtc: "Reloxo 12 horas"
+    *: "Reloxo 12 horas"
   </dest>
   <voice>
-    *: none
-    rtc: "Reloxo 12 horas"
+    *: "Reloxo 12 horas"
   </voice>
 </phrase>
 <phrase>
@@ -2317,16 +2277,13 @@
   desc: option for 24 hour clock
   user: core
   <source>
-    *: none
-    rtc: "24 Hour Clock"
+    *: "24 Hour Clock"
   </source>
   <dest>
-    *: none
-    rtc: "Reloxo 24 horas"
+    *: "Reloxo 24 horas"
   </dest>
   <voice>
-    *: none
-    rtc: "Reloxo 24 horas"
+    *: "Reloxo 24 horas"
   </voice>
 </phrase>
 <phrase>
@@ -2736,20 +2693,16 @@
   user: core
   <source>
     *: "Battery: %d%% %dh %dm"
-    archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondio*,iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "Batt: %d%% %dh %dm"
+    ipodmini1g,ipodmini2g,iriverh10: "Batt: %d%% %dh %dm"
+    iriverifp7xx: "%d%% %dh %dm"
   </source>
   <dest>
     *: "Batería: %d%% %dh %dm"
-archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondio*,
-iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "Bat: %d%% %dh %dm"
+    ipodmini1g,ipodmini2g,iriverh10: "Bat: %d%% %dh %dm"
+    iriverifp7xx: "%d%% %dh %dm"
   </dest>
   <voice>
-    *: "Batería: %d%% %dh %dm"
-archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondio*,
-iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "Bat: %d%% %dh %dm"
+    *: "Nivel da batería"
   </voice>
 </phrase>
 <phrase>
@@ -2785,16 +2738,16 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in info menu; name for internal disk with multivolume (keep short!)
   user: core
   <source>
-    *: none
-    multivolume: "Int:"
+    *: "Int:"
+    xduoox3: "mSD1:"
   </source>
   <dest>
-    *: none
-    multivolume: "Int:"
+    *: "Int:"
+    xduoox3: "mSD1:"
   </dest>
   <voice>
-    *: none
-    multivolume: "Interno:"
+    *: "Interno:"
+    xduoox3: "Micro ese de 1:"
   </voice>
 </phrase>
 <phrase>
@@ -2803,38 +2756,41 @@ iriverifp7xx: "%d%% %dh %dm"
   user: core
   <source>
     *: none
-    multivolume: "HD1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "mSD:"
     archosondio*: "MMC:"
+    multivolume: "HD1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "mSD:"
+    xduoox3: "mSD2:"
   </source>
   <dest>
     *: none
-    multivolume: "HD1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "mSD:"
     archosondio*: "MMC:"
+    multivolume: "HD1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "mSD:"
+    xduoox3: "mSD2:"
   </dest>
   <voice>
     *: none
-    multivolume: "Disco duro 1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "Micro ese de:"
     archosondio*: "eme eme ce:"
+    multivolume: "Disco duro 1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "Micro ese de:"
+    xduoox3: "Micro ese de 2:"
   </voice>
 </phrase>
 <phrase>
-  id: VOICE_CURRENT_TIME
-  desc: spoken only, for wall clock announce
+  id: LANG_CURRENT_TIME
+  desc: for wall clock announce
   user: core
   <source>
     *: none
-    rtc: ""
+    rtc: "Current Time"
   </source>
   <dest>
     *: none
-    rtc: ""
+    rtc: "Hora actual"
   </dest>
   <voice>
     *: none
-    rtc: "Hora actual:"
+    rtc: "Hora actual"
   </voice>
 </phrase>
 <phrase>
@@ -2948,46 +2904,43 @@ iriverifp7xx: "%d%% %dh %dm"
   <source>
     *: none
     rtc: "OFF = Revert"
-    mrobe500: "POWER = Revert"
-    iriverh100,iriverh120,iriverh300: "STOP = Revert"
-    ipod*,sansac200*,mpiohd300: "MENU = Revert"
-    iaudiox5,iaudiom5: "RECORD = Revert"
-    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Revert"
-    gigabeatfx: "POWER = Revert"
-    sansafuzeplus: "BACK = Revert"
-    mrobe100: "DISPLAY = Revert"
-    gigabeats: "BACK = Revert"
+    gigabeatfx,mrobe500: "POWER = Revert"
+    gigabeats,sansafuzeplus: "BACK = Revert"
     gogearsa9200: "LEFT = Revert"
+    iaudiom5,iaudiox5: "RECORD = Revert"
+    ipod*,mpiohd300,sansac200*: "MENU = Revert"
+    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Revert"
+    iriverh100,iriverh120,iriverh300: "STOP = Revert"
+    mrobe100: "DISPLAY = Revert"
+    samsungyh*: "REW = Revert"
     vibe500: "CANCEL = Revert"
   </source>
   <dest>
     *: none
     rtc: "OFF = desfacer"
-    mrobe500: "POWER = desfacer"
-    iriverh100,iriverh120,iriverh300: "STOP = desfacer"
-    ipod*,sansac200*,mpiohd300: "MENU = desfacer"
-    iaudiox5,iaudiom5: "RECORD = desfacer"
-    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = desfacer"
-    gigabeatfx: "POWER = desfacer"
-    sansafuzeplus: "BACK = desfacer"
-    mrobe100: "DISPLAY = desfacer"
-    gigabeats: "BACK = desfacer"
+    gigabeatfx,mrobe500: "POWER = desfacer"
+    gigabeats,sansafuzeplus: "BACK = desfacer"
     gogearsa9200: "LEFT = desfacer"
+    iaudiom5,iaudiox5: "RECORD = desfacer"
+    ipod*,mpiohd300,sansac200*: "MENU = desfacer"
+    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = desfacer"
+    iriverh100,iriverh120,iriverh300: "STOP = desfacer"
+    mrobe100: "DISPLAY = desfacer"
+    samsungyh*: "REW = desfacer"
     vibe500: "CANCEL = desfacer"
   </dest>
   <voice>
     *: none
     rtc: "OFF = desfacer"
-    mrobe500: "POWER = desfacer"
-    iriverh100,iriverh120,iriverh300: "STOP = desfacer"
-    ipod*,sansac200*,mpiohd300: "MENU = desfacer"
-    iaudiox5,iaudiom5: "RECORD = desfacer"
-    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = desfacer"
-    gigabeatfx: "POWER = desfacer"
-    sansafuzeplus: "BACK = desfacer"
-    mrobe100: "DISPLAY = desfacer"
-    gigabeats: "BACK = desfacer"
+    gigabeatfx,mrobe500: "POWER = desfacer"
+    gigabeats,sansafuzeplus: "BACK = desfacer"
     gogearsa9200: "LEFT = desfacer"
+    iaudiom5,iaudiox5: "RECORD = desfacer"
+    ipod*,mpiohd300,sansac200*: "MENU = desfacer"
+    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = desfacer"
+    iriverh100,iriverh120,iriverh300: "STOP = desfacer"
+    mrobe100: "DISPLAY = desfacer"
+    samsungyh*: "REW = desfacer"
     vibe500: "CANCEL = desfacer"
   </voice>
 </phrase>
@@ -3048,24 +3001,27 @@ iriverifp7xx: "%d%% %dh %dm"
   user: core
   <source>
     *: none
-    recording: "The disk is full. Press OFF to continue."
-    iriverh100,iriverh120,iriverh300: "The disk is full. Press STOP to continue."
     iaudiom5,iaudiox5: "The disk is full. Press POWER to continue."
-    sansae200*,sansac200*,vibe500: "The disk is full. Press PREV to continue."
+    iriverh100,iriverh120,iriverh300: "The disk is full. Press STOP to continue."
+    recording: "The disk is full. Press OFF to continue."
+    samsungyh*: "Disk full. Press LEFT to continue."
+    sansac200*,sansae200*,vibe500: "The disk is full. Press PREV to continue."
   </source>
   <dest>
     *: none
-    recording: "O disco está cheo. Pulsa OFF para continuar."
-    iriverh100,iriverh120,iriverh300: "O disco está cheo. Pulsa STOP para continuar."
     iaudiom5,iaudiox5: "O disco está cheo. Pulsa POWER para continuar."
-    sansae200*,sansac200*,vibe500: "O disco está cheo. Pulsa PREV para continuar."
+    iriverh100,iriverh120,iriverh300: "O disco está cheo. Pulsa STOP para continuar."
+    recording: "O disco está cheo. Pulsa OFF para continuar."
+    samsungyh*: "O disco está cheo. Pulsa LEFT para continuar."
+    sansac200*,sansae200*,vibe500: "O disco está cheo. Pulsa PREV para continuar."
   </dest>
   <voice>
     *: none
-    recording: "O disco está cheo. Pulsa OFF para continuar."
-    iriverh100,iriverh120,iriverh300: "O disco está cheo. Pulsa STOP para continuar."
     iaudiom5,iaudiox5: "O disco está cheo. Pulsa POWER para continuar."
-    sansae200*,sansac200*,vibe500: "O disco está cheo. Pulsa PREV para continuar."
+    iriverh100,iriverh120,iriverh300: "O disco está cheo. Pulsa STOP para continuar."
+    recording: "O disco está cheo. Pulsa OFF para continuar."
+    samsungyh*: "O disco está cheo. Pulsa LEFT para continuar."
+    sansac200*,sansae200*,vibe500: "O disco está cheo. Pulsa PREV para continuar."
   </voice>
 </phrase>
 <phrase>
@@ -3098,7 +3054,7 @@ iriverifp7xx: "%d%% %dh %dm"
     recording: "Comezar por arriba"
   </dest>
   <voice>
-     *: none
+    *: none
     recording: "Comezar por arriba"
   </voice>
 </phrase>
@@ -3176,7 +3132,7 @@ iriverifp7xx: "%d%% %dh %dm"
   user: core
   <source>
     *: none
-    alarm: "Waking Up In %d:%02d"
+    alarm: "Waking Up in %d:%02d"
   </source>
   <dest>
     *: none
@@ -3184,7 +3140,7 @@ iriverifp7xx: "%d%% %dh %dm"
   </dest>
   <voice>
     *: none
-    alarm: "Despertando en %d:%02d"
+    alarm: "Despertando en"
   </voice>
 </phrase>
 <phrase>
@@ -3228,32 +3184,32 @@ iriverifp7xx: "%d%% %dh %dm"
   <source>
     *: none
     alarm: "PLAY=Set OFF=Cancel"
+    gigabeats: "SELECT=Set POWER=Cancel"
     ipod*: "SELECT=Set MENU=Cancel"
     iriverh10,iriverh10_5gb: "SELECT=Set PREV=Cancel"
-    gigabeats: "SELECT=Set POWER=Cancel"
-    vibe500: "OK=Set C=Cancel"
     mpiohd300: "ENTER=Set MENU=Cancel"
     sansafuzeplus: "SELECT=Set  BACK=Cancel"
+    vibe500: "OK=Set C=Cancel"
   </source>
   <dest>
     *: none
     alarm: "PLAY=Aceptar OFF=Cancelar"
+    gigabeats: "SELECT=Aceptar POWER=Cancelar"
     ipod*: "SELECT=Aceptar MENU=Cancelar"
     iriverh10,iriverh10_5gb: "SELECT=Aceptar PREV=Cancelar"
-    gigabeats: "SELECT=Aceptar POWER=Cancelar"
-    vibe500: "OK=Aceptar C=Cancelar"
     mpiohd300: "ENTER=Aceptar MENU=Cancelar"
     sansafuzeplus: "SELECT=Aceptar  BACK=Cancelar"
+    vibe500: "OK=Aceptar C=Cancelar"
   </dest>
   <voice>
     *: none
     alarm: "PLAY=Aceptar OFF=Cancelar"
+    gigabeats: "SELECT=Aceptar POWER=Cancelar"
     ipod*: "SELECT=Aceptar MENU=Cancelar"
     iriverh10,iriverh10_5gb: "SELECT=Aceptar PREV=Cancelar"
-    gigabeats: "SELECT=Aceptar POWER=Cancelar"
-    vibe500: "OK=Aceptar C=Cancelar"
     mpiohd300: "ENTER=Aceptar MENU=Cancelar"
     sansafuzeplus: "SELECT=Aceptar  BACK=Cancelar"
+    vibe500: "OK=Aceptar C=Cancelar"
   </voice>
 </phrase>
 <phrase>
@@ -3418,10 +3374,10 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in tag viewer
   user: core
   <source>
-    *: "<No Info>"
+    *: "[No Info]"
   </source>
   <dest>
-    *: "<Sen info>"
+    *: "[Sen info]"
   </dest>
   <voice>
     *: "Sen información"
@@ -3551,16 +3507,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jan"
+    *: "Jan"
   </source>
   <dest>
-    *: none
-    rtc: "xan"
+    *: "xan"
   </dest>
   <voice>
-    *: none
-    rtc: "xaneiro"
+    *: "xaneiro"
   </voice>
 </phrase>
 <phrase>
@@ -3568,16 +3521,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Feb"
+    *: "Feb"
   </source>
   <dest>
-    *: none
-    rtc: "feb"
+    *: "feb"
   </dest>
   <voice>
-    *: none
-    rtc: "febreiro"
+    *: "febreiro"
   </voice>
 </phrase>
 <phrase>
@@ -3585,16 +3535,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Mar"
+    *: "Mar"
   </source>
   <dest>
-    *: none
-    rtc: "mar"
+    *: "mar"
   </dest>
   <voice>
-    *: none
-    rtc: "marzo"
+    *: "marzo"
   </voice>
 </phrase>
 <phrase>
@@ -3602,16 +3549,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Apr"
+    *: "Apr"
   </source>
   <dest>
-    *: none
-    rtc: "abr"
+    *: "abr"
   </dest>
   <voice>
-    *: none
-    rtc: "abril"
+    *: "abril"
   </voice>
 </phrase>
 <phrase>
@@ -3619,16 +3563,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "May"
+    *: "May"
   </source>
   <dest>
-    *: none
-    rtc: "mai"
+    *: "mai"
   </dest>
   <voice>
-    *: none
-    rtc: "maio"
+    *: "maio"
   </voice>
 </phrase>
 <phrase>
@@ -3636,16 +3577,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jun"
+    *: "Jun"
   </source>
   <dest>
-    *: none
-    rtc: "xuñ"
+    *: "xuñ"
   </dest>
   <voice>
-    *: none
-    rtc: "xuño"
+    *: "xuño"
   </voice>
 </phrase>
 <phrase>
@@ -3653,16 +3591,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jul"
+    *: "Jul"
   </source>
   <dest>
-    *: none
-    rtc: "xul"
+    *: "xul"
   </dest>
   <voice>
-    *: none
-    rtc: "xullo"
+    *: "xullo"
   </voice>
 </phrase>
 <phrase>
@@ -3670,16 +3605,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Aug"
+    *: "Aug"
   </source>
   <dest>
-    *: none
-    rtc: "ago"
+    *: "ago"
   </dest>
   <voice>
-    *: none
-    rtc: "agosto"
+    *: "agosto"
   </voice>
 </phrase>
 <phrase>
@@ -3687,16 +3619,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Sep"
+    *: "Sep"
   </source>
   <dest>
-    *: none
-    rtc: "set"
+    *: "set"
   </dest>
   <voice>
-    *: none
-    rtc: "setembro"
+    *: "setembro"
   </voice>
 </phrase>
 <phrase>
@@ -3704,16 +3633,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Oct"
+    *: "Oct"
   </source>
   <dest>
-    *: none
-    rtc: "out"
+    *: "out"
   </dest>
   <voice>
-    *: none
-    rtc: "outubro"
+    *: "outubro"
   </voice>
 </phrase>
 <phrase>
@@ -3721,16 +3647,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Nov"
+    *: "Nov"
   </source>
   <dest>
-    *: none
-    rtc: "nov"
+    *: "nov"
   </dest>
   <voice>
-    *: none
-    rtc: "novembro"
+    *: "novembro"
   </voice>
 </phrase>
 <phrase>
@@ -3738,16 +3661,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Dec"
+    *: "Dec"
   </source>
   <dest>
-    *: none
-    rtc: "dec"
+    *: "dec"
   </dest>
   <voice>
-    *: none
-    rtc: "decembro"
+    *: "decembro"
   </voice>
 </phrase>
 <phrase>
@@ -5049,7 +4969,7 @@ iriverifp7xx: "%d%% %dh %dm"
     *: "Insertadas %d pistas (%s)"
   </dest>
   <voice>
-    *: "Insertadas %d pistas (%s)"
+    *: "pistas insertadas"
   </voice>
 </phrase>
 <phrase>
@@ -5063,7 +4983,7 @@ iriverifp7xx: "%d%% %dh %dm"
     *: "Encoladas %d pistas (%s)"
   </dest>
   <voice>
-    *: "Encoladas %d pistas (%s)"
+    *: "pistas encoladas"
   </voice>
 </phrase>
 <phrase>
@@ -5077,7 +4997,7 @@ iriverifp7xx: "%d%% %dh %dm"
     *: "Salvadas %d pistas (%s)"
   </dest>
   <voice>
-    *: "Salvadas %d pistas (%s)""
+    *: "pistas salvadas"
   </voice>
 </phrase>
 <phrase>
@@ -5438,33 +5358,30 @@ iriverifp7xx: "%d%% %dh %dm"
   user: core
   <source>
     *: "OFF to abort"
-    archosplayer,iriverh100,iriverh120,iriverh300: "STOP to abort"
-    ipod*: "PLAY/PAUSE to abort"
-    iaudiox5,iaudiom5: "Long PLAY to abort"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,vibe500: "PREV to abort"
-    gigabeats: "BACK to abort"
     gigabeatfx: "POWER to abort"
-    sansafuzeplus: "BACK to abort"
+    gigabeats,sansafuzeplus: "BACK to abort"
+    iaudiom5,iaudiox5: "Long PLAY to abort"
+    ipod*: "PLAY/PAUSE to abort"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "PREV to abort"
+    iriverh100,iriverh120,iriverh300: "STOP to abort"
   </source>
   <dest>
     *: "OFF para abortar"
-    archosplayer,iriverh100,iriverh120,iriverh300: "STOP para abortar"
-    ipod*: "PLAY/PAUSE para abortar"
-    iaudiox5,iaudiom5: "Manter pulsado PLAY para abortar"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,vibe500: "PREV para abortar"
-    gigabeats: "BACK para abortar"
     gigabeatfx: "POWER para abortar"
-    sansafuzeplus: "BACK para abortar"
+    gigabeats,sansafuzeplus: "BACK para abortar"
+    iaudiom5,iaudiox5: "Manter pulsado PLAY para abortar"
+    ipod*: "PLAY/PAUSE para abortar"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "PREV para abortar"
+    iriverh100,iriverh120,iriverh300: "STOP para abortar"
   </dest>
   <voice>
     *: "OFF para abortar"
-    archosplayer,iriverh100,iriverh120,iriverh300: "STOP para abortar"
-    ipod*: "PLAY/PAUSE para abortar"
-    iaudiox5,iaudiom5: "Manter pulsado PLAY para abortar"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,vibe500: "PREV para abortar"
-    gigabeats: "BACK para abortar"
     gigabeatfx: "POWER para abortar"
-    sansafuzeplus: "BACK para abortar"
+    gigabeats,sansafuzeplus: "BACK para abortar"
+    iaudiom5,iaudiox5: "Manter pulsado PLAY para abortar"
+    ipod*: "PLAY/PAUSE para abortar"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "PREV para abortar"
+    iriverh100,iriverh120,iriverh300: "STOP para abortar"
   </voice>
 </phrase>
 <phrase>
@@ -5576,7 +5493,7 @@ iriverifp7xx: "%d%% %dh %dm"
     *: "Non se pode abrir %s"
   </dest>
   <voice>
-    *: "Non se pode abrir %s"
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -5590,7 +5507,7 @@ iriverifp7xx: "%d%% %dh %dm"
     *: "Fallou a lectura de %s"
   </dest>
   <voice>
-    *: "Fallou a lectura de %s"
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -5851,23 +5768,6 @@ iriverifp7xx: "%d%% %dh %dm"
   </voice>
 </phrase>
 <phrase>
-  id: LANG_FM_SAVE_CHANGES
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    radio: ""
-  </source>
-  <dest>
-    *: none
-    radio: ""
-  </dest>
-  <voice>
-    *: none
-    radio: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_SERIAL_BITRATE_19200
   desc: in system settings menu
   user: core
@@ -5934,16 +5834,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Edit mode: %s %s"
+    *: "Edit mode: %s %s"
   </source>
   <dest>
-    *: none
-    swcodec: "Editar modo: %s %s"
+    *: "Editar modo: %s %s"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -5996,16 +5893,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Advanced EQ Settings"
+    *: "Advanced EQ Settings"
   </source>
   <dest>
-    *: none
-    swcodec: "Axustes avanzados do ecualizador"
+    *: "Axustes avanzados do ecualizador"
   </dest>
   <voice>
-    *: none
-    swcodec: "Axustes avanzados do ecualizador"
+    *: "Axustes avanzados do ecualizador"
   </voice>
 </phrase>
 <phrase>
@@ -6030,16 +5924,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Release Time"
+    *: "Release Time"
   </source>
   <dest>
-    *: none
-    swcodec: "Tempo de saída"
+    *: "Tempo de saída"
   </dest>
   <voice>
-    *: none
-    swcodec: "Tempo de saíad"
+    *: "Tempo de saíad"
   </voice>
 </phrase>
 <phrase>
@@ -6093,15 +5984,15 @@ iriverifp7xx: "%d%% %dh %dm"
   user: core
   <source>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Bass Cutoff"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Bass Cutoff"
   </source>
   <dest>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Corte de baixos"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Corte de baixos"
   </dest>
   <voice>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Corte de baixos"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Corte de baixos"
   </voice>
 </phrase>
 <phrase>
@@ -6209,21 +6100,19 @@ iriverifp7xx: "%d%% %dh %dm"
   user: core
   <source>
     *: "Building database... %d found (OFF to return)"
-    iriverh100,iriverh120,iriverh300: "Building database... %d found (STOP to return)"
-    ipod*: "Building database... %d found (PREV to return)"
-    iaudiox5,iaudiom5,gigabeat*,mrobe100: "Building database... %d found (LEFT to return)"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,sansafuze*,vibe500: "Building database... %d found (PREV to return)"
-    gogearsa9200: "Building database... %d found (REW to return)"
     archosplayer: "Building DB %d found"
+    gigabeat*,iaudiom5,iaudiox5,mrobe100,samsungyh*: "Building database... %d found (LEFT to return)"
+    gogearsa9200: "Building database... %d found (REW to return)"
+    ipod*,iriverh10,iriverh10_5gb,sansac200*,sansae200*,sansafuze*,vibe500: "Building database... %d found (PREV to return)"
+    iriverh100,iriverh120,iriverh300: "Building database... %d found (STOP to return)"
   </source>
   <dest>
     *: "Construindo a base de datos... %d atopadas (OFF para volver)"
-    iriverh100,iriverh120,iriverh300: "Construindo a base de datos... %d atopadas (STOP para volver)"
-    ipod*: "Construindo a base de datos... %d atopadas (PREV para volver)"
-    iaudiox5,iaudiom5,gigabeat*,mrobe100: "Construindo a base de datos... %d atopadas (LEFT para volver)"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,sansafuze*,vibe500: "Construindo a base de datos... %d atopadas (PREV para volver)"
-    gogearsa9200: "Construindo a base de datos... %d atopadas (REW para volver)"
     archosplayer: "Construindo BD %d atop."
+    gigabeat*,iaudiom5,iaudiox5,mrobe100,samsungyh*: "Construindo a base de datos... %d atopadas (LEFT para volver)"
+    gogearsa9200: "Construindo a base de datos... %d atopadas (REW para volver)"
+    ipod*,iriverh10,iriverh10_5gb,sansac200*,sansae200*,sansafuze*,vibe500: "Construindo a base de datos... %d atopadas (PREV para volver)"
+    iriverh100,iriverh120,iriverh300: "Construindo a base de datos... %d atopadas (STOP para volver)"
   </dest>
   <voice>
     *: "pistas atopadas para a base de datos"
@@ -6265,24 +6154,24 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in browse_id3
   user: core
   <source>
-    *: " (VBR)"
+    *: "(VBR)"
   </source>
   <dest>
-    *: " (VBR)"
+    *: "(VBR)"
   </dest>
   <voice>
-    *: ""
+    *: "VBR"
   </voice>
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_ALL_TRACKS
-  desc: "<All tracks>" entry in tag browser
+  desc: "[All tracks]" entry in tag browser
   user: core
   <source>
-    *: "<All tracks>"
+    *: "[All tracks]"
   </source>
   <dest>
-    *: "<Todas as pistas>"
+    *: "[Todas as pistas]"
   </dest>
   <voice>
     *: "Todas as pistas"
@@ -6293,16 +6182,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Graphical EQ"
+    *: "Graphical EQ"
   </source>
   <dest>
-    *: none
-    swcodec: "Ecualizador gráfico"
+    *: "Ecualizador gráfico"
   </dest>
   <voice>
-    *: none
-    swcodec: "Ecualizador gráfico"
+    *: "Ecualizador gráfico"
   </voice>
 </phrase>
 <phrase>
@@ -6324,16 +6210,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Threshold"
+    *: "Threshold"
   </source>
   <dest>
-    *: none
-    swcodec: "Marxe"
+    *: "Marxe"
   </dest>
   <voice>
-    *: none
-    swcodec: "Marxe"
+    *: "Marxe"
   </voice>
 </phrase>
 <phrase>
@@ -6451,16 +6334,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Moderate"
+    *: "Moderate"
   </source>
   <dest>
-    *: none
-    swcodec: "Moderado"
+    *: "Moderado"
   </dest>
   <voice>
-    *: none
-    swcodec: "Moderado"
+    *: "Moderado"
   </voice>
 </phrase>
 <phrase>
@@ -6477,7 +6357,7 @@ iriverifp7xx: "%d%% %dh %dm"
   </dest>
   <voice>
     *: none
-    gigabeats: "Ganancia da banda %d"
+    gigabeats: "banda ganancia"
   </voice>
 </phrase>
 <phrase>
@@ -6485,16 +6365,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Makeup Gain"
+    *: "Makeup Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "Ganancia de compensación"
+    *: "Ganancia de compensación"
   </dest>
   <voice>
-    *: none
-    swcodec: "Ganancia de compensación"
+    *: "Ganancia de compensación"
   </voice>
 </phrase>
 <phrase>
@@ -6502,16 +6379,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Cutoff"
+    *: "Cutoff"
   </source>
   <dest>
-    *: none
-    swcodec: "Corte"
+    *: "Corte"
   </dest>
   <voice>
-    *: none
-    swcodec: "Frecuencia de corte"
+    *: "Frecuencia de corte"
   </voice>
 </phrase>
 <phrase>
@@ -6550,16 +6424,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: browse for the base skin in theme settings
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Base Skin"
+    *: "Base Skin"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Skin base"
+    *: "Skin base"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Skin base"
+    *: "Skin base"
   </voice>
 </phrase>
 <phrase>
@@ -6568,15 +6439,15 @@ iriverifp7xx: "%d%% %dh %dm"
   user: core
   <source>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </source>
   <dest>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </voice>
 </phrase>
 <phrase>
@@ -6664,15 +6535,15 @@ iriverifp7xx: "%d%% %dh %dm"
   user: core
   <source>
     *: none
-    recording_swcodec: "Mono Left + Right"
+    recording: "Mono Left + Right"
   </source>
   <dest>
     *: none
-    recording_swcodec: "Mono esquerda + dereita"
+    recording: "Mono esquerda + dereita"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "Mono esquerda máis dereita"
+    recording: "Mono esquerda máis dereita"
   </voice>
 </phrase>
 <phrase>
@@ -6729,15 +6600,15 @@ iriverifp7xx: "%d%% %dh %dm"
   user: core
   <source>
     *: none
-    gigabeatfx,sansafuzeplus: "Touchpad Sensitivity"
+    fiiom3k,gigabeatfx,sansafuzeplus: "Touchpad Sensitivity"
   </source>
   <dest>
     *: none
-    gigabeatfx,sansafuzeplus: "Sensibilidade do touchpad"
+    fiiom3k,gigabeatfx,sansafuzeplus: "Sensibilidade do touchpad"
   </dest>
   <voice>
     *: none
-    gigabeatfx,sansafuzeplus: "Sensibilidade do touchpad"
+    fiiom3k,gigabeatfx,sansafuzeplus: "Sensibilidade do touchpad"
   </voice>
 </phrase>
 <phrase>
@@ -6745,16 +6616,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </source>
   <dest>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </dest>
   <voice>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </voice>
 </phrase>
 <phrase>
@@ -6828,7 +6696,7 @@ iriverifp7xx: "%d%% %dh %dm"
   user: core
   <source>
     *: none
-    recording: "(Same As Source)"
+    recording: "(Same as Source)"
   </source>
   <dest>
     *: none
@@ -6878,16 +6746,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Thai (ISO-8859-11)"
+    *: "Thai (ISO-8859-11)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Thai (ISO-8859-11)"
+    *: "Thai (ISO-8859-11)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Thai"
+    *: "Thai"
   </voice>
 </phrase>
 <phrase>
@@ -6985,16 +6850,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Strong"
+    *: "Strong"
   </source>
   <dest>
-    *: none
-    swcodec: "Forte"
+    *: "Forte"
   </dest>
   <voice>
-    *: none
-    swcodec: "Forte"
+    *: "Forte"
   </voice>
 </phrase>
 <phrase>
@@ -7019,16 +6881,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in eq settings
   user: core
   <source>
-    *: none
-    swcodec: "Precut"
+    *: "Precut"
   </source>
   <dest>
-    *: none
-    swcodec: "Precorte"
+    *: "Precorte"
   </dest>
   <voice>
-    *: none
-    swcodec: "Pre-corte"
+    *: "Pre-corte"
   </voice>
 </phrase>
 <phrase>
@@ -7036,16 +6895,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Japanese (SJIS)"
+    *: "Japanese (SJIS)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Xaponés (SJIS)"
+    *: "Xaponés (SJIS)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Xaponés"
+    *: "Xaponés"
   </voice>
 </phrase>
 <phrase>
@@ -7053,7 +6909,7 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: resume settings menu
   user: core
   <source>
-    *: "Automatic resume"
+    *: "Automatic Resume"
   </source>
   <dest>
     *: "Reanudación automática"
@@ -7112,16 +6968,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in Settings -> General -> Display -> Status-/Scrollbar
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Scroll Bar Position"
+    *: "Scroll Bar Position"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Posición da barra de desprazamento"
+    *: "Posición da barra de desprazamento"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Posición da barra de desprazamento"
+    *: "Posición da barra de desprazamento"
   </voice>
 </phrase>
 <phrase>
@@ -7166,7 +7019,7 @@ iriverifp7xx: "%d%% %dh %dm"
     *: "Ganancia do álbume"
   </dest>
   <voice>
-    *: ""
+    *: "Ganancia do álbume"
   </voice>
 </phrase>
 <phrase>
@@ -7205,16 +7058,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Hebrew (ISO-8859-8)"
+    *: "Hebrew (ISO-8859-8)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Hebreo (ISO-8859-8)"
+    *: "Hebreo (ISO-8859-8)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Hebreo"
+    *: "Hebreo"
   </voice>
 </phrase>
 <phrase>
@@ -7267,16 +7117,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in replaygain
   user: core
   <source>
-    *: none
-    swcodec: "Prevent Clipping"
+    *: "Prevent Clipping"
   </source>
   <dest>
-    *: none
-    swcodec: "Evitar cortes"
+    *: "Evitar cortes"
   </dest>
   <voice>
-    *: none
-    swcodec: "Evitar cortes"
+    *: "Evitar cortes"
   </voice>
 </phrase>
 <phrase>
@@ -7315,16 +7162,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Korean (KSX1001)"
+    *: "Korean (KSX1001)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Coreano (KSX1001)"
+    *: "Coreano (KSX1001)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Coreano"
+    *: "Coreano"
   </voice>
 </phrase>
 <phrase>
@@ -7376,20 +7220,17 @@ iriverifp7xx: "%d%% %dh %dm"
   </voice>
 </phrase>
 <phrase>
-  id: LANG_RECORDING_FORMAT
-  desc: audio format item in recording menu
+  id: LANG_FORMAT
+  desc: audio format
   user: core
   <source>
-    *: none
-    recording: "Format"
+    *: "Format"
   </source>
   <dest>
-    *: none
-    recording: "Formato"
+    *: "Formato"
   </dest>
   <voice>
-    *: none
-    recording: "Formato"
+    *: "Formato"
   </voice>
 </phrase>
 <phrase>
@@ -7476,16 +7317,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Knee"
+    *: "Knee"
   </source>
   <dest>
-    *: none
-    swcodec: "Marxe de transición"
+    *: "Marxe de transición"
   </dest>
   <voice>
-    *: none
-    swcodec: "Marxe de transición"
+    *: "Marxe de transición"
   </voice>
 </phrase>
 <phrase>
@@ -7507,16 +7345,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Auto"
+    *: "Auto"
   </source>
   <dest>
-    *: none
-    swcodec: "Auto"
+    *: "Auto"
   </dest>
   <voice>
-    *: none
-    swcodec: "Auto"
+    *: "Auto"
   </voice>
 </phrase>
 <phrase>
@@ -7538,16 +7373,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Simp. Chinese (GB2312)"
+    *: "Simp. Chinese (GB2312)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Chinés simplificado (GB2312)"
+    *: "Chinés simplificado (GB2312)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Chinés simplificado"
+    *: "Chinés simplificado"
   </voice>
 </phrase>
 <phrase>
@@ -7555,16 +7387,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "A M"
+    *: "A M"
   </voice>
 </phrase>
 <phrase>
@@ -7692,16 +7521,13 @@ iriverifp7xx: "%d%% %dh %dm"
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Soft Knee"
+    *: "Soft Knee"
   </source>
   <dest>
-    *: none
-    swcodec: "Suave"
+    *: "Suave"
   </dest>
   <voice>
-    *: none
-    swcodec: "Suave"
+    *: "Suave"
   </voice>
 </phrase>
 <phrase>
@@ -7803,21 +7629,20 @@ iriverifp7xx: "%d%% %dh %dm"
   user: core
   <source>
     *: "PLAY = Yes"
-    cowond2*: "MENU, or top-right = Yes"
-    iriverh100,iriverh120,iriverh300: "NAVI = Yes"
-    samsungyh*,ipod*,iaudiox5,iaudiom5,gigabeat*,sansae200*,sansac200*,iriverh10,iriverh10_5gb,mrobe100,sansaclip*,sansafuze*,sansaconnect: "SELECT = Yes"
-    mrobe500: "PLAY, POWER, or top-right = Yes"
     archosplayer: "(PLAY/STOP)"
+    cowond2*: "MENU, or top-right = Yes"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansaconnect,sansae200*,sansafuze*: "SELECT = Yes"
+    iriverh100,iriverh120,iriverh300: "NAVI = Yes"
+    mrobe500: "PLAY, POWER, or top-right = Yes"
     vibe500: "OK = Yes"
   </source>
   <dest>
     *: "PLAY = Si"
-    cowond2*: "MENU, ou arriba-dereita = Si"
-    iriverh100,iriverh120,iriverh300: "NAVI = Si"
-samsungyh*,ipod*,iaudiox5,iaudiom5,gigabeat*,sansae200*,sansac200*,iriverh10,iriverh10_5gb,mrobe100
-,sansaclip*,sansafuze*,sansaconnect: "SELECT = Si"
-    mrobe500: "PLAY, POWER, ou arriba-dereita = Si"
     archosplayer: "(PLAY/STOP)"
+    cowond2*: "MENU, ou arriba-dereita = Si"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansaconnect,sansae200*,sansafuze*: "SELECT = Si"
+    iriverh100,iriverh120,iriverh300: "NAVI = Si"
+    mrobe500: "PLAY, POWER, ou arriba-dereita = Si"
     vibe500: "OK = Si"
   </dest>
   <voice>
@@ -7848,27 +7673,26 @@ samsungyh*,ipod*,iaudiox5,iaudiom5,gigabeat*,sansae200*,sansac200*,iriverh10,iri
   <source>
     *: none
     rtc: "ON = Set"
-    mrobe500: "HEART = Set"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansaconnect,sansae200*,sansafuze*: "SELECT = Set"
+    gogearsa9200,samsungyh*: "PLAY = Set"
     iriverh100,iriverh120,iriverh300: "NAVI = Set"
-    ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,mrobe100,sansaclip*,sansafuze*,sansaconnect: "SELECT = Set"
-    gogearsa9200: "PLAY = Set"
-    vibe500: "OK = Set"
     mpiohd300: "ENTER = Set"
+    mrobe500: "HEART = Set"
+    vibe500: "OK = Set"
   </source>
   <dest>
     *: none
     rtc: "ON = Aceptar"
-    mrobe500: "HEART = Aceptar"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansaconnect,sansae200*,sansafuze*: "SELECT = Aceptar"
+    gogearsa9200,samsungyh*: "PLAY = Aceptar"
     iriverh100,iriverh120,iriverh300: "NAVI = Aceptar"
-ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,mrobe100,sansaclip*
-,sansafuze*,sansaconnect: "SELECT = Aceptar"
-    gogearsa9200: "PLAY = Aceptar"
-    vibe500: "OK = Aceptar"
     mpiohd300: "ENTER = Aceptar"
+    mrobe500: "HEART = Aceptar"
+    vibe500: "OK = Aceptar"
   </dest>
   <voice>
     *: none
-    rtc,iriverh100,iriverh120,iriverh300,iriverh10,iriverh10_5gb,iaudiox5,iaudiom5,ipod*,sansae200*,sansac200*,gigabeat*,mrobe100,gogearsa9200: ""
+    gigabeat*,gogearsa9200,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh100,iriverh10_5gb,iriverh120,iriverh300,mrobe100,rtc,samsungyh*,sansac200*,sansae200*: ""
   </voice>
 </phrase>
 <phrase>
@@ -7904,16 +7728,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Ratio"
+    *: "Ratio"
   </source>
   <dest>
-    *: none
-    swcodec: "Ratio"
+    *: "Ratio"
   </dest>
   <voice>
-    *: none
-    swcodec: "Ratio"
+    *: "Ratio"
   </voice>
 </phrase>
 <phrase>
@@ -7921,16 +7742,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Track Skip Beep"
+    *: "Track Skip Beep"
   </source>
   <dest>
-    *: none
-    swcodec: "Emitir son nos saltos de pista"
+    *: "Emitir son nos saltos de pista"
   </dest>
   <voice>
-    *: none
-    swcodec: "Emitir son nos saltos de pista"
+    *: "Emitir son nos saltos de pista"
   </voice>
 </phrase>
 <phrase>
@@ -8001,15 +7819,15 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   user: core
   <source>
     *: none
-    recording_swcodec: "Bitrate"
+    recording: "Bitrate"
   </source>
   <dest>
     *: none
-    recording_swcodec: "Bitrate"
+    recording: "Bitrate"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "Bitrate"
+    recording: "Bitrate"
   </voice>
 </phrase>
 <phrase>
@@ -8017,16 +7835,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Save EQ Preset"
+    *: "Save EQ Preset"
   </source>
   <dest>
-    *: none
-    swcodec: "Gardar presintonías de EQ"
+    *: "Gardar presintonías de EQ"
   </dest>
   <voice>
-    *: none
-    swcodec: "Gardar presintonías de ecualizador"
+    *: "Gardar presintonías de ecualizador"
   </voice>
 </phrase>
 <phrase>
@@ -8082,13 +7897,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_RANDOM
-  desc: "<Random>" entry in tag browser
+  desc: "[Random]" entry in tag browser
   user: core
   <source>
-    *: "<Random>"
+    *: "[Random]"
   </source>
   <dest>
-    *: "<Aleatorio>"
+    *: "[Aleatorio]"
   </dest>
   <voice>
     *: "Aleatorio"
@@ -8192,16 +8007,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Hard Knee"
+    *: "Hard Knee"
   </source>
   <dest>
-    *: none
-    swcodec: "Dura"
+    *: "Dura"
   </dest>
   <voice>
-    *: none
-    swcodec: "Dura"
+    *: "Dura"
   </voice>
 </phrase>
 <phrase>
@@ -8254,16 +8066,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Crossfeed"
+    *: "Crossfeed"
   </source>
   <dest>
-    *: none
-    swcodec: "Crossfeed"
+    *: "Crossfeed"
   </dest>
   <voice>
-    *: none
-    swcodec: "Crossfeed"
+    *: "Crossfeed"
   </voice>
 </phrase>
 <phrase>
@@ -8336,16 +8145,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "oh"
+    *: "oh"
   </voice>
 </phrase>
 <phrase>
@@ -8412,16 +8218,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: browse for the base skin in theme settings
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Remote Base Skin"
+    *: "Remote Base Skin"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Skin base do mando"
+    *: "Skin base do mando"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Skin base do mando remoto"
+    *: "Skin base do mando remoto"
   </voice>
 </phrase>
 <phrase>
@@ -8462,16 +8265,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Gain"
+    *: "Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "Ganancia"
+    *: "Ganancia"
   </dest>
   <voice>
-    *: none
-    swcodec: "Ganancia"
+    *: "Ganancia"
   </voice>
 </phrase>
 <phrase>
@@ -8620,16 +8420,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Trad. Chinese (BIG5)"
+    *: "Trad. Chinese (BIG5)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Chinés trad. (BIG5)"
+    *: "Chinés trad. (BIG5)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Chinés tradicional"
+    *: "Chinés tradicional"
   </voice>
 </phrase>
 <phrase>
@@ -8685,16 +8482,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "P M"
+    *: "P M"
   </voice>
 </phrase>
 <phrase>
@@ -8725,7 +8519,7 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
     *: "Ganancia de pista"
   </dest>
   <voice>
-    *: ""
+    *: "Ganancia de pista"
   </voice>
 </phrase>
 <phrase>
@@ -8751,7 +8545,7 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   user: core
   <source>
     *: none
-    recording: "Stop Recording And Shutdown"
+    recording: "Stop Recording and Shutdown"
   </source>
   <dest>
     *: none
@@ -8798,16 +8592,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in wps F2 pressed
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Mode:"
+    *: "Mode:"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Modo:"
+    *: "Modo:"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -9171,16 +8962,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in playback settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Rewind Before Resume"
+    *: "Rewind Before Resume"
   </source>
   <dest>
-    *: none
-    swcodec: "Retroceder antes de reanudar"
+    *: "Retroceder antes de reanudar"
   </dest>
   <voice>
-    *: none
-    swcodec: "Retroceder antes de reanudar"
+    *: "Retroceder antes de reanudar"
   </voice>
 </phrase>
 <phrase>
@@ -9188,16 +8976,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: Pixels to advance per Screen scroll
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scroll Step Size"
+    *: "Screen Scroll Step Size"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Lonxitude do paso do desprazamento da pantalla"
+    *: "Lonxitude do paso do desprazamento da pantalla"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Lonxitude do paso do desprazamento da pantalla"
+    *: "Lonxitude do paso do desprazamento da pantalla"
   </voice>
 </phrase>
 <phrase>
@@ -9247,13 +9032,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_UNTAGGED
-  desc: "<untagged>" entry in tag browser
+  desc: "[untagged]" entry in tag browser
   user: core
   <source>
-    *: "<Untagged>"
+    *: "[Untagged]"
   </source>
   <dest>
-    *: "<Sen datos>"
+    *: "[Sen datos]"
   </dest>
   <voice>
     *: "Sen datos"
@@ -9388,16 +9173,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "High-Frequency Cutoff"
+    *: "High-Frequency Cutoff"
   </source>
   <dest>
-    *: none
-    swcodec: "Corte de frecuencias altas"
+    *: "Corte de frecuencias altas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Corte de frecuencias algas"
+    *: "Corte de frecuencias algas"
   </voice>
 </phrase>
 <phrase>
@@ -9459,7 +9241,7 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
     *: "Traballo"
   </dest>
   <voice>
-    *: ""
+    *: "Traballo"
   </voice>
 </phrase>
 <phrase>
@@ -9467,16 +9249,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: should lines scroll out of the screen
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scrolls Out Of View"
+    *: "Screen Scrolls Out of View"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Desprazar a liñas fóra da pantalla"
+    *: "Desprazar a liñas fóra da pantalla"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Desprazar a liñas fóra da pantalla"
+    *: "Desprazar a liñas fóra da pantalla"
   </voice>
 </phrase>
 <phrase>
@@ -9532,16 +9311,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in keyclick settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Keyclick"
+    *: "Keyclick"
   </source>
   <dest>
-    *: none
-    swcodec: "Clic de tecla"
+    *: "Clic de tecla"
   </dest>
   <voice>
-    *: none
-    swcodec: "Clic de tecla"
+    *: "Clic de tecla"
   </voice>
 </phrase>
 <phrase>
@@ -9569,7 +9345,7 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
     *: "Lonxitude"
   </dest>
   <voice>
-    *: ""
+    *: "Lonxitude"
   </voice>
 </phrase>
 <phrase>
@@ -9687,7 +9463,7 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in playlist menu.
   user: core
   <source>
-    *: "Search In Playlist"
+    *: "Search in Playlist"
   </source>
   <dest>
     *: "Buscar na lista de repr."
@@ -9728,37 +9504,17 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BACKDROP_FAILED
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    lcd_non-mono: ""
-  </source>
-  <dest>
-    *: none
-    lcd_non-mono: ""
-  </dest>
-  <voice>
-    *: none
-    lcd_non-mono: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_COMPRESSOR_RATIO_10
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "10:1"
+    *: "10:1"
   </source>
   <dest>
-    *: none
-    swcodec: "10:1"
+    *: "10:1"
   </dest>
   <voice>
-    *: none
-    swcodec: "10 a 1"
+    *: "10 a 1"
   </voice>
 </phrase>
 <phrase>
@@ -9807,20 +9563,6 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   </dest>
   <voice>
     *: "O ficheiro ou directorio xa existe. Sobrescribir?"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_AUTORESUME_ENABLE_YES
-  desc: deprecated
-  user: core
-  <source>
-    *: ""
-  </source>
-  <dest>
-    *: ""
-  </dest>
-  <voice>
-    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -9896,16 +9638,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Cutoff Frequency"
+    *: "Cutoff Frequency"
   </source>
   <dest>
-    *: none
-    swcodec: "Frecuencia de corte"
+    *: "Frecuencia de corte"
   </dest>
   <voice>
-    *: none
-    swcodec: "Frecuencia de corte"
+    *: "Frecuencia de corte"
   </voice>
 </phrase>
 <phrase>
@@ -9950,7 +9689,7 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
     *: "Compositor"
   </dest>
   <voice>
-    *: ""
+    *: "Compositor"
   </voice>
 </phrase>
 <phrase>
@@ -10019,20 +9758,6 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   <voice>
     *: none
     radio: "Rexión"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_HEADPHONE_UNPLUG_RW
-  desc: deprecated
-  user: core
-  <source>
-    *: ""
-  </source>
-  <dest>
-    *: none
-  </dest>
-  <voice>
-    *: none
   </voice>
 </phrase>
 <phrase>
@@ -10246,16 +9971,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "%d Hz Band Gain"
+    *: "%d Hz Band Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "%d Hz Ganancia de banda"
+    *: "%d Hz Ganancia de banda"
   </dest>
   <voice>
-    *: none
-    swcodec: "hercios ganancia de banda"
+    *: "hercios ganancia de banda"
   </voice>
 </phrase>
 <phrase>
@@ -10319,16 +10041,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "2:1"
+    *: "2:1"
   </source>
   <dest>
-    *: none
-    swcodec: "2:1"
+    *: "2:1"
   </dest>
   <voice>
-    *: none
-    swcodec: "2 a 1"
+    *: "2 a 1"
   </voice>
 </phrase>
 <phrase>
@@ -10336,16 +10055,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Centre Frequency"
+    *: "Centre Frequency"
   </source>
   <dest>
-    *: none
-    swcodec: "Centrar frecuencia"
+    *: "Centrar frecuencia"
   </dest>
   <voice>
-    *: none
-    swcodec: "Centrar frecuencia"
+    *: "Centrar frecuencia"
   </voice>
 </phrase>
 <phrase>
@@ -10511,16 +10227,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Limit"
+    *: "Limit"
   </source>
   <dest>
-    *: none
-    swcodec: "Límite"
+    *: "Límite"
   </dest>
   <voice>
-    *: none
-    swcodec: "Límite"
+    *: "Límite"
   </voice>
 </phrase>
 <phrase>
@@ -10658,7 +10371,7 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
     *: "Nº de disco"
   </dest>
   <voice>
-    *: ""
+    *: "Nº de disco"
   </voice>
 </phrase>
 <phrase>
@@ -10722,16 +10435,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in Settings -> General -> Display -> Status-/Scrollbar
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Scroll Bar Width"
+    *: "Scroll Bar Width"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Largo da barra de desprazamento"
+    *: "Largo da barra de desprazamento"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Largo da barra de desprazamento"
+    *: "Largo da barra de desprazamento"
   </voice>
 </phrase>
 <phrase>
@@ -10890,28 +10600,14 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   </voice>
 </phrase>
 <phrase>
-  id: LANG_SKIN_RAM_USAGE
-  desc: deprecated
-  user: core
-  <source>
-    *: ""
-  </source>
-  <dest>
-    *: ""
-  </dest>
-  <voice>
-    *: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_BOOKMARK_DONT_RESUME
   desc: top item in the list when asking user about bookmark auto load
   user: core
   <source>
-    *: "<Don't Resume>"
+    *: "[Don't Resume]"
   </source>
   <dest>
-    *: "<Non retomar>"
+    *: "[Non retomar]"
   </dest>
   <voice>
     *: "Non retomar"
@@ -10936,16 +10632,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "Cross Gain"
+    *: "Cross Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "Cross Gain"
+    *: "Cross Gain"
   </dest>
   <voice>
-    *: none
-    swcodec: "Cross gain"
+    *: "Cross gain"
   </voice>
 </phrase>
 <phrase>
@@ -10970,16 +10663,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "en punto"
+    *: "en punto"
   </voice>
 </phrase>
 <phrase>
@@ -11015,16 +10705,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the sound settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Dithering"
+    *: "Dithering"
   </source>
   <dest>
-    *: none
-    swcodec: "Dithering"
+    *: "Dithering"
   </dest>
   <voice>
-    *: none
-    swcodec: "Dithering"
+    *: "Dithering"
   </voice>
 </phrase>
 <phrase>
@@ -11032,16 +10719,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Arabic (CP1256)"
+    *: "Arabic (CP1256)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Árabe (CP1256)"
+    *: "Árabe (CP1256)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Árabe"
+    *: "Árabe"
   </voice>
 </phrase>
 <phrase>
@@ -11159,16 +10843,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Simple EQ Settings"
+    *: "Simple EQ Settings"
   </source>
   <dest>
-    *: none
-    swcodec: "Axustes de EQ simples"
+    *: "Axustes de EQ simples"
   </dest>
   <voice>
-    *: none
-    swcodec: "Axustes de ecualizador simples"
+    *: "Axustes de ecualizador simples"
   </voice>
 </phrase>
 <phrase>
@@ -11190,16 +10871,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Low Shelf Filter"
+    *: "Low Shelf Filter"
   </source>
   <dest>
-    *: none
-    swcodec: "Filtro de baixo nivel"
+    *: "Filtro de baixo nivel"
   </dest>
   <voice>
-    *: none
-    swcodec: "Filtro de baixo nivel"
+    *: "Filtro de baixo nivel"
   </voice>
 </phrase>
 <phrase>
@@ -11238,16 +10916,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Weak"
+    *: "Weak"
   </source>
   <dest>
-    *: none
-    swcodec: "Feble"
+    *: "Feble"
   </dest>
   <voice>
-    *: none
-    swcodec: "Feble"
+    *: "Feble"
   </voice>
 </phrase>
 <phrase>
@@ -11272,16 +10947,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Edit mode: %s"
+    *: "Edit mode: %s"
   </source>
   <dest>
-    *: none
-    swcodec: "Editar modo: %s"
+    *: "Editar modo: %s"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -11289,16 +10961,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "High-Frequency Attenuation"
+    *: "High-Frequency Attenuation"
   </source>
   <dest>
-    *: none
-    swcodec: "Atenuación de altas frecuencias"
+    *: "Atenuación de altas frecuencias"
   </dest>
   <voice>
-    *: none
-    swcodec: "Atenuación de altas frecuencias"
+    *: "Atenuación de altas frecuencias"
   </voice>
 </phrase>
 <phrase>
@@ -11306,16 +10975,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Enable EQ"
+    *: "Enable EQ"
   </source>
   <dest>
-    *: none
-    swcodec: "Activar ecualizador"
+    *: "Activar ecualizador"
   </dest>
   <voice>
-    *: none
-    swcodec: "Activar ecualizador"
+    *: "Activar ecualizador"
   </voice>
 </phrase>
 <phrase>
@@ -11379,16 +11045,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: timestretch enable
   user: core
   <source>
-    *: none
-    swcodec: "Timestretch"
+    *: "Timestretch"
   </source>
   <dest>
-    *: none
-    swcodec: "Axuste de tempo"
+    *: "Axuste de tempo"
   </dest>
   <voice>
-    *: none
-    swcodec: "Axuste de tempo"
+    *: "Axuste de tempo"
   </voice>
 </phrase>
 <phrase>
@@ -11396,16 +11059,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "6:1"
+    *: "6:1"
   </source>
   <dest>
-    *: none
-    swcodec: "6:1"
+    *: "6:1"
   </dest>
   <voice>
-    *: none
-    swcodec: "6 a 1"
+    *: "6 a 1"
   </voice>
 </phrase>
 <phrase>
@@ -11430,10 +11090,10 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: bookmark selection list, bookmark couldn't be parsed
   user: core
   <source>
-    *: "<Invalid Bookmark>"
+    *: "[Invalid Bookmark]"
   </source>
   <dest>
-    *: "<Marcador inválido>"
+    *: "[Marcador inválido]"
   </dest>
   <voice>
     *: "Marcador inválido"
@@ -11505,17 +11165,17 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   <source>
     *: none
     button_light: "Button Light Timeout"
-    sansafuze*,sansae200*: "Wheel Light Timeout"
+    sansae200*,sansafuze*: "Wheel Light Timeout"
   </source>
   <dest>
     *: none
     button_light: "Tempo das luces dos botóns"
-    sansafuze*,sansae200*: "Tempo das luces da roda"
+    sansae200*,sansafuze*: "Tempo das luces da roda"
   </dest>
   <voice>
     *: none
     button_light: "Tempo das luces dos botóns"
-    sansafuze*,sansae200*: "Tempo das luces da roda"
+    sansae200*,sansafuze*: "Tempo das luces da roda"
   </voice>
 </phrase>
 <phrase>
@@ -11529,7 +11189,7 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
     *: "Artista do álbume"
   </dest>
   <voice>
-    *: ""
+    *: "Artista do álbume"
   </voice>
 </phrase>
 <phrase>
@@ -11537,16 +11197,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "High Shelf Filter"
+    *: "High Shelf Filter"
   </source>
   <dest>
-    *: none
-    swcodec: "Filtro de alto nivel"
+    *: "Filtro de alto nivel"
   </dest>
   <voice>
-    *: none
-    swcodec: "Filtro de alto nivel"
+    *: "Filtro de alto nivel"
   </voice>
 </phrase>
 <phrase>
@@ -11615,20 +11272,6 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   </voice>
 </phrase>
 <phrase>
-  id: LANG_AUTORESUME_ENABLE
-  desc: deprecated
-  user: core
-  <source>
-    *: ""
-  </source>
-  <dest>
-    *: ""
-  </dest>
-  <voice>
-    *: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_FORCE
   desc: alternative to yes/no for tristate settings
   user: core
@@ -11679,15 +11322,15 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   user: core
   <source>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Treble Cutoff"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Treble Cutoff"
   </source>
   <dest>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Corte de agudos"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Corte de agudos"
   </dest>
   <voice>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Corte de agudos"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Corte de agudos"
   </voice>
 </phrase>
 <phrase>
@@ -11696,15 +11339,15 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   user: core
   <source>
     *: none
-    recording_swcodec: "Mono mode"
+    recording: "Mono mode"
   </source>
   <dest>
     *: none
-    recording_swcodec: "Modo mono"
+    recording: "Modo mono"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "Modo mono"
+    recording: "Modo mono"
   </voice>
 </phrase>
 <phrase>
@@ -11729,16 +11372,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Compressor"
+    *: "Compressor"
   </source>
   <dest>
-    *: none
-    swcodec: "Compresor"
+    *: "Compresor"
   </dest>
   <voice>
-    *: none
-    swcodec: "Compresor"
+    *: "Compresor"
   </voice>
 </phrase>
 <phrase>
@@ -11777,21 +11417,18 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Browse EQ Presets"
+    *: "Browse EQ Presets"
   </source>
   <dest>
-    *: none
-    swcodec: "Explorar presintonías de EQ"
+    *: "Explorar presintonías de EQ"
   </dest>
   <voice>
-    *: none
-    swcodec: "Explorar presintonías de ecualizador"
+    *: "Explorar presintonías de ecualizador"
   </voice>
 </phrase>
 <phrase>
   id: LANG_PLAYLISTS
-  desc: in the file view setting
+  desc: in the main menu and Playlist settings menu
   user: core
   <source>
     *: "Playlists"
@@ -12005,21 +11642,18 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the sound settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Equalizer"
+    *: "Equalizer"
   </source>
   <dest>
-    *: none
-    swcodec: "Ecualizador"
+    *: "Ecualizador"
   </dest>
   <voice>
-    *: none
-    swcodec: "Ecualizador"
+    *: "Ecualizador"
   </voice>
 </phrase>
 <phrase>
   id: VOICE_OK
-  desc: spoken only, On exiting a context, specifically the quick screen
+  desc: spoken only, on exiting a context, specifically the quick screen
   user: core
   <source>
     *: ""
@@ -12060,23 +11694,6 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BACKDROP_LOADED
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    lcd_non-mono: ""
-  </source>
-  <dest>
-    *: none
-    lcd_non-mono: ""
-  </dest>
-  <voice>
-    *: none
-    lcd_non-mono: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_AUDIOSCROBBLER
   desc: "Last.fm Log" in the playback menu
   user: core
@@ -12113,15 +11730,15 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   user: core
   <source>
     *: none
-    lcd_non-mono: "Set As Backdrop"
+    lcd_non-mono: "Set as Backdrop"
   </source>
   <dest>
     *: none
-    lcd_non-mono: "Set As Backdrop"
+    lcd_non-mono: "Set as Backdrop"
   </dest>
   <voice>
     *: none
-    lcd_non-mono: "Set As Backdrop"
+    lcd_non-mono: "Set as Backdrop"
   </voice>
 </phrase>
 <phrase>
@@ -12143,16 +11760,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in keyclick settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Keyclick Repeats"
+    *: "Keyclick Repeats"
   </source>
   <dest>
-    *: none
-    swcodec: "Repeticións de pulsacións"
+    *: "Repeticións de pulsacións"
   </dest>
   <voice>
-    *: none
-    swcodec: "Repeticións de pulsacións"
+    *: "Repeticións de pulsacións"
   </voice>
 </phrase>
 <phrase>
@@ -12160,16 +11774,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "Direct Gain"
+    *: "Direct Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "Ganancia directa"
+    *: "Ganancia directa"
   </dest>
   <voice>
-    *: none
-    swcodec: "Ganancia directa"
+    *: "Ganancia directa"
   </voice>
 </phrase>
 <phrase>
@@ -12191,16 +11802,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: timestretch speed
   user: core
   <source>
-    *: none
-    swcodec: "Speed"
+    *: "Speed"
   </source>
   <dest>
-    *: none
-    swcodec: "Velocidade"
+    *: "Velocidade"
   </dest>
   <voice>
-    *: none
-    swcodec: "Velocidade"
+    *: "Velocidade"
   </voice>
 </phrase>
 <phrase>
@@ -12225,16 +11833,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Peak Filter %d"
+    *: "Peak Filter %d"
   </source>
   <dest>
-    *: none
-    swcodec: "Filtro de picos %d"
+    *: "Filtro de picos %d"
   </dest>
   <voice>
-    *: none
-    swcodec: "Filtro de picos"
+    *: "Filtro de picos"
   </voice>
 </phrase>
 <phrase>
@@ -12287,16 +11892,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "4:1"
+    *: "4:1"
   </source>
   <dest>
-    *: none
-    swcodec: "4:1"
+    *: "4:1"
   </dest>
   <voice>
-    *: none
-    swcodec: "4 a 1"
+    *: "4 a 1"
   </voice>
 </phrase>
 <phrase>
@@ -12331,8 +11933,8 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   </voice>
 </phrase>
 <phrase>
-  id: LANG_RESET_ASK
-  desc: confirm to reset settings
+  id: LANG_ARE_YOU_SURE
+  desc: confirm action
   user: core
   <source>
     *: "Are You Sure?"
@@ -12502,7 +12104,7 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   user: core
   <source>
     *: none
-    recording: "Set As Recording Directory"
+    recording: "Set as Recording Directory"
   </source>
   <dest>
     *: none
@@ -12665,16 +12267,13 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: in the display sub menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Status-/Scrollbar"
+    *: "Status-/Scrollbar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Barras de estado e de desprazamento"
+    *: "Barras de estado e de desprazamento"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Barras de estado e de desprazamento"
+    *: "Barras de estado e de desprazamento"
   </voice>
 </phrase>
 <phrase>
@@ -12795,7 +12394,7 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: used in the onplay menu to set a playlist catalogue dir
   user: core
   <source>
-    *: "Set As Playlist Catalogue Directory"
+    *: "Set as Playlist Catalogue Directory"
   </source>
   <dest>
     *: "Establecer como o directorio de catálogo de listas de reprodución"
@@ -12910,7 +12509,7 @@ ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,
   desc: whether sleep timer starts on power up
   user: core
   <source>
-    *: "Start Sleep Timer On Boot"
+    *: "Start Sleep Timer on Boot"
   </source>
   <dest>
     *: "Iniciar o temporizador de apagado no encendido"

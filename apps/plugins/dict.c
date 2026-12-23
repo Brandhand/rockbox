@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Tomas Salfischberger
  *
@@ -92,7 +91,7 @@ enum plugin_status plugin_start(const void* parameter)
     searchword[0] = '\0';
 
     /* get the word to search */
-    if (rb->kbd_input(searchword, sizeof(searchword)) < 0)
+    if (rb->kbd_input(searchword, sizeof(searchword), NULL) < 0)
         return PLUGIN_OK; /* input cancelled */
 
     fIndex = rb->open(DICT_INDEX, O_RDONLY); /* index file */
@@ -103,7 +102,7 @@ enum plugin_status plugin_start(const void* parameter)
         return PLUGIN_ERROR;
     }
 
-    filesize = rb->filesize(fIndex); /* get filesize */
+    filesize = rb->ffilesize(fIndex); /* get filesize */
 
     DEBUGF("Filesize: %d bytes = %d words \n", filesize,
            (filesize / (int)sizeof(struct stWord)));

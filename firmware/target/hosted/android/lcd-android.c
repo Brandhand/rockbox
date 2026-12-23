@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (c) 2010 Thomas Martitz
  *
@@ -83,7 +82,7 @@ void lcd_update(void)
     if (display_on)
     {
         JNIEnv e = *env_ptr;
-        jobject buffer = e->NewDirectByteBuffer(env_ptr, lcd_framebuffer,
+        jobject buffer = e->NewDirectByteBuffer(env_ptr, FBADDR(0,0),
                                                (jlong) FRAMEBUFFER_SIZE);
 
         e->CallVoidMethod(env_ptr, RockboxFramebuffer_instance,
@@ -97,7 +96,7 @@ void lcd_update_rect(int x, int y, int width, int height)
     if (display_on)
     {
         JNIEnv e = *env_ptr;
-        jobject buffer = e->NewDirectByteBuffer(env_ptr, lcd_framebuffer,
+        jobject buffer = e->NewDirectByteBuffer(env_ptr, FBADDR(0,0),
                                                    (jlong) FRAMEBUFFER_SIZE);
         jobject rect = e->NewObject(env_ptr, AndroidRect_class, AndroidRect_constructor,
                                         x, y, x + width, y + height);
@@ -140,7 +139,7 @@ Java_org_rockbox_RockboxFramebuffer_surfaceCreated(JNIEnv *env, jobject this,
     send_event(LCD_EVENT_ACTIVATION, NULL);
     /* Force an update, since the newly created surface is initially black
      * waiting for the next normal update results in a longish black screen */
-    queue_post(&button_queue, BUTTON_REDRAW, 0);
+    button_queue_post(BUTTON_REDRAW, 0);
 }
 
 /*

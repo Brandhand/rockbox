@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Robert Bieber
  *
@@ -27,7 +26,6 @@
 #include "newprojectdialog.h"
 #include "projectexporter.h"
 
-#include <QDesktopWidget>
 #include <QFileSystemModel>
 #include <QSettings>
 #include <QFileDialog>
@@ -874,7 +872,7 @@ void EditorWindow::createFile(QString filename, QString contents)
     QFile fout(filename);
     fout.open(QFile::WriteOnly);
 
-    fout.write(contents.toAscii());
+    fout.write(contents.toLatin1());
 
     fout.close();
 }

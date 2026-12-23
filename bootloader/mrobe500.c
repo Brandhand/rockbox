@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Karl Kurbjun
  *
@@ -18,7 +17,7 @@
  * KIND, either express or implied.
  *
  ****************************************************************************/
- 
+
 #include "inttypes.h"
 #include "string.h"
 #include "cpu.h"
@@ -27,26 +26,17 @@
 #include "../kernel-internal.h"
 #include "storage.h"
 #include "file_internal.h"
-#include "fat.h"
 #include "disk.h"
 #include "font.h"
 #include "adc.h"
 #include "backlight.h"
-#include "backlight-target.h"
 #include "button.h"
-#include "panic.h"
 #include "power.h"
 #include "file.h"
 #include "common.h"
 #include "rb-loader.h"
 #include "loader_strerror.h"
-#include "rbunicode.h"
 #include "usb.h"
-#include "spi.h"
-#include "uart-target.h"
-#include "tsc2100.h"
-#include "time.h"
-#include "system-arm.h"
 #include "version.h"
 
 void main(void)
@@ -61,7 +51,7 @@ void main(void)
     set_fiq_status(FIQ_DISABLED);
     system_init();
     kernel_init();
-    
+
     /* Now enable interrupts */
     set_irq_level(IRQ_ENABLED);
     set_fiq_status(FIQ_ENABLED);
@@ -70,9 +60,11 @@ void main(void)
     backlight_init();
     font_init();
     button_init();
+#ifdef HAVE_BOOTLOADER_USB_MODE
     usb_init();
-    
-    
+#endif
+
+
     power_init();
 //    enable_irq();
 //    enable_fiq();
@@ -88,6 +80,7 @@ void main(void)
     printf("Rockbox boot loader");
     printf("Version %s", rbversion);
 
+#ifdef HAVE_BOOTLOADER_USB_MODE
     /* Enter USB mode without USB thread */
     if(usb_detect() == USB_INSERTED)
     {
@@ -113,7 +106,8 @@ void main(void)
         reset_screen();
         lcd_update();
     }
-    
+#endif
+
     sleep(50);
 
     printf("ATA");
@@ -147,5 +141,5 @@ void main(void)
     rc = kernel_entry();
 
     /* Should not get here! */
-    return rc;
+    while(1);
 }

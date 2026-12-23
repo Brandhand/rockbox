@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Thomas Martitz
  *
@@ -29,6 +28,7 @@
 #include "misc.h"
 #include "thread.h"
 #include "debug.h"
+#include "audio.h"
 
 extern JNIEnv *env_ptr;
 extern jclass RockboxService_class;

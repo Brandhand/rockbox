@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 by Brandon Low
  *
@@ -28,7 +27,14 @@
 #define INITIAL_NB_DICES 1
 #define INITIAL_NB_SIDES 2 /* corresponds to 6 sides in the array */
 
+
+#if (CONFIG_KEYPAD == IPOD_1G2G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_3G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_4G_PAD)
+#define DICE_QUIT PLA_UP
+#else
 #define DICE_QUIT PLA_CANCEL
+#endif
 #define DICE_ROLL PLA_SELECT
 
 
@@ -51,14 +57,14 @@ static struct dices dice;
 static int sides_index;
 
 static struct opt_items nb_sides_option[8] = {
-    { "3", -1 },
-    { "4", -1 },
-    { "6", -1 },
-    { "8", -1 },
-    { "10", -1 },
-    { "12", -1 },
-    { "20", -1 },
-    { "100", -1 }
+    { "3", TALK_ID(3, UNIT_INT) },
+    { "4", TALK_ID(4, UNIT_INT) },
+    { "6", TALK_ID(6, UNIT_INT) },
+    { "8", TALK_ID(8, UNIT_INT) },
+    { "10", TALK_ID(10, UNIT_INT) },
+    { "12", TALK_ID(12, UNIT_INT) },
+    { "20", TALK_ID(20, UNIT_INT) },
+    { "100", TALK_ID(100, UNIT_INT) }
 };
 static int nb_sides_values[] = { 3, 4, 6, 8, 10, 12, 20, 100 };
 static char *sides_conf[] = {"3", "4", "6", "8", "10", "12", "20", "100" };
@@ -79,7 +85,7 @@ enum plugin_status plugin_start(const void* parameter) {
     int action;
 
     dice_init(&dice);
-    rb->srand(*rb->current_tick);
+
 
     configfile_load(CFG_FILE, config, 2, 0);
     dice.nb_sides = nb_sides_values[sides_index];
@@ -143,7 +149,7 @@ static void dice_print(struct dices* dice, struct screen* display){
     int nb_dices_per_line=display_nb_col/4;/* 4 char per dice displayed*/
     if(!nb_dices_per_line)
         nb_dices_per_line++;
-    
+
     int nb_lines_required=dice->nb_dices/nb_dices_per_line;
     int current_row=0;
     if(dice->nb_dices%nb_dices_per_line!=0)
@@ -175,7 +181,7 @@ static bool dice_menu(struct dices * dice) {
     int selection;
     bool menu_quit = false, result = false;
 
-    MENUITEM_STRINGLIST(menu, "Dice Menu", NULL,
+    MENUITEM_STRINGLIST(menu, "Dice", NULL,
                         "Roll Dice",
                         "Number of Dice", "Number of Sides",
                         "Playback Control", "Quit");
@@ -194,7 +200,7 @@ static bool dice_menu(struct dices * dice) {
                 break;
 
             case 2:
-                rb->set_option("Number of Sides", &sides_index, INT, 
+                rb->set_option("Number of Sides", &sides_index, RB_INT,
                                nb_sides_option,
                                sizeof(nb_sides_values)/sizeof(int), NULL);
                 dice->nb_sides=nb_sides_values[sides_index];

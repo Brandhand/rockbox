@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Björn Stenberg
  *
@@ -45,10 +44,26 @@
 #undef strcmp
 #undef strncmp
 #undef strchr
+#undef strstr
+#undef strrchr
 #undef strtok_r
+#ifdef __APPLE__
+#undef strncpy
+#undef snprintf
+#undef strcpy
+#undef strcat
+#undef memset
+#undef memcpy
+#undef memmove
+#undef vsnprintf
+#undef vsprintf
+#endif
 
-char* strncpy(char *, const char *, size_t);
+#define splash(__ticks, __str) splashf(__ticks, __str)
+
 void* plugin_get_buffer(size_t *buffer_size);
+size_t plugin_reserve_buffer(size_t buffer_size);
+int plugin_open(const char *plugin, const char *parameter);
 
 #ifndef __PCTOOL__
 #include "config.h"
@@ -59,6 +74,7 @@ void* plugin_get_buffer(size_t *buffer_size);
 #include "thread.h"
 #include "button.h"
 #include "action.h"
+#include "gesture.h"
 #include "load_code.h"
 #include "usb.h"
 #include "font.h"
@@ -66,18 +82,20 @@ void* plugin_get_buffer(size_t *buffer_size);
 #include "scroll_engine.h"
 #include "metadata.h"
 #include "sound.h"
-#include "mpeg.h"
 #include "audio.h"
-#include "mp3_playback.h"
+#include "hw_video_decoder.h"
+#include "hw_video_display.h"
+#include "voice_thread.h"
 #include "root_menu.h"
 #include "talk.h"
+#include "lang_enum.h"
 #ifdef RB_PROFILE
 #include "profile.h"
 #endif
 #include "misc.h"
 #include "pathfuncs.h"
-#if (CONFIG_CODEC == SWCODEC)
 #include "pcm_mixer.h"
+#include "pcm_sink.h"
 #include "dsp-util.h"
 #include "dsp_core.h"
 #include "dsp_proc_settings.h"
@@ -87,27 +105,23 @@ void* plugin_get_buffer(size_t *buffer_size);
 #ifdef HAVE_RECORDING
 #include "recording.h"
 #endif
-#else
-#include "mas35xx.h"
-#endif /* CONFIG_CODEC == SWCODEC */
 #include "settings.h"
 #include "timer.h"
 #include "playlist.h"
-#ifdef HAVE_LCD_BITMAP
 #include "screendump.h"
 #include "scrollbar.h"
 #include "jpeg_load.h"
 #include "../recorder/bmp.h"
-#endif
-#include "statusbar.h"
 #include "menu.h"
 #include "rbunicode.h"
 #include "list.h"
+#include "statusbar-skinned.h"
 #include "tree.h"
 #include "color_picker.h"
 #include "buflib.h"
 #include "buffering.h"
 #include "tagcache.h"
+#include "tagtree.h"
 #include "viewport.h"
 #include "ata_idle_notify.h"
 #include "settings_list.h"
@@ -116,6 +130,9 @@ void* plugin_get_buffer(size_t *buffer_size);
 #include "rbpaths.h"
 #include "core_alloc.h"
 #include "screen_access.h"
+#include "onplay.h"
+#include "screens.h"
+#include "vuprintf.h"
 
 #ifdef HAVE_ALBUMART
 #include "albumart.h"
@@ -159,13 +176,14 @@ void* plugin_get_buffer(size_t *buffer_size);
 
 #define PLUGIN_MAGIC 0x526F634B /* RocK */
 
-/* increase this every time the api struct changes */
-#define PLUGIN_API_VERSION 233
+/*
+ * Increment this whenever a change breaks the plugin ABI,
+ * when this happens please take the opportunity to sort in
+ * any new functions "waiting" at the end of the list.
+ */
+#define PLUGIN_API_VERSION 287
 
-/* update this to latest version if a change to the api struct breaks
-   backwards compatibility (and please take the opportunity to sort in any
-   new function which are "waiting" at the end of the function table) */
-#define PLUGIN_MIN_API_VERSION 233
+/* 239 Marks the removal of ARCHOS HWCODEC and CHARCELL */
 
 /* plugin return codes */
 /* internal returns start at 0x100 to make exit(1..255) work */
@@ -176,7 +194,15 @@ enum plugin_status {
     PLUGIN_USB_CONNECTED = INTERNAL_PLUGIN_RETVAL_START,
     PLUGIN_POWEROFF,
     PLUGIN_GOTO_WPS,
+    PLUGIN_GOTO_PLUGIN,
+    PLUGIN_GOTO_ROOT,
     PLUGIN_ERROR = -1,
+};
+
+enum plugin_tsr_status {
+    PLUGIN_TSR_CONTINUE = 0, /* TSR continues running */
+    PLUGIN_TSR_SUSPEND,      /* TSR exits but will restart later */
+    PLUGIN_TSR_TERMINATE,    /* TSR exits and will not be restarted */
 };
 
 /* NOTE: To support backwards compatibility, only add new functions at
@@ -186,9 +212,16 @@ enum plugin_status {
          version
  */
 struct plugin_api {
+    const char *rbversion;
+    struct user_settings* global_settings;
+    struct system_status *global_status;
+    unsigned char **language_strings;
+    const struct cbmp_bitmap_info_entry *core_bitmaps;
 
     /* lcd */
-    
+    void (*splashf)(int ticks, const char *fmt, ...) ATTRIBUTE_PRINTF(2, 3);
+    void (*splash_progress)(int current, int total, const char *fmt, ...) ATTRIBUTE_PRINTF(3, 4);
+    void (*splash_progress_set_delay)(long delay_ticks);
 #ifdef HAVE_LCD_CONTRAST
     void (*lcd_set_contrast)(int x);
 #endif
@@ -201,19 +234,7 @@ struct plugin_api {
     void (*lcd_putsf)(int x, int y, const unsigned char *fmt, ...);
     bool (*lcd_puts_scroll)(int x, int y, const unsigned char* string);
     void (*lcd_scroll_stop)(void);
-#ifdef HAVE_LCD_CHARCELLS
-    void (*lcd_define_pattern)(unsigned long ucs, const char *pattern);
-    unsigned long (*lcd_get_locked_pattern)(void);
-    void (*lcd_unlock_pattern)(unsigned long ucs);
-    void (*lcd_putc)(int x, int y, unsigned long ucs);
-    void (*lcd_put_cursor)(int x, int y, unsigned long ucs);
-    void (*lcd_remove_cursor)(void);
-    void (*lcd_icon)(int icon, bool enable);
-    void (*lcd_double_height)(bool on);
-#else /* HAVE_LCD_BITMAP */
-    fb_data* lcd_framebuffer;
-    void (*lcd_set_viewport)(struct viewport* vp);
-    void (*lcd_set_framebuffer)(fb_data *fb);
+    struct viewport* (*lcd_set_viewport)(struct viewport* vp);
     void (*lcd_bmp_part)(const struct bitmap *bm, int src_x, int src_y,
                          int x, int y, int width, int height);
     void (*lcd_update_rect)(int x, int y, int width, int height);
@@ -279,49 +300,26 @@ struct plugin_api {
 #endif
 
 #if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
-    struct event_queue *button_queue;
+    void (*button_queue_post)(long id, intptr_t data);
 #endif
-    unsigned short *(*bidi_l2v)( const unsigned char *str, int orientation );
-#ifdef HAVE_LCD_BITMAP
-    bool (*is_diacritic)(const unsigned short char_code, bool *is_rtl);
-#endif
-    const unsigned char *(*font_get_bits)( struct font *pf, unsigned short char_code );
+    ucschar_t *(*bidi_l2v)(const unsigned char *str, int orientation);
+    bool (*is_diacritic)(const ucschar_t char_code, bool *is_rtl);
+    const unsigned char *(*font_get_bits)(struct font *pf, ucschar_t char_code);
     int (*font_load)(const char *path);
     void (*font_unload)(int font_id);
     struct font* (*font_get)(int font);
+    int (*font_measurestring)(const unsigned char *str, size_t maxbytes,
+                              size_t maxwidth, int *w, int *h, int fontnum);
     int  (*font_getstringsize)(const unsigned char *str, int *w, int *h,
                                int fontnumber);
-    int (*font_get_width)(struct font* pf, unsigned short char_code);
+    int (*font_get_width)(struct font* pf, ucschar_t char_code);
     void (*screen_clear_area)(struct screen * display, int xstart, int ystart,
                               int width, int height);
     void (*gui_scrollbar_draw)(struct screen * screen, int x, int y,
                                int width, int height, int items,
                                int min_shown, int max_shown,
                                unsigned flags);
-#endif  /* HAVE_LCD_BITMAP */
     const char* (*get_codepage_name)(int cp);
-
-    /* backlight */
-    /* The backlight_* functions must be present in the API regardless whether
-     * HAVE_BACKLIGHT is defined or not. The reason is that the stock Ondio has
-     * no backlight but can be modded to have backlight (it's prepared on the
-     * PCB). This makes backlight an all-target feature API wise, and keeps API
-     * compatible between stock and modded Ondio.
-     * For OLED targets like the Sansa Clip, the backlight_* functions control
-     * the display enable, which has essentially the same effect. */
-    void (*backlight_on)(void);
-    void (*backlight_off)(void);
-    void (*backlight_set_timeout)(int index);
-#ifdef HAVE_BACKLIGHT_BRIGHTNESS
-    void (*backlight_set_brightness)(int val);
-#endif /* HAVE_BACKLIGHT_BRIGHTNESS */
-
-#if CONFIG_CHARGING
-    void (*backlight_set_timeout_plugged)(int index);
-#endif
-    bool (*is_backlight_on)(bool ignore_always_off);
-    void (*splash)(int ticks, const char *str);
-    void (*splashf)(int ticks, const char *fmt, ...) ATTRIBUTE_PRINTF(2, 3);
 
 #ifdef HAVE_REMOTE_LCD
     /* remote lcd */
@@ -346,19 +344,9 @@ struct plugin_api {
     void (*lcd_remote_mono_bitmap)(const unsigned char *src, int x, int y,
                                    int width, int height);
     void (*lcd_remote_putsxy)(int x, int y, const unsigned char *string);
-    fb_remote_data* lcd_remote_framebuffer;
     void (*lcd_remote_update)(void);
     void (*lcd_remote_update_rect)(int x, int y, int width, int height);
-
-    void (*remote_backlight_on)(void);
-    void (*remote_backlight_off)(void);
-    void (*remote_backlight_set_timeout)(int index);
-#if CONFIG_CHARGING
-    void (*remote_backlight_set_timeout_plugged)(int index);
-#endif
-#endif /* HAVE_REMOTE_LCD */
-    struct screen* screens[NB_SCREENS];
-#if defined(HAVE_REMOTE_LCD) && (LCD_REMOTE_DEPTH > 1)
+#if (LCD_REMOTE_DEPTH > 1)
     void     (*lcd_remote_set_foreground)(unsigned foreground);
     unsigned (*lcd_remote_get_foreground)(void);
     void     (*lcd_remote_set_background)(unsigned background);
@@ -369,41 +357,112 @@ struct plugin_api {
     void (*lcd_remote_bitmap)(const fb_remote_data *src, int x, int y,
                               int width, int height);
 #endif
+#endif /* HAVE_REMOTE_LCD */
+    struct screen* screens[NB_SCREENS];
+
     void (*viewport_set_defaults)(struct viewport *vp,
-                                  const enum screen_type screen);                                  
-#ifdef HAVE_LCD_BITMAP
+                                  const enum screen_type screen);
     void (*viewportmanager_theme_enable)(enum screen_type screen, bool enable,
                                          struct viewport *viewport);
     void (*viewportmanager_theme_undo)(enum screen_type screen, bool force_redraw);
     void (*viewport_set_fullscreen)(struct viewport *vp,
                                     const enum screen_type screen);
+    void (*viewport_set_buffer)(struct viewport *vp, struct frame_buffer_t *buffer,
+                                                     const enum screen_type screen);
+
+#ifdef HAVE_BACKLIGHT
+    /* lcd backlight */
+    /* For OLED targets like the Sansa Clip, the backlight_* functions control
+     * the display enable, which has essentially the same effect. */
+    bool (*is_backlight_on)(bool ignore_always_off);
+    void (*backlight_on)(void);
+    void (*backlight_off)(void);
+    void (*backlight_set_on_button_hold)(int index);
+    void (*backlight_set_timeout)(int index);
+#ifdef HAVE_BACKLIGHT_BRIGHTNESS
+    void (*backlight_set_brightness)(int val);
+#endif /* HAVE_BACKLIGHT_BRIGHTNESS */
+#if CONFIG_CHARGING
+    void (*backlight_set_timeout_plugged)(int index);
 #endif
+
+#ifdef HAVE_REMOTE_LCD
+    void (*remote_backlight_on)(void);
+    void (*remote_backlight_off)(void);
+    void (*remote_backlight_set_timeout)(int index);
+#if CONFIG_CHARGING
+    void (*remote_backlight_set_timeout_plugged)(int index);
+#endif
+#if defined(HAS_REMOTE_BUTTON_HOLD)
+    void (*remote_backlight_set_on_button_hold)(int index);
+#endif
+#endif /* HAVE_REMOTE_LCD */
+#endif /* HAVE_BACKLIGHT */
+
     /* list */
     void (*gui_synclist_init)(struct gui_synclist * lists,
             list_get_name callback_get_item_name, void * data,
             bool scroll_all,int selected_size,
             struct viewport parent[NB_SCREENS]);
     void (*gui_synclist_set_nb_items)(struct gui_synclist * lists, int nb_items);
+    void (*gui_synclist_set_voice_callback)(struct gui_synclist * lists, list_speak_item voice_callback);
     void (*gui_synclist_set_icon_callback)(struct gui_synclist * lists,
                                            list_get_icon icon_callback);
     int (*gui_synclist_get_nb_items)(struct gui_synclist * lists);
     int  (*gui_synclist_get_sel_pos)(struct gui_synclist * lists);
     void (*gui_synclist_draw)(struct gui_synclist * lists);
+    void (*gui_synclist_speak_item)(struct gui_synclist * lists);
     void (*gui_synclist_select_item)(struct gui_synclist * lists,
                                      int item_number);
     void (*gui_synclist_add_item)(struct gui_synclist * lists);
     void (*gui_synclist_del_item)(struct gui_synclist * lists);
-    void (*gui_synclist_limit_scroll)(struct gui_synclist * lists, bool scroll);
-    bool (*gui_synclist_do_button)(struct gui_synclist * lists,
-                                   int *action, enum list_wrap wrap);
-    void (*gui_synclist_set_title)(struct gui_synclist *lists, char* title,
+    bool (*gui_synclist_do_button)(struct gui_synclist * lists, int *action);
+    void (*gui_synclist_set_title)(struct gui_synclist *lists, const char* title,
                                    enum themable_icons icon);
+    void (*gui_synclist_scroll_stop)(struct gui_synclist *lists);
     enum yesno_res (*gui_syncyesno_run)(const struct text_message * main_message,
                                         const struct text_message * yes_message,
                                         const struct text_message * no_message);
     void (*simplelist_info_init)(struct simplelist_info *info, char* title,
                                  int count, void* data);
     bool (*simplelist_show_list)(struct simplelist_info *info);
+    bool (*yesno_pop)(const char* text);
+    bool (*yesno_pop_confirm)(const char* text);
+
+    /* status bar */
+    bool (*sb_set_title_text)(const char* title, enum themable_icons icon, enum screen_type screen);
+    bool (*sb_set_persistent_title)(const char* title, enum themable_icons icon,
+                                    enum screen_type screen);
+
+    /* action handling */
+    int (*get_custom_action)(int context,int timeout,
+                          const struct button_mapping* (*get_context_map)(int));
+    int (*get_action)(int context, int timeout);
+#ifdef HAVE_TOUCHSCREEN
+    int (*action_get_touchscreen_press)(short *x, short *y);
+    int (*action_get_touchscreen_press_in_vp)(short *x1, short *y1, struct viewport *vp);
+    int (*action_get_touch_event)(struct touchevent *ev);
+    void (*action_gesture_reset)(void);
+    bool (*action_gesture_get_event_in_vp)(struct gesture_event *gevt,
+                                           const struct viewport *vp);
+    bool (*action_gesture_get_event)(struct gesture_event *gevt);
+    bool (*action_gesture_is_valid)(void);
+    bool (*action_gesture_is_pressed)(void);
+    void (*gesture_reset)(struct gesture *g);
+    void (*gesture_process)(struct gesture *g, const struct touchevent *ev);
+    bool (*gesture_get_event_in_vp)(struct gesture *g,
+                                    struct gesture_event *gevt,
+                                    const struct viewport *vp);
+    void (*gesture_vel_reset)(struct gesture_vel *gv);
+    void (*gesture_vel_process)(struct gesture_vel *gv,
+                                const struct touchevent *ev);
+    bool (*gesture_vel_get)(struct gesture_vel *gv, int *xvel, int *yvel);
+    int (*gesture_flick_get_in_vp)(const struct gesture_event *gevt,
+                                   const struct viewport *vp);
+    int (*gesture_flick_get)(const struct gesture_event *gevt);
+#endif
+    bool (*action_userabort)(int timeout);
+    int (*core_set_keyremap)(struct button_mapping* core_keymap, int count);
 
     /* button */
     long (*button_get)(bool block);
@@ -417,6 +476,10 @@ struct plugin_api {
     int (*button_queue_count)(void);
 #ifdef HAS_BUTTON_HOLD
     bool (*button_hold)(void);
+#endif
+#ifdef HAVE_SW_POWEROFF
+    void (*button_set_sw_poweroff_state)(bool enable);
+    bool (*button_get_sw_poweroff_state)(void);
 #endif
 #ifdef HAVE_TOUCHSCREEN
     void (*touchscreen_set_mode)(enum touchscreen_mode);
@@ -442,14 +505,14 @@ struct plugin_api {
     int (*remove)(const char *path);
     int (*rename)(const char *old, const char *new);
     int (*ftruncate)(int fildes, off_t length);
-    off_t (*filesize)(int fildes);
+    off_t (*ffilesize)(int fildes);
     int (*fdprintf)(int fildes, const char *fmt, ...) ATTRIBUTE_PRINTF(2, 3);
     int (*read_line)(int fd, char* buffer, int buffer_size);
     bool (*settings_parseline)(char* line, char** name, char** value);
     void (*storage_sleep)(void);
     void (*storage_spin)(void);
     void (*storage_spindown)(int seconds);
-#if USING_STORAGE_CALLBACK
+#ifdef USING_STORAGE_CALLBACK
     void (*register_storage_idle_func)(void (*function)(void));
     void (*unregister_storage_idle_func)(void (*function)(void), bool run);
 #endif /* USING_STORAGE_CALLBACK */
@@ -460,10 +523,13 @@ struct plugin_api {
     bool (*file_exists)(const char *path);
     char* (*strip_extension)(char* buffer, int buffer_size, const char *filename);
     uint32_t (*crc_32)(const void *src, uint32_t len, uint32_t crc32);
+    uint32_t (*crc_32r)(const void *src, uint32_t len, uint32_t crc32);
 
     int (*filetype_get_attr)(const char* file);
-
-
+    char* (*filetype_get_plugin)(int attr, char *buffer, size_t buffer_len);
+#ifdef HAVE_DIRCACHE
+    void (*dircache_wait)(void);
+#endif
 
     /* dir */
     DIR * (*opendir)(const char *dirname);
@@ -475,14 +541,45 @@ struct plugin_api {
     struct dirinfo (*dir_get_info)(DIR *dirp, struct dirent *entry);
 
     /* browsing */
-    void (*browse_context_init)(struct browse_context *browse,
-                                int dirfilter, unsigned flags,
-                                char *title, enum themable_icons icon,
-                                const char *root, const char *selected);
     int (*rockbox_browse)(struct browse_context *browse);
+    struct tree_context* (*tree_get_context)(void);
+    struct entry* (*tree_get_entries)(struct tree_context* t);
+    struct entry* (*tree_get_entry_at)(struct tree_context* t, int index);
+
+    void (*set_current_file)(const char* path);
+    void (*set_dirfilter)(int l_dirfilter);
+
+    void (*onplay_show_playlist_menu)(const char* path, int attr, void (*playlist_insert_cb));
+    void (*onplay_show_playlist_cat_menu)(const char* track_name, int attr,
+                                          void (*add_to_pl_cb));
+    bool (*browse_id3)(struct mp3entry *id3,
+                       int playlist_display_index, int playlist_amount,
+                       struct tm *modified, int track_ct,
+                       int (*view_text)(const char *title, const char *text));
+
+    /* talking */
+    int (*talk_id)(int32_t id, bool enqueue);
+    int (*talk_idarray)(const long *idarray, bool enqueue);
+    int (*talk_file)(const char *root, const char *dir, const char *file,
+                     const char *ext, const long *prefix_ids, bool enqueue);
+    int (*talk_file_or_spell)(const char *dirname, const char* filename,
+                              const long *prefix_ids, bool enqueue);
+    int (*talk_fullpath)(const char* path, bool enqueue);
+    int (*talk_dir_or_spell)(const char* filename,
+                             const long *prefix_ids, bool enqueue);
+    int (*talk_number)(long n, bool enqueue);
+    int (*talk_value_decimal)(long n, int unit, int decimals, bool enqueue);
+    int (*talk_spell)(const char* spell, bool enqueue);
+    void (*talk_time)(const struct tm *tm, bool enqueue);
+    void (*talk_date)(const struct tm *tm, bool enqueue);
+    void (*talk_disable)(bool disable);
+    void (*talk_shutup)(void);
+    void (*talk_force_shutup)(void);
+    void (*talk_force_enqueue_next)(void);
 
     /* kernel/ system */
-#if defined(CPU_ARM) && CONFIG_PLATFORM & PLATFORM_NATIVE
+    void (*panicf)(const char *msg, ...);
+#if defined(ARM_NEED_DIV0)
     void (*__div0)(void);
 #endif
     unsigned (*sleep)(unsigned ticks);
@@ -499,7 +596,6 @@ struct plugin_api {
     unsigned int (*thread_self)(void);
     void (*thread_exit)(void);
     void (*thread_wait)(unsigned int thread_id);
-#if CONFIG_CODEC == SWCODEC
     void (*thread_thaw)(unsigned int thread_id);
 #ifdef HAVE_PRIORITY_SCHEDULING
     int (*thread_set_priority)(unsigned int thread_id, int priority);
@@ -507,11 +603,18 @@ struct plugin_api {
     void (*mutex_init)(struct mutex *m);
     void (*mutex_lock)(struct mutex *m);
     void (*mutex_unlock)(struct mutex *m);
+#ifdef HAVE_SEMAPHORE_OBJECTS
+    void (*semaphore_init)(struct semaphore *s, int max, int start);
+    int  (*semaphore_wait)(struct semaphore *s, int timeout);
+    void (*semaphore_release)(struct semaphore *s);
 #endif
-
     void (*reset_poweroff_timer)(void);
-#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
+    void (*set_sleeptimer_duration)(int minutes);
+    int (*get_sleep_timer)(void);
+#if (CONFIG_PLATFORM & PLATFORM_NATIVE) || defined(SONY_PSP)
+#if defined(CPU_COLDFIRE)
     int (*system_memory_guard)(int newmode);
+#endif
     long *cpu_frequency;
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
 #ifdef CPU_BOOST_LOGGING
@@ -532,7 +635,6 @@ struct plugin_api {
 
     /* load code api for overlay */
     void* (*lc_open)(const char *filename, unsigned char *buf, size_t buf_size);
-    void* (*lc_open_from_mem)(void* addr, size_t blob_size);
     void* (*lc_get_header)(void *handle);
     void  (*lc_close)(void *handle);
 
@@ -547,7 +649,6 @@ struct plugin_api {
     void (*queue_post)(struct event_queue *q, long id, intptr_t data);
     void (*queue_wait_w_tmo)(struct event_queue *q, struct queue_event *ev,
             int ticks);
-#if CONFIG_CODEC == SWCODEC
     void (*queue_enable_queue_send)(struct event_queue *q,
                                     struct queue_sender_list *send,
                                     unsigned int thread_id);
@@ -556,12 +657,8 @@ struct plugin_api {
     intptr_t (*queue_send)(struct event_queue *q, long id,
                            intptr_t data);
     void (*queue_reply)(struct event_queue *q, intptr_t retval);
-#endif /* CONFIG_CODEC == SWCODEC */
+    void (*queue_remove_from_head)(struct event_queue *q, long id);
 
-    void (*usb_acknowledge)(long id);
-#ifdef USB_ENABLE_HID
-    void (*usb_hid_send)(usage_page_t usage_page, int id);
-#endif
 #ifdef RB_PROFILE
     void (*profile_thread)(void);
     void (*profstop)(void);
@@ -570,12 +667,22 @@ struct plugin_api {
 #endif
     /* event api */
     bool (*add_event)(unsigned short id, void (*handler)(unsigned short id, void *data));
+    bool (*add_event_ex)(unsigned short id, bool oneshot,
+                         void (*handler)(unsigned short id,
+                                         void *event_data,
+                                         void *user_data),
+                         void *user_data);
     void (*remove_event)(unsigned short id, void (*handler)(unsigned short id, void *data));
+    void (*remove_event_ex)(unsigned short id,
+                            void (*handler)(unsigned short id,
+                                            void *event_data,
+                                            void *user_data),
+                            void *user_data);
     void (*send_event)(unsigned short id, void *data);
 
 #if (CONFIG_PLATFORM & PLATFORM_HOSTED)
     /* special simulator hooks */
-#if defined(HAVE_LCD_BITMAP) && LCD_DEPTH < 8
+#if LCD_DEPTH < 8
     void (*sim_lcd_ex_init)(unsigned long (*getpixel)(int, int));
     void (*sim_lcd_ex_update_rect)(int x, int y, int width, int height);
 #endif
@@ -585,7 +692,9 @@ struct plugin_api {
     int (*snprintf)(char *buf, size_t size, const char *fmt, ...)
                     ATTRIBUTE_PRINTF(3, 4);
     int (*vsnprintf)(char *buf, size_t size, const char *fmt, va_list ap);
+    int (*vuprintf)(vuprintf_push_cb push, void *userp, const char *fmt, va_list ap);
     char* (*strcpy)(char *dst, const char *src);
+    char* (*strncpy)(char * dst, const char * src, size_t count);
     size_t (*strlcpy)(char *dst, const char *src, size_t length);
     size_t (*strlen)(const char *str);
     char * (*strrchr)(const char *s, int c);
@@ -593,6 +702,7 @@ struct plugin_api {
     int (*strncmp)(const char *, const char *, size_t);
     int (*strcasecmp)(const char *, const char *);
     int (*strncasecmp)(const char *s1, const char *s2, size_t n);
+    char* (*strstr)(const char *s1, const char *s2);
     void* (*memset)(void *dst, int c, size_t length);
     void* (*memcpy)(void *out, const void *in, size_t n);
     void* (*memmove)(void *out, const void *in, size_t n);
@@ -600,6 +710,8 @@ struct plugin_api {
     const unsigned char *_rbctype_;
 #endif
     int (*atoi)(const char *str);
+    long int (*strtol)(const char *ptr, char **endptr, int base);
+    unsigned long int (*strtoul)(const char *ptr, char **endptr, int base);
     char *(*strchr)(const char *s, int c);
     char *(*strcat)(char *s1, const char *s2);
     size_t (*strlcat)(char *dst, const char *src, size_t length);
@@ -607,8 +719,11 @@ struct plugin_api {
     int (*memcmp)(const void *s1, const void *s2, size_t n);
     char *(*strcasestr) (const char* phaystack, const char* pneedle);
     char* (*strtok_r)(char *ptr, const char *sep, char **end);
+    char* (*output_dyn_value)(char *buf, int buf_size, int64_t value,
+                              const unsigned char * const *units,
+                              unsigned int unit_count, bool binary_scale);
     /* unicode stuff */
-    const unsigned char* (*utf8decode)(const unsigned char *utf8, unsigned short *ucs);
+    const unsigned char* (*utf8decode)(const unsigned char *utf8, ucschar_t *ucs);
     unsigned char* (*iso_decode)(const unsigned char *iso, unsigned char *utf8, int cp, int count);
     unsigned char* (*utf16LEdecode)(const unsigned char *utf16, unsigned char *utf8, int count);
     unsigned char* (*utf16BEdecode)(const unsigned char *utf16, unsigned char *utf8, int count);
@@ -616,13 +731,16 @@ struct plugin_api {
     unsigned long (*utf8length)(const unsigned char *utf8);
     int (*utf8seek)(const unsigned char* utf8, int offset);
 
+    /* language */
+    int  (*lang_is_rtl)(void);
+
     /* the buflib memory management library */
     void   (*buflib_init)(struct buflib_context* ctx, void* buf, size_t size);
     size_t (*buflib_available)(struct buflib_context* ctx);
     int    (*buflib_alloc)(struct buflib_context* ctx, size_t size);
     int    (*buflib_alloc_ex)(struct buflib_context* ctx, size_t size,
-                              const char* name, struct buflib_callbacks *ops);
-    int    (*buflib_alloc_maximum)(struct buflib_context* ctx, const char* name,
+                              struct buflib_callbacks *ops);
+    int    (*buflib_alloc_maximum)(struct buflib_context* ctx,
                                    size_t* size, struct buflib_callbacks *ops);
     void   (*buflib_buffer_in)(struct buflib_context* ctx, int size);
     void*  (*buflib_buffer_out)(struct buflib_context* ctx, size_t* size);
@@ -630,10 +748,11 @@ struct plugin_api {
     bool   (*buflib_shrink)(struct buflib_context* ctx, int handle,
                             void* new_start, size_t new_size);
     void*  (*buflib_get_data)(struct buflib_context* ctx, int handle);
-    const char* (*buflib_get_name)(struct buflib_context* ctx, int handle);
 
     /* sound */
+    void (*adjust_volume)(int steps);
     void (*sound_set)(int setting, int value);
+    int (*sound_current)(int setting); /*stub*/
     int (*sound_default)(int setting);
     int (*sound_min)(int setting);
     int (*sound_max)(int setting);
@@ -643,33 +762,13 @@ struct plugin_api {
     int (*sound_enum_hw_eq_band_setting)(unsigned int band,
                                          unsigned int band_setting);
 #endif /* AUDIOHW_HAVE_EQ */
-#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
-    void (*mp3_play_data)(const void* start, size_t size,
-                          mp3_play_callback_t get_more);
-    void (*mp3_play_pause)(bool play);
-    void (*mp3_play_stop)(void);
-    bool (*mp3_is_playing)(void);
-#if CONFIG_CODEC != SWCODEC
-    void (*bitswap)(unsigned char *data, int length);
+#if defined (HAVE_PITCHCONTROL)
+    int32_t (*sound_get_pitch)(void);
+    void (*sound_set_pitch)(int32_t pitch);
 #endif
-#endif /* PLATFORM_NATIVE */
-#if CONFIG_CODEC == SWCODEC
-    const unsigned long *audio_master_sampr_list;
-    const unsigned long *hw_freq_sampr;
-    void (*pcm_apply_settings)(void);
-    void (*pcm_play_data)(pcm_play_callback_type get_more,
-                          pcm_status_callback_type status_cb,
-                          const void *start, size_t size);
-    void (*pcm_play_stop)(void);
-    void (*pcm_set_frequency)(unsigned int frequency);
-    bool (*pcm_is_playing)(void);
-    bool (*pcm_is_paused)(void);
-    void (*pcm_play_pause)(bool play);
-    size_t (*pcm_get_bytes_waiting)(void);
-    void (*pcm_calculate_peaks)(int *left, int *right);
-    const void* (*pcm_get_peak_buffer)(int *count);
     void (*pcm_play_lock)(void);
     void (*pcm_play_unlock)(void);
+    const struct pcm_sink_caps* (*pcm_current_sink_caps)(void);
     void (*beep_play)(unsigned int frequency, unsigned int duration,
                       unsigned int amplitude);
 #ifdef HAVE_RECORDING
@@ -691,13 +790,16 @@ struct plugin_api {
     void (*dsp_eq_enable)(bool enable);
     void (*dsp_dither_enable)(bool enable);
 #ifdef HAVE_PITCHCONTROL
-    void (*dsp_set_timestretch)(int32_t percent);
+    int32_t (*dsp_get_timestretch)(void);
+    void    (*dsp_set_timestretch)(int32_t percent);
+    void    (*dsp_timestretch_enable)(bool enabled);
+    bool    (*dsp_timestretch_available)(void);
 #endif
     intptr_t (*dsp_configure)(struct dsp_config *dsp,
                               unsigned int setting, intptr_t value);
-    struct dsp_config * (*dsp_get_config)(enum dsp_ids id);
+    struct dsp_config * (*dsp_get_config)(unsigned int dsp_id);
     void (*dsp_process)(struct dsp_config *dsp, struct dsp_buffer *src,
-                        struct dsp_buffer *dst);
+                        struct dsp_buffer *dst, bool thread_yield);
 
     enum channel_status (*mixer_channel_status)(enum pcm_mixer_channel channel);
     const void * (*mixer_channel_get_buffer)(enum pcm_mixer_channel channel,
@@ -705,7 +807,7 @@ struct plugin_api {
     void (*mixer_channel_calculate_peaks)(enum pcm_mixer_channel channel,
                                           struct pcm_peaks *peaks);
     void (*mixer_channel_play_data)(enum pcm_mixer_channel channel,
-                                    pcm_play_callback_type get_more,
+                                    const struct mixer_play_cbs* cbs,
                                     const void *start, size_t size);
     void (*mixer_channel_play_pause)(enum pcm_mixer_channel channel, bool play);
     void (*mixer_channel_stop)(enum pcm_mixer_channel channel);
@@ -713,21 +815,71 @@ struct plugin_api {
                                         unsigned int amplitude);
     size_t (*mixer_channel_get_bytes_waiting)(enum pcm_mixer_channel channel);
     void (*mixer_channel_set_buffer_hook)(enum pcm_mixer_channel channel,
-                                          chan_buffer_hook_fn_type fn);
+                                          const struct mixer_buffer_cbs* cbs);
     void (*mixer_set_frequency)(unsigned int samplerate);
     unsigned int (*mixer_get_frequency)(void);
+    void (*pcmbuf_fade)(bool fade, bool in);
+    void (*pcmbuf_set_low_latency)(bool state);
     void (*system_sound_play)(enum system_sound sound);
     void (*keyclick_click)(bool rawbutton, int action);
-#endif /* CONFIG_CODEC == SWCODC */
+
+    /* metadata */
+    bool (*get_metadata)(struct mp3entry* id3, int fd, const char* trackname);
+    const char* (*get_codec_string)(int codectype);
+    int (*count_mp3_frames)(int fd,  int startpos,  int filesize,
+                     void (*progressfunc)(int),
+                     unsigned char* buf, size_t buflen);
+    int (*create_xing_header)(int fd, long startpos, long filesize,
+            unsigned char *buf, unsigned long num_frames,
+            unsigned long rec_time, unsigned long header_template,
+            void (*progressfunc)(int), bool generate_toc,
+            unsigned char* tempbuf, size_t tempbuf_len);
+#ifdef HAVE_TAGCACHE
+    bool (*tagtree_entries_iterate)(struct tagcache_search *tcs,
+                                    bool (*action_cb)(const char *file_name),
+                                    char *buf, size_t buf_sz);
+    bool (*tagcache_search)(struct tagcache_search *tcs, int tag);
+    void (*tagcache_search_set_uniqbuf)(struct tagcache_search *tcs,
+           void *buffer, long length);
+    bool (*tagcache_search_add_filter)(struct tagcache_search *tcs,
+                                    int tag, int seek);
+    bool (*tagcache_get_next)(struct tagcache_search *tcs, char *buf, long size);
+    bool (*tagcache_retrieve)(struct tagcache_search *tcs, int idxid,
+                           int tag, char *buf, long size);
+    void (*tagcache_search_finish)(struct tagcache_search *tcs);
+    long (*tagcache_get_numeric)(const struct tagcache_search *tcs, int tag);
+    struct tagcache_stat* (*tagcache_get_stat)(void);
+    void (*tagcache_commit_finalize)(void);
+#if defined(HAVE_TC_RAMCACHE)
+    bool (*tagcache_is_in_ram)(void);
+#if defined(HAVE_DIRCACHE)
+    bool (*tagcache_fill_tags)(struct mp3entry *id3, const char *filename);
+#endif /* HAVE_DIRCACHE */
+#endif /* HAVE_TC_RAMCACHE */
+#endif /* HAVE_TAGCACHE */
+
+#ifdef HAVE_ALBUMART
+    bool (*search_albumart_files)(const struct mp3entry *id3, const char *size_string,
+                                  char *buf, int buflen);
+#endif
 
     /* playback control */
+    struct playlist_info* (*playlist_get_current)(void);
+    int (*playlist_get_resume_info)(int *resume_index);
+    int (*playlist_get_track_info)(struct playlist_info* playlist, int index,
+                                   struct playlist_track_info* info);
+    int (*playlist_get_first_index)(const struct playlist_info* playlist);
+    int (*playlist_get_display_index)(void);
+    bool (*playlist_entries_iterate)(const char *filename,
+                                     struct playlist_insert_context *pl_context,
+                                     bool (*action_cb)(const char *file_name));
     int (*playlist_amount)(void);
     int (*playlist_resume)(void);
     void (*playlist_resume_track)(int start_index, unsigned int crc,
                                   unsigned long elapsed, unsigned long offset);
+    void (*playlist_set_modified)(struct playlist_info *playlist, bool modified);
     void (*playlist_start)(int start_index, unsigned long elapsed,
                            unsigned long offset);
-    int (*playlist_add)(const char *filename);
     void (*playlist_sync)(struct playlist_info* playlist);
     int (*playlist_remove_all_tracks)(struct playlist_info *playlist);
     int (*playlist_create)(const char *dir, const char *file);
@@ -735,57 +887,45 @@ struct plugin_api {
             const char *filename, int position, bool queue, bool sync);
     int (*playlist_insert_directory)(struct playlist_info* playlist,
                               const char *dirname, int position, bool queue,
-                              bool recurse);
+                              bool recurse, struct playlist_insert_context *context);
+    int (*playlist_insert_playlist)(struct playlist_info* playlist,
+                                    const char *filename, int position, bool queue);
+    int (*playlist_insert_context_create)(struct playlist_info* playlist,
+                                          struct playlist_insert_context *context,
+                                          int position, bool queue, bool progress);
+    void (*playlist_insert_context_release)(struct playlist_insert_context *context);
     int (*playlist_shuffle)(int random_seed, int start_index);
+    bool (*warn_on_pl_erase)(void);
     void (*audio_play)(unsigned long elapsed, unsigned long offset);
     void (*audio_stop)(void);
     void (*audio_pause)(void);
     void (*audio_resume)(void);
     void (*audio_next)(void);
     void (*audio_prev)(void);
+    void (*audio_pre_ff_rewind)(void);
     void (*audio_ff_rewind)(long newtime);
     struct mp3entry* (*audio_next_track)(void);
     int (*audio_status)(void);
     struct mp3entry* (*audio_current_track)(void);
     void (*audio_flush_and_reload_tracks)(void);
     int (*audio_get_file_pos)(void);
-#if !defined(SIMULATOR) && (CONFIG_CODEC != SWCODEC)
-    unsigned long (*mpeg_get_last_header)(void);
-#endif
-#if ((CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F) || \
-     (CONFIG_CODEC == SWCODEC)) && defined (HAVE_PITCHCONTROL)
-    void (*sound_set_pitch)(int32_t pitch);
-#endif
-
-    /* MAS communication */
-#if !defined(SIMULATOR) && (CONFIG_CODEC != SWCODEC)
-    int (*mas_readmem)(int bank, int addr, unsigned long* dest, int len);
-    int (*mas_writemem)(int bank, int addr, const unsigned long* src, int len);
-    int (*mas_readreg)(int reg);
-    int (*mas_writereg)(int reg, unsigned int val);
-#if (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-    int (*mas_codec_writereg)(int reg, unsigned int val);
-    int (*mas_codec_readreg)(int reg);
-    void (*i2c_begin)(void);
-    void (*i2c_end)(void);
-    int  (*i2c_write)(int address, const unsigned char* buf, int count );
-#endif
-#endif
+    void (*add_playbacklog)(struct mp3entry *id3);
 
     /* menu */
+    struct menu_table *(*root_menu_get_options)(int *nb_options);
     int (*do_menu)(const struct menu_item_ex *menu, int *start_selected,
                    struct viewport parent[NB_SCREENS], bool hide_theme);
-
-    /* scroll bar */
-    struct gui_syncstatusbar *statusbars;
-    void (*gui_syncstatusbar_draw)(struct gui_syncstatusbar * bars, bool force_redraw);
+    void (*root_menu_set_default)(void* setting, void* defaultval);
+    char* (*root_menu_write_to_cfg)(void* setting, char*buf, int buf_len);
+    void (*root_menu_load_from_cfg)(void* setting, char *value);
 
     /* options */
     const struct settings_list* (*get_settings_list)(int*count);
-    const struct settings_list* (*find_setting)(const void* variable, int *id);
+    const struct settings_list* (*find_setting)(const void* variable);
+    int (*settings_save)(void);
     bool (*option_screen)(const struct settings_list *setting,
                           struct viewport parent[NB_SCREENS],
-                          bool use_temp_var, unsigned char* option_title);
+                          bool use_temp_var, const unsigned char* option_title);
     bool (*set_option)(const char* string, const void* variable,
                        enum optiontype type, const struct opt_items* options,
                        int numoptions, void (*function)(int));
@@ -797,65 +937,65 @@ struct plugin_api {
                     const int* variable, void (*function)(int), int step,
                     int min, int max,
                     const char* (*formatter)(char*, size_t, int, const char*) );
+    bool (*set_int_ex)(const unsigned char* string, const char* unit, int voice_unit,
+                       const int* variable, void (*function)(int), int step,
+                       int min, int max,
+                       const char* (*formatter)(char*, size_t, int, const char*) ,
+                       int32_t (*get_talk_id)(int, int));
     bool (*set_bool)(const char* string, const bool* variable );
 
 #ifdef HAVE_LCD_COLOR
     bool (*set_color)(struct screen *display, char *title,
                       unsigned *color, unsigned banned_color);
 #endif
-    /* action handling */
-    int (*get_custom_action)(int context,int timeout,
-                          const struct button_mapping* (*get_context_map)(int));
-    int (*get_action)(int context, int timeout);
-#ifdef HAVE_TOUCHSCREEN
-    int (*action_get_touchscreen_press)(short *x, short *y);
-#endif
-    bool (*action_userabort)(int timeout);
 
     /* power */
+    struct battery_tables_t *device_battery_tables;
     int (*battery_level)(void);
     bool (*battery_level_safe)(void);
     int (*battery_time)(void);
     int (*battery_voltage)(void);
+    int (*battery_current)(void);
 #if CONFIG_CHARGING
     bool (*charger_inserted)(void);
 # if CONFIG_CHARGING >= CHARGING_MONITOR
     bool (*charging_state)(void);
 # endif
 #endif
+
     /* usb */
     bool (*usb_inserted)(void);
+    void (*usb_acknowledge)(long id, intptr_t seqnum);
+#ifdef USB_ENABLE_HID
+    void (*usb_hid_send)(usage_page_t usage_page, int id);
+#endif
+#ifdef USB_ENABLE_AUDIO
+    bool (*usb_audio_get_playing)(void);
+#endif
 
     /* misc */
 #if (CONFIG_PLATFORM & PLATFORM_NATIVE)
     int * (*__errno)(void);
 #endif
+    void (*led)(bool on);
     void (*srand)(unsigned int seed);
     int  (*rand)(void);
     void (*qsort)(void *base, size_t nmemb, size_t size,
                   int(*compar)(const void *, const void *));
-    int (*kbd_input)(char* buffer, int buflen);
+    int (*kbd_input)(char* buffer, int buflen, ucschar_t *kbd);
     struct tm* (*get_time)(void);
-    int  (*set_time)(const struct tm *tm);
     struct tm * (*gmtime_r)(const time_t *timep, struct tm *tm);
 #if CONFIG_RTC
     time_t (*mktime)(struct tm *t);
 #endif
-    void* (*plugin_get_buffer)(size_t *buffer_size);
-    void* (*plugin_get_audio_buffer)(size_t *buffer_size);
-    void (*plugin_release_audio_buffer)(void);
-    void (*plugin_tsr)(bool (*exit_callback)(bool reenter));
-    char* (*plugin_get_current_filename)(void);
+    const char* (*format_time_auto)(char *buffer, int buf_len, long value,
+                                    int unit_idx, bool supress_unit);
 #if defined(DEBUG) || defined(SIMULATOR)
     void (*debugf)(const char *fmt, ...) ATTRIBUTE_PRINTF(1, 2);
 #endif
 #ifdef ROCKBOX_HAS_LOGF
     void (*logf)(const char *fmt, ...) ATTRIBUTE_PRINTF(1, 2);
 #endif
-    struct user_settings* global_settings;
-    struct system_status *global_status;
-    void (*talk_disable)(bool disable);
-#if CONFIG_CODEC == SWCODEC
     void (*codec_thread_do_callback)(void (*fn)(void),
                                      unsigned int *audio_thread_id);
     int (*codec_load_file)(const char* codec, struct codec_api *api);
@@ -868,27 +1008,7 @@ struct plugin_api {
                                  const unsigned long list[],
                                  int count,
                                  bool signd);
-#endif /* CONFIG_CODEC == SWCODEC */
-    bool (*get_metadata)(struct mp3entry* id3, int fd, const char* trackname);
-    bool (*mp3info)(struct mp3entry *entry, const char *filename);
-    int (*count_mp3_frames)(int fd,  int startpos,  int filesize,
-                     void (*progressfunc)(int),
-                     unsigned char* buf, size_t buflen);
-    int (*create_xing_header)(int fd, long startpos, long filesize,
-            unsigned char *buf, unsigned long num_frames,
-            unsigned long rec_time, unsigned long header_template,
-            void (*progressfunc)(int), bool generate_toc,
-            unsigned char* tempbuf, size_t tempbuf_len);
-    unsigned long (*find_next_frame)(int fd, long *offset,
-            long max_offset, unsigned long reference_header);
 
-#if (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-    unsigned short (*peak_meter_scale_value)(unsigned short val,
-                                             int meterwidth);
-    void (*peak_meter_set_use_dbfs)(bool use);
-    bool (*peak_meter_get_use_dbfs)(void);
-#endif
-#ifdef HAVE_LCD_BITMAP
     int (*read_bmp_file)(const char* filename, struct bitmap *bm, int maxsize,
                          int format, const struct custom_format *cformat);
     int (*read_bmp_fd)(int fd, struct bitmap *bm, int maxsize,
@@ -900,83 +1020,56 @@ struct plugin_api {
                         int format, const struct custom_format *cformat);
 #endif
     void (*screen_dump_set_hook)(void (*hook)(int fh));
-#endif
-    int (*show_logo)(void);
-    struct tree_context* (*tree_get_context)(void);
-    struct entry* (*tree_get_entries)(struct tree_context* t);
-    struct entry* (*tree_get_entry_at)(struct tree_context* t, int index);
-
-    void (*set_current_file)(const char* path);
-    void (*set_dirfilter)(int l_dirfilter);
 
 #ifdef HAVE_WHEEL_POSITION
     int (*wheel_status)(void);
     void (*wheel_send_events)(bool send);
 #endif
 
-#ifdef IRIVER_H100_SERIES
+#if !defined(SIMULATOR) && (defined(IRIVER_H100_SERIES) || defined(IRIVER_H300_SERIES))
     /* Routines for the iriver_flash -plugin. */
     bool (*detect_original_firmware)(void);
     bool (*detect_flashed_ramimage)(void);
     bool (*detect_flashed_romimage)(void);
 #endif
-
-    void (*led)(bool on);
-
-#if (CONFIG_CODEC == SWCODEC)
-    /* buffering API */
-    int (*bufopen)(const char *file, size_t offset, enum data_type type,
-                   void *user_data);
-    int (*bufalloc)(const void *src, size_t size, enum data_type type);
-    bool (*bufclose)(int handle_id);
-    int (*bufseek)(int handle_id, size_t newpos);
-    int (*bufadvance)(int handle_id, off_t offset);
-    ssize_t (*bufread)(int handle_id, size_t size, void *dest);
-    ssize_t (*bufgetdata)(int handle_id, size_t size, void **data);
-    ssize_t (*bufgettail)(int handle_id, size_t size, void **data);
-    ssize_t (*bufcuttail)(int handle_id, size_t size);
-
-    ssize_t (*buf_handle_offset)(int handle_id);
-    void (*buf_set_base_handle)(int handle_id);
-    size_t (*buf_used)(void);
+    /*plugin*/
+    int (*plugin_open)(const char *path, const char *parameter);
+    void* (*plugin_get_buffer)(size_t *buffer_size);
+    void* (*plugin_get_audio_buffer)(size_t *buffer_size);
+    void (*plugin_release_audio_buffer)(void);
+    void (*plugin_tsr)(int (*exit_callback)(bool reenter));
+    char* (*plugin_get_current_filename)(void);
+    size_t (*plugin_reserve_buffer)(size_t buffer_size);
+    /* reboot and poweroff */
+    void (*sys_poweroff)(void);
+    void (*sys_reboot)(void);
+    /* pathfuncs */
+    void (*fix_path_part)(char* path, int offset, int count);
+#ifdef HAVE_MULTIVOLUME
+    int (*path_strip_volume)(const char *name, const char **nameptr, bool greedy);
 #endif
 
-#ifdef HAVE_TAGCACHE
-    bool (*tagcache_search)(struct tagcache_search *tcs, int tag);
-    void (*tagcache_search_set_uniqbuf)(struct tagcache_search *tcs,
-           void *buffer, long length);
-    bool (*tagcache_search_add_filter)(struct tagcache_search *tcs,
-                                    int tag, int seek);
-    bool (*tagcache_get_next)(struct tagcache_search *tcs);
-    bool (*tagcache_retrieve)(struct tagcache_search *tcs, int idxid,
-                           int tag, char *buf, long size);
-    void (*tagcache_search_finish)(struct tagcache_search *tcs);
-    long (*tagcache_get_numeric)(const struct tagcache_search *tcs, int tag);
-#if defined(HAVE_TC_RAMCACHE) && defined(HAVE_DIRCACHE)
-    bool (*tagcache_fill_tags)(struct mp3entry *id3, const char *filename);
+#ifdef HAVE_HW_VIDEO_DECODER
+    const struct hw_video_decoder_api *(*get_hw_decoder)(int codec);
 #endif
+#ifdef HAVE_JPEG
+    int (*clip_jpeg_fd)(int fd, int flags, unsigned long jpeg_size,
+                        struct bitmap *bm, int maxsize, int format,
+                        const struct custom_format *cformat);
 #endif
-
-#ifdef HAVE_ALBUMART
-    bool (*search_albumart_files)(const struct mp3entry *id3, const char *size_string,
-                                  char *buf, int buflen);
-#endif
-
-#ifdef HAVE_SEMAPHORE_OBJECTS
-    void (*semaphore_init)(struct semaphore *s, int max, int start);
-    int  (*semaphore_wait)(struct semaphore *s, int timeout);
-    void (*semaphore_release)(struct semaphore *s);
-#endif
-
-    const char *rbversion;
-    struct menu_table *(*root_menu_get_options)(int *nb_options);
-    void (*root_menu_set_default)(void* setting, void* defaultval);
-    char* (*root_menu_write_to_cfg)(void* setting, char*buf, int buf_len);
-    void (*root_menu_load_from_cfg)(void* setting, char *value);
-    int (*settings_save)(void);
 
     /* new stuff at the end, sort into place next time
        the API gets incompatible */
+    void (*settings_apply)(bool read_disk);
+#ifdef HAVE_TAGCACHE
+    void (*tagtree_request_reload)(void);
+#endif
+#ifdef HAVE_HW_VIDEO_DISPLAY
+    const struct hw_video_display_api *hw_video_display;
+#endif
+#if defined(HAVE_LCD_ENABLE) || defined(HAVE_LCD_SLEEP)
+    bool (*lcd_active)(void);
+#endif
 };
 
 /* plugin header */
@@ -984,6 +1077,7 @@ struct plugin_header {
     struct lc_header lc_hdr; /* must be the first */
     enum plugin_status(*entry_point)(const void*);
     const struct plugin_api **api;
+    size_t api_size;
 };
 
 #ifdef PLUGIN
@@ -995,16 +1089,24 @@ extern unsigned char plugin_end_addr[];
         const struct plugin_header __header \
         __attribute__ ((section (".header")))= { \
         { PLUGIN_MAGIC, TARGET_ID, PLUGIN_API_VERSION, \
-        plugin_start_addr, plugin_end_addr }, plugin__start, &rb };
+          plugin_start_addr, plugin_end_addr, }, \
+        plugin__start, &rb, sizeof(struct plugin_api) };
 #else /* PLATFORM_HOSTED */
 #define PLUGIN_HEADER \
         const struct plugin_api *rb DATA_ATTR; \
         const struct plugin_header __header \
         __attribute__((visibility("default"))) = { \
-        { PLUGIN_MAGIC, TARGET_ID, PLUGIN_API_VERSION, NULL, NULL }, \
-        plugin__start, &rb };
+            { PLUGIN_MAGIC, TARGET_ID, PLUGIN_API_VERSION, NULL, NULL }, \
+            plugin__start, &rb, sizeof(struct plugin_api) };
 #endif /* CONFIG_PLATFORM */
 #endif /* PLUGIN */
+
+/*
+ * The str() macro/functions is how to access strings that might be
+ * translated. Use it like str(MACRO) and expect a string to be
+ * returned!
+ */
+#define str(x) language_strings[x]
 
 int plugin_load(const char* plugin, const void* parameter);
 

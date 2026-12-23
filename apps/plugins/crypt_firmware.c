@@ -7,7 +7,6 @@
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
  *
- * $Id$
  * 
  * Rockbox plugin copyright (C) 2009 Dave Chapman.
  * Based on encryption code (C) 2009 Michael Sparmann
@@ -36,8 +35,7 @@
 */
 
 #include "plugin.h"
-
-
+#include "checksum.h"
 
 static void aes_encrypt(void* data, uint32_t size)
 {
@@ -104,18 +102,18 @@ static void aes_decrypt(void* data, uint32_t size)
 static void calc_hash(uint32_t* data, uint32_t size, uint32_t* result)
 {
     uint32_t ptr, i;
-    uint32_t ctrl = 2;
+    uint32_t config = SHA1_CONFIG_GO;
 
     PWRCONEXT &= ~0x4;
 
     for (ptr = 0; ptr < (size >> 2); ptr += 0x10)
     {
-      for (i = 0; i < 0x10; i++) HASHDATAIN[i] = data[ptr + i];
-      HASHCTRL = ctrl;
-      ctrl = 0xA;
-      while ((HASHCTRL & 1) != 0);
+      for (i = 0; i < 0x10; i++) SHA1_DATA[i] = data[ptr + i];
+      SHA1_CONFIG = config;
+      config = SHA1_CONFIG_CONT | SHA1_CONFIG_GO;
+      while ((SHA1_CONFIG & SHA1_CONFIG_BUSY) != 0);
     }
-    for (i = 0; i < 5; i ++) result[i] = HASHRESULT[i];
+    for (i = 0; i < 5; i ++) result[i] = SHA1_RESULT[i];
 
     PWRCONEXT |= 0x4;
 }
@@ -131,17 +129,6 @@ static void put_uint32be(unsigned char* buf, uint32_t x)
     buf[1] = (x & 0xff0000) >> 16;
     buf[2] = (x & 0xff00) >> 8;
     buf[3] = x & 0xff;
-}
-
-static uint32_t calc_checksum(uint32_t sum, unsigned char* buf, int len)
-{
-   int i;
-
-   for (i = 0; i < len ; i++) {
-      sum += buf[i];
-   }
-
-   return sum;
 }
 
 enum plugin_status plugin_start(const void* parameter)
@@ -163,7 +150,7 @@ enum plugin_status plugin_start(const void* parameter)
         return PLUGIN_ERROR;
     }
 
-    length = rb->filesize(fd);
+    length = rb->ffilesize(fd);
 
     if (length < 12) {
         rb->splash(HZ*2, "File too small");

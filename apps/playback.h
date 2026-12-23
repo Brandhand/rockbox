@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Miika Pekkarinen
  *
@@ -26,15 +25,12 @@
 #include <stdlib.h>
 #include "config.h"
 
-#if CONFIG_CODEC == SWCODEC
 /* Including the code for fast previews is entirely optional since it
    does add two more mp3entry's - for certain targets it may be less
    beneficial such as flash-only storage */
 #if MEMORYSIZE > 2
 #define AUDIO_FAST_SKIP_PREVIEW
 #endif
-
-#endif /* CONFIG_CODEC == SWCODEC */
 
 #ifdef HAVE_ALBUMART
 
@@ -62,26 +58,42 @@ int playback_claim_aa_slot(struct dim *dim);
  * Save to call from other threads */
 void playback_release_aa_slot(int slot);
 
+/*
+ * Tells playback to sync buffered album art dimensions
+ *
+ * Save to call from other threads */
+void playback_update_aa_dims(void);
+
 struct bufopen_bitmap_data {
     struct dim *dim;
     struct mp3_albumart *embedded_albumart;
 };
 
-#endif
+#endif /* HAVE_ALBUMART */
 
 /* Functions */
-int audio_track_count(void);
+unsigned int audio_track_count(void);
 long audio_filebufused(void);
 void audio_pre_ff_rewind(void);
 void audio_skip(int direction);
 
-void audio_set_cuesheet(bool enable);
 #ifdef HAVE_CROSSFADE
 void audio_set_crossfade(int enable);
+#endif
+#ifdef HAVE_PLAY_FREQ
+void audio_set_playback_frequency(unsigned int sample_rate_hz);
+#endif
+#ifdef HAVE_ALBUMART
+void set_albumart_mode(int setting);
 #endif
 
 size_t audio_get_filebuflen(void);
 
 unsigned int playback_status(void);
+
+struct mp3entry* get_temp_mp3entry(struct mp3entry *free);
+
+void allocate_playback_log(void);
+void add_playbacklog(struct mp3entry *id3);
 
 #endif /* _PLAYBACK_H */

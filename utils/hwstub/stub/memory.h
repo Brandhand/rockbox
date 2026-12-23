@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2013 by Amaury Pouly
  *
@@ -28,3 +27,4 @@ void memcpy(void *dst, const void *src, size_t n);
 void memmove(void *dst, const void *src, size_t n);
 
 #endif /* __HWSTUB_MEMORY__ */
+

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Heikki Hannikainen
  *
@@ -21,7 +20,7 @@
 #ifndef _DEBUG_MENU_H
 #define _DEBUG_MENU_H
 
-bool debug_menu(void);
+int  debug_menu(void);
 bool run_debug_screen(char* screen);
 
 #endif

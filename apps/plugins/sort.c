@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Linus Nielsen Feltzing
  *
@@ -56,15 +55,12 @@
 /***************************************************************************
  * TODO: Implement a merge sort for files larger than the buffer
  ****************************************************************************/
-
-
-
 size_t buf_size;
 static char *filename;
 static int num_entries;
 static char **pointers;
 static char *stringbuffer;
-static char crlf[2] = "\r\n";
+static char crlf[2] __NONSTRING = "\r\n";
 static int bomsize;
 
 /* Compare function for sorting backwards */
@@ -188,7 +184,11 @@ enum plugin_status plugin_start(const void* parameter)
 {
     char *buf;
     int rc;
-    if(!parameter) return PLUGIN_ERROR;
+    if(!parameter)
+        return PLUGIN_ERROR;
+
+    if (!rb->yesno_pop_confirm(ID2P(LANG_REALLY_OVERWRITE)))
+        return PLUGIN_OK;
 
     filename = (char *)parameter;
 

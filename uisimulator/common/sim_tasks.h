@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 by Jens Arnold
  *
@@ -28,6 +27,9 @@
 void sim_tasks_init(void);
 void sim_trigger_screendump(void);
 void sim_trigger_usb(bool inserted);
+#ifdef HAVE_HOTSWAP
 void sim_trigger_external(bool inserted);
-
+#endif
+void sim_trigger_hp(bool inserted);
+void sim_trigger_lo(bool inserted);
 #endif

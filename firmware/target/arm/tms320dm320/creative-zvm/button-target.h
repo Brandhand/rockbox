@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Copyright (C) 2008 by Maurus Cuelenaere
 *
@@ -47,14 +46,31 @@
 #define BUTTON_VOL_DOWN     (1 << 14)
 #endif
 
+/* Touchpad scroll events.
+ *
+ * The PIC reports scrolling as discrete one-shot events (see GIO0() in
+ * pic-creativezvm.c). That matches how Rockbox treats a scrollwheel: see
+ * apps/action.c, "Scrollwheel doesn't generate release events".
+ *
+ * Bits 15/16 avoid the Zen Vision-only buttons at 11-14, and stay far clear of
+ * the reserved flags in button.h, which start at BUTTON_REL (0x02000000). */
+#ifdef HAVE_SCROLLWHEEL
+#define BUTTON_SCROLL_FWD   (1 << 15)
+#define BUTTON_SCROLL_BACK  (1 << 16)
+#define BUTTON_SCROLLWHEEL_MASK (BUTTON_SCROLL_FWD | BUTTON_SCROLL_BACK)
+#else
+#define BUTTON_SCROLLWHEEL_MASK 0
+#endif
+
 #ifndef CREATIVE_ZV
 #define BUTTON_MAIN         ( BUTTON_BACK | BUTTON_MENU | BUTTON_LEFT   | BUTTON_RIGHT \
                             | BUTTON_UP   | BUTTON_DOWN | BUTTON_SELECT | BUTTON_POWER \
-                            | BUTTON_PLAY | BUTTON_HOLD | BUTTON_CUSTOM                )
+        | BUTTON_PLAY | BUTTON_HOLD | BUTTON_CUSTOM \
+        | BUTTON_SCROLLWHEEL_MASK )
 #else
 #define BUTTON_MAIN         ( BUTTON_BACK   | BUTTON_MENU     | BUTTON_LEFT   | BUTTON_RIGHT \
                             | BUTTON_UP     | BUTTON_DOWN     | BUTTON_SELECT | BUTTON_POWER \
-                            | BUTTON_PLAY   | BUTTON_HOLD     | BUTTON_NEXT   | BUTTON_PREV  \
+        | BUTTON_PLAY   | BUTTON_HOLD     | BUTTON_NEXT   | BUTTON_PREV \
                             | BUTTON_VOL_UP | BUTTON_VOL_DOWN                                )
 #endif
 

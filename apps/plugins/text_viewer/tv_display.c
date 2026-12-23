@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Yoshihisa Uchida
  *
@@ -25,7 +24,6 @@
 /*
  * display layout
  *
- * when is defined HAVE_LCD_BITMAP
  * +-------------------------+
  * |statusbar (1)            |
  * +-------------------------+
@@ -56,22 +54,10 @@
  * (5) displays when preferences->footer_mode is FT_PAGE.
  * (6) displays when rb->global_settings->statusbar == STATUSBAR_BOTTOM.
  *
- *
- * when isn't defined HAVE_LCD_BITMAP
- * +---+---------------------+
- * |   |                     |
- * |(7)| draw area           |
- * |   |                     |
- * +---+---------------------+
- * (7) bookmark
  */
 
 #define TV_SCROLLBAR_WIDTH  rb->global_settings->scrollbar_width
 #define TV_SCROLLBAR_HEIGHT 4
-
-#ifndef HAVE_LCD_BITMAP
-#define TV_BOOKMARK_ICON 0xe101
-#endif
 
 struct tv_rect {
     int x;
@@ -82,19 +68,19 @@ struct tv_rect {
 
 static struct viewport vp_info;
 static struct viewport vp_text;
-static bool is_initialized_vp = false;
+static bool is_initialized_vp;
+static bool sbs_has_title;
+#if LCD_DEPTH > 1
+static fb_data* backdrop;
+#endif
 
 static struct screen* display;
 
 /* layout */
-#ifdef HAVE_LCD_BITMAP
 static struct tv_rect header;
 static struct tv_rect footer;
 static struct tv_rect horizontal_scrollbar;
 static struct tv_rect vertical_scrollbar;
-#else
-static struct tv_rect bookmark;
-#endif
 
 static bool show_horizontal_scrollbar;
 static bool show_vertical_scrollbar;
@@ -107,12 +93,32 @@ static int row_height = 1;
 
 static int totalsize;
 
-#ifdef HAVE_LCD_BITMAP
+static bool tv_has_sbs_title(void)
+{
+    return preferences->statusbar && sbs_has_title;
+}
+
+static const char* tv_get_title_text(void)
+{
+    static const char *title;
+
+    if (!title)
+    {
+        title = rb->strrchr(preferences->file_name, PATH_SEPCH);
+
+        if (title)
+            title++;
+        else
+            title = (char *) preferences->file_name;
+    }
+    return title;
+}
 
 static void tv_show_header(void)
 {
-    if (preferences->header_mode)
-        display->putsxy(header.x, header.y, preferences->file_name);
+    /* Ignore header mode if we have an SBS title */
+    if (preferences->header_mode && !tv_has_sbs_title())
+        display->putsxy(header.x, header.y, tv_get_title_text());
 }
 
 static void tv_show_footer(const struct tv_screen_pos *pos)
@@ -160,8 +166,6 @@ static void tv_show_scrollbar(int window, int col, off_t cur_pos, int size)
     }
 }
 
-#endif
-
 void tv_init_scrollbar(off_t total, bool show_scrollbar)
 {
     totalsize = total;
@@ -171,38 +175,23 @@ void tv_init_scrollbar(off_t total, bool show_scrollbar)
 
 void tv_show_bookmarks(const int *rows, int count)
 {
-#ifdef HAVE_LCD_BITMAP
     display->set_viewport(&vp_text);
     display->set_drawmode(DRMODE_COMPLEMENT);
-#endif
 
     while (count--)
     {
-#ifdef HAVE_LCD_BITMAP
         display->fillrect(0, rows[count] * row_height,
                           vp_text.width, row_height);
-#else
-        display->putchar(bookmark.x, bookmark.y + rows[count], TV_BOOKMARK_ICON);
-#endif
     }
-#ifdef HAVE_LCD_BITMAP
     display->set_drawmode(DRMODE_SOLID);
     display->set_viewport(&vp_info);
-#endif
 }
 
 void tv_update_extra(int window, int col, const struct tv_screen_pos *pos, int size)
 {
-#ifdef HAVE_LCD_BITMAP
     tv_show_scrollbar(window, col, pos->file_pos, size);
     tv_show_header();
     tv_show_footer(pos);
-#else
-    (void)window;
-    (void)col;
-    (void)pos;
-    (void)size;
-#endif
 }
 
 void tv_draw_text(int row, const unsigned char *text, int offset)
@@ -220,36 +209,46 @@ void tv_draw_text(int row, const unsigned char *text, int offset)
     }
 
     display->set_viewport(&vp_text);
-#ifdef HAVE_LCD_BITMAP
+    tv_night_mode();
     display->putsxy(xpos, row * row_height, text);
-#else
-    display->puts(xpos, row, text);
-#endif
     display->set_viewport(&vp_info);
+}
+
+bool tv_set_sbs_title(void)
+{
+    sbs_has_title = rb->sb_set_title_text(tv_get_title_text(), Icon_NOICON, SCREEN_MAIN);
+    return preferences->statusbar && sbs_has_title;
 }
 
 void tv_start_display(void)
 {
     display->set_viewport(&vp_info);
-#ifdef HAVE_LCD_BITMAP
+    tv_night_mode();
     display->set_drawmode(DRMODE_SOLID);
-#endif
 
 #if LCD_DEPTH > 1
-    rb->lcd_set_backdrop(NULL);
+    if (preferences->night_mode)
+    {
+        backdrop = rb->lcd_get_backdrop();
+        rb->lcd_set_backdrop(NULL);
+    }
 #endif
     display->clear_viewport();
+
 }
 
 void tv_end_display(void)
 {
     display->update_viewport();
     display->set_viewport(NULL);
+#if LCD_DEPTH > 1
+    if (preferences->night_mode)
+        rb->lcd_set_backdrop(backdrop);
+#endif
 }
 
 void tv_set_layout(bool show_scrollbar)
 {
-#ifdef HAVE_LCD_BITMAP
     int scrollbar_width  = (show_scrollbar && preferences->vertical_scrollbar)?
                            TV_SCROLLBAR_WIDTH  + 1 : 0;
     int scrollbar_height = (show_scrollbar && preferences->horizontal_scrollbar)?
@@ -260,7 +259,7 @@ void tv_set_layout(bool show_scrollbar)
     header.x = 0;
     header.y = 0;
     header.w = vp_info.width;
-    header.h = (preferences->header_mode)? row_height + 1 : 0;
+    header.h = (preferences->header_mode && !tv_set_sbs_title()) ? row_height + 1 : 0;
 
     footer.x = 0;
     footer.w = vp_info.width;
@@ -283,20 +282,6 @@ void tv_set_layout(bool show_scrollbar)
     vp_text.y += vertical_scrollbar.y;
     vp_text.width = horizontal_scrollbar.w;
     vp_text.height = vertical_scrollbar.h;
-#else
-    (void) show_scrollbar;
-
-    row_height = 1;
-
-    bookmark.x = 0;
-    bookmark.y = 0;
-    bookmark.w = 1;
-    bookmark.h = vp_info.height;
-
-    vp_text = vp_info;
-    vp_text.x += 1;
-    vp_text.width -= 1;
-#endif
 
     display_columns = vp_text.width / col_width;
     display_rows    = vp_text.height / row_height;
@@ -311,27 +296,22 @@ void tv_get_drawarea_info(int *width, int *cols, int *rows)
 
 static void tv_change_viewport(void)
 {
-#ifdef HAVE_LCD_BITMAP
     bool show_statusbar = preferences->statusbar;
 
     if (is_initialized_vp)
+    {
+        rb->sb_set_persistent_title(tv_get_title_text(), Icon_NOICON, SCREEN_MAIN);
         rb->viewportmanager_theme_undo(SCREEN_MAIN, false);
+    }
     else
         is_initialized_vp = true;
 
+    rb->sb_set_persistent_title(tv_get_title_text(), Icon_NOICON, SCREEN_MAIN);
     rb->viewportmanager_theme_enable(SCREEN_MAIN, show_statusbar, &vp_info);
     vp_info.flags &= ~VP_FLAG_ALIGNMENT_MASK;
     display->set_viewport(&vp_info);
-#else
-    if (!is_initialized_vp)
-    {
-        rb->viewport_set_defaults(&vp_info, SCREEN_MAIN);
-        is_initialized_vp = true;
-    }
-#endif
 }
 
-#ifdef HAVE_LCD_BITMAP
 static bool tv_set_font(const unsigned char *font)
 {
     unsigned char path[MAX_PATH];
@@ -344,18 +324,16 @@ static bool tv_set_font(const unsigned char *font)
         tv_change_fontid(rb->font_load(path));
         if (preferences->font_id < 0)
         {
-            rb->splash(HZ/2, "font load failed");
+            rb->splash(HZ/2, "font load failed"); // XXX i18n
             return false;
         }
     }
     vp_text.font = preferences->font_id;
     return true;
 }
-#endif
 
 static int tv_change_preferences(const struct tv_preferences *oldp)
 {
-#ifdef HAVE_LCD_BITMAP
     static bool font_changing = false;
     const unsigned char *font_str;
     struct tv_preferences new_prefs;
@@ -369,7 +347,7 @@ static int tv_change_preferences(const struct tv_preferences *oldp)
         {
             /*
              * tv_set_font(rb->global_settings->font_file) doesn't fail usually.
-             * if it fails, a fatal problem occurs in Rockbox. 
+             * if it fails, a fatal problem occurs in Rockbox.
              */
             if (!rb->strcmp(preferences->font_name, rb->global_settings->font_file))
                 return TV_CALLBACK_ERROR;
@@ -383,9 +361,6 @@ static int tv_change_preferences(const struct tv_preferences *oldp)
         col_width = 2 * rb->font_get_width(rb->font_get(preferences->font_id), ' ');
         font_changing = false;
     }
-#else
-    (void)oldp;
-#endif
     tv_change_viewport();
     return TV_CALLBACK_OK;
 }
@@ -403,9 +378,44 @@ bool tv_init_display(unsigned char **buf, size_t *size)
     return true;
 }
 
+void tv_night_mode(void)
+{
+#ifdef HAVE_LCD_COLOR
+    static unsigned int fg_color, bg_color;
+
+    if (!fg_color && !bg_color)
+    {
+        /* Remember theme's UI viewport colors. Note: May
+           be different from global_settings->fg|bg_color */
+        fg_color = rb->lcd_get_foreground();
+        bg_color = rb->lcd_get_background();
+
+        /* workaround for broken color schemes */
+        if (!fg_color && !bg_color)
+            bg_color = LCD_WHITE;
+    }
+
+    if (preferences->night_mode)
+    {
+        rb->lcd_set_foreground(LCD_RGBPACK(0xBF,0xBF,0x00));
+        rb->lcd_set_background(LCD_RGBPACK(0x96,0x0D,0x00));
+    }
+    else if (preferences->statusbar)
+    {
+        /* Revert to theme colors */
+        rb->lcd_set_foreground(fg_color);
+        rb->lcd_set_background(bg_color);
+    }
+    else
+    {
+        rb->lcd_set_foreground(LCD_WHITE);
+        rb->lcd_set_background(LCD_BLACK);
+    }
+#endif
+}
+
 void tv_finalize_display(void)
 {
-#ifdef HAVE_LCD_BITMAP
     /* restore font */
     if (preferences->font_id >= 0 &&
         (preferences->font_id != rb->global_status->font_id[SCREEN_MAIN]))
@@ -414,16 +424,13 @@ void tv_finalize_display(void)
     }
 
     /* undo viewport */
-    if (is_initialized_vp)
+    if (is_initialized_vp) {
         rb->viewportmanager_theme_undo(SCREEN_MAIN, false);
-#endif
+        is_initialized_vp = false;  // Workaround for musl libc
+    }
 }
 
 bool tv_exist_scrollbar(void)
 {
-#ifdef HAVE_LCD_BITMAP
     return true;
-#else
-    return false;
-#endif
 }

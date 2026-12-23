@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Dave Chapman
  *
@@ -27,19 +26,9 @@
 #include "metadata.h"
 #include "metadata_common.h"
 #include "metadata_parsers.h"
-#include "structec.h"
 
 #define APETAG_HEADER_LENGTH        32
-#define APETAG_HEADER_FORMAT        "8llll8"
-#define APETAG_ITEM_HEADER_FORMAT   "ll"
 #define APETAG_ITEM_TYPE_MASK       3
-
-#ifdef HAVE_ALBUMART
-/* The AA header consists of the pseudo filename "Album Cover (Front).ext"
- * whereas ".ext" is the file extension. For now ".jpg" and ".png" are
- * supported by this APE metadata parser. Therefore the length is 22. */
-#define APETAG_AA_HEADER_LENGTH     22
-#endif
 
 struct apetag_header 
 {
@@ -63,13 +52,37 @@ struct apetag_item_header
 bool read_ape_tags(int fd, struct mp3entry* id3)
 {
     struct apetag_header header;
+    /* bytes after the tag: 0, or 128 for an ID3v1 tag after it */
+    int after = 0;
 
-    if ((lseek(fd, -APETAG_HEADER_LENGTH, SEEK_END) < 0)
-        || (ecread(fd, &header, 1, APETAG_HEADER_FORMAT, IS_BIG_ENDIAN)
-            != APETAG_HEADER_LENGTH)
-        || (memcmp(header.id, "APETAGEX", sizeof(header.id))))
+    while (true)
     {
-        return false;
+        if (lseek(fd, -APETAG_HEADER_LENGTH - after, SEEK_END) < 0)
+            return false;
+
+        if (read(fd, &header, sizeof(header)) != APETAG_HEADER_LENGTH)
+            return false;
+
+        if (!memcmp(header.id, "APETAGEX", sizeof(header.id)))
+            break;
+
+        /* if the file ends in an ID3v1 tag, look again before it */
+        if (after != 0)
+            return false;
+        after = 128;
+        if (lseek(fd, -after, SEEK_END) < 0
+            || read(fd, header.id, 3) != 3
+            || memcmp(header.id, "TAG", 3))
+            return false;
+    }
+
+    /* APE tag is little endian - convert to native byte order if needed */
+    if (IS_BIG_ENDIAN)
+    {
+        header.version = swap32(header.version);
+        header.length = swap32(header.length);
+        header.item_count = swap32(header.item_count);
+        header.flags = swap32(header.flags);
     }
 
     if ((header.version == 2000) && (header.item_count > 0)
@@ -81,7 +94,7 @@ bool read_ape_tags(int fd, struct mp3entry* id3)
         unsigned int tag_remaining = header.length - APETAG_HEADER_LENGTH;
         unsigned int i;
 
-        if (lseek(fd, -((int)header.length), SEEK_END) < 0)
+        if (lseek(fd, -((int)header.length) - after, SEEK_END) < 0)
         {
             return false;
         }
@@ -97,13 +110,16 @@ bool read_ape_tags(int fd, struct mp3entry* id3)
             {
                 break;
             }
-            
-            if (ecread(fd, &item, 1, APETAG_ITEM_HEADER_FORMAT, IS_BIG_ENDIAN)
-                < (long) sizeof(item))
-            {
+
+            if (read(fd, &item, sizeof(item)) != sizeof(item))
                 return false;
+
+            if (IS_BIG_ENDIAN)
+            {
+                item.length = swap32(item.length);
+                item.flags = swap32(item.flags);
             }
-            
+
             tag_remaining -= sizeof(item);
             r = read_string(fd, name, sizeof(name), 0, tag_remaining);
             
@@ -124,7 +140,7 @@ bool read_ape_tags(int fd, struct mp3entry* id3)
                     return false;
                 }
 
-                if (!strcasecmp(name, "cuesheet"))
+                if (strcasecmp(name, "cuesheet") == 0)
                 {
                     id3->has_embedded_cuesheet = true;
                     id3->embedded_cuesheet.pos = lseek(fd, 0, SEEK_CUR)-item.length;
@@ -144,21 +160,33 @@ bool read_ape_tags(int fd, struct mp3entry* id3)
 #ifdef HAVE_ALBUMART
                 if (strcasecmp(name, "cover art (front)") == 0)
                 {
-                    /* Allow to read at least APETAG_AA_HEADER_LENGTH bytes. */
-                    r = read_string(fd, name, sizeof(name), 0, APETAG_AA_HEADER_LENGTH);
-                    if (r == -1)
+                    /* where the item's value starts */
+                    off_t start = lseek(fd, 0, SEEK_CUR);
+
+                    /* Skip any file name, then read the magic number. */
+                    r = read_string(fd, value, sizeof(value), 0,
+                                    item.length);
+                    if (r < 0)
+                    {
+                        return false;
+                    }
+                    value[0] = '\0';
+                    if (item.length - r >= 4 && read(fd, value, 4) != 4)
                     {
                         return false;
                     }
 
-                    /* Gather the album art format from the pseudo file name's ending. */
-                    strcpy(name, name + strlen(name) - 4);
+                    /* Gather the album art format from the magic number of the embedded binary. */
                     id3->albumart.type = AA_TYPE_UNKNOWN;
-                    if      (strcasecmp(name, ".jpg") == 0)
+                    if (memcmp(value, "\xFF\xD8\xFF", 3) == 0)
                     {
                         id3->albumart.type = AA_TYPE_JPG;
                     }
-                    else if (strcasecmp(name, ".png") == 0)
+                    else if (memcmp(value, "\x42\x4D", 2) == 0)
+                    {
+                        id3->albumart.type = AA_TYPE_BMP;
+                    }
+                    else if (memcmp(value, "\x89\x50\x4E\x47", 4) == 0)
                     {
                         id3->albumart.type = AA_TYPE_PNG;
                     }
@@ -166,13 +194,13 @@ bool read_ape_tags(int fd, struct mp3entry* id3)
                     /* Set the album art size and position. */
                     if (id3->albumart.type != AA_TYPE_UNKNOWN)
                     {
-                        id3->albumart.pos  = lseek(fd, 0, SEEK_CUR);
+                        id3->albumart.pos  = start + r;
                         id3->albumart.size = item.length - r;
                         id3->has_embedded_albumart = true;
                     }
-                    
+
                     /* Seek back to this APE items begin. */
-                    if (lseek(fd, -r, SEEK_CUR) < 0)
+                    if (lseek(fd, start, SEEK_SET) < 0)
                     {
                         return false;
                     }

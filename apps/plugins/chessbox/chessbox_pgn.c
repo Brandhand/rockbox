@@ -5,9 +5,8 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
-* Copyright (C) 2007 Mauricio Peccorini 
+* Copyright (C) 2007 Mauricio Peccorini
 *
 * This program is free software; you can redistribute it and/or
 * modify it under the terms of the GNU General Public License
@@ -22,9 +21,9 @@
 #include "plugin.h"
 #include "chessbox_pgn.h"
 
-#define PGN_FILE  PLUGIN_GAMES_DATA_DIR  "/chessbox.pgn"
 #define LOG_FILE  PLUGIN_GAMES_DATA_DIR  "/chessbox.log"
 int loghandler;
+const char *pgn_file = PLUGIN_GAMES_DATA_DIR  "/chessbox.pgn";
 
 short kn_offs[8][2] = {{2,1},{2,-1},{-2,1},{-2,-1},{1,2},{1,-2},{-1,2},{-1,-2}};
 short rk_offs[4][2] = {{1,0},{-1,0},{0,1},{0,-1}};
@@ -48,7 +47,7 @@ static void *pl_malloc(size_t size)
     }
     else
     {
-        bufptr += size;
+        bufptr = (char*)(bufptr) + size;
         bufleft -= size;
         return ptr;
     }
@@ -159,9 +158,10 @@ static char pgn_from_piece(unsigned short piece, unsigned short color){
     return pgn_piece;
 }
 
-static void pgn_to_coords(struct pgn_ply_node* ply){
+static bool pgn_to_coords(struct pgn_ply_node* ply){
+    bool success = true;
     unsigned short str_length = rb->strlen(ply->pgn_text);
-    char str[10];
+    char str[9];
     rb->strcpy(str,ply->pgn_text);
     ply->column_from = 0xFF;
     ply->row_from = 0xFF;
@@ -172,6 +172,7 @@ static void pgn_to_coords(struct pgn_ply_node* ply){
     ply->enpassant = false;
     ply->castle = false;
     ply->promotion = false;
+
     unsigned short i, j, piece;
     bool found = false;
 
@@ -342,16 +343,25 @@ static void pgn_to_coords(struct pgn_ply_node* ply){
     /* leave a very complete log of the parsing of the game while it gets stable */
     for (i=0;i<8;i++){
         for (j=0;j<8;j++) {
+
             rb->fdprintf(loghandler,"%c",pgn_from_piece(board[locn[7-i][j]],color[locn[7-i][j]]));
         }
         rb->fdprintf(loghandler,"\n");
     }
-
+    /* check bounds of row and columns should be 0-7 bad .pgn returns 0xFF */
+    if ((ply->row_to | ply->column_to | ply->row_from | ply->column_from) < 8)
+    {
     /* update the board */
-    board[locn[ply->row_to][ply->column_to]] = board[locn[ply->row_from][ply->column_from]];
-    color[locn[ply->row_to][ply->column_to]] = color[locn[ply->row_from][ply->column_from]];
-    board[locn[ply->row_from][ply->column_from]] = no_piece;
-    color[locn[ply->row_from][ply->column_from]] = neutral;
+        board[locn[ply->row_to][ply->column_to]] =
+                                   board[locn[ply->row_from][ply->column_from]];
+        color[locn[ply->row_to][ply->column_to]] =
+                                    color[locn[ply->row_from][ply->column_from]];
+        board[locn[ply->row_from][ply->column_from]] = no_piece;
+        color[locn[ply->row_from][ply->column_from]] = neutral;
+    }
+    else
+        success = false; /*ERROR*/
+    return success;
 }
 
 static void coords_to_pgn(struct pgn_ply_node* ply){
@@ -417,7 +427,7 @@ static void coords_to_pgn(struct pgn_ply_node* ply){
                     && ply->column_to + kn_offs[i][1] >= 0 && ply->column_to + kn_offs[i][1] <= 7
                     && board[locn[ply->row_to + kn_offs[i][0]][ply->column_to + kn_offs[i][1]]] == knight
                     && color[locn[ply->row_to + kn_offs[i][0]][ply->column_to + kn_offs[i][1]]] == ply->player
-                    && (ply->row_to + kn_offs[i][0] != ply->row_from 
+                    && (ply->row_to + kn_offs[i][0] != ply->row_from
                         || ply->column_to + kn_offs[i][1] != ply->column_from)){
                     if (ply->row_to + kn_offs[i][0] != ply->row_from){
                         unambiguous_position = '1' + ply->row_from;
@@ -528,14 +538,21 @@ static void coords_to_pgn(struct pgn_ply_node* ply){
     }
 }
 
-static const char* get_game_text(int selected_item, void *data,
-                                 char *buffer, size_t buffer_len){
+static struct pgn_game_node *get_game_info(int selected_item, void *data){
     int i;
     struct pgn_game_node *temp_node = (struct pgn_game_node *)data;
 
     for (i=0;i<selected_item && temp_node != NULL;i++){
         temp_node = temp_node->next_node;
     }
+
+    return temp_node;
+}
+
+static const char* get_game_text(int selected_item, void *data,
+                                 char *buffer, size_t buffer_len){
+    struct pgn_game_node *temp_node = get_game_info(selected_item, data);
+
     if (temp_node == NULL){
         return NULL;
     }
@@ -543,6 +560,35 @@ static const char* get_game_text(int selected_item, void *data,
                          temp_node->black_player, temp_node->game_date);
 
     return buffer;
+}
+
+static void say_player(const char *name, bool enqueue) {
+    if (!rb->strcasecmp(name, "player"))
+        rb->talk_id(VOICE_PLAYER, enqueue);
+    else if (!rb->strcasecmp(name, "gnuchess"))
+        rb->talk_id(VOICE_GNUCHESS, enqueue);
+    else
+        rb->talk_spell(name, enqueue);
+}
+
+static int speak_game_selection(int selected_item, void *data){
+    struct pgn_game_node *temp_node = get_game_info(selected_item, data);
+
+    if (temp_node != NULL){
+        say_player(temp_node->white_player, false);
+        say_player(temp_node->black_player, true);
+        if (temp_node->game_date[0] != '?') {
+            char buf[12];
+            rb->strcpy(buf, temp_node->game_date);
+            buf[4] = 0;
+            buf[7] = 0;
+            rb->talk_id(LANG_MONTH_JANUARY + rb->atoi(&(buf[5])) - 1, true);
+            rb->talk_number(rb->atoi(&(buf[8])), true);
+            rb->talk_number(rb->atoi(buf), true);
+        }
+    }
+
+    return 0;
 }
 
 static void write_pgn_token(int fhandler, char *buffer, size_t *line_length){
@@ -576,6 +622,7 @@ struct pgn_game_node* pgn_list_games(const char* filename){
             /* a new game header is found */
             if (line_buffer[0] == '['){
                 temp_node = (struct pgn_game_node *)pl_malloc(sizeof size_node);
+                if (!temp_node) return NULL;
                 temp_node->next_node = NULL;
                 if (curr_node == NULL) {
                     first_game = curr_node = temp_node;
@@ -625,26 +672,24 @@ struct pgn_game_node* pgn_show_game_list(struct pgn_game_node* first_game){
 
 
     rb->gui_synclist_init(&games_list, &get_game_text, first_game, false, 1, NULL);
-    rb->gui_synclist_set_title(&games_list, "Games", NOICON);
-    rb->gui_synclist_set_icon_callback(&games_list, NULL);
+    rb->gui_synclist_set_title(&games_list, rb->str(LANG_CHESSBOX_GAMES),
+                               Icon_NOICON);
+    if (rb->global_settings->talk_menu)
+        rb->gui_synclist_set_voice_callback(&games_list, speak_game_selection);
     rb->gui_synclist_set_nb_items(&games_list, i);
-    rb->gui_synclist_limit_scroll(&games_list, true);
     rb->gui_synclist_select_item(&games_list, 0);
 
+    rb->gui_synclist_draw(&games_list);
+    rb->gui_synclist_speak_item(&games_list);
+
     while (true) {
-        rb->gui_synclist_draw(&games_list);
         curr_selection = rb->gui_synclist_get_sel_pos(&games_list);
         button = rb->get_action(CONTEXT_LIST,TIMEOUT_BLOCK);
-        if (rb->gui_synclist_do_button(&games_list,&button,LIST_WRAP_OFF)){
+        if (rb->gui_synclist_do_button(&games_list, &button))
             continue;
-        }
         switch (button) {
             case ACTION_STD_OK:
-                temp_node = first_game;
-                for (i=0;i<curr_selection && temp_node != NULL;i++){
-                    temp_node = temp_node->next_node;
-                }
-                return temp_node;
+                return get_game_info(curr_selection, first_game);
             break;
             case ACTION_STD_CANCEL:
                 return NULL;
@@ -657,9 +702,10 @@ void pgn_parse_game(const char* filename,
                     struct pgn_game_node* selected_game){
     struct pgn_ply_node size_ply, *first_ply = NULL;
     struct pgn_ply_node *temp_ply = NULL, *curr_node = NULL;
+    bool success = true;
     int fhandler, i;
     char line_buffer[128];
-    char token_buffer[10];
+    char token_buffer[9];
     unsigned short pos;
     unsigned short curr_player = white;
 
@@ -685,24 +731,35 @@ void pgn_parse_game(const char* filename,
                 || (token_buffer[0] >= 'a' && token_buffer[0] <= 'z')
                 || (token_buffer[0] == '0' && token_buffer[2] != '1')){
                 temp_ply = (struct pgn_ply_node *)pl_malloc(sizeof size_ply);
-                temp_ply->player = curr_player;
-                curr_player = (curr_player==white)?black:white;
-                rb->strcpy(temp_ply->pgn_text, token_buffer);
-                pgn_to_coords(temp_ply);
-                temp_ply->prev_node = NULL;
-                temp_ply->next_node = NULL;
-                if (first_ply == NULL) {
-                    first_ply = curr_node = temp_ply;
-                } else {
-                    curr_node->next_node = temp_ply;
-                    temp_ply->prev_node = curr_node;
-                    curr_node = temp_ply;
-                }
-                rb->fdprintf(loghandler,
-                    "player: %u; pgn: %s; from: %u,%u; to: %u,%u; taken: %u.\n",
+                /* Null pointer can be returned from pl_malloc check for this */
+                if (temp_ply)
+                {
+                    temp_ply->player = curr_player;
+                    curr_player = (curr_player==white)?black:white;
+                    rb->strcpy(temp_ply->pgn_text, token_buffer);
+                    success = pgn_to_coords(temp_ply);
+                    temp_ply->prev_node = NULL;
+                    temp_ply->next_node = NULL;
+                    if (first_ply == NULL && success) {
+                        first_ply = curr_node = temp_ply;
+                    } else if (success){
+                        curr_node->next_node = temp_ply;
+                        temp_ply->prev_node = curr_node;
+                        curr_node = temp_ply;
+                    } else{
+                       /* bad .pgn break loop and notify user */
+                       first_ply = NULL;
+                        break;
+                    }
+
+                    rb->fdprintf(loghandler,
+                        "player: %u; pgn: %s; from: %u,%u; to: %u,%u; taken: %u.\n",
                              temp_ply->player, temp_ply->pgn_text, temp_ply->row_from,
                              temp_ply->column_from, temp_ply->row_to,
                              temp_ply->column_to, temp_ply->taken_piece);
+                }
+                else
+                    first_ply = NULL;
             }
         }
     }
@@ -714,11 +771,14 @@ void pgn_parse_game(const char* filename,
      */
     if (first_ply != NULL){
         temp_ply = (struct pgn_ply_node *)pl_malloc(sizeof size_ply);
-        temp_ply->player = neutral;
-        temp_ply->prev_node = curr_node;
-        curr_node->next_node = temp_ply;
+        if (temp_ply) {
+            temp_ply->player = neutral;
+            temp_ply->prev_node = curr_node;
+            curr_node->next_node = temp_ply;
+        }
     }
     selected_game->first_ply = first_ply;
+
     rb->close(fhandler);
 }
 
@@ -733,6 +793,7 @@ struct pgn_game_node* pgn_init_game(void){
 
     /* create an "end of game" dummy ply and assign defaults */
     ply = (struct pgn_ply_node *)pl_malloc(sizeof ply_size);
+    if (!ply) return NULL;
     ply->player = neutral;
     ply->pgn_text[0] = '\0';
     ply->prev_node = NULL;
@@ -740,6 +801,8 @@ struct pgn_game_node* pgn_init_game(void){
 
     /* create the game and assign defaults */
     game = (struct pgn_game_node *)pl_malloc(sizeof game_size);
+    if (!game) return NULL;
+
     game->game_number = 0;
     rb->strcpy(game->white_player,"Player");
     rb->strcpy(game->black_player,"GnuChess");
@@ -763,6 +826,7 @@ void pgn_append_ply(struct pgn_game_node* game,
     struct pgn_ply_node ply_size, *ply, *temp;
 
     ply = (struct pgn_ply_node *)pl_malloc(sizeof ply_size);
+    if (!ply) return;
     ply->player = ply_player;
     ply->column_from = move_buffer[0] - 'a';
     ply->row_from = move_buffer[1] - '1';
@@ -787,6 +851,7 @@ void pgn_append_ply(struct pgn_game_node* game,
     } else {
         temp->prev_node->next_node = ply;
     }
+
     temp->prev_node = ply;
 }
 
@@ -829,7 +894,7 @@ void pgn_store_game(struct pgn_game_node* game){
         ply_count++;
     }
 
-    fhandler = rb->open(PGN_FILE, O_WRONLY|O_CREAT|O_APPEND, 0666);
+    fhandler = rb->open(pgn_file, O_WRONLY|O_CREAT|O_APPEND, 0666);
 
 
     /* the first 7 tags are mandatory according to the PGN specification so we
@@ -878,5 +943,5 @@ void pgn_store_game(struct pgn_game_node* game){
     /* leave a blank line between the tag section and the game section */
     rb->fdprintf(fhandler,"\n\n");
 
-    rb->close(fhandler);    
+    rb->close(fhandler);
 }

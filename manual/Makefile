@@ -4,7 +4,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 
 ifndef V
@@ -18,7 +17,7 @@ INCLUDES= $(TARGET_INC) -I$(FIRMDIR)/include -I$(FIRMDIR)/export -I. -I$(BUILDDI
 .PHONY: all buildmanual clean objdir-check
 MANFILE := rockbox-build
 
-VERSION= `$(TOOLSDIR)/version.sh $(ROOTDIR)`
+VERSION ?= $(shell $(TOOLSDIR)/version.sh $(ROOTDIR))
 
 .PHONY: $(OBJDIR)/version.tex $(OBJDIR)/$(MANFILE).tex
 
@@ -59,7 +58,7 @@ $(OBJDIR)/features.tex: $(ROOTDIR)/apps/features.txt
 	$(SILENT) for f in \
 	    $$(cat $< | $(HOSTCC) -DMEMORYSIZE=$(MEMORYSIZE) $(INCLUDES) \
 	       $(TARGET) $(DEFINES) $(EXTRA_DEFINES) -E -P -imacros "config.h" \
-	       -imacros "button.h" - | grep -v "^\#" | grep -v "^$$"); \
+	       -imacros "button.h" - | grep -v "^#" | grep -v "^$$"); \
 	    do feat="$$feat\\n\\\\edef\\\\UseOption{\\\\UseOption,$$f}"; done ; \
 	printf "$$feat" > $@
 
@@ -77,6 +76,9 @@ manual-txt-zip: manual-txt
 
 manual-zip: manual-html
 	$(SILENT)$(MAKE) -C $(OBJDIR) htmlzip
+
+manual-7zip: manual-html
+	$(SILENT)$(MAKE) -C $(OBJDIR) html7zip
 
 clean: objdir-check
 	$(SILENT)rm -rf $(OBJDIR)/manual $(OBJDIR)/*.pdf

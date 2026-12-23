@@ -15,7 +15,7 @@
  *
  * This software is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
  * KIND, either express or implied.
- * 
+ *
  * H300 Port by Karl Kurbjun
  * IPod port by Dave Chapman and Paul Louden
  * Additional code contributed by Thom Johansen
@@ -202,7 +202,7 @@ const unsigned char versions_builtin[7][20] =
    "TNT"
 };
 
-const unsigned char wads_builtin[7][30] =
+const unsigned char wads_builtin[7][35] =
 {
    GAMEBASE"doom1.wad",
    GAMEBASE"doom.wad",
@@ -273,7 +273,7 @@ bool Dhandle_ver (int dver)
    {
       snprintf(addon,sizeof(addon),"%s%s", GAMEBASE"addons/", addons[argvlist.addonnum]);
       D_AddFile(addon,source_pwad);
-      modifiedgame = true; 
+      modifiedgame = true;
    }
 
    if(argvlist.demonum)
@@ -462,7 +462,7 @@ int Oset_keys()
       { "Key On", -1 },
 #endif
    };
-   
+
     int *keys[]={
         &key_right,
         &key_left,
@@ -490,7 +490,7 @@ int Oset_keys()
         else
         {
             *keys[result]=translatekey(*keys[result]);
-            rb->set_option(menu_[result], keys[result], INT, doomkeys, numdoomkeys, NULL );
+            rb->set_option(menu_[result], keys[result], RB_INT, doomkeys, numdoomkeys, NULL );
             *keys[result]=translatekey(*keys[result]);
         }
    }
@@ -518,7 +518,7 @@ static bool Doptions()
                         "Rotate Screen 90 deg",
 #endif
                         );
-   
+
    void *options[]={
         &enable_sound,
         &argvlist.timedemo,
@@ -537,10 +537,10 @@ static bool Doptions()
     while(!menuquit)
     {
         result = rb->do_menu(&menu, &selected, NULL, false);
-        if(result==0) 
+        if(result==0)
             Oset_keys();
         else if (result > 0)
-            rb->set_option(menu_[result], options[result-1], INT, onoff, 2, NULL );
+            rb->set_option(menu_[result], options[result-1], RB_INT, onoff, 2, NULL );
         else
             menuquit=1;
     }
@@ -592,7 +592,7 @@ int doom_menu()
 
    static struct opt_items names[7];
 
-   MENUITEM_STRINGLIST(menu, "Doom Menu", NULL,
+   MENUITEM_STRINGLIST(menu, "Doom", NULL,
                        "Game", "Addons", "Demos",
                        "Options", "Play Game", "Quit");
 
@@ -612,7 +612,7 @@ int doom_menu()
    gamever=status-1;
 
     /* Clean out the button Queue */
-    while (rb->button_get(false) != BUTTON_NONE) 
+    while (rb->button_get(false) != BUTTON_NONE)
         rb->yield();
 
    while(!menuquit)
@@ -620,7 +620,7 @@ int doom_menu()
       result = rb->do_menu(&menu, &selected, NULL, false);
       switch (result) {
          case 0: /* Game picker */
-            rb->set_option("Game WAD", &gamever, INT, names, status, NULL );
+            rb->set_option("Game WAD", &gamever, RB_INT, names, status, NULL );
             break;
 
          case 1: /* Addon picker */
@@ -718,11 +718,13 @@ enum plugin_status plugin_start(const void* parameter)
 
    int mod = (rb->sound_max(SOUND_VOLUME)-rb->sound_min(SOUND_VOLUME))/15;
    if(mod == 0)
-       mod = rb->global_settings->volume;
-   systemvol= rb->global_settings->volume-rb->global_settings->volume%mod;
+       mod = rb->global_status->volume;
+   systemvol= rb->global_status->volume-rb->global_status->volume%mod;
    general_translucency = default_translucency;                    // phares
 
+
    backlight_ignore_timeout();
+
 #ifdef RB_PROFILE
    rb->profile_thread();
 #endif
@@ -736,6 +738,7 @@ enum plugin_status plugin_start(const void* parameter)
 #ifdef RB_PROFILE
    rb->profstop();
 #endif
+
    backlight_use_settings();
 
    M_SaveDefaults ();

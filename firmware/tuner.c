@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  * General tuner functions
  *
  * Copyright (C) 2007 by Michael Sevakis
@@ -24,6 +23,9 @@
 #include "kernel.h"
 #include "tuner.h"
 #include "fmradio.h"
+#ifdef HAVE_RDS_CAP
+#include "rds.h"
+#endif /* HAVE_RDS_CAP */
 
 /* General region information */
 const struct fm_region_data fm_region_data[TUNER_NUM_REGIONS] =
@@ -77,11 +79,6 @@ void tuner_init(void)
                         tea5767_get,
                         tea5767_init())
     #endif
-    #if (CONFIG_TUNER & S1A0903X01)
-        TUNER_TYPE_CASE(S1A0903X01,
-                        s1a0903x01_set,
-                        s1a0903x01_get)
-    #endif
     #if (CONFIG_TUNER & SI4700)
         TUNER_TYPE_CASE(SI4700,
                         si4700_set,
@@ -94,6 +91,18 @@ void tuner_init(void)
                         rda5802_get,
                         rda5802_init())
     #endif
+    #if (CONFIG_TUNER & LV24230LP)
+        TUNER_TYPE_CASE(LV24230LP,
+                        lv24230_set,
+                        lv24230_get,
+                        lv24230_init())
+    #endif
+    #if (CONFIG_TUNER & RBVP_TUNER)
+        TUNER_TYPE_CASE(RBVP_TUNER,
+                        rbvp_tuner_set,
+                        rbvp_tuner_get,
+                        rbvp_tuner_init())
+    #endif
     #if (CONFIG_TUNER & STFM1000)
         TUNER_TYPE_CASE(STFM1000,
                         stfm1000_set,
@@ -102,4 +111,24 @@ void tuner_init(void)
     #endif
     }
 }
+
+#ifdef HAVE_RDS_CAP
+size_t tuner_get_rds_info(int setting, void *dst, size_t dstsize)
+{
+    /* TODO: integrate this into tuner_get/set */
+    static const unsigned char info_id_tbl[] =
+    {
+        [RADIO_RDS_NAME]         = RDS_INFO_PS,
+        [RADIO_RDS_TEXT]         = RDS_INFO_RT,
+        [RADIO_RDS_PROGRAM_INFO] = RDS_INFO_PI,
+        [RADIO_RDS_CURRENT_TIME] = RDS_INFO_CT,
+    };
+
+    if ((unsigned int)setting >= ARRAYLEN(info_id_tbl))
+        return 0;
+
+    return rds_pull_info(info_id_tbl[setting], (uintptr_t)dst, dstsize);
+}
+#endif /* HAVE_RDS_CAP */
+
 #endif /* SIMULATOR */

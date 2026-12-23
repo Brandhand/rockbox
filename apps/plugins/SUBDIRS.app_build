@@ -1,4 +1,4 @@
-#if !defined(HAVE_TOUCHSCREEN) || defined(DX50) || defined(DX90)
+#if !defined(HAVE_TOUCHSCREEN) || defined(DX50) || defined(DX90) || defined(HIBY_R3PROII) || defined(HIBY_R1) || defined(HIDIZS_AP80MAX)
 /* This is for devices having a keypad, running RockBox as an application */
 #include "SUBDIRS"
 
@@ -7,9 +7,9 @@
  * In fact, most of the plugins aren't supposed to be used on a touch(mouse) device
  */
 lua
-#ifdef HAVE_LCD_BITMAP
+lua_scripts
 
-#if CONFIG_CODEC == SWCODEC && PLUGIN_BUFFER_SIZE > 0x20000
+#if PLUGIN_BUFFER_SIZE > 0x20000
 fft
 #endif
 
@@ -17,16 +17,12 @@ reversi
 
 #ifdef HAVE_TAGCACHE
 pictureflow
+tagcache
 #endif
 
-#endif /* HAVE_LCD_BITMAP */
-
 /* For all the swcodec targets */
-#if CONFIG_CODEC == SWCODEC
-
 #if MEMORYSIZE > 2 /* we need a lot of RAM for instruments */
 mikmod
 #endif
 
-#endif /* CONFIG_CODEC == SWCODEC */
 #endif /* HAVE_TOUCHSCREEN */

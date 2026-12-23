@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Björn Stenberg
  *
@@ -41,69 +40,75 @@
 #include "skin_engine/skin_engine.h"
 #include "playlist.h"
 #include "misc.h"
+#include "icons.h"
 
-#ifdef HAVE_LCD_BITMAP
 #include "bitmaps/usblogo.h"
-#endif
 
 #ifdef HAVE_REMOTE_LCD
 #include "bitmaps/remote_usblogo.h"
 #endif
 
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
 #include "ata_mmc.h"
 #endif
 
-#ifdef USB_ENABLE_HID
-int usb_keypad_mode;
-static bool usb_hid;
-#endif
-
-#ifndef SIMULATOR
-
-static int handle_usb_events(void)
+struct usb_screen_vps_t
 {
-#if (CONFIG_STORAGE & STORAGE_MMC)
-    int next_update=0;
-#endif /* STORAGE_MMC */
+    struct viewport parent;
+    struct viewport logo;
+#ifndef USB_ENABLE_HID
+};
+#else
+    struct viewport title;
+};
 
-    /* Don't return until we get SYS_USB_DISCONNECTED or SYS_TIMEOUT */
+int usb_keypad_mode;
+static void draw_usb_keypad_mode(struct viewport *title)
+{
+    struct screen *screen = &screens[SCREEN_MAIN];
+    struct viewport *last_vp = screen->set_viewport(title);
+    screen->clear_viewport();
+    title->flags |= VP_FLAG_ALIGN_CENTER;
+    if (title->width > 1)
+        screen->puts_scroll(0, 0, str(keypad_mode_name_get(usb_keypad_mode)));
+    screen->set_viewport(last_vp);
+}
+#endif /* USB_ENABLE_HID */
+
+static void handle_usb_events(struct viewport *title)
+{
+#if CONFIG_STORAGE_HAS(MMC) && !defined(SIMULATOR)
+    int next_update = 0;
+#endif /* CONFIG_STORAGE_HAS(MMC) */
+    int button;
+
+    /* Don't return until we get SYS_USB_DISCONNECTED */
     while(1)
     {
-        int button;
-#ifdef USB_ENABLE_HID
-        if (usb_hid)
+#ifndef USB_ENABLE_HID
+        (void)title;
+#else
+        if (global_settings.usb_hid)
         {
             button = get_hid_usb_action();
-
-            /* On mode change, we need to refresh the screen */
             if (button == ACTION_USB_HID_MODE_SWITCH_NEXT ||
-                    button == ACTION_USB_HID_MODE_SWITCH_PREV)
-            {
-                break;
-            }
+                button == ACTION_USB_HID_MODE_SWITCH_PREV)
+                draw_usb_keypad_mode(title);
         }
         else
 #endif
         {
-            button = button_get_w_tmo(HZ/2);
             /* hid emits the event in get_action */
             send_event(GUI_EVENT_ACTIONUPDATE, NULL);
+            button = button_get_w_tmo(HZ/2);
         }
+        if (button == SYS_USB_DISCONNECTED)
+            return;
+        if (button == SYS_CHARGER_DISCONNECTED)
+            reset_runtime();
 
-        switch(button)
-        {
-            case SYS_USB_DISCONNECTED:
-                return 1;
-            case SYS_CHARGER_DISCONNECTED:
-                /*reset rockbox battery runtime*/
-                global_status.runtime = 0;
-                break;
-            case SYS_TIMEOUT:
-                break;
-        }
-
-#if (CONFIG_STORAGE & STORAGE_MMC) /* USB-MMC bridge can report activity */
+/* USB-MMC bridge can report activity */
+#if CONFIG_STORAGE_HAS(MMC) && !defined(SIMULATOR)
         if(TIME_AFTER(current_tick,next_update))
         {
             if(usb_inserted()) {
@@ -111,27 +116,10 @@ static int handle_usb_events(void)
             }
             next_update=current_tick+HZ/2;
         }
-#endif /* STORAGE_MMC */
+#endif /* CONFIG_STORAGE_HAS(MMC) */
     }
-
-    return 0;
 }
-#endif /* SIMULATOR */
 
-#define MODE_NAME_LEN 32
-
-struct usb_screen_vps_t
-{
-    struct viewport parent;
-#ifdef HAVE_LCD_BITMAP
-    struct viewport logo;
-#ifdef USB_ENABLE_HID
-    struct viewport title;
-#endif
-#endif
-};
-
-#ifdef HAVE_LCD_BITMAP
 static void usb_screen_fix_viewports(struct screen *screen,
         struct usb_screen_vps_t *usb_screen_vps)
 {
@@ -161,12 +149,29 @@ static void usb_screen_fix_viewports(struct screen *screen,
 
     *logo = *parent;
     logo->x = parent->x + parent->width - logo_width;
+#ifdef HAVE_LCD_SPLIT
+    switch (statusbar_position(screen))
+    {
+         /* start beyond split */
+         case STATUSBAR_OFF:
+             logo->y = parent->y + LCD_SPLIT_POS;
+             break;
+         case STATUSBAR_TOP:
+             logo->y = parent->y + LCD_SPLIT_POS - STATUSBAR_HEIGHT;
+             break;
+         /* start at the top for maximum space */
+         default:
+             logo->y = parent->y;
+             break;
+    }
+#else
     logo->y = parent->y + (parent->height - logo_height) / 2;
+#endif
     logo->width = logo_width;
     logo->height = logo_height;
 
 #ifdef USB_ENABLE_HID
-    if (usb_hid)
+    if (global_settings.usb_hid)
     {
         struct viewport *title = &usb_screen_vps->title;
         int char_height = font_get(parent->font)->height;
@@ -179,73 +184,57 @@ static void usb_screen_fix_viewports(struct screen *screen,
             logo->y = parent->y;
             title->y = parent->y + logo->height;
         }
+
+        int i =0, langid = LANG_USB_KEYPAD_MODE;
+        while (langid >= 0) /* ensure the USB mode strings get cached */
+        {
+            font_getstringsize(str(langid), NULL, NULL, title->font);
+            langid = keypad_mode_name_get(i++);
+        }
     }
 #endif
 }
-#endif
 
 static void usb_screens_draw(struct usb_screen_vps_t *usb_screen_vps_ar)
 {
-#ifdef HAVE_LCD_BITMAP
+    struct viewport *last_vp;
     static const struct bitmap* logos[NB_SCREENS] = {
         &bm_usblogo,
 #ifdef HAVE_REMOTE_LCD
         &bm_remote_usblogo,
 #endif
     };
-#endif
-
     FOR_NB_SCREENS(i)
     {
         struct screen *screen = &screens[i];
-
         struct usb_screen_vps_t *usb_screen_vps = &usb_screen_vps_ar[i];
         struct viewport *parent = &usb_screen_vps->parent;
-#ifdef HAVE_LCD_BITMAP
         struct viewport *logo = &usb_screen_vps->logo;
-#endif
 
-        screen->set_viewport(parent);
+        last_vp = screen->set_viewport(parent);
         screen->clear_viewport();
         screen->backlight_on();
-
-#ifdef HAVE_LCD_BITMAP
         screen->set_viewport(logo);
         screen->bmp(logos[i], 0, 0);
-        if (i == SCREEN_MAIN)
-        {
-#ifdef USB_ENABLE_HID
-            if (usb_hid)
-            {
-                char modestring[100];
-                screen->set_viewport(&usb_screen_vps->title);
-                usb_screen_vps->title.flags |= VP_FLAG_ALIGN_CENTER;
-                snprintf(modestring, sizeof(modestring), "%s: %s",
-                        str(LANG_USB_KEYPAD_MODE),
-                        str(keypad_mode_name_get()));
-                screen->puts_scroll(0, 0, modestring);
-            }
-#endif /* USB_ENABLE_HID */
-        }
-        screen->set_viewport(parent);
-
-#else /* !HAVE_LCD_BITMAP */
-        screen->double_height(false);
-        screen->puts_scroll(0, 0, "[USB Mode]");
-        status_set_param(false);
-        status_set_audio(false);
-        status_set_usb(true);
-#endif /* HAVE_LCD_BITMAP */
-
-        screen->set_viewport(NULL);
-        screen->update_viewport();
+        screen->set_viewport(last_vp);
     }
+#ifdef USB_ENABLE_HID
+    if (global_settings.usb_hid)
+        draw_usb_keypad_mode(&usb_screen_vps_ar[SCREEN_MAIN].title);
+#endif
 }
 
-void gui_usb_screen_run(bool early_usb)
+void gui_usb_screen_run(bool early_usb, intptr_t seqnum)
 {
-    (void) early_usb;
+#ifdef SIMULATOR /* the sim allows toggling USB fast enough to overflow viewportmanagers stack */
+    static bool in_usb_screen = false;
+    if (in_usb_screen)
+        return;
+    in_usb_screen = true;
+#endif
+
     struct usb_screen_vps_t usb_screen_vps_ar[NB_SCREENS];
+    struct viewport *title = NULL;
 #if defined HAVE_TOUCHSCREEN
     enum touchscreen_mode old_mode = touchscreen_get_mode();
 
@@ -257,8 +246,10 @@ void gui_usb_screen_run(bool early_usb)
     push_current_activity(ACTIVITY_USBSCREEN);
 
 #ifdef USB_ENABLE_HID
-    usb_hid = global_settings.usb_hid;
     usb_keypad_mode = global_settings.usb_keypad_mode;
+    title = &usb_screen_vps_ar[SCREEN_MAIN].title;
+#else
+    title = NULL;
 #endif
 
     FOR_NB_SCREENS(i)
@@ -270,53 +261,27 @@ void gui_usb_screen_run(bool early_usb)
          * generic cleanup here */
         screen->set_viewport(NULL);
         screen->scroll_stop();
-#ifdef HAVE_LCD_CHARCELLS
-        /* Quick fix. Viewports should really be enabled proper for charcell */
-        viewport_set_defaults(&usb_screen_vps_ar[i].parent, i);
-#else
         usb_screen_fix_viewports(screen, &usb_screen_vps_ar[i]);
-#endif
     }
 
+#if 0 /* handled in usb_screen_fix_viewports() */
     /* update the UI before disabling fonts, this maximizes the propability
      * that font cache lookups succeed during USB */
     send_event(GUI_EVENT_ACTIONUPDATE, NULL);
-#ifdef HAVE_LCD_BITMAP
+#endif
+
     if(!early_usb)
     {
         /* The font system leaves the .fnt fd's open, so we need for force close them all */
         font_disable_all();
     }
-#endif
+    usb_acknowledge(SYS_USB_CONNECTED_ACK, seqnum);
+    usb_screens_draw(usb_screen_vps_ar);
+    handle_usb_events(title);
 
-    usb_acknowledge(SYS_USB_CONNECTED_ACK);
-
-    while (1)
-    {
-        usb_screens_draw(usb_screen_vps_ar);
-#ifdef SIMULATOR
-        if (button_get_w_tmo(HZ/2))
-            break;
-        send_event(GUI_EVENT_ACTIONUPDATE, NULL);
-#else
-        if (handle_usb_events())
-            break;
-#endif /* SIMULATOR */
-    }
-
-    FOR_NB_SCREENS(i)
-    {
-        const struct viewport* vp = NULL;
-
-#if defined(HAVE_LCD_BITMAP) && defined(USB_ENABLE_HID)
-        vp = usb_hid ? &usb_screen_vps_ar[i].title : NULL;
-#elif !defined(HAVE_LCD_BITMAP)
-        vp = &usb_screen_vps_ar[i].parent;
-#endif
-        if (vp)
-            screens[i].scroll_stop_viewport(vp);
-    }
-#ifdef USB_ENABLE_HID
+#if defined(USB_ENABLE_HID)
+    if (global_settings.usb_hid)
+        screens[SCREEN_MAIN].scroll_stop_viewport(title);
     if (global_settings.usb_keypad_mode != usb_keypad_mode)
     {
         global_settings.usb_keypad_mode = usb_keypad_mode;
@@ -328,11 +293,6 @@ void gui_usb_screen_run(bool early_usb)
     touchscreen_set_mode(old_mode);
 #endif
 
-#ifdef HAVE_LCD_CHARCELLS
-    status_set_usb(false);
-#endif /* HAVE_LCD_CHARCELLS */
-
-#ifdef HAVE_LCD_BITMAP
     if(!early_usb)
     {
         font_enable_all();
@@ -341,7 +301,6 @@ void gui_usb_screen_run(bool early_usb)
         /* Reload playlist */
         playlist_resume();
     }
-#endif
 
     FOR_NB_SCREENS(i)
     {
@@ -350,4 +309,7 @@ void gui_usb_screen_run(bool early_usb)
     }
 
     pop_current_activity();
+#ifdef SIMULATOR
+    in_usb_screen = false;
+#endif
 }

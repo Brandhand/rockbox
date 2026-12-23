@@ -48,11 +48,17 @@ sub mapscan {
     my $start, $end;
     open(M, "<$f");
     while(<M>) {
-        if($_ =~ / +0x([0-9a-f]+) *_end = \./) {
+        if($_ =~ / +0x([0-9a-f]+) *_(bss_?)?end = \./) {
             $end = $1;
             last;
         }
-        elsif($_ =~ / +0x([0-9a-f]+) *_loadaddress = \./) {
+        elsif($_ =~ / +0x([0-9a-f]+) *_?loadaddress = \./) {
+            $start = $1;
+        }
+        elsif($_ =~ / +0x([0-9a-f]+) *_dramcopystart = \./) {
+            $start = $1;
+        }
+        elsif($_ =~ / +0x([0-9a-f]+) *__start/) {
             $start = $1;
         }
     }
@@ -100,11 +106,19 @@ printf O ("Binary size: %s\n", filesize($ENV{'BINARY'}));
 printf O ("Voice format: %s\n", definescan("$ENV{APPSDIR}/talk.h", "VOICE_VERSION"));
 
 if ($ENV{'APPSDIR'} =~ /\/apps$/) {
-  printf O ("Actual size: %s\n", filesize("rockbox.bin"));
+    if (-f "rockbox.bin") {
+        printf O ("Actual size: %s\n", filesize("rockbox.bin"));
+    } else {
+        printf O ("Actual size: %s\n", filesize($ENV{'BINARY'}));
+    }
   printf O ("RAM usage: %s\n", mapscan("rockbox.map"));
   printf O ("Features: %s\n", features("apps/features"));
 } elsif ($ENV{'APPSDIR'} =~ /\/bootloader$/) {
-  printf O ("Actual size: %s\n", filesize("bootloader.bin"));
+    if (-f "bootloader.bin") {
+        printf O ("Actual size: %s\n", filesize("bootloader.bin"));
+    } else {
+        printf O ("Actual size: %s\n", filesize($ENV{'BINARY'}));
+    }
   printf O ("RAM usage: %s\n", mapscan("bootloader.map"));
 }
 

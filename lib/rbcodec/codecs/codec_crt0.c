@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Tomasz Malesinski
  *
@@ -30,6 +29,40 @@ extern unsigned char plugin_end_addr[];
 /* stub, the entry point is called via its reference in __header to
  * avoid warning with certain compilers */
 int _start(void) {return 0;}
+
+#ifdef N3DS
+/* dummy undefined symbols */
+void __aeabi_unwind_cpp_pr0(void) {}
+struct _reent * _EXFUN(__getreent, (void)) { return NULL; }
+#endif
+
+#ifdef SONY_PSP
+#include <psploadexec.h>
+#include <pspmoduleinfo.h>
+
+PSP_MODULE_INFO("codec", 0, 0, 1);
+PSP_NO_CREATE_MAIN_THREAD();
+PSP_HEAP_SIZE_KB( 256 );
+
+int module_start (SceSize argc, void* argp)
+{
+    return 0;
+    (void) argc;
+    (void) argp;
+}
+
+/* pluginlib.S export */
+extern const struct codec_header __header;
+void *plugin_get_header(void)
+{
+    return (void *) &__header;
+}
+
+/* Unresolved symbols */
+int abs (int i) { return (i < 0) ? -i : i; }
+long labs (long i) { return (i < 0) ? -i : i; }
+long long llabs (long long i) { return (i < 0) ? -i : i; }
+#endif
 
 enum codec_status codec_start(enum codec_entry_call_reason reason)
 {
@@ -66,9 +99,18 @@ enum codec_status codec_start(enum codec_entry_call_reason reason)
     return codec_main(reason);
 }
 
-#if defined(CPU_ARM) && (CONFIG_PLATFORM & PLATFORM_NATIVE)
+#if defined(ARM_NEED_DIV0)
 void __attribute__((naked)) __div0(void)
 {
     asm volatile("bx %0" : : "r"(ci->__div0));
+}
+#endif
+
+#if defined(USE_STACK_PROTECTOR)
+const uint32_t __stack_chk_guard = 0x2BADC0DE;
+
+void __stack_chk_fail(void)
+{
+    ci->panicf("codec smashed stack");
 }
 #endif

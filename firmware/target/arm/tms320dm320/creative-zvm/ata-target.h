@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Maurus Cuelenaere
  *
@@ -33,11 +32,13 @@
 #define copy_write_sectors dma_ata_write
 */
 
-/* Nasty hack, but Creative is nasty... */
+/* renamed so that ata-creativezvm.c can wrap them with its volume map */
 #define ata_read_sectors _ata_read_sectors
 #define ata_write_sectors _ata_write_sectors
-extern int _ata_read_sectors(IF_MD(int drive,) unsigned long start, int count, void* buf);
-extern int _ata_write_sectors(IF_MD(int drive,) unsigned long start, int count, const void* buf);
+#define ata_get_info _ata_get_info
+extern int _ata_read_sectors(IF_MD(int drive,) sector_t start, int count, void* buf);
+extern int _ata_write_sectors(IF_MD(int drive,) sector_t start, int count, const void* buf);
+extern void _ata_get_info(IF_MD(int drive,) struct storage_info *info);
 
 /* General purpose memory region #1 */
 #define ATA_IOBASE      0x50FEE000

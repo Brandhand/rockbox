@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Copyright (C) 2010 Thomas Martitz, Andree Buschmann
 *
@@ -21,22 +20,33 @@
 
 #include "plugin.h"
 
-
-
 #if PLUGIN_BUFFER_SIZE <= 0x8000
 #define BUF_SIZE (1<<12) /* 16 KB = (1<<12)*sizeof(int) */
-#else
+#elif PLUGIN_BUFFER_SIZE <= 0x10000
 #define BUF_SIZE (1<<13) /* 32 KB = (1<<13)*sizeof(int) */
+#elif PLUGIN_BUFFER_SIZE <= 0x20000
+#define BUF_SIZE (1<<14) /* 64 KB = (1<<14)*sizeof(int) */
+#else
+#define BUF_SIZE (1<<15) /* 128 KB = (1<<15)*sizeof(int) */
 #endif
 
 #define LOOP_REPEAT_DRAM 256
+#define MAX_REPEAT_DRAM  512
 static int loop_repeat_dram = LOOP_REPEAT_DRAM;
 static volatile int buf_dram[BUF_SIZE]           MEM_ALIGN_ATTR;
 
-#if defined(PLUGIN_USE_IRAM)
+#if defined(USE_IRAM)
+
+#if PLUGIN_BUFFER_SIZE <= 0x8000
+#define IBUF_SIZE (1<<12) /* 16 KB = (1<<12)*sizeof(int) */
+#else
+#define IBUF_SIZE (1<<13) /* 32 KB = (1<<13)*sizeof(int) */
+#endif
+
 #define LOOP_REPEAT_IRAM 256
+#define MAX_REPEAT_IRAM  512
 static int loop_repeat_iram = LOOP_REPEAT_DRAM;
-static volatile int buf_iram[BUF_SIZE] IBSS_ATTR MEM_ALIGN_ATTR;
+static volatile int buf_iram[IBUF_SIZE] IBSS_ATTR MEM_ALIGN_ATTR;
 #endif
 
 /* (Byte per loop * loops)>>20 * ticks per s * 10 / ticks = dMB per s */
@@ -68,21 +78,17 @@ static void write_test(volatile int *buf, int buf_size, int loop_cnt)
 {
 #if defined(CPU_ARM)
     asm volatile (
-            "mov r0, #0           \n"
-            "mov r1, #1           \n"
-            "mov r2, #2           \n"
-            "mov r3, #3           \n"
-            "mov r6, %[loops]     \n"
-        ".outer_loop_read:        \n"
-            "mov r4, %[buf_p]     \n"
-            "mov r5, %[size]      \n"
-        ".inner_loop_read:        \n"
-            "stmia r4!, {r0-r3}   \n"
-            "stmia r4!, {r0-r3}   \n"
-            "subs r5, r5, #8      \n"
-            "bgt .inner_loop_read \n"
-            "subs r6, r6, #1      \n"
-            "bgt .outer_loop_read \n"
+            "mov r6, %[loops]      \n"
+        ".outer_loop_write:        \n"
+            "mov r4, %[buf_p]      \n"
+            "mov r5, %[size]       \n"
+        ".inner_loop_write:        \n"
+            "ldmia r4!, {r0-r3}    \n"
+            "subs r5, r5, #8       \n"
+            "ldmia r4!, {r0-r3}    \n"
+            "bgt .inner_loop_write \n"
+            "subs r6, r6, #1       \n"
+            "bgt .outer_loop_write \n"
             :
             : [loops] "r" (loop_cnt), [size] "r" (buf_size), [buf_p] "r" (buf)
             : "r0", "r1", "r2", "r3", "r4", "r5", "r6", "memory", "cc"
@@ -105,26 +111,30 @@ static void read_test(volatile int *buf, int buf_size, int loop_cnt)
 {
 #if defined(CPU_ARM)
     asm volatile (
-            "mov r6, %[loops]      \n"
-        ".outer_loop_write:        \n"
-            "mov r4, %[buf_p]      \n"
-            "mov r5, %[size]       \n"
-        ".inner_loop_write:        \n"
-            "ldmia r4!, {r0-r3}    \n"
-            "subs r5, r5, #8       \n"
-            "ldmia r4!, {r0-r3}    \n"
-            "bgt .inner_loop_write \n"
-            "subs r6, r6, #1       \n"
-            "bgt .outer_loop_write \n"
+            "mov r0, #0           \n"
+            "mov r1, #1           \n"
+            "mov r2, #2           \n"
+            "mov r3, #3           \n"
+            "mov r6, %[loops]     \n"
+        ".outer_loop_read:        \n"
+            "mov r4, %[buf_p]     \n"
+            "mov r5, %[size]      \n"
+        ".inner_loop_read:        \n"
+            "stmia r4!, {r0-r3}   \n"
+            "stmia r4!, {r0-r3}   \n"
+            "subs r5, r5, #8      \n"
+            "bgt .inner_loop_read \n"
+            "subs r6, r6, #1      \n"
+            "bgt .outer_loop_read \n"
             :
             : [loops] "r" (loop_cnt), [size] "r" (buf_size), [buf_p] "r" (buf)
             : "r0", "r1", "r2", "r3", "r4", "r5", "r6", "memory", "cc"
         );
 #else
-    int x;
-    for(int i = 0; i < loop_cnt; i++)
+    int x, i, j;
+    for(i = 0; i < loop_cnt; i++)
     {
-        for(int j = 0; j < buf_size; j+=4)
+        for(j = 0; j < buf_size - 4; j+=4)
         {
             x = buf[j  ];
             x = buf[j+2];
@@ -195,10 +205,8 @@ enum plugin_status plugin_start(const void* parameter)
 #endif
     int count = 0;
 
-#ifdef HAVE_LCD_BITMAP
     rb->lcd_setfont(FONT_SYSFIXED);
-#endif
-    
+
     rb->screens[0]->clear_display();
     TEST_MEM_PRINTF("patience, may take some seconds...");
     rb->screens[0]->update();
@@ -210,7 +218,7 @@ enum plugin_status plugin_start(const void* parameter)
         rb->screens[0]->clear_display();
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
         TEST_MEM_PRINTF("%s", boost?"boosted":"unboosted");
-        TEST_MEM_PRINTF("clock: %d Hz", *rb->cpu_frequency);
+        TEST_MEM_PRINTF("clock: %3d.%d MHz", (*rb->cpu_frequency)/1000000, (*rb->cpu_frequency)%1000000);
 #endif
         TEST_MEM_PRINTF("loop#: %d", ++count);
 
@@ -221,8 +229,8 @@ enum plugin_status plugin_start(const void* parameter)
         ret |= test(buf_dram, BUF_SIZE, loop_repeat_dram, WRITE);
         ret |= test(buf_dram, BUF_SIZE, loop_repeat_dram, MEMSET);
         ret |= test(buf_dram, BUF_SIZE, loop_repeat_dram, MEMCPY);
-        if (ret != 0) loop_repeat_dram *= 2;
-#if defined(PLUGIN_USE_IRAM)
+        if (ret != 0 && loop_repeat_dram < MAX_REPEAT_DRAM) loop_repeat_dram *= 2;
+#if defined(USE_IRAM)
         TEST_MEM_PRINTF("IRAM cnt: %d size: %d MB", loop_repeat_iram, 
             (loop_repeat_iram*BUF_SIZE*sizeof(buf_iram[0]))>>20);
         ret = 0;
@@ -230,7 +238,7 @@ enum plugin_status plugin_start(const void* parameter)
         ret |= test(buf_iram, BUF_SIZE, loop_repeat_iram, WRITE);
         ret |= test(buf_iram, BUF_SIZE, loop_repeat_iram, MEMSET);
         ret |= test(buf_iram, BUF_SIZE, loop_repeat_iram, MEMCPY);
-        if (ret != 0) loop_repeat_iram *= 2;
+        if (ret != 0 && loop_repeat_iram < MAX_REPEAT_IRAM) loop_repeat_iram *= 2;
 #endif
 
         rb->screens[0]->update();

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Robert Bieber
  *
@@ -50,7 +49,7 @@ extern "C"
                                  SKIN_REFRESH_PEAK_METER)
 
 enum skin_token_type {
-    
+
     SKIN_TOKEN_NO_TOKEN,
     SKIN_TOKEN_UNKNOWN,
 
@@ -66,12 +65,13 @@ enum skin_token_type {
     SKIN_TOKEN_ALIGN_RIGHT,
     SKIN_TOKEN_ALIGN_RIGHT_RTL,
     SKIN_TOKEN_ALIGN_LANGDIRECTION,
-    
+
 
     /* Sublines */
     SKIN_TOKEN_SUBLINE_TIMEOUT,
+    SKIN_TOKEN_SUBLINE_TIMEOUT_HIDE, /* INTERNAL USE ONLY */
     SKIN_TOKEN_SUBLINE_SCROLL,
-    
+
     /* Conditional */
     SKIN_TOKEN_LOGICAL_IF,
     SKIN_TOKEN_LOGICAL_AND,
@@ -155,6 +155,7 @@ enum skin_token_type {
     SKIN_TOKEN_FILE_SIZE,
     SKIN_TOKEN_FILE_VBR,
     SKIN_TOKEN_FILE_DIRECTORY,
+    SKIN_TOKEN_FILE_TEXT,
 
     /* Image */
     SKIN_TOKEN_IMAGE_BACKDROP,
@@ -164,7 +165,7 @@ enum skin_token_type {
     SKIN_TOKEN_IMAGE_DISPLAY,
     SKIN_TOKEN_IMAGE_DISPLAY_LISTICON,
     SKIN_TOKEN_IMAGE_DISPLAY_9SEGMENT,
-    
+
     /* Albumart */
     SKIN_TOKEN_ALBUMART_LOAD,
     SKIN_TOKEN_ALBUMART_DISPLAY,
@@ -209,7 +210,11 @@ enum skin_token_type {
     SKIN_TOKEN_PLAYLIST_ENTRIES,
     SKIN_TOKEN_PLAYLIST_NAME,
     SKIN_TOKEN_PLAYLIST_POSITION,
+    SKIN_TOKEN_PLAYLIST_PERCENT,
+    SKIN_TOKEN_PLAYLIST_PERCENTBAR,
     SKIN_TOKEN_PLAYLIST_SHUFFLE,
+    SKIN_TOKEN_PLAYLIST_ELAPSED_PERCENT,
+    SKIN_TOKEN_PLAYLIST_PROGRESSBAR,
 
 
     SKIN_TOKEN_ENABLE_THEME,
@@ -227,15 +232,15 @@ enum skin_token_type {
     SKIN_TOKEN_LIST_ITEM_ICON,
     SKIN_TOKEN_LIST_NEEDS_SCROLLBAR,
     SKIN_TOKEN_LIST_SCROLLBAR,
-    
+
     SKIN_TOKEN_LOAD_FONT,
-    
+
     /* buttons */
     SKIN_TOKEN_BUTTON_VOLUME,
     SKIN_TOKEN_LASTTOUCH,
     SKIN_TOKEN_TOUCHREGION,
     SKIN_TOKEN_HAVE_TOUCH,
-    
+
     /* Virtual LED */
     SKIN_TOKEN_VLED_HDD,
     /* Volume level */
@@ -245,24 +250,41 @@ enum skin_token_type {
     SKIN_TOKEN_MAIN_HOLD,
     SKIN_TOKEN_REMOTE_HOLD,
 
+    /* Quickscreen */
+    SKIN_TOKEN_TOP_QUICKSETTING_NAME,
+    SKIN_TOKEN_TOP_QUICKSETTING_VALUE,
+    SKIN_TOKEN_RIGHT_QUICKSETTING_NAME,
+    SKIN_TOKEN_RIGHT_QUICKSETTING_VALUE,
+    SKIN_TOKEN_BOTTOM_QUICKSETTING_NAME,
+    SKIN_TOKEN_BOTTOM_QUICKSETTING_VALUE,
+    SKIN_TOKEN_LEFT_QUICKSETTING_NAME,
+    SKIN_TOKEN_LEFT_QUICKSETTING_VALUE,
+
     /* Setting option */
     SKIN_TOKEN_SETTING,
     SKIN_TOKEN_SETTINGBAR,
     SKIN_TOKEN_CURRENT_SCREEN,
     SKIN_TOKEN_LANG_IS_RTL,
-    
+
     /* Recording Tokens */
     SKIN_TOKEN_HAVE_RECORDING,
     SKIN_TOKEN_IS_RECORDING,
     SKIN_TOKEN_REC_FREQ,
     SKIN_TOKEN_REC_ENCODER,
-    SKIN_TOKEN_REC_BITRATE, /* SWCODEC: MP3 bitrate, HWCODEC: MP3 "quality" */
+    SKIN_TOKEN_REC_BITRATE,
     SKIN_TOKEN_REC_MONO,
     SKIN_TOKEN_REC_SECONDS,
     SKIN_TOKEN_REC_MINUTES,
     SKIN_TOKEN_REC_HOURS,
-    
-    
+    SKIN_TOKEN_REC_SIZE,
+    SKIN_TOKEN_REC_PRERECORD,
+    SKIN_TOKEN_REC_CLIPCOUNT,
+    SKIN_TOKEN_REC_TRIGGER,
+    SKIN_TOKEN_REC_WARNING,
+    SKIN_TOKEN_REC_SOURCE,
+    SKIN_TOKEN_REC_GAIN,
+
+
     /* Radio Tokens */
     SKIN_TOKEN_HAVE_TUNER,
     SKIN_TOKEN_TUNER_TUNED,
@@ -302,7 +324,7 @@ enum skin_token_type {
  *          characters for parameters are:
  *             I - Required integer
  *             i - Nullable integer
- *             D - Required decimal 
+ *             D - Required decimal
  *             d - Nullable decimal
  *                  Decimals are stored as (whole*10)+part
  *             P - Required percentage
@@ -325,33 +347,33 @@ enum skin_token_type {
  *          one integer must be specified, one integer can be
  *          specified or set to default with '-', and the user can
  *          stop providing parameters at any time after that.
- *          To specify multiple instances of the same type, put a 
+ *          To specify multiple instances of the same type, put a
  *          number before the character.  For instance, the string...
  *             2s
  *          will specify two strings.  A ? at the beginning of the
  *          string will specify that you may choose to omit all arguments
- * 
- *          You may also group param types in [] which will tell the parser to 
+ *
+ *          You may also group param types in [] which will tell the parser to
  *          accept any *one* of those types for that param. i.e [IT] will
  *          accept either an integer or tag type. [ITs] will also accept a string or -
  *
  */
 struct tag_info
 {
-    enum skin_token_type type;
-    char* name;
-    char* params;
+    unsigned short type;
+    unsigned short param_pos;
+    const char* name;
     int flags;
 };
 
-/* 
+/*
  * Finds a tag by name and returns its parameter list, or an empty
  * string if the tag is not found in the table
  */
-const struct tag_info* find_tag(const char* name);
+const struct tag_info* find_tag(const char *name);
 
 /*
- * Determines whether a character is legal to escape or not.  If 
+ * Determines whether a character is legal to escape or not.  If
  * lookup is not found in the legal escape characters string, returns
  * false, otherwise returns true
  */

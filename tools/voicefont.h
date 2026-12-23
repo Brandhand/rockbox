@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2004 by Jörg Hohensohn
  *
@@ -20,7 +19,7 @@
  * A tool to generate the Rockbox "voicefont", a collection of all the UI
  * strings. 
  * 
- * Details at http://www.rockbox.org/twiki/bin/view/Main/VoiceBuilding
+ * Details at http://www.rockbox.org/wiki/VoiceBuilding
  *
  ****************************************************************************/
 

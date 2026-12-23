@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing
  * Additional work by Martin Ritter (2007) and Thomas Martitz (2008)
@@ -21,6 +20,11 @@
  *
  ****************************************************************************/
 #include "config.h"
+#if !defined(BOOTLOADER)
+#include "settings.h"
+#include "action.h"
+#include "../apps/gui/skin_engine/skin_engine.h"
+#endif
 #include <stdlib.h>
 #include "cpu.h"
 #include "kernel.h"
@@ -103,6 +107,8 @@ static void backlight_thread(void);
 static long backlight_stack[DEFAULT_STACK_SIZE/sizeof(long)];
 static const char backlight_thread_name[] = "backlight";
 static struct event_queue backlight_queue SHAREDBSS_ATTR;
+static bool ignore_backlight_on = false;
+static int backlight_ignored_timer = 0;
 #ifdef BACKLIGHT_DRIVER_CLOSE
 static unsigned int backlight_thread_id = 0;
 #endif
@@ -115,14 +121,14 @@ static int backlight_timeout_normal = 5*HZ;
 #if CONFIG_CHARGING
 static int backlight_timeout_plugged = 5*HZ;
 #endif
-#ifdef HAS_BUTTON_HOLD
 static int backlight_on_button_hold = 0;
-#endif
-static void backlight_timeout_handler(void);
+static void backlight_handle_timeout(void);
 
 #ifdef HAVE_BUTTON_LIGHT
 static int buttonlight_timer;
 static int buttonlight_timeout = 5*HZ;
+static bool ignore_buttonlight_on = false;
+static int buttonlight_ignored_timer = 0;
 
 /* Update state of buttonlight according to timeout setting */
 static void buttonlight_update_state(void)
@@ -140,10 +146,20 @@ static void buttonlight_update_state(void)
 }
 
 /* external interface */
+
 void buttonlight_on(void)
 {
-    queue_remove_from_head(&backlight_queue, BUTTON_LIGHT_ON);
-    queue_post(&backlight_queue, BUTTON_LIGHT_ON, 0);
+    if(!ignore_buttonlight_on)
+    {
+        queue_remove_from_head(&backlight_queue, BUTTON_LIGHT_ON);
+        queue_post(&backlight_queue, BUTTON_LIGHT_ON, 0);
+    }
+}
+
+void buttonlight_on_ignore(bool value, int timeout)
+{
+    ignore_buttonlight_on = value;
+    buttonlight_ignored_timer = timeout;
 }
 
 void buttonlight_off(void)
@@ -177,17 +193,13 @@ static int remote_backlight_on_button_hold = 0;
 
 #ifdef HAVE_LCD_SLEEP
 #ifdef HAVE_LCD_SLEEP_SETTING
-const signed char lcd_sleep_timeout_value[10] =
-{
-    -1, 0, 5, 10, 15, 20, 30, 45, 60, 90
-};
 static int lcd_sleep_timeout = 10*HZ;
 #else
 /* Target defines needed value */
 #define lcd_sleep_timeout LCD_SLEEP_TIMEOUT
 #endif
 
-static int lcd_sleep_timer SHAREDDATA_ATTR = 0;
+static int lcd_sleep_timer SHAREDBSS_ATTR;
 
 static void backlight_lcd_sleep_countdown(bool start)
 {
@@ -199,15 +211,18 @@ static void backlight_lcd_sleep_countdown(bool start)
     }
 
     /* Start LCD sleep countdown */
-    if (lcd_sleep_timeout < 0)
+    if (lcd_sleep_timeout <= 0)
     {
-        lcd_sleep_timer = 0; /* Setting == Always */
-        /* Ensure lcd_sleep() is called from backlight_thread() */
+        lcd_sleep_timer = 0;
+        if (lcd_sleep_timeout == 0) /* Setting == Always */
+        {
+            /* Ensure lcd_sleep() is called from backlight_thread() */
 #if (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_PWM)
-        queue_post(&backlight_queue, LCD_SLEEP, 0);
+            queue_post(&backlight_queue, LCD_SLEEP, 0);
 #else
-        lcd_sleep();
+            lcd_sleep();
 #endif
+        }
     }
     else
     {
@@ -232,7 +247,7 @@ static int backlight_fading_state = NOT_FADING;
 /* s15.16 fixed point variables */
 static int32_t bl_fade_in_step  = ((BL_PWM_INTERVAL*BL_PWM_COUNT)<<16)/300;
 static int32_t bl_fade_out_step = ((BL_PWM_INTERVAL*BL_PWM_COUNT)<<16)/2000;
-static int32_t bl_dim_fraction  = 0;     
+static int32_t bl_dim_fraction  = 0;
 
 static int bl_dim_target  = 0;
 static int bl_dim_current = 0;
@@ -372,7 +387,8 @@ static void backlight_setup_fade_up(void)
 
 static void backlight_setup_fade_down(void)
 {
-    if (bl_fade_out_step > 0)
+    /* Start fading display if it's not dimmed yet */
+    if (bl_fade_out_step > 0 && bl_dim_current > 0)
     {
         backlight_dim(0);
     }
@@ -489,6 +505,10 @@ static void backlight_update_state(void)
     if (UNLIKELY(timeout < 0))
     {
         do_backlight_off();
+#if defined(HAVE_TRANSFLECTIVE_LCD) && defined(HAVE_LCD_SLEEP)
+        /* LCD must be enabled to allow "passive" operation (backlight always off) */
+        lcd_awake();
+#endif
 #if (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_SETTING) \
     || (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_HW_REG)
         /* necessary step to issue fading down when the setting is selected */
@@ -531,6 +551,17 @@ static void remote_backlight_update_state(void)
 }
 #endif /* HAVE_REMOTE_LCD */
 
+static void backlight_queue_wait(struct queue_event *ev)
+{
+#if  (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_SETTING) \
+    || (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_HW_REG)
+    if (backlight_fading_state != NOT_FADING)
+        queue_wait_w_tmo(&backlight_queue, ev, FADE_DELAY);
+    else
+#endif
+        queue_wait_w_tmo(&backlight_queue, ev, BACKLIGHT_THREAD_TIMEOUT);
+}
+
 void backlight_thread(void)
 {
     struct queue_event ev;
@@ -538,13 +569,7 @@ void backlight_thread(void)
 
     while(1)
     {
-#if  (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_SETTING) \
-    || (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_HW_REG)
-        if (backlight_fading_state != NOT_FADING)
-            queue_wait_w_tmo(&backlight_queue, &ev, FADE_DELAY);
-        else
-#endif
-            queue_wait_w_tmo(&backlight_queue, &ev, BACKLIGHT_THREAD_TIMEOUT);
+        backlight_queue_wait(&ev);
         switch(ev.id)
         {   /* These events must always be processed */
 #ifdef _BACKLIGHT_FADE_BOOST
@@ -581,7 +606,7 @@ void backlight_thread(void)
 #endif /* HAVE_REMOTE_LCD/ HAVE_REMOTE_LCD_AS_MAIN */
 #endif /* !SIMULATOR */
             case SYS_USB_CONNECTED:
-                usb_acknowledge(SYS_USB_CONNECTED_ACK);
+                usb_acknowledge(SYS_USB_CONNECTED_ACK, ev.data);
                 break;
 
 #ifdef BACKLIGHT_DRIVER_CLOSE
@@ -642,15 +667,23 @@ void backlight_thread(void)
                 buttonlight_hw_off();
                 break;
 #ifdef HAVE_BUTTONLIGHT_BRIGHTNESS
-            case BUTTON_LIGHT_BRIGHTNESS_CHANGED:                
+            case BUTTON_LIGHT_BRIGHTNESS_CHANGED:
                 buttonlight_hw_brightness((int)ev.data);
                 break;
 #endif /* HAVE_BUTTONLIGHT_BRIGHTNESS */
 #endif /* HAVE_BUTTON_LIGHT */
 
+            case SYS_REBOOT:
             case SYS_POWEROFF:  /* Lock backlight on poweroff so it doesn't */
                 locked = true;      /* go off before power is actually cut. */
-                /* fall through */
+#if !defined(BOOTLOADER)
+#if defined(HAVE_LCD_SLEEP) /* bugfix ipod Video, 6G crashes if screen off at shutdown */
+                lcd_awake();
+#endif
+                if (!global_settings.show_shutdown_message)
+                    break;
+#endif
+                /* else fall through */
 #if CONFIG_CHARGING
             case SYS_CHARGER_CONNECTED:
             case SYS_CHARGER_DISCONNECTED:
@@ -661,24 +694,7 @@ void backlight_thread(void)
 #endif
                 break;
             case SYS_TIMEOUT:
-#if  (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_SETTING) \
-    || (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_HW_REG)
-                if (backlight_fading_state != NOT_FADING)
-                {
-                    if ((_backlight_fade_step(backlight_fading_state)))
-                    {   /* finished fading */
-#ifdef HAVE_LCD_SLEEP
-                        if (backlight_fading_state == FADING_DOWN)
-                        {   /* start sleep countdown */
-                             backlight_lcd_sleep_countdown(true);
-                        }
-#endif
-                        backlight_fading_state = NOT_FADING;
-                    }
-                }
-                else
-#endif /* CONFIG_BACKLIGHT_FADING */
-                    backlight_timeout_handler();
+                backlight_handle_timeout();
                 break;
         }
     } /* end while */
@@ -723,7 +739,41 @@ static void backlight_timeout_handler(void)
             buttonlight_hw_off();
         }
     }
+    if (buttonlight_ignored_timer > 0)
+    {
+        buttonlight_ignored_timer -= BACKLIGHT_THREAD_TIMEOUT;
+        if (buttonlight_ignored_timer <= 0)
+            ignore_buttonlight_on = false;
+    }
 #endif /* HAVE_BUTTON_LIGHT */
+    if (backlight_ignored_timer > 0)
+    {
+        backlight_ignored_timer -= BACKLIGHT_THREAD_TIMEOUT;
+        if (backlight_ignored_timer <= 0)
+            ignore_backlight_on = false;
+    }
+}
+
+static void backlight_handle_timeout(void)
+{
+#if  (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_SETTING) \
+    || (CONFIG_BACKLIGHT_FADING == BACKLIGHT_FADING_SW_HW_REG)
+    if (backlight_fading_state != NOT_FADING)
+    {
+        if ((_backlight_fade_step(backlight_fading_state)))
+        {   /* finished fading */
+#ifdef HAVE_LCD_SLEEP
+            if (backlight_fading_state == FADING_DOWN)
+            {   /* start sleep countdown */
+                 backlight_lcd_sleep_countdown(true);
+            }
+#endif
+            backlight_fading_state = NOT_FADING;
+        }
+    }
+    else
+#endif /* CONFIG_BACKLIGHT_FADING */
+        backlight_timeout_handler();
 }
 
 void backlight_init(void)
@@ -768,8 +818,17 @@ void backlight_close(void)
 
 void backlight_on(void)
 {
-    queue_remove_from_head(&backlight_queue, BACKLIGHT_ON);
-    queue_post(&backlight_queue, BACKLIGHT_ON, 0);
+    if(!ignore_backlight_on)
+    {
+        queue_remove_from_head(&backlight_queue, BACKLIGHT_ON);
+        queue_post(&backlight_queue, BACKLIGHT_ON, 0);
+    }
+}
+
+void backlight_on_ignore(bool value, int timeout)
+{
+    ignore_backlight_on = value;
+    backlight_ignored_timer = timeout;
 }
 
 void backlight_off(void)
@@ -790,18 +849,18 @@ bool is_backlight_on(bool ignore_always_off)
 /* return value in ticks; 0 means always on, <0 means always off */
 int backlight_get_current_timeout(void)
 {
-#ifdef HAS_BUTTON_HOLD
     if ((backlight_on_button_hold != 0)
-#ifdef HAVE_REMOTE_LCD_AS_MAIN
+#if (defined(HAVE_REMOTE_LCD_AS_MAIN) && defined(HAS_REMOTE_BUTTON_HOLD))
         && remote_button_hold()
-#else
+#elif defined(HAS_BUTTON_HOLD)
         && button_hold()
+#else
+        && is_keys_locked()
 #endif
         )
         return (backlight_on_button_hold == 2) ? 0 : -1;
         /* always on or always off */
     else
-#endif
 #if CONFIG_CHARGING
         if (power_input_present())
             return backlight_timeout_plugged;
@@ -828,10 +887,19 @@ void backlight_set_timeout_plugged(int value)
 /* Hold button change event handler. */
 void backlight_hold_changed(bool hold_button)
 {
+#ifndef BOOTLOADER
+    skin_request_update_locked(hold_button);
+#endif
     if (!hold_button || (backlight_on_button_hold > 0))
+    {
         /* if unlocked or override in effect */
-        backlight_on();
+
+        /*backlight_on(); REMOVED*/
+        queue_remove_from_head(&backlight_queue, BACKLIGHT_ON);
+        queue_post(&backlight_queue, BACKLIGHT_ON, 0);
+    }
 }
+#endif /* HAS_BUTTON_HOLD */
 
 void backlight_set_on_button_hold(int index)
 {
@@ -842,26 +910,23 @@ void backlight_set_on_button_hold(int index)
     backlight_on_button_hold = index;
     queue_post(&backlight_queue, BACKLIGHT_TMO_CHANGED, 0);
 }
-#endif /* HAS_BUTTON_HOLD */
 
 #ifdef HAVE_LCD_SLEEP_SETTING
-void lcd_set_sleep_after_backlight_off(int index)
+void lcd_set_sleep_after_backlight_off(int timeout_seconds)
 {
-    if ((unsigned)index >= sizeof(lcd_sleep_timeout_value))
-        /* if given a weird value, use default */
-        index = 3;
-
-    lcd_sleep_timeout = HZ * lcd_sleep_timeout_value[index];
+    lcd_sleep_timeout = HZ * timeout_seconds;
 
     if (is_backlight_on(true))
-        /* Timer will be set when bl turns off or bl set to on. */
+    /* Timer will be set when bl turns off or bl set to on. */
         return;
 
     /* Backlight is Off */
     if (lcd_sleep_timeout < 0)
+        lcd_sleep_timer = 0; /* Never */
+    else if (lcd_sleep_timeout == 0)
         lcd_sleep_timer = 1; /* Always - sleep next tick */
     else
-        lcd_sleep_timer = lcd_sleep_timeout; /* Never, other */
+        lcd_sleep_timer = lcd_sleep_timeout; /* other */
 }
 #endif /* HAVE_LCD_SLEEP_SETTING */
 
@@ -1006,3 +1071,14 @@ void buttonlight_set_brightness(int val) { (void)val; }
 #endif /* HAVE_BUTTON_LIGHT */
 
 #endif /* defined(HAVE_BACKLIGHT) && defined(BACKLIGHT_FULL_INIT) */
+
+#ifndef HAVE_BUTTON_LIGHT /* Dummy Functions */
+void buttonlight_on(void) {}
+void buttonlight_on_ignore(bool value, int timeout){(void)value;(void)timeout;}
+void buttonlight_off(void) {}
+void buttonlight_set_timeout(int value) {(void)value;}
+#endif /* ndef HAVE_BUTTON_LIGHT */
+
+#ifndef HAVE_BUTTONLIGHT_BRIGHTNESS  /* Dummy Functions */
+void buttonlight_set_brightness(int val) { (void)val; }
+#endif /* ndef HAVE_BUTTONLIGHT_BRIGHTNESS */

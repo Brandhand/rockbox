@@ -18,7 +18,7 @@
  *
  ****************************************************************************/
 
-#define _BSD_SOURCE /* htole64 from endian.h */
+#define _DEFAULT_SOURCE /* htole64 from endian.h */
 #include <sys/types.h>
 #include <SDL.h>
 #include <dlfcn.h>
@@ -88,7 +88,7 @@ int find_first_set_bit(uint32_t value)
     return __builtin_ctz(value);
 }
 
-off_t filesize(int fd)
+off_t ffilesize(int fd)
 {
     struct stat st;
     fstat(fd, &st);
@@ -108,7 +108,7 @@ static const char *config = "";
 static uint32_t playback_vol_factor = VOL_FACTOR_UNITY;
 
 static int input_fd;
-static enum codec_command_action codec_action;
+static long codec_action;
 static intptr_t codec_action_param = 0;
 static unsigned long num_output_samples = 0;
 static struct codec_api ci;
@@ -428,12 +428,9 @@ static void perform_config(void)
 
 static void *ci_codec_get_buffer(size_t *size)
 {
-    static char buffer[64 * 1024 * 1024];
-    char *ptr = buffer;
+    static char buffer[64 * 1024 * 1024] MEM_ALIGN_ATTR;
     *size = sizeof(buffer);
-    if ((intptr_t)ptr & (CACHEALIGN_SIZE - 1))
-        ptr += CACHEALIGN_SIZE - ((intptr_t)ptr & (CACHEALIGN_SIZE - 1));
-    return ptr;
+    return buffer;
 }
 
 static void ci_pcmbuf_insert(const void *ch1, const void *ch2, int count)
@@ -455,7 +452,7 @@ static void ci_pcmbuf_insert(const void *ch1, const void *ch2, int count)
             dst.p16out = buf;
             dst.bufcount = out_count;
 
-            dsp_process(ci.dsp, &src, &dst);
+            dsp_process(ci.dsp, &src, &dst, true);
 
             if (dst.remcount > 0) {
                 if (mode == MODE_WRITE)
@@ -606,12 +603,17 @@ static void ci_configure(int setting, intptr_t value)
     }
 }
 
-static enum codec_command_action ci_get_command(intptr_t *param)
+static long ci_get_command(intptr_t *param)
 {
-    enum codec_command_action ret = codec_action;
+    long ret = codec_action;
     *param = codec_action_param;
     codec_action = CODEC_ACTION_NULL;
     return ret;
+}
+
+void ci_strip_filesize(off_t size)
+{
+    ci.filesize = size;
 }
 
 static bool ci_should_loop(void)
@@ -645,6 +647,73 @@ static void ci_logf(const char *fmt, ...)
 
 static void stub_void_void(void) { }
 
+#ifdef HAVE_RECORDING
+/* warble only ever loads decoders, so the encoder half of the codec API is
+   never entered. Fail loudly instead of leaving these NULL, which would turn
+   a mistake into a segfault. */
+static void stub_enc_unsupported(const char *func)
+{
+    fprintf(stderr, "error: warble does not support encoding (%s)\n", func);
+    abort();
+}
+
+static int ci_enc_pcmbuf_read(void *buf, int count)
+{
+    (void)buf; (void)count;
+    stub_enc_unsupported(__func__);
+    return 0;
+}
+
+static int ci_enc_pcmbuf_advance(int count)
+{
+    (void)count;
+    stub_enc_unsupported(__func__);
+    return 0;
+}
+
+static struct enc_chunk_data *ci_enc_encbuf_get_buffer(size_t need)
+{
+    (void)need;
+    stub_enc_unsupported(__func__);
+    return NULL;
+}
+
+static void ci_enc_encbuf_finish_buffer(void)
+{
+    stub_enc_unsupported(__func__);
+}
+
+static ssize_t ci_enc_stream_read(void *buf, size_t count)
+{
+    (void)buf; (void)count;
+    stub_enc_unsupported(__func__);
+    return -1;
+}
+
+static off_t ci_enc_stream_lseek(off_t offset, int whence)
+{
+    (void)offset; (void)whence;
+    stub_enc_unsupported(__func__);
+    return -1;
+}
+
+static ssize_t ci_enc_stream_write(const void *buf, size_t count)
+{
+    (void)buf; (void)count;
+    stub_enc_unsupported(__func__);
+    return -1;
+}
+
+static int ci_round_value_to_list32(unsigned long value,
+                                    const unsigned long list[],
+                                    int count, bool signd)
+{
+    (void)value; (void)list; (void)count; (void)signd;
+    stub_enc_unsupported(__func__);
+    return 0;
+}
+#endif /* HAVE_RECORDING */
+
 static struct codec_api ci = {
 
     0,                   /* filesize */
@@ -664,7 +733,7 @@ static struct codec_api ci = {
     ci_configure,
     ci_get_command,
     ci_should_loop,
-
+    ci_strip_filesize,
     ci_sleep,
     stub_void_void, /* yield */
 
@@ -701,21 +770,14 @@ static struct codec_api ci = {
     qsort,
 
 #ifdef HAVE_RECORDING
-    ci_enc_get_inputs,
-    ci_enc_set_parameters,
-    ci_enc_get_chunk,
-    ci_enc_finish_chunk,
-    ci_enc_get_pcm_data,
-    ci_enc_unget_pcm_data,
-
-    /* file */
-    open,
-    close,
-    read,
-    lseek,
-    write,
+    ci_enc_pcmbuf_read,
+    ci_enc_pcmbuf_advance,
+    ci_enc_encbuf_get_buffer,
+    ci_enc_encbuf_finish_buffer,
+    ci_enc_stream_read,
+    ci_enc_stream_lseek,
+    ci_enc_stream_write,
     ci_round_value_to_list32,
-
 #endif /* HAVE_RECORDING */
 };
 
@@ -727,7 +789,7 @@ static void print_mp3entry(const struct mp3entry *id3, FILE *f)
     if (id3->album) fprintf(f, "Album: %s\n", id3->album);
     if (id3->genre_string) fprintf(f, "Genre: %s\n", id3->genre_string);
     if (id3->disc_string || id3->discnum) fprintf(f, "Disc: %s (%d)\n", id3->disc_string, id3->discnum);
-    if (id3->track_string || id3->tracknum) fprintf(f, "Track: %s (%d)\n", id3->track_string, id3->tracknum);
+    if (id3->track_string || id3->tracknum >= 0) fprintf(f, "Track: %s (%d)\n", id3->track_string, id3->tracknum);
     if (id3->year_string || id3->year) fprintf(f, "Year: %s (%d)\n", id3->year_string, id3->year);
     if (id3->composer) fprintf(f, "Composer: %s\n", id3->composer);
     if (id3->comment) fprintf(f, "Comment: %s\n", id3->comment);
@@ -749,8 +811,6 @@ static void print_mp3entry(const struct mp3entry *id3, FILE *f)
     if (id3->bytesperframe) fprintf(f, "Bytes per frame: %lu\n", id3->bytesperframe);
     if (id3->vbr) fprintf(f, "VBR: true\n");
     if (id3->has_toc) fprintf(f, "Has TOC: true\n");
-    if (id3->channels) fprintf(f, "Number of channels: %u\n", id3->channels);
-    if (id3->extradata_size) fprintf(f, "Size of extra data: %u\n", id3->extradata_size);
     if (id3->needs_upsampling_correction) fprintf(f, "Needs upsampling correction: true\n");
     /* TODO: replaygain; albumart; cuesheet */
     if (id3->mb_track_id) fprintf(f, "Musicbrainz track ID: %s\n", id3->mb_track_id);
@@ -779,12 +839,15 @@ static void decode_file(const char *input_fn)
 
     /* Set up ci */
     struct mp3entry id3;
+    /* get_metadata() doesn't set every field; don't leave stack garbage in the
+       pointers that print_mp3entry() dereferences */
+    memset(&id3, 0, sizeof(id3));
     if (!get_metadata(&id3, input_fd, input_fn)) {
         fprintf(stderr, "error: metadata parsing failed\n");
         exit(1);
     }
     print_mp3entry(&id3, stderr);
-    ci.filesize = filesize(input_fd);
+    ci.filesize = ffilesize(input_fd);
     ci.id3 = &id3;
     if (use_dsp) {
         ci.dsp = dsp_get_config(CODEC_IDX_AUDIO);

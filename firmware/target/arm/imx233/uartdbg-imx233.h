@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2013 by Lorenzo Miori
  *
@@ -19,7 +18,6 @@
  *
  ****************************************************************************/
 #include "system.h"
-#include "regs/regs-uartdbg.h"
 
 /* This values below are valid with a XCLK of 24MHz */
 #define BAUD_9600               (uint32_t)(156 << 16 | 16)

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 Andrew Ryabinin
  *
@@ -43,11 +42,13 @@ int button_read_device(void) {
     int adc_val = adc_read(ADC_BUTTONS);
     int gpio_btn = GPIO_PCDR & BUTTON_POWER;
     static bool hold_button = false;
+#ifndef BOOTLOADER
     bool hold_button_old;
-    
+
     hold_button_old = hold_button;
+#endif
     hold_button = button_hold();
-    
+
 #ifndef BOOTLOADER
     if (hold_button != hold_button_old) {
         backlight_hold_changed(hold_button);

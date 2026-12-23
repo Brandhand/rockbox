@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Gilles Roux
  *               2003 Garrett Derner
@@ -58,7 +57,7 @@ void tv_exit(void)
     {
         DEBUGF("Saving settings\n");
         if (!tv_save_settings())
-            rb->splash(HZ, "Can't save preferences and bookmarks");
+            rb->splash(HZ, "Can't save preferences and bookmarks"); // XXX i18n
     }
     else
         DEBUGF("Skip saving settings\n");
@@ -75,6 +74,8 @@ bool tv_load_file(const unsigned char *file)
 
     /* select to read the page */
     tv_select_bookmark();
+
+    tv_update_sbs_title();
 
     return true;
 }
@@ -100,9 +101,7 @@ void tv_scroll_up(unsigned mode)
         (mode == TV_VERTICAL_SCROLL_PREFS && preferences->vertical_scroll_mode == VS_PAGE))
     {
         offset_page--;
-#ifdef HAVE_LCD_BITMAP
         offset_line = (preferences->overlap_page_mode)? 1:0;
-#endif
     }
     tv_move_screen(offset_page, offset_line, SEEK_CUR);
     scrolled = true;
@@ -117,9 +116,7 @@ void tv_scroll_down(unsigned mode)
         (mode == TV_VERTICAL_SCROLL_PREFS && preferences->vertical_scroll_mode == VS_PAGE))
     {
         offset_page++;
-#ifdef HAVE_LCD_BITMAP
         offset_line = (preferences->overlap_page_mode)? -1:0;
-#endif
     }
     tv_move_screen(offset_page, offset_line, SEEK_CUR);
     scrolled = true;
@@ -192,6 +189,8 @@ unsigned tv_menu(void)
     off_t cur_file_pos = tv_get_screen_pos()->file_pos;
 
     res = tv_display_menu();
+
+    tv_update_sbs_title();
 
     if (res == TV_MENU_RESULT_EXIT_MENU)
     {

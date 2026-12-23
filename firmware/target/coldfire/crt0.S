@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing
  *
@@ -45,6 +44,10 @@ start:
     /* Only use scratch regs until we're sure that we will boot rockbox */
     lea     MBAR2, %a1
     move.l  (%a1), %a0        /* store GPIO_READ result for button check in main() */
+
+    tst.b 0x30000000 /* preloader sets this to 1
+                        if woke up due to RTC alarm */
+    bne .loadrockbox
 
     /* Wait ~3 seconds for ON-button release. We need roughly 300ns per
        iteration, so we check 10000000 times to reach the desired delay */
@@ -147,14 +150,14 @@ start:
 
 #ifdef BOOTLOADER
     /* Check if we have a Rockbox ROM image */
-    lea     0x00100000,%a2
+    lea     FLASH_ROMIMAGE_ENTRY,%a2
     move.l  (%a2),%d0
     move.l  #FLASH_MAGIC,%d1
     cmp.l   %d0,%d1
     beq.b   .imagefound
     
     /* Check for RAM image */
-    lea     0x00001000,%a2
+    lea     FLASH_RAMIMAGE_ENTRY,%a2
     move.l  (%a2),%d0
     move.l  #FLASH_MAGIC,%d1
     cmp.l   %d0,%d1
@@ -240,7 +243,7 @@ start:
     
     /* Check if we have a Rockbox ROM image. For RAM image only cookie is
        not set at all. But we could support also RAM images loading. */
-    lea     0x00100000,%a2
+    lea     FLASH_ROMIMAGE_ENTRY,%a2
     move.l  (%a2),%d0
     move.l  #FLASH_MAGIC,%d1
     cmp.l   %d0,%d1
@@ -257,9 +260,9 @@ start:
        Clear the cookie and load the ROM image */
     lea     0x10017ffc,%a2
     clr.l   (%a2)
-    lea     0x00100028+4,%a2
+    lea     FLASH_ROMIMAGE_ENTRY+44,%a2
     move.l  (%a2),%sp
-    lea     0x00100028+8,%a2
+    lea     FLASH_ROMIMAGE_ENTRY+48,%a2
     move.l  (%a2),%d0
     move.l  %d0,%a2
     jmp     (%a2)

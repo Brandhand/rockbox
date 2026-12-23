@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * JPEG image viewer
 * (This is a real mess if it has to be coded in one single C file)
@@ -31,6 +30,14 @@
 
 #ifndef _JPEG_LOAD_H
 #define _JPEG_LOAD_H
+
+/* Approximate memory overhead required for JPEG decoding. This memory is
+ * taken from the bitmap buffer so you must ensure the buffer is big enough
+ * to contain all decoded pixel data plus decoder overhead, otherwise the
+ * image cannot be loaded. After the image is loaded this extra memory can
+ * be freed. */
+extern const size_t JPEG_DECODE_OVERHEAD;
+extern const size_t JPEG_DECODE_MIN_OVERHEAD;
 
 int read_jpeg_file(const char* filename,
                    struct bitmap *bm,
@@ -60,7 +67,7 @@ int clip_jpeg_file(const char* filename,
  * read embedded jpeg files as above. Needs an open file descripter, and
  * assumes the caller has lseek()'d to the start of the jpeg blob
  **/
-int clip_jpeg_fd(int fd,
+int clip_jpeg_fd(int fd, int flags,
                  unsigned long jpeg_size,
                  struct bitmap *bm,
                  int maxsize,

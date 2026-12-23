@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Stepan Moskovchenko
  *
@@ -20,9 +19,6 @@
  ****************************************************************************/
 
 int tick(void);
-
-/* used by beatbox */
-void rewindFile(void);
 
 void seekForward(int nSec);
 void seekBackward(int nSec);

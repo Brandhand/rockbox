@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Philipp Pertermann
  *
@@ -21,7 +20,7 @@
 #ifndef __PEAKMETER_H__
 #define __PEAKMETER_H__
 
-#define PEAK_METER_FPS 20
+#define PEAK_METER_FPS 10 /* bugfix FS#10686*/
 #define MAX_PEAK 0x8000
 
 /*#define PM_DEBUG */
@@ -44,7 +43,8 @@ extern int  peak_meter_draw_get_btn(int action_context, int x[], int y[],
 extern void peak_meter_set_clip_hold(int time);
 extern void peak_meter_peek(void);
 extern void peak_meter_init_range( bool dbfs, int range_min, int range_max);
-extern void peak_meter_init_times(int release, int hold, int clip_hold);
+extern void peak_meter_init_times(int release, int hold_ms, int clip_hold_sec);
+extern void peak_meter_get_times(int *release, int *hold_ticks);
 #ifdef HAVE_AGC
 extern void peak_meter_get_peakhold(int *peak_left, int *peak_right);
 #endif

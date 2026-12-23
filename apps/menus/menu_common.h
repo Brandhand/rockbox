@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 Dan Everton
  *
@@ -24,9 +23,9 @@
 #include "menu.h"
 #include "config.h"
 
-#if CONFIG_CODEC == SWCODEC
-int lowlatency_callback(int action, const struct menu_item_ex *this_item);
-#endif
+int lowlatency_callback(int action,
+                        const struct menu_item_ex *this_item,
+                        struct gui_synclist *this_list);
 
 #endif /* _MENU_COMMON_H */
 

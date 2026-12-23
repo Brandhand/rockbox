@@ -10,9 +10,11 @@
 #define MODEL_NAME   "Apple iPod Classic/6G"
 
 /* define this if you use an ATA controller */
-#define CONFIG_STORAGE STORAGE_ATA
+#define CONFIG_STORAGE STORAGE(0, ATA)
 
-#define HAVE_ATA_DMA 
+#define STORAGE_NEEDS_BOUNCE_BUFFER
+
+#define HAVE_ATA_DMA
 #define ATA_MAX_UDMA 4
 #define ATA_MAX_MWDMA 2
 
@@ -20,11 +22,13 @@
 #define HAVE_LBA48
 
 /* define this if you have recording possibility */
-//#define HAVE_RECORDING
+#define HAVE_RECORDING
+//#define HAVE_AGC
+//#define HAVE_HISTOGRAM
 
 /* Define bitmask of input sources - recordable bitmask can be defined
    explicitly if different */
-#define INPUT_SRC_CAPS (SRC_CAP_LINEIN)
+#define INPUT_SRC_CAPS (SRC_CAP_MIC | SRC_CAP_LINEIN)
 
 /* define the bitmask of hardware sample rates */
 #define HW_SAMPR_CAPS   (SAMPR_CAP_44 | SAMPR_CAP_22 | SAMPR_CAP_11 \
@@ -36,8 +40,8 @@
                        | SAMPR_CAP_48 | SAMPR_CAP_24 | SAMPR_CAP_12 \
                        | SAMPR_CAP_32 | SAMPR_CAP_16 | SAMPR_CAP_8)
 
-/* define this if you have a bitmap LCD display */
-#define HAVE_LCD_BITMAP
+
+
 
 /* define this if you can flip your LCD */
 //#define HAVE_LCD_FLIP
@@ -54,11 +58,13 @@
 /* define this to enable JPEG decoding */
 #define HAVE_JPEG
 
+/* S5L8702 VPU-B hardware H.264 decoder. */
+#ifndef SIMULATOR
+#define HAVE_HW_VIDEO_DECODER (VIDEO_H264)
+#endif
+
 /* define this if you can invert the colours on your LCD */
 //#define HAVE_LCD_INVERT
-
-/* LCD stays visible without backlight - simulator hint */
-#define HAVE_TRANSFLECTIVE_LCD
 
 /* define this if you have access to the quickscreen */
 #define HAVE_QUICKSCREEN
@@ -89,6 +95,11 @@
 /* Define this if your LCD can be enabled/disabled */
 #define HAVE_LCD_ENABLE
 
+/* Define this if the target supports composite video output. */
+#ifndef SIMULATOR
+#define HAVE_COMPOSITE_VIDEO_OUT
+#endif
+
 /* Define this if your LCD can be put to sleep. HAVE_LCD_ENABLE
    should be defined as well. */
 #ifndef BOOTLOADER
@@ -101,8 +112,8 @@
 /* Define this to have CPU boosted while scrolling in the UI */
 #define HAVE_GUI_BOOST
 
-//#define AB_REPEAT_ENABLE
-//#define ACTION_WPSAB_SINGLE ACTION_WPS_BROWSE
+#define AB_REPEAT_ENABLE
+#define ACTION_WPSAB_SINGLE ACTION_WPS_BROWSE
 
 /* define this if you have a disk storage, i.e. something
    that needs spinups and can cause skips when shaked */
@@ -111,8 +122,8 @@
 /* Define this to enable morse code input */
 #define HAVE_MORSE_INPUT
 
-/* Define this if you do software codec */
-#define CONFIG_CODEC SWCODEC
+
+
 
 /* define this if you have a real-time clock */
 #define CONFIG_RTC RTC_NANO2G
@@ -120,7 +131,7 @@
 /* Define if the device can wake from an RTC alarm */
 //#define HAVE_RTC_ALARM
 
-#define CONFIG_LCD LCD_IPOD6G
+#define CONFIG_LCD LCD_IPOD6GNANO3G4G
 
 /* Define the type of audio codec */
 #define HAVE_CS42L55
@@ -134,18 +145,20 @@
 /* Define this if you have a software controlled poweroff */
 #define HAVE_SW_POWEROFF
 
-/* The number of bytes reserved for loadable codecs */
-#define CODEC_SIZE 0x100000
+/* Buffer for plugins and codecs. */
+#define PLUGIN_BUFFER_SIZE  0x200000 /* 2 MiB */
+#define CODEC_SIZE          0x80000 /* 512 KiB */
 
-/* The number of bytes reserved for loadable plugins */
-#define PLUGIN_BUFFER_SIZE 0x80000
-
-/* 6g has a standard battery of 550mAh, except for the thick 6g (2007 160gb) which has a standard battery of 850mAh */
+/* 6g has a standard battery of 550mAh, except for the thick 6g (2007 160gb)
+ * which has a standard battery of 850mAh.
+ *
+ * It's possible to buy 3rd party batteries up to 3000mAh.
+ */
 #define BATTERY_CAPACITY_DEFAULT 550 /* default battery capacity */
 #define BATTERY_CAPACITY_MIN     300 /* min. capacity selectable */
-#define BATTERY_CAPACITY_MAX     1000 /* max. capacity selectable */
+#define BATTERY_CAPACITY_MAX     3000 /* max. capacity selectable */
 #define BATTERY_CAPACITY_INC      10 /* capacity increment */
-#define BATTERY_TYPES_COUNT        1 /* only one type */
+
 
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 
@@ -155,6 +168,7 @@
 /* define current usage levels */
 #define CURRENT_NORMAL     18  /* playback @48MHz clock, backlight off */
 #define CURRENT_BACKLIGHT  23  /* maximum brightness */
+#define CURRENT_RECORD      2  /* FIXME: placeholder value */
 
 /* define this if the unit can be powered or charged via USB */
 #define HAVE_USB_POWER
@@ -165,6 +179,7 @@
 /* Define Apple remote tuner */
 //#define CONFIG_TUNER IPOD_REMOTE_TUNER
 //#define HAVE_RDS_CAP
+//#define CONFIG_RDS RDS_CFG_PUSH
 
 /* The exact type of CPU */
 #define CONFIG_CPU S5L8702
@@ -175,7 +190,7 @@
 #define HAVE_USB_CHARGING_ENABLE
 
 /* The size of the flash ROM */
-#define FLASH_SIZE 0x1000000
+#define FLASH_SIZE 0x100000
 
 /* Define this to the CPU frequency */
 #define CPU_FREQ        216000000
@@ -183,29 +198,22 @@
 /* define this if the hardware can be powered off while charging */
 #define HAVE_POWEROFF_WHILE_CHARGING
 
-/* Offset ( in the firmware file's header ) to the file CRC */
-#define FIRMWARE_OFFSET_FILE_CRC 0
-
-/* Offset ( in the firmware file's header ) to the real data */
-#define FIRMWARE_OFFSET_FILE_DATA 8
-
 /* Define this if you can read an absolute wheel position */
 #define HAVE_WHEEL_POSITION
 
-#define ATA_HAVE_BBT
-#define ATA_BBT_PAGES 4096
-
-#define SECTOR_SIZE 4096
-
-#define STORAGE_NEEDS_ALIGN
+#define HAVE_ATA_SMART
 
 /* define this if the device has larger sectors when accessed via USB */
-/* (only relevant in disk.c, fat.c now always supports large virtual sectors) */
-//#define MAX_LOG_SECTOR_SIZE 4096
+#define MAX_VIRT_SECTOR_SIZE 4096
 
-/* define this if the hard drive uses large physical sectors (ATA-7 feature) */
-/* and doesn't handle them in the drive firmware */
-//#define MAX_PHYS_SECTOR_SIZE 4096
+/* If we have no valid paritions, advertise this as our sector size */
+#define DEFAULT_VIRT_SECTOR_SIZE 4096
+
+/* This is the minimum access size for the device, even if it's larger than the logical sector size */
+#define MAX_PHYS_SECTOR_SIZE 4096
+
+/* define this if we want to support 512n and 4Kn drives */
+#define MAX_VARIABLE_LOG_SECTOR 4096
 
 #define HAVE_HARDWARE_CLICK
 
@@ -214,10 +222,6 @@
 
 #define BOOTFILE_EXT "ipod"
 #define BOOTFILE "rockbox." BOOTFILE_EXT
-#define BOOTDIR "/.rockbox"
-
-/* Alternative bootfile extension - this is for encrypted images */
-#define BOOTFILE_EXT2 "ipodx"
 
 /* Define this for FM radio input available */
 #define HAVE_FMRADIO_IN
@@ -237,23 +241,45 @@
 #define DEFAULT_BRIGHTNESS_SETTING  0x20
 
 /* USB defines */
+#define CONFIG_USBOTG USBOTG_DESIGNWARE
+#define USB_DW_CLOCK 0
+#define USB_DW_TURNAROUND 5
+/* logf() over USB serial (http://www.rockbox.org/wiki/PortalPlayerUsb) */
+//#define USB_ENABLE_SERIAL
 #define HAVE_USBSTACK
 #define HAVE_USB_HID_MOUSE
-#define CONFIG_USBOTG USBOTG_S3C6400X
 #define USB_VENDOR_ID 0x05AC
 #define USB_PRODUCT_ID 0x1261
-#define USB_NUM_ENDPOINTS 6
-#define USB_DEVBSS_ATTR __attribute__((aligned(16)))
+#define USB_DEVBSS_ATTR __attribute__((aligned(32)))
+#define HAVE_BOOTLOADER_USB_MODE
+#ifdef BOOTLOADER
+#define USBPOWER_BTN_IGNORE (~0)
+#endif
+
+#define USB_READ_BUFFER_SIZE (1024*24)
+
+/* Serial */
+#ifdef BOOTLOADER
+#if 0 /* Enable/disable LOGF_SERIAL for bootloader */
+#define HAVE_SERIAL
+#define ROCKBOX_HAS_LOGF
+#define LOGF_SERIAL
+#endif
+#else /* !BOOTLOADER */
+#define HAVE_SERIAL
+/* Disable iAP when LOGF_SERIAL is enabled to avoid conflicts */
+#ifndef LOGF_SERIAL
+#define IPOD_ACCESSORY_PROTOCOL
+#endif
+/* Inline earphone remote, decoded by the jack "Mikey" controller */
+#define HAVE_MIKEY_REMOTE
+#endif
 
 /* Define this if you can switch on/off the accessory power supply */
 #define HAVE_ACCESSORY_SUPPLY
-//#define IPOD_ACCESSORY_PROTOCOL
-//#define HAVE_SERIAL
 
 /* Define this, if you can switch on/off the lineout */
 #define HAVE_LINEOUT_POWEROFF
-
-#define USB_WRITE_BUFFER_SIZE (1024*64)
 
 /* Define this if a programmable hotkey is mapped */
 #define HAVE_HOTKEY

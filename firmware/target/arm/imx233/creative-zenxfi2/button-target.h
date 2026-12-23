@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 by Amaury Pouly
  *
@@ -24,8 +23,6 @@
 #include <stdbool.h>
 #include "config.h"
 
-void button_init_device(void);
-int button_read_device(int *data);
 bool button_debug_screen(void);
 
 /* Main unit's buttons */

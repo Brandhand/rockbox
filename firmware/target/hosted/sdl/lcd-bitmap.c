@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Dan Everton
  *
@@ -25,9 +24,6 @@
 #include "button-sdl.h"
 #include "lcd-sdl.h"
 #include "screendump.h"
-#if (CONFIG_PLATFORM & PLATFORM_MAEMO)
-#include "maemo-thread.h"
-#endif
 
 SDL_Surface* lcd_surface;
 
@@ -112,10 +108,21 @@ static unsigned long get_lcd_pixel(int x, int y)
 #else
     return *FBADDR(x, y);
 #endif
-#elif LCD_DEPTH == 24
+#elif LCD_DEPTH >= 24
     return FB_UNPACK_SCALAR_LCD(*FBADDR(x, y));
 #endif
 }
+
+#ifdef HAVE_LCD_FLIP
+/* The simulator has no real LCD controller, so flip_display is done in software
+   here: when set, the framebuffer is mirrored as it is copied to the surface.
+   (On the device the controller flips itself; see lcd-clipzip.c.) */
+static bool sim_lcd_flipped = false;
+void lcd_set_flip(bool yesno)
+{
+    sim_lcd_flipped = yesno;
+}
+#endif
 
 void lcd_update(void)
 {
@@ -125,14 +132,27 @@ void lcd_update(void)
 
 void lcd_update_rect(int x_start, int y_start, int width, int height)
 {
-#if (CONFIG_PLATFORM & PLATFORM_MAEMO)
-    /* Don't update display if not shown */
-    if (!maemo_display_on)
+#ifdef HAVE_LCD_FLIP
+    if (sim_lcd_flipped)
+    {
+        /* redraw the whole panel mirrored in both axes (sim software flip) */
+        SDL_Rect d = {0, 0, 1, 1};
+        int x, y;
+        for (y = 0; y < LCD_HEIGHT; y++)
+        {
+            for (x = 0; x < LCD_WIDTH; x++)
+            {
+                d.x = x;
+                d.y = y;
+                SDL_FillRect(lcd_surface, &d, (Uint32)
+                    get_lcd_pixel(LCD_WIDTH - 1 - x, LCD_HEIGHT - 1 - y));
+            }
+        }
+        sdl_gui_update(lcd_surface, 0, 0, LCD_WIDTH,
+                       LCD_HEIGHT + LCD_SPLIT_LINES, SIM_LCD_WIDTH, SIM_LCD_HEIGHT,
+                       background ? UI_LCD_POSX : 0, background? UI_LCD_POSY : 0);
         return;
-
-    /* Don't update if we don't have the input focus */
-    if (!sdl_app_has_input_focus)
-        return;
+    }
 #endif
 
     sdl_update_rect(lcd_surface, x_start, y_start, width, height,
@@ -142,7 +162,7 @@ void lcd_update_rect(int x_start, int y_start, int width, int height)
                    background ? UI_LCD_POSX : 0, background? UI_LCD_POSY : 0);
 }
 
-#ifdef HAVE_BACKLIGHT
+#if defined(HAVE_BACKLIGHT) && (SDL_MAJOR_VERSION > 1)
 void sim_backlight(int value)
 {
 #if LCD_DEPTH <= 8
@@ -162,7 +182,15 @@ void sim_backlight(int value)
 #endif
     }
 #else /* LCD_DEPTH > 8 */
-    SDL_SetAlpha(lcd_surface, SDL_SRCALPHA, (value * 255) / 100);
+#if defined(HAVE_TRANSFLECTIVE_LCD) && defined(HAVE_LCD_SLEEP)
+    if (!lcd_active())
+        SDL_SetSurfaceAlphaMod(lcd_surface, 0);
+    else
+        SDL_SetSurfaceAlphaMod(lcd_surface,
+                        MAX(BACKLIGHT_OFF_ALPHA, (value * 255) / 100));
+#else
+    SDL_SetSurfaceAlphaMod(lcd_surface, (value * 255) / 100);
+#endif
 #endif /* LCD_DEPTH */
 
     sdl_gui_update(lcd_surface, 0, 0, SIM_LCD_WIDTH, SIM_LCD_HEIGHT,
@@ -175,14 +203,13 @@ void sim_backlight(int value)
 void lcd_init_device(void)
 {
 #if LCD_DEPTH >= 16
-    lcd_surface = SDL_CreateRGBSurface(SDL_SWSURFACE,
-                                       SIM_LCD_WIDTH * display_zoom,
-                                       SIM_LCD_HEIGHT * display_zoom,
+    lcd_surface = SDL_CreateRGBSurface(SDL_SWSURFACE, SIM_LCD_WIDTH, SIM_LCD_HEIGHT,
                                        LCD_DEPTH, 0, 0, 0, 0);
+#if SDL_MAJOR_VERSION > 1
+    SDL_SetSurfaceBlendMode(lcd_surface, SDL_BLENDMODE_BLEND);
+#endif
 #elif LCD_DEPTH <= 8
-    lcd_surface = SDL_CreateRGBSurface(SDL_SWSURFACE,
-                                       SIM_LCD_WIDTH * display_zoom,
-                                       SIM_LCD_HEIGHT * display_zoom,
+    lcd_surface = SDL_CreateRGBSurface(SDL_SWSURFACE, SIM_LCD_WIDTH, SIM_LCD_HEIGHT,
                                        8, 0, 0, 0, 0);
 
 #ifdef HAVE_BACKLIGHT
@@ -214,7 +241,7 @@ void sim_lcd_ex_update_rect(int x_start, int y_start, int width, int height)
     if (lcd_ex_getpixel) {
         sdl_update_rect(lcd_surface, x_start, y_start, width, height,
                         LCD_WIDTH, LCD_HEIGHT, lcd_ex_getpixel);
-        sdl_gui_update(lcd_surface, x_start, y_start, width, 
+        sdl_gui_update(lcd_surface, x_start, y_start, width,
                        height + LCD_SPLIT_LINES, SIM_LCD_WIDTH, SIM_LCD_HEIGHT,
                        background ? UI_LCD_POSX : 0,
                        background ? UI_LCD_POSY : 0);

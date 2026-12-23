@@ -4,7 +4,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License
@@ -615,16 +614,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Crossfeed"
+    *: "Crossfeed"
   </source>
   <dest>
-    *: none
-    swcodec: "Transmikso"
+    *: "Transmikso"
   </dest>
   <voice>
-    *: none
-    swcodec: "Transmikso"
+    *: "Transmikso"
   </voice>
 </phrase>
 <phrase>
@@ -632,16 +628,13 @@
   desc: in the sound settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Equalizer"
+    *: "Equalizer"
   </source>
   <dest>
-    *: none
-    swcodec: "Egalilo"
+    *: "Egalilo"
   </dest>
   <voice>
-    *: none
-    swcodec: "Egalilo"
+    *: "Egalilo"
   </voice>
 </phrase>
 <phrase>
@@ -820,16 +813,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Enable EQ"
+    *: "Enable EQ"
   </source>
   <dest>
-    *: none
-    swcodec: "Ebligi EQ"
+    *: "Ebligi EQ"
   </dest>
   <voice>
-    *: none
-    swcodec: "Ebligi egalilon"
+    *: "Ebligi egalilon"
   </voice>
 </phrase>
 <phrase>
@@ -837,16 +827,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Graphical EQ"
+    *: "Graphical EQ"
   </source>
   <dest>
-    *: none
-    swcodec: "Grafika EQ"
+    *: "Grafika EQ"
   </dest>
   <voice>
-    *: none
-    swcodec: "Grafika egalilo"
+    *: "Grafika egalilo"
   </voice>
 </phrase>
 <phrase>
@@ -854,16 +841,13 @@
   desc: in eq settings
   user: core
   <source>
-    *: none
-    swcodec: "Precut"
+    *: "Precut"
   </source>
   <dest>
-    *: none
-    swcodec: "Antaŭtranĉo"
+    *: "Antaŭtranĉo"
   </dest>
   <voice>
-    *: none
-    swcodec: "Antaŭtranĉo"
+    *: "Antaŭtranĉo"
   </voice>
 </phrase>
 <phrase>
@@ -871,16 +855,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Simple EQ Settings"
+    *: "Simple EQ Settings"
   </source>
   <dest>
-    *: none
-    swcodec: "Simpla EQ Agordaĵoj"
+    *: "Simpla EQ Agordaĵoj"
   </dest>
   <voice>
-    *: none
-    swcodec: "Simpla egalilo Agordaĵoj"
+    *: "Simpla egalilo Agordaĵoj"
   </voice>
 </phrase>
 <phrase>
@@ -888,16 +869,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Advanced EQ Settings"
+    *: "Advanced EQ Settings"
   </source>
   <dest>
-    *: none
-    swcodec: "Progresinta EQ Agordaĵoj"
+    *: "Progresinta EQ Agordaĵoj"
   </dest>
   <voice>
-    *: none
-    swcodec: "Progresinta EQ Agordaĵoj"
+    *: "Progresinta EQ Agordaĵoj"
   </voice>
 </phrase>
 <phrase>
@@ -905,16 +883,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Save EQ Preset"
+    *: "Save EQ Preset"
   </source>
   <dest>
-    *: none
-    swcodec: "Surdiskigi EQ Agordaĵojn"
+    *: "Surdiskigi EQ Agordaĵojn"
   </dest>
   <voice>
-    *: none
-    swcodec: "Surdiskigi egalilon Agordaĵojn"
+    *: "Surdiskigi egalilon Agordaĵojn"
   </voice>
 </phrase>
 <phrase>
@@ -922,16 +897,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Browse EQ Presets"
+    *: "Browse EQ Presets"
   </source>
   <dest>
-    *: none
-    swcodec: "Foliumi EQ Agordaĵojn"
+    *: "Foliumi EQ Agordaĵojn"
   </dest>
   <voice>
-    *: none
-    swcodec: "Foliumi EQ Agordaĵojn"
+    *: "Foliumi EQ Agordaĵojn"
   </voice>
 </phrase>
 <phrase>
@@ -939,16 +911,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Edit mode: %s"
+    *: "Edit mode: %s"
   </source>
   <dest>
-    *: none
-    swcodec: "Eldona Reĝimo: %s"
+    *: "Eldona Reĝimo: %s"
   </dest>
   <voice>
-    *: none
-    swcodec: "Eldona Reĝimo: %s"
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -956,16 +925,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "%d Hz Band Gain"
+    *: "%d Hz Band Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "%d Hz Strio Gajno"
+    *: "%d Hz Strio Gajno"
   </dest>
   <voice>
-    *: none
-    swcodec: "herco strio gajno"
+    *: "herco strio gajno"
   </voice>
 </phrase>
 <phrase>
@@ -973,16 +939,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Low Shelf Filter"
+    *: "Low Shelf Filter"
   </source>
   <dest>
-    *: none
-    swcodec: "Malakuta Filtrilo"
+    *: "Malakuta Filtrilo"
   </dest>
   <voice>
-    *: none
-    swcodec: "Malakuta Filtrilo"
+    *: "Malakuta Filtrilo"
   </voice>
 </phrase>
 <phrase>
@@ -990,16 +953,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Peak Filter %d"
+    *: "Peak Filter %d"
   </source>
   <dest>
-    *: none
-    swcodec: "Pinta Filtrilo %d"
+    *: "Pinta Filtrilo %d"
   </dest>
   <voice>
-    *: none
-    swcodec: "Pinta filtrilo"
+    *: "Pinta filtrilo"
   </voice>
 </phrase>
 <phrase>
@@ -1007,16 +967,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "High Shelf Filter"
+    *: "High Shelf Filter"
   </source>
   <dest>
-    *: none
-    swcodec: "Akuta Filtrilo"
+    *: "Akuta Filtrilo"
   </dest>
   <voice>
-    *: none
-    swcodec: "Akuta Filtrilo"
+    *: "Akuta Filtrilo"
   </voice>
 </phrase>
 <phrase>
@@ -1024,16 +981,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Cutoff Frequency"
+    *: "Cutoff Frequency"
   </source>
   <dest>
-    *: none
-    swcodec: "Tranĉa Frekvenco"
+    *: "Tranĉa Frekvenco"
   </dest>
   <voice>
-    *: none
-    swcodec: "Tranĉa Frekvenco"
+    *: "Tranĉa Frekvenco"
   </voice>
 </phrase>
 <phrase>
@@ -1041,16 +995,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Centre Frequency"
+    *: "Centre Frequency"
   </source>
   <dest>
-    *: none
-    swcodec: "Centro Frekvenco"
+    *: "Centro Frekvenco"
   </dest>
   <voice>
-    *: none
-    swcodec: "Centro Frekvenco"
+    *: "Centro Frekvenco"
   </voice>
 </phrase>
 <phrase>
@@ -1058,16 +1009,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </source>
   <dest>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </dest>
   <voice>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </voice>
 </phrase>
 <phrase>
@@ -1347,16 +1295,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Weak"
+    *: "Weak"
   </source>
   <dest>
-    *: none
-    swcodec: "Malforta"
+    *: "Malforta"
   </dest>
   <voice>
-    *: none
-    swcodec: "Malforta"
+    *: "Malforta"
   </voice>
 </phrase>
 <phrase>
@@ -1364,16 +1309,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Moderate"
+    *: "Moderate"
   </source>
   <dest>
-    *: none
-    swcodec: "Meza"
+    *: "Meza"
   </dest>
   <voice>
-    *: none
-    swcodec: "Meza"
+    *: "Meza"
   </voice>
 </phrase>
 <phrase>
@@ -1381,16 +1323,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Strong"
+    *: "Strong"
   </source>
   <dest>
-    *: none
-    swcodec: "Forta"
+    *: "Forta"
   </dest>
   <voice>
-    *: none
-    swcodec: "Forta"
+    *: "Forta"
   </voice>
 </phrase>
 <phrase>
@@ -1684,16 +1623,13 @@
   desc: in setting_menu()
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Font"
+    *: "Font"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Tiparo"
+    *: "Tiparo"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Tiparo"
+    *: "Tiparo"
   </voice>
 </phrase>
 <phrase>
@@ -1774,16 +1710,13 @@
   desc: in the display sub menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Status-/Scrollbar"
+    *: "Status-/Scrollbar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Stato-/Rulumskalo"
+    *: "Stato-/Rulumskalo"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Stato kaj Rulumskalo"
+    *: "Stato kaj Rulumskalo"
   </voice>
 </phrase>
 <phrase>
@@ -1850,16 +1783,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Hebrew (ISO-8859-8)"
+    *: "Hebrew (ISO-8859-8)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Hebreo (ISO-8859-8)"
+    *: "Hebreo (ISO-8859-8)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Hebreo"
+    *: "Hebreo"
   </voice>
 </phrase>
 <phrase>
@@ -1881,16 +1811,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Thai (ISO-8859-11)"
+    *: "Thai (ISO-8859-11)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Tajo (ISO-8859-11)"
+    *: "Tajo (ISO-8859-11)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Tajo"
+    *: "Tajo"
   </voice>
 </phrase>
 <phrase>
@@ -1898,16 +1825,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Arabic (CP1256)"
+    *: "Arabic (CP1256)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Arabo (CP1256)"
+    *: "Arabo (CP1256)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Arabo"
+    *: "Arabo"
   </voice>
 </phrase>
 <phrase>
@@ -1943,16 +1867,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Japanese (SJIS)"
+    *: "Japanese (SJIS)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Japano (SJIS)"
+    *: "Japano (SJIS)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Japano"
+    *: "Japano"
   </voice>
 </phrase>
 <phrase>
@@ -1960,16 +1881,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Simp. Chinese (GB2312)"
+    *: "Simp. Chinese (GB2312)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Simpligata Ĉino (GB2312)"
+    *: "Simpligata Ĉino (GB2312)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Simpligata Ĉino"
+    *: "Simpligata Ĉino"
   </voice>
 </phrase>
 <phrase>
@@ -1977,16 +1895,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Korean (KSX1001)"
+    *: "Korean (KSX1001)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Koreujo (KSX1001)"
+    *: "Koreujo (KSX1001)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Koreujo"
+    *: "Koreujo"
   </voice>
 </phrase>
 <phrase>
@@ -1994,16 +1909,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Trad. Chinese (BIG5)"
+    *: "Trad. Chinese (BIG5)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Tradicia Ĉino (BIG5)"
+    *: "Tradicia Ĉino (BIG5)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Tradicia Ĉino"
+    *: "Tradicia Ĉino"
   </voice>
 </phrase>
 <phrase>
@@ -2130,15 +2042,15 @@
   user: core
   <source>
     *: none
-    recording,archosplayer: "Line In"
+    recording: "Line In"
   </source>
   <dest>
     *: none
-    recording,archosplayer: "Analoga Enigaĵo"
+    recording: "Analoga Enigaĵo"
   </dest>
   <voice>
     *: none
-    recording,archosplayer: "Analoga Enigaĵo"
+    recording: "Analoga Enigaĵo"
   </voice>
 </phrase>
 <phrase>
@@ -2349,15 +2261,15 @@
   user: core
   <source>
     *: none
-    recording,play_frequency: "Frequency"
+    play_frequency,recording: "Frequency"
   </source>
   <dest>
     *: none
-    recording,play_frequency: "Frekvenco"
+    play_frequency,recording: "Frekvenco"
   </dest>
   <voice>
     *: none
-    recording,play_frequency: "Frekvenco"
+    play_frequency,recording: "Frekvenco"
   </voice>
 </phrase>
 <phrase>
@@ -2727,16 +2639,13 @@
   desc: in replaygain
   user: core
   <source>
-    *: none
-    swcodec: "Prevent Clipping"
+    *: "Prevent Clipping"
   </source>
   <dest>
-    *: none
-    swcodec: "Preventi Tromoduladon"
+    *: "Preventi Tromoduladon"
   </dest>
   <voice>
-    *: none
-    swcodec: "Preventi Tromoduladon"
+    *: "Preventi Tromoduladon"
   </voice>
 </phrase>
 <phrase>
@@ -2969,16 +2878,13 @@
   desc: in settings_menu, option to turn display+buttos by 180 degrees
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Upside Down"
+    *: "Upside Down"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "180-Gradoja Rotacio"
+    *: "180-Gradoja Rotacio"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "180-Gradoja Rotacio"
+    *: "180-Gradoja Rotacio"
   </voice>
 </phrase>
 <phrase>
@@ -3000,16 +2906,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Pointer"
+    *: "Pointer"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Pintigo"
+    *: "Pintigo"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Pintigo"
+    *: "Pintigo"
   </voice>
 </phrase>
 <phrase>
@@ -3017,16 +2920,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Bar (Inverse)"
+    *: "Bar (Inverse)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Substreka Linio"
+    *: "Substreka Linio"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Substreka Linio"
+    *: "Substreka Linio"
   </voice>
 </phrase>
 <phrase>
@@ -3203,16 +3103,13 @@
   desc: should lines scroll out of the screen
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scrolls Out Of View"
+    *: "Screen Scrolls Out of View"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Ekrano Rulumas Ekster Vido"
+    *: "Ekrano Rulumas Ekster Vido"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Ekrano Rulumas Ekster Vido"
+    *: "Ekrano Rulumas Ekster Vido"
   </voice>
 </phrase>
 <phrase>
@@ -3220,16 +3117,13 @@
   desc: Pixels to advance per Screen scroll
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scroll Step Size"
+    *: "Screen Scroll Step Size"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Ekrana Rulumo Ŝtupo Grando"
+    *: "Ekrana Rulumo Ŝtupo Grando"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Ekrana Rulumo Ŝtupo Grando"
+    *: "Ekrana Rulumo Ŝtupo Grando"
   </voice>
 </phrase>
 <phrase>
@@ -3447,7 +3341,7 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Minimum Of Range"
+    *: "Minimum of Range"
   </source>
   <dest>
     *: "Ampleksa Minimumo"
@@ -3461,7 +3355,7 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Maximum Of Range"
+    *: "Maximum of Range"
   </source>
   <dest>
     *: "Ampleksa Maksimumo"
@@ -3499,7 +3393,7 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BATTERY_TYPE_ALKALINE
+  id: LANG_BATTERY_TYPE_1
   desc: in battery settings
   user: core
   <source>
@@ -3513,7 +3407,7 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BATTERY_TYPE_NIMH
+  id: LANG_BATTERY_TYPE_2
   desc: in battery settings
   user: core
   <source>
@@ -3783,7 +3677,7 @@
   desc: text for onplay menu entry
   user: core
   <source>
-    *: "Set As Backdrop"
+    *: "Set as Backdrop"
   </source>
   <dest>
     *: "Uzi kiel Fono"
@@ -4021,7 +3915,7 @@
   desc: in playlist menu.
   user: core
   <source>
-    *: "Search In Playlist"
+    *: "Search in Playlist"
   </source>
   <dest>
     *: "Serĉi En Leglisto"
@@ -4176,12 +4070,15 @@
   user: core
   <source>
     *: "Int:"
+    xduoox3: "mSD1:"
   </source>
   <dest>
     *: "Int:"
+    xduoox3: "MSD1:"
   </dest>
   <voice>
     *: "Interna"
+    xduoox3: "micro S D 1"
   </voice>
 </phrase>
 <phrase>
@@ -4189,27 +4086,42 @@
   desc: in info menu;  name for external disk with multivolume (Ondio; keep short!)
   user: core
   <source>
-    *: "MMC:"
+    *: none
+    archosondio*: "MMC:"
+    multivolume: "HD1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "mSD:"
+    xduoox3: "mSD2:"
   </source>
   <dest>
-    *: "MMC:"
+    *: none
+    archosondio*: "MMC:"
+    multivolume: "HD1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "MSD:"
+    xduoox3: "MSD2:"
   </dest>
   <voice>
-    *: "Aŭdvida karto"
+    *: none
+    archosondio*: "Aŭdvida karto"
+    multivolume: "H D 1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "micro S D"
+    xduoox3: "micro S D 2"
   </voice>
 </phrase>
 <phrase>
-  id: VOICE_CURRENT_TIME
-  desc: spoken only, for wall clock announce
+  id: LANG_CURRENT_TIME
+  desc: for wall clock announce
   user: core
   <source>
-    *: ""
+    *: none
+    rtc: "Current Time"
   </source>
   <dest>
-    *: ""
+    *: none
+    rtc: "Nuna Tempo"
   </dest>
   <voice>
-    *: "Nuna Tempo:"
+    *: none
+    rtc: "Nuna Tempo"
   </voice>
 </phrase>
 <phrase>
@@ -4316,13 +4228,15 @@
   user: core
   <source>
     *: "OFF To Revert"
-    vibe500: "CANCEL To Revert"
     mpiohd300: "MENU To Revert"
+    samsungyh*: "REW = Revert"
+    vibe500: "CANCEL To Revert"
   </source>
   <dest>
     *: "OFF Por Malvalidigi"
-    vibe500: "C Por Malvalidigi"
     mpiohd300: "MENU Por Malvalidigi"
+    samsungyh*: "REW Por Malvalidigi"
+    vibe500: "C Por Malvalidigi"
   </dest>
   <voice>
     *: ""
@@ -4404,9 +4318,11 @@
   user: core
   <source>
     *: "The disk is full. Press OFF to continue."
+    samsungyh*: "Disk full. Press LEFT to continue."
   </source>
   <dest>
     *: "Durdisko plena. Pesu OFF por kontinui."
+    samsungyh*: "Durdisko plena. Pesu LEFT por kontinui."
   </dest>
   <voice>
     *: ""
@@ -4501,7 +4417,7 @@
   desc: The time until the alarm will go off shown in the alarm menu for the RTC alarm mod.
   user: core
   <source>
-    *: "Waking Up In %d:%02d"
+    *: "Waking Up in %d:%02d"
   </source>
   <dest>
     *: "Vekonta Je %d:%02d"
@@ -4544,15 +4460,15 @@
   user: core
   <source>
     *: "PLAY=Set OFF=Cancel"
-    vibe500: "OK=Set C=Cancel"
     mpiohd300: "ENTER=Set MENU=Cancel"
     sansafuzeplus: "SELECT=Set  BACK=Cancel"
+    vibe500: "OK=Set C=Cancel"
   </source>
   <dest>
     *: "LEGI=Validigi OFF=Malvalidigi"
-    vibe500: "OK=Validigi C=Malvalidigi"
     mpiohd300: "ENTER=Validigi MENU=Malvalidigi"
     sansafuzeplus: "SELECT=Validigi  BACK=Malvalidigi"
+    vibe500: "OK=Validigi C=Malvalidigi"
   </dest>
   <voice>
     *: ""
@@ -4625,7 +4541,7 @@
     *: "Titolo"
   </dest>
   <voice>
-    *: ""
+    *: "Titolo"
   </voice>
 </phrase>
 <phrase>
@@ -4639,7 +4555,7 @@
     *: "Artisto"
   </dest>
   <voice>
-    *: ""
+    *: "Artisto"
   </voice>
 </phrase>
 <phrase>
@@ -4653,7 +4569,7 @@
     *: "Albumo"
   </dest>
   <voice>
-    *: ""
+    *: "Albumo"
   </voice>
 </phrase>
 <phrase>
@@ -4667,7 +4583,7 @@
     *: "Kanta Numero"
   </dest>
   <voice>
-    *: ""
+    *: "Kanta Numero"
   </voice>
 </phrase>
 <phrase>
@@ -4681,7 +4597,7 @@
     *: "Ĝenro"
   </dest>
   <voice>
-    *: ""
+    *: "Ĝenro"
   </voice>
 </phrase>
 <phrase>
@@ -4695,7 +4611,7 @@
     *: "Jaro"
   </dest>
   <voice>
-    *: ""
+    *: "Jaro"
   </voice>
 </phrase>
 <phrase>
@@ -4709,7 +4625,7 @@
     *: "Longo"
   </dest>
   <voice>
-    *: ""
+    *: "Longo"
   </voice>
 </phrase>
 <phrase>
@@ -4723,7 +4639,7 @@
     *: "Leglisto"
   </dest>
   <voice>
-    *: ""
+    *: "Leglisto"
   </voice>
 </phrase>
 <phrase>
@@ -4737,7 +4653,7 @@
     *: "Bitfrekvenco"
   </dest>
   <voice>
-    *: ""
+    *: "Bitfrekvenco"
   </voice>
 </phrase>
 <phrase>
@@ -4745,13 +4661,13 @@
   desc: in browse_id3
   user: core
   <source>
-    *: " (VBR)"
+    *: "(VBR)"
   </source>
   <dest>
-    *: " (VBR)"
+    *: "(VBR)"
   </dest>
   <voice>
-    *: ""
+    *: "VBR"
   </voice>
 </phrase>
 <phrase>
@@ -4765,7 +4681,7 @@
     *: "Frekvenco"
   </dest>
   <voice>
-    *: ""
+    *: "Frekvenco"
   </voice>
 </phrase>
 <phrase>
@@ -4779,7 +4695,7 @@
     *: "Kanta Gajno"
   </dest>
   <voice>
-    *: ""
+    *: "Kanta Gajno"
   </voice>
 </phrase>
 <phrase>
@@ -4793,7 +4709,7 @@
     *: "Albumo Gajno"
   </dest>
   <voice>
-    *: ""
+    *: "Albumo Gajno"
   </voice>
 </phrase>
 <phrase>
@@ -4807,7 +4723,7 @@
     *: "Vojo"
   </dest>
   <voice>
-    *: ""
+    *: "Vojo"
   </voice>
 </phrase>
 <phrase>
@@ -4815,13 +4731,13 @@
   desc: in tag viewer
   user: core
   <source>
-    *: "<No Info>"
+    *: "[No Info]"
   </source>
   <dest>
-    *: "<Sen Informoj>"
+    *: "[Sen Informoj]"
   </dest>
   <voice>
-    *: ""
+    *: "Sen Informoj"
   </voice>
 </phrase>
 <phrase>
@@ -6955,34 +6871,6 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BACKDROP_LOADED
-  desc: deprecated
-  user: core
-  <source>
-    *: ""
-  </source>
-  <dest>
-    *: ""
-  </dest>
-  <voice>
-    *: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BACKDROP_FAILED
-  desc: deprecated
-  user: core
-  <source>
-    *: ""
-  </source>
-  <dest>
-    *: ""
-  </dest>
-  <voice>
-    *: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_KEYBOARD_LOADED
   desc: shown when a keyboard has been loaded from the dir browser
   user: core
@@ -7249,20 +7137,6 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_FM_SAVE_CHANGES
-  desc: deprecated
-  user: core
-  <source>
-    *: ""
-  </source>
-  <dest>
-    *: ""
-  </dest>
-  <voice>
-    *: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_PIXELS
   desc: In the settings menu
   user: core
@@ -7289,18 +7163,18 @@
   <voice>
     *: "Rekta Gajno"
   </voice>
-</phrase>   
+</phrase>
 <phrase>
   id: LANG_CROSSFEED_CROSS_GAIN
   desc: in crossfeed settings
   user: core
-  <source>  
+  <source>
     *: "Cross Gain"
   </source>
-  <dest>  
+  <dest>
     *: "Transgajno"
   </dest>
-  <voice>  
+  <voice>
     *: "Transgajno"
   </voice>
 </phrase>
@@ -7362,13 +7236,13 @@
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_ALL_TRACKS
-  desc: "<All tracks>" entry in tag browser
+  desc: "[All tracks]" entry in tag browser
   user: core
   <source>
-    *: "<All tracks>"
+    *: "[All tracks]"
   </source>
   <dest>
-    *: "<Ĉiuj kantoj>"
+    *: "[Ĉiuj kantoj]"
   </dest>
   <voice>
     *: "Ĉiuj kantoj"

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id: crt0.S 18776 2008-10-11 18:32:17Z gevaerts $
  *
  * Copyright (C) 2008 by Marcoen Hirschberg
  * Copyright (C) 2008 by Denes Balatoni
@@ -21,28 +20,6 @@
  ****************************************************************************/
 #include "config.h"
 #include "cpu.h"
-
-/* Meizu M3 SDRAM settings */
-#ifdef MEIZU_M3
-#define SDR_DSS_SEL_B   1
-#define SDR_DSS_SEL_O   1
-#define SDR_DSS_SEL_C   1
-#define SDR_TIMING      0x6A491D
-#define SDR_CONFIG      0x900
-#define SDR_MRS         0x37
-#define SDR_EMRS        0x4000
-#endif
-
-/* Meizu M6SP SDRAM settings */
-#ifdef MEIZU_M6SP
-#define SDR_DSS_SEL_B   5
-#define SDR_DSS_SEL_O   2
-#define SDR_DSS_SEL_C   2
-#define SDR_TIMING      0x6A4965
-#define SDR_CONFIG      0x700
-#define SDR_MRS         0x33
-#define SDR_EMRS        0x4033
-#endif
 
     .section .intvect,"ax",%progbits
     .global    start
@@ -71,9 +48,9 @@ newstart2:
 
 #ifdef ROCKBOX_BIG_ENDIAN
     mov r1, #0x80
-    mrc 15, 0, r0, c1, c0, 0
+    mrc p15, 0, r0, c1, c0, 0
     orr r0, r0, r1
-    mcr 15, 0, r0, c1, c0, 0 // set bigendian
+    mcr p15, 0, r0, c1, c0, 0 // set bigendian
 #endif
 
     ldr r1, =0x3c800000 // disable watchdog
@@ -82,12 +59,24 @@ newstart2:
 
     mov r0, #0
     mov r1, #0x39c00000
-    str r0, [r1,#0x08] // mask all interrupts
-    str r0, [r1,#0x20] // mask all external interrupts
+    str r0, [r1,#0x08]  /* mask all interrupts */
+#if CONFIG_CPU==S5L8701
+    str r0, [r1,#0x38]  /* mask all external interrupts */
+    str r0, [r1,#0x3c]
+    str r0, [r1,#0x40]
+    str r0, [r1,#0x44]
     mvn r0, #0
-    str r0, [r1,#0x1c] // clear pending external interrupts
-    str r0, [r1] // irq priority
-    str r0, [r1,#0x10] // clear pending interrupts
+    str r0, [r1,#0x28]  /* clear pending external interrupts */
+    str r0, [r1,#0x2c]
+    str r0, [r1,#0x30]
+    str r0, [r1,#0x34]
+#else
+    str r0, [r1,#0x20]  /* mask all external interrupts */
+    mvn r0, #0
+    str r0, [r1,#0x1c]  /* clear pending external interrupts */
+#endif
+    str r0, [r1]        /* irq priority */
+    str r0, [r1,#0x10]  /* clear pending interrupts */
 
 //    ldr r1, =0x3cf00000
 //    ldr r0, [r1]
@@ -154,11 +143,11 @@ start_loc:
     str r0, [r1,#0x10]  // CLKCON3
 
     ldr r2, =0xc0000078
-    mrc 15, 0, r0, c1, c0, 0
+    mrc p15, 0, r0, c1, c0, 0
     mvn r1, #0xc0000000
     and r0, r0, r1
     orr r0, r0, r2
-    mcr 15, 0, r0, c1, c0, 0 // asynchronous clocking mode
+    mcr p15, 0, r0, c1, c0, 0 // asynchronous clocking mode
     nop
     nop                         
     nop
@@ -179,6 +168,21 @@ start_loc:
 //    nop
 //    nop
 
+#ifdef HAVE_INIT_ATTR
+    /* Copy the init code and data to the codec buffer. The cache setup
+     * below writes back any dcache line this leaves dirty and flushes
+     * the icache. This must be done before bss, which overlays the load
+     * copy, is zeroed. */
+    ldr     r2, =_initcopy
+    ldr     r3, =_initstart
+    ldr     r4, =_initend
+1:
+    cmp     r4, r3
+    ldrhi   r5, [r2], #4
+    strhi   r5, [r3], #4
+    bhi     1b
+#endif
+
 /* The following two sections of code (i.e. Nano2G and Meizus) should
    be unified at some point. */
 #ifdef IPOD_NANO2G
@@ -189,17 +193,17 @@ start_loc:
     ldr r0, =0xffffef7e
     str r0, [r1,#0x40]  // PWRCONEXT
 
-    mrc 15, 0, r0, c1, c0, 0
+    mrc p15, 0, r0, c1, c0, 0
     bic r0, r0, #0x1000
     bic r0, r0, #0x5
-    mcr 15, 0, r0, c1, c0, 0 // disable caches and protection unit
+    mcr p15, 0, r0, c1, c0, 0 // disable caches and protection unit
 
     mov r1, #0
 1:
     mov r0, #0
 2:
     orr r2, r1, r0
-    mcr 15, 0, r2, c7, c14, 2 // clean and flush dcache single entry
+    mcr p15, 0, r2, c7, c14, 2 // clean and flush dcache single entry
     add r0, r0, #0x10
     cmp r0, #0x40
     bne 2b
@@ -209,48 +213,48 @@ start_loc:
     nop
     nop
     mov r0, #0
-    mcr 15, 0, r0, c7, c10, 4 // clean and flush whole dcache
-    mcr 15, 0, r0, c7, c5, 0 // flush icache
-    mcr 15, 0, r0, c7, c6, 0 // flush dcache
+    mcr p15, 0, r0, c7, c10, 4 // clean and flush whole dcache
+    mcr p15, 0, r0, c7, c5, 0 // flush icache
+    mcr p15, 0, r0, c7, c6, 0 // flush dcache
 
     mov r0, #0x3f
-    mcr 15, 0, r0, c6, c0, 1 // CS0: 4GB at offset 0 - everything
-    mcr 15, 0, r0, c6, c0, 0 // DS0: 4GB at offset 0 - everything
+    mcr p15, 0, r0, c6, c0, 1 // CS0: 4GB at offset 0 - everything
+    mcr p15, 0, r0, c6, c0, 0 // DS0: 4GB at offset 0 - everything
 #ifdef IPOD_NANO2G
     mov r0, #0x31 // FIXME: calculate that from MEMORYSIZE
 #else
     mov r0, #0x2f // FIXME: calculate that from MEMORYSIZE
 #endif
-    mcr 15, 0, r0, c6, c1, 1 // CS1: SRAM/SDRAM mirror
-    mcr 15, 0, r0, c6, c1, 0 // DS1: SRAM/SDRAM mirror
+    mcr p15, 0, r0, c6, c1, 1 // CS1: SRAM/SDRAM mirror
+    mcr p15, 0, r0, c6, c1, 0 // DS1: SRAM/SDRAM mirror
     add r0, r0, #0x08000000
-    mcr 15, 0, r0, c6, c2, 1 // CS2: SDRAM
-    mcr 15, 0, r0, c6, c2, 0 // DS2: SDRAM
+    mcr p15, 0, r0, c6, c2, 1 // CS2: SDRAM
+    mcr p15, 0, r0, c6, c2, 0 // DS2: SDRAM
     ldr r0, =0x22000023
-    mcr 15, 0, r0, c6, c3, 1 // CS3: SRAM
-    mcr 15, 0, r0, c6, c3, 0 // DS3: SRAM
+    mcr p15, 0, r0, c6, c3, 1 // CS3: SRAM
+    mcr p15, 0, r0, c6, c3, 0 // DS3: SRAM
     ldr r0, =0x24000027
-    mcr 15, 0, r0, c6, c4, 1 // CS4: NOR flash
-    mcr 15, 0, r0, c6, c4, 0 // DS4: NOR flash
+    mcr p15, 0, r0, c6, c4, 1 // CS4: NOR flash
+    mcr p15, 0, r0, c6, c4, 0 // DS4: NOR flash
     mov r0, #0
-    mcr 15, 0, r0, c6, c5, 1 // CS5: unused
-    mcr 15, 0, r0, c6, c5, 0 // DS5: unused
-    mcr 15, 0, r0, c6, c6, 1 // CS6: unused
-    mcr 15, 0, r0, c6, c6, 0 // DS6: unused
-    mcr 15, 0, r0, c6, c7, 1 // CS7: unused
-    mcr 15, 0, r0, c6, c7, 0 // DS7: unused
+    mcr p15, 0, r0, c6, c5, 1 // CS5: unused
+    mcr p15, 0, r0, c6, c5, 0 // DS5: unused
+    mcr p15, 0, r0, c6, c6, 1 // CS6: unused
+    mcr p15, 0, r0, c6, c6, 0 // DS6: unused
+    mcr p15, 0, r0, c6, c7, 1 // CS7: unused
+    mcr p15, 0, r0, c6, c7, 0 // DS7: unused
     mov r0, #0x1e
-    mcr 15, 0, r0, c2, c0, 1 // CS1-4: cacheable
-    mcr 15, 0, r0, c2, c0, 0 // DS1-4: cacheable
-    mcr 15, 0, r0, c3, c0, 0 // DS1-4: write cacheable
+    mcr p15, 0, r0, c2, c0, 1 // CS1-4: cacheable
+    mcr p15, 0, r0, c2, c0, 0 // DS1-4: cacheable
+    mcr p15, 0, r0, c3, c0, 0 // DS1-4: write cacheable
     ldr r0, =0x000003ff
-    mcr 15, 0, r0, c5, c0, 1 // CS0-4: full access
-    mcr 15, 0, r0, c5, c0, 0 // DS0-4: full access
+    mcr p15, 0, r0, c5, c0, 1 // CS0-4: full access
+    mcr p15, 0, r0, c5, c0, 0 // DS0-4: full access
 
-    mrc 15, 0, r0, c1, c0, 0
+    mrc p15, 0, r0, c1, c0, 0
     orr r0, r0, #0x5
     orr r0, r0, #0x1000
-    mcr 15, 0, r0, c1, c0, 0 // re-enable protection unit and caches
+    mcr p15, 0, r0, c1, c0, 0 // re-enable protection unit and caches
 
     ldr r1, =0x38200000
     ldr r0, =0x006A49A5 // default: settings from Apple FW (96 MHz HCLK)
@@ -264,89 +268,27 @@ start_loc:
     mov r0, #0  // 0x0
     str r0, [r1, #44] // do not enter any power saving mode
 
-#if defined(MEIZU_M6SP) || defined(MEIZU_M3)
-    /* setup SDRAM for Meizu M6SP */
-    ldr r1, =0x38200000
-    // configure SDR drive strength and pad settings
-    mov r0, #SDR_DSS_SEL_B
-    str r0, [r1, #0x4C] // MIU_DSS_SEL_B
-    mov r0, #SDR_DSS_SEL_O
-    str r0, [r1, #0x50] // MIU_DSS_SEL_O
-    mov r0, #SDR_DSS_SEL_C
-    str r0, [r1, #0x54] // MIU_DSS_SEL_C
-    mov r0, #2
-    str r0, [r1, #0x60] // SSTL2_PAD_ON
-    // select SDR mode
-    ldr r0, [r1, #0x40]
-    mov r2, #0xFFFDFFFF
-    and r0, r0, r2
-    orr r0, r0, #1
-    str r0, [r1, #0x40] // MIUORG
-    // set controller configuration
-    mov r0, #SDR_CONFIG
-    str r0, [r1]        // MIUCON
-    // set SDRAM timing
-    ldr r0, =SDR_TIMING
-    str r0, [r1, #0x10] // MIUSDPARA
-    // set refresh rate
-    mov r0, #0x1080
-    str r0, [r1, #0x08] // MIUAREF
-    // initialise SDRAM 
-    mov r0, #0x003
-    str r0, [r1, #0x04] // MIUCOM = nop
-    ldr r0, =0x203
-    str r0, [r1, #0x04] // MIUCOM = precharge all banks
-    nop
-    nop
-    nop
-    ldr r0, =0x303
-    str r0, [r1, #0x04] // MIUCOM = auto-refresh
-    nop
-    nop
-    nop
-    nop
-    str r0, [r1, #0x04] // MIUCOM = auto-refresh
-    nop
-    nop
-    nop
-    nop
-    str r0, [r1, #0x04] // MIUCOM = auto-refresh
-    nop
-    nop
-    nop
-    nop
-    // set mode register
-    mov r0, #SDR_MRS
-    str r0, [r1, #0x0C] // MIUMRS
-    ldr r0, =0x103
-    str r0, [r1, #0x04] // MIUCOM = mode register set
-    ldr r0, =SDR_EMRS
-    str r0, [r1, #0x0C] // MIUMRS
-    ldr r0, =0x103
-    str r0, [r1, #0x04] // MIUCOM = mode register set
-#endif /* MEIZU_M6SP */
-
     mov r1, #0x1
-    mrc 15, 0, r0, c1, c0, 0
+    mrc p15, 0, r0, c1, c0, 0
     bic r0, r0, r1
-    mcr 15, 0, r0, c1, c0, 0 // disable protection unit
+    mcr p15, 0, r0, c1, c0, 0 // disable protection unit
 
     mov r1, #0x4
-    mrc 15, 0, r0, c1, c0, 0
+    mrc p15, 0, r0, c1, c0, 0
     bic r0, r0, r1
-    mcr 15, 0, r0, c1, c0, 0 // dcache disable
+    mcr p15, 0, r0, c1, c0, 0 // dcache disable
 
     mov r1, #0x1000
-    mrc 15, 0, r0, c1, c0, 0
+    mrc p15, 0, r0, c1, c0, 0
     bic r0, r0, r1
-    mcr 15, 0, r0, c1, c0, 0 // icache disable
+    mcr p15, 0, r0, c1, c0, 0 // icache disable
 
     mov r1, #0
 1:
     mov r0, #0
 2:
     orr r2, r1, r0
-    mcr 15, 0, r2, c7, c14, 2 // clean and flush dcache single entry
+    mcr p15, 0, r2, c7, c14, 2 // clean and flush dcache single entry
     add r0, r0, #0x10
     cmp r0, #0x40
     bne 2b
@@ -356,59 +298,59 @@ start_loc:
     nop
     nop
     mov r0, #0
-    mcr 15, 0, r0, c7, c10, 4 // clean and flush whole dcache
+    mcr p15, 0, r0, c7, c10, 4 // clean and flush whole dcache
 
     mov r0, #0
-    mcr 15, 0, r0, c7, c5, 0 // flush icache
+    mcr p15, 0, r0, c7, c5, 0 // flush icache
     
     mov r0, #0
-    mcr 15, 0, r0, c7, c6, 0 // flush dcache
+    mcr p15, 0, r0, c7, c6, 0 // flush dcache
 
     mov r0, #0x3f
-    mcr 15, 0, r0, c6, c0, 1
+    mcr p15, 0, r0, c6, c0, 1
     mov r0, #0x2f
-    mcr 15, 0, r0, c6, c1, 1
+    mcr p15, 0, r0, c6, c1, 1
     ldr r0, =0x08000031
-    mcr 15, 0, r0, c6, c2, 1
+    mcr p15, 0, r0, c6, c2, 1
     ldr r0, =0x22000023
-    mcr 15, 0, r0, c6, c3, 1
+    mcr p15, 0, r0, c6, c3, 1
     ldr r0, =0x24000027
-    mcr 15, 0, r0, c6, c4, 1
+    mcr p15, 0, r0, c6, c4, 1
     mov r0, #0x3f
-    mcr 15, 0, r0, c6, c0, 0
+    mcr p15, 0, r0, c6, c0, 0
     mov r0, #0x2f
-    mcr 15, 0, r0, c6, c1, 0
+    mcr p15, 0, r0, c6, c1, 0
     ldr r0, =0x08000031
-    mcr 15, 0, r0, c6, c2, 0
+    mcr p15, 0, r0, c6, c2, 0
     ldr r0, =0x22000023
-    mcr 15, 0, r0, c6, c3, 0
+    mcr p15, 0, r0, c6, c3, 0
     ldr r0, =0x24000029
-    mcr 15, 0, r0, c6, c4, 0
+    mcr p15, 0, r0, c6, c4, 0
     mov r0, #0x1e
-    mcr 15, 0, r0, c2, c0, 1
+    mcr p15, 0, r0, c2, c0, 1
     mov r0, #0x1e
-    mcr 15, 0, r0, c2, c0, 0
+    mcr p15, 0, r0, c2, c0, 0
     mov r0, #0x1e
-    mcr 15, 0, r0, c3, c0, 0
+    mcr p15, 0, r0, c3, c0, 0
     ldr r0, =0x0000ffff
-    mcr 15, 0, r0, c5, c0, 1
+    mcr p15, 0, r0, c5, c0, 1
     ldr r0, =0x0000ffff
-    mcr 15, 0, r0, c5, c0, 0 // set up protection and caching
+    mcr p15, 0, r0, c5, c0, 0 // set up protection and caching
 
     mov r1, #0x4
-    mrc 15, 0, r0, c1, c0, 0
+    mrc p15, 0, r0, c1, c0, 0
     orr r0, r0, r1
-    mcr 15, 0, r0, c1, c0, 0 // dcache enable
+    mcr p15, 0, r0, c1, c0, 0 // dcache enable
 
     mov r1, #0x1000
-    mrc 15, 0, r0, c1, c0, 0
+    mrc p15, 0, r0, c1, c0, 0
     orr r0, r0, r1
-    mcr 15, 0, r0, c1, c0, 0 // icache enable
+    mcr p15, 0, r0, c1, c0, 0 // icache enable
 
     mov r1, #0x1
-    mrc 15, 0, r0, c1, c0, 0
+    mrc p15, 0, r0, c1, c0, 0
     orr r0, r0, r1
-    mcr 15, 0, r0, c1, c0, 0 // enable protection unit
+    mcr p15, 0, r0, c1, c0, 0 // enable protection unit
 #endif
 
 #if CONFIG_CPU==S5L8700 || !defined(BOOTLOADER)

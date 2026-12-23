@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Tuner "middleware" for Silicon Labs SI4700 chip
  *
@@ -28,10 +27,14 @@
 #include "tuner.h" /* tuner abstraction interface */
 #include "fmradio.h"
 #include "fmradio_i2c.h" /* physical interface driver */
+#ifdef HAVE_RDS_CAP
 #include "rds.h"
+#endif
+#include "audio.h"
+#include "backlight.h"
 
 #if defined(SANSA_CLIP) || defined(SANSA_E200V2) || defined(SANSA_FUZE) || defined(SANSA_C200V2) \
-    || defined(SANSA_FUZEPLUS)
+    || defined(SANSA_FUZEPLUS) || defined(SAMSUNG_YPCP3)
 /* some models use the internal 32 kHz oscillator which needs special attention
    during initialisation, power-up and power-down. */
 #define SI4700_USE_INTERNAL_OSCILLATOR
@@ -213,9 +216,6 @@
 static bool tuner_present = false;
 static uint16_t cache[16];
 static struct mutex fmr_mutex SHAREDBSS_ATTR;
-#ifdef HAVE_RDS_CAP
-static int rds_event = 0;
-#endif
 
 /* reads <len> registers from radio at offset 0x0A into cache */
 static void si4700_read(int len)
@@ -373,6 +373,7 @@ void si4700_init(void)
         si4700_sleep(1);
 
 #ifdef HAVE_RDS_CAP
+        rds_init();
         si4700_rds_init();
 #endif
     }
@@ -510,15 +511,15 @@ int si4700_get(int setting)
             break;
 
         case RADIO_TUNED:
-            val = si4700_tuned();
+            val = ((audio_status() & AUDIO_STATUS_RECORD) || !is_backlight_on(true)) ? 1 : si4700_tuned();
             break;
 
         case RADIO_STEREO:
-            val = si4700_st();
+            val = ((audio_status() & AUDIO_STATUS_RECORD) || !is_backlight_on(true)) ? 1 : si4700_st();
             break;
-    
+
         case RADIO_RSSI:
-            val = STATUSRSSI_RSSIr(si4700_read_reg(STATUSRSSI));
+            val = ((audio_status() & AUDIO_STATUS_RECORD) || !is_backlight_on(true)) ? RADIO_RSSI_MAX : STATUSRSSI_RSSIr(si4700_read_reg(STATUSRSSI));
             break;
 
         case RADIO_RSSI_MIN:
@@ -528,21 +529,6 @@ int si4700_get(int setting)
         case RADIO_RSSI_MAX:
             val = RSSI_MAX;
             break;
-            
-#ifdef HAVE_RDS_CAP
-        case RADIO_EVENT:
-        {
-        #ifdef RDS_ISR_PROCESSING
-            int oldlevel = disable_irq_save();
-        #endif
-            val = rds_event;
-            rds_event = 0;
-        #ifdef RDS_ISR_PROCESSING
-            restore_irq(oldlevel);
-        #endif
-            break;
-            }
-#endif
     }
 
     mutex_unlock(&fmr_mutex);
@@ -566,78 +552,74 @@ void si4700_dbg_info(struct si4700_dbg_info *nfo)
 }
 
 #ifdef HAVE_RDS_CAP
-
-#ifdef RDS_ISR_PROCESSING
-/* Read raw RDS info for processing - in ISR */
-
-/* Assumes regbuf is 32 bytes */
-void si4700_rds_read_raw_async(void)
+/* Handle RDS event from thread */
+void si4700_rds_process(void)
 {
-    si4700_read_raw_async((RDSD - STATUSRSSI + 1) * 2);
-}
-
-void si4700_rds_read_raw_async_complete(unsigned char *regbuf,
-                                        uint16_t data[4])
-{
-    const int index = (RDSA - STATUSRSSI) * 2;
-
-    for (int i = 0; i < 4; i++) {
-        data[i] = regbuf[index] << 8 | regbuf[index + 1];
-        regbuf += 2;
-    }
-}
-
-/* Set the event flag */
-void si4700_rds_set_event(void)
-{
-    rds_event = 1;
-}
-
-#else /* ndef RDS_ISR_PROCESSING */
-/* Read raw RDS info for processing */
-bool si4700_rds_read_raw(uint16_t data[4])
-{
-    bool retval = false;
-
     mutex_lock(&fmr_mutex);
 
     if (tuner_powered())
     {
-        si4700_read_reg(RDSD);
-        memcpy(data, &cache[RDSA], 4 * sizeof (uint16_t));
-        retval = true;
+        si4700_read(6);
+#if (CONFIG_RDS & RDS_CFG_POLL)
+	/* we need to keep track of the ready bit because it stays set for 80ms
+	 * and we must avoid processing it twice */
+
+        static bool old_rdsr = false;
+        bool rdsr = (cache[STATUSRSSI] & STATUSRSSI_RDSR);
+        if (rdsr && !old_rdsr)
+            rds_process(&cache[RDSA]);
+        old_rdsr = rdsr;
+#else
+        rds_process(&cache[RDSA]);
+#endif /* !(CONFIG_RDS & RDS_CFG_POLL) */
     }
 
     mutex_unlock(&fmr_mutex);
-
-    return retval;   
 }
 
-/* Set the event flag */
-void si4700_rds_set_event(void)
-{
-    mutex_lock(&fmr_mutex);
-    rds_event = 1;
-    mutex_unlock(&fmr_mutex);
-}
-#endif /* RDS_ISR_PROCESSING */
+#if (CONFIG_RDS & RDS_CFG_POLL)
+static struct event_queue rds_queue;
+static uint32_t rds_stack[DEFAULT_STACK_SIZE / sizeof(uint32_t)];
 
-char * si4700_get_rds_info(int setting)
-{
-    char *text = NULL;
-    
-    switch(setting)
-    {
-        case RADIO_RDS_NAME:
-            text = rds_get_ps();
-            break;
+enum {
+    Q_POWERUP,
+};
 
-        case RADIO_RDS_TEXT:
-            text = rds_get_rt();
-            break;
+static void NORETURN_ATTR rds_thread(void)
+{
+    /* start up frozen */
+    int timeout = TIMEOUT_BLOCK;
+    struct queue_event ev;
+
+    while (true) {
+        queue_wait_w_tmo(&rds_queue, &ev, timeout);
+        switch (ev.id) {
+            case Q_POWERUP:
+                /* power up: timeout after 1 tick, else block indefinitely */
+                timeout = ev.data ? CONFIG_RDS_POLL_TICKS : TIMEOUT_BLOCK;
+                break;
+            case SYS_TIMEOUT:
+                /* Captures RDS data and processes it */
+                si4700_rds_process();
+                break;
+        }
     }
-
-    return text;
 }
+
+/* true after full radio power up, and false before powering down */
+void si4700_rds_powerup(bool on)
+{
+    queue_post(&rds_queue, Q_POWERUP, on);
+}
+
+/* One-time RDS init at startup */
+void si4700_rds_init(void)
+{
+    queue_init(&rds_queue, false);
+    create_thread(rds_thread, rds_stack, sizeof(rds_stack), 0, "rds"
+        IF_PRIO(, PRIORITY_PLAYBACK) IF_COP(, CPU));
+}
+#endif /* !(CONFIG_RDS & RDS_CFG_POLL) */
+
 #endif /* HAVE_RDS_CAP */
 

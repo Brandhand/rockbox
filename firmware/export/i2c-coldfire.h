@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing
  *
@@ -30,7 +29,7 @@
 
 #include "cpu.h"
 
-void i2c_init(void);
+void i2c_init(void) INIT_ATTR;
 int i2c_read (volatile unsigned char *iface, unsigned char addr, 
               unsigned char *buf, int count);
 int i2c_write(volatile unsigned char *iface, unsigned char addr, 

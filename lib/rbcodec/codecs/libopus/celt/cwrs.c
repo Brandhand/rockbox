@@ -74,7 +74,7 @@ int log2_frac(opus_uint32 val, int frac)
 /*Although derived separately, the pulse vector coding scheme is equivalent to
    a Pyramid Vector Quantizer \cite{Fis86}.
   Some additional notes about an early version appear at
-   http://people.xiph.org/~tterribe/notes/cwrs.html, but the codebook ordering
+   https://people.xiph.org/~tterribe/notes/cwrs.html, but the codebook ordering
    and the definitions of some terms have evolved since that was written.
 
   The conversion from a pulse vector to an integer index (encoding) and back
@@ -208,7 +208,7 @@ int log2_frac(opus_uint32 val, int frac)
    splitting a band from a standard Opus mode: 176, 144, 96, 88, 72, 64, 48,
    44, 36, 32, 24, 22, 18, 16, 8, 4, 2).*/
 #if defined(CUSTOM_MODES)
-static const opus_uint32 CELT_PVQ_U_DATA[1488]={
+static const opus_uint32 CELT_PVQ_U_DATA[1488] ICONST_ATTR ={
 #else
 static const opus_uint32 CELT_PVQ_U_DATA[1272] ICONST_ATTR ={
 #endif
@@ -410,7 +410,7 @@ static const opus_uint32 CELT_PVQ_U_DATA[1272] ICONST_ATTR ={
 };
 
 #if defined(CUSTOM_MODES)
-static const opus_uint32 *const CELT_PVQ_U_ROW[15]={
+static const opus_uint32 *const CELT_PVQ_U_ROW[15] ICONST_ATTR ={
   CELT_PVQ_U_DATA+   0,CELT_PVQ_U_DATA+ 208,CELT_PVQ_U_DATA+ 415,
   CELT_PVQ_U_DATA+ 621,CELT_PVQ_U_DATA+ 826,CELT_PVQ_U_DATA+1030,
   CELT_PVQ_U_DATA+1233,CELT_PVQ_U_DATA+1336,CELT_PVQ_U_DATA+1389,
@@ -461,13 +461,21 @@ void encode_pulses(const int *_y,int _n,int _k,ec_enc *_enc){
 }
 
 static opus_val32 cwrsi(int _n,int _k,opus_uint32 _i,int *_y){
+  const opus_uint32 *rk;
+  const opus_uint32 *rk1;
   opus_uint32 p;
+  opus_uint32 d;
   int         s;
   int         k0;
+  int         kc;
   opus_int16  val;
   opus_val32  yy=0;
   celt_assert(_k>0);
   celt_assert(_n>1);
+  /*_k never goes negative, so this cannot match before the pair has been 
+    loaded once.*/
+  kc=-1;
+  rk=rk1=NULL;
   while(_n>2){
     opus_uint32 q;
     /*Lots of pulses case:*/
@@ -482,7 +490,7 @@ static opus_val32 cwrsi(int _n,int _k,opus_uint32 _i,int *_y){
       k0=_k;
       q=row[_n];
       if(q>_i){
-        celt_assert(p>q);
+        celt_sig_assert(p>q);
         _k=_n;
         do p=CELT_PVQ_U_ROW[--_k][_n];
         while(p>_i);
@@ -495,12 +503,32 @@ static opus_val32 cwrsi(int _n,int _k,opus_uint32 _i,int *_y){
     }
     /*Lots of dimensions case:*/
     else{
-      /*Are there any pulses in this dimension at all?*/
-      p=CELT_PVQ_U_ROW[_k][_n];
-      q=CELT_PVQ_U_ROW[_k+1][_n];
-      if(p<=_i&&_i<q){
-        _i-=p;
-        *_y++=0;
+      if(_k!=kc){
+        rk=CELT_PVQ_U_ROW[_k];
+        rk1=CELT_PVQ_U_ROW[_k+1];
+        kc=_k;
+      }
+      p=rk[_n];
+      q=rk1[_n];
+      celt_sig_assert(p<=q);
+      d=_i-p;
+      if(d<q-p){
+        /*None, and more than half of all dimensions end here.  The next
+           dimension reads the same two rows one element lower, so test it
+           from inside this loop instead of going back through the dispatch
+           above, which would reload both row pointers to reach it.*/
+        for(;;){
+          _i=d;
+          *_y++=0;
+          _n--;
+          if(_n<=2||_k>=_n)break;
+          p=rk[_n];
+          q=rk1[_n];
+          d=_i-p;
+          if(d>=q-p)break;
+        }
+        /*_n is already decremented for every dimension handled above.*/
+        continue;
       }
       else{
         /*Are the pulses in this dimension negative?*/
@@ -536,7 +564,7 @@ static opus_val32 cwrsi(int _n,int _k,opus_uint32 _i,int *_y){
   return yy;
 }
 
-opus_val32 decode_pulses(int *_y,int _n,int _k,ec_dec *_dec){
+ICODE_ATTR_OPUS opus_val32 decode_pulses(int *_y,int _n,int _k,ec_dec *_dec){
   return cwrsi(_n,_k,ec_dec_uint(_dec,CELT_PVQ_V(_n,_k)),_y);
 }
 

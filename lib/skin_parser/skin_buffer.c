@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id: skin_buffer.c 25962 2010-05-12 09:31:40Z jdgordon $
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing
  * Copyright (C) 2010 Jonathan Gordon
@@ -28,7 +27,7 @@
 #include "skin_parser.h"
 
 /****************************************************************************
- * 
+ *
  *  This code handles buffer allocation for the entire skin system.
  *  This needs to work in 3 different situations:
  *    1) as a stand alone library. ROCKBOX isnt defined, alloc using malloc()
@@ -39,8 +38,8 @@
  *       the start of our buffer
  *    3) ROCKBOX "application/hosted" builds, alloc using the hosts malloc().
  *       We need to keep track of all allocations so they can be free()'d easily
- * 
- * 
+ *
+ *
  ****************************************************************************/
 
 
@@ -80,8 +79,8 @@ void* skin_buffer_alloc(size_t size)
 {
     void *retval = NULL;
 #endif
-    /* 32-bit aligned */
-    size = (size + 3) & ~3;
+    /* align to long which is enough for most types */
+    size = (size + sizeof(long) - 1) & ~(sizeof(long) - 1);
     if (size > skin_buffer_freespace())
     {
         skin_error(MEMORY_LIMIT_EXCEEDED, NULL);

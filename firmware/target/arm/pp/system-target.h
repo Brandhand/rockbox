@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Alan Korr
  * Copyright (C) 2007 by Michael Sevakis
@@ -175,13 +174,7 @@ extern unsigned char probed_ramsize;
 int battery_default_capacity(void);
 #endif
 
-
 #ifdef BOOTLOADER
-#if defined(TATUNG_TPJ1022)
-    /* Some targets don't like yielding in the bootloader - force
-     * yield() to return without a context switch. */
-#define YIELD_KERNEL_HOOK() true
-#endif
 
 #ifdef HAVE_BOOTLOADER_USB_MODE
 void tick_stop(void);
@@ -198,5 +191,22 @@ void system_prepare_fw_start(void);
 #endif /* HAVE_BOOTLOADER_USB_MODE */
 
 #endif /* BOOTLOADER */
+
+#if defined(HAVE_ADJUSTABLE_CPU_FREQ) && (NUM_CORES > 1)
+#define CPU_BOOST_LOCK_DEFINED
+
+static inline bool cpu_boost_lock(void)
+{
+    void set_cpu_frequency__lock(void);
+    set_cpu_frequency__lock();
+    return true;
+}
+
+static inline void cpu_boost_unlock(void)
+{
+    void set_cpu_frequency__unlock(void);
+    set_cpu_frequency__unlock();
+}
+#endif /* HAVE_ADJUSTABLE_CPU_FREQ && NUM_CORES > 1 */
 
 #endif /* SYSTEM_TARGET_H */

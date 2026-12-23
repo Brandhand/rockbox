@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Robert Bieber
  *
@@ -37,9 +36,21 @@ int skin_line = 0;
 char* skin_start = 0;
 static int viewport_line = 0;
 
+#if defined(ROCKBOX) && !defined(__PCTOOL__)
+#include "kernel.h"
+#endif
+
+static int parse_depth, parse_max_depth;
+
+int skin_parse_max_depth(void)
+{
+    return parse_max_depth;
+}
+
 #ifdef ROCKBOX
-static skin_callback callback = NULL;
-static void* callback_data;
+static int empty_callback(struct skin_element* element, void* data);
+static skin_callback callback = &empty_callback;
+static void* callback_data = NULL;
 #endif
 
 /* Auxiliary parsing functions (not visible at global scope) */
@@ -71,7 +82,14 @@ static void skip_whitespace(const char** document)
 }
 
 #ifdef ROCKBOX
-struct skin_element* skin_parse(const char* document, 
+static int empty_callback(struct skin_element* element, void* data)
+{
+    (void)element;
+    (void)data;
+    return CALLBACK_OK;
+}
+
+struct skin_element* skin_parse(const char* document,
                                 skin_callback cb, void* cb_data)
 {
     callback = cb;
@@ -84,8 +102,9 @@ struct skin_element* skin_parse(const char* document)
     struct skin_element* last = NULL;
 
     const char* cursor = document; /*Keeps track of location in the document*/
-    
+
     skin_line = 1;
+    parse_depth = parse_max_depth = 0;
     skin_start = (char*)document;
     viewport_line = 0;
 
@@ -153,7 +172,7 @@ static struct skin_element* skin_parse_viewport(const char** document)
         }
     }
 #ifdef ROCKBOX
-    else if (callback)
+    else
     {
         if (callback(retval, callback_data) == CALLBACK_ERROR)
         {
@@ -227,7 +246,7 @@ static struct skin_element* skin_parse_viewport(const char** document)
             {
                 skip_comment(&cursor);
                 skin_line++;
-                
+
             }
             if (check_viewport(cursor))
                 break;
@@ -263,7 +282,7 @@ static struct skin_element* skin_parse_viewport(const char** document)
         {
             skip_comment(&cursor);
             skin_line++;
-            
+
         }
         if (check_viewport(cursor))
             break;
@@ -301,6 +320,16 @@ static struct skin_element* skin_parse_line_optional(const char** document,
     struct skin_element* retval = NULL;
     OFFSETTYPE(struct skin_element*)* children = NULL;
 
+#if defined(ROCKBOX) && !defined(__PCTOOL__)
+    /* every level of nesting (conditionals, code arguments) comes through
+     * here */
+    if (thread_stack_left() < SKIN_PARSE_STACK_RESERVE)
+    {
+        skin_error(NESTED_TOO_DEEP, cursor);
+        return NULL;
+    }
+#endif
+
     /* A wrapper for the line */
     retval = skin_alloc_element();
     if (!retval)
@@ -331,16 +360,10 @@ static struct skin_element* skin_parse_line_optional(const char** document,
     }
 
 #ifdef ROCKBOX
-    if (callback)
+    if (callback(retval, callback_data) == CALLBACK_ERROR)
     {
-        switch (callback(retval, callback_data))
-        {
-            case CALLBACK_ERROR:
-                skin_error(GOT_CALLBACK_ERROR, cursor);
-                return NULL;
-            default:
-                break;
-        }
+        skin_error(GOT_CALLBACK_ERROR, cursor);
+        return NULL;
     }
 #endif
 
@@ -394,7 +417,7 @@ static struct skin_element* skin_parse_line_optional(const char** document,
 
     /* Moving up the calling function's pointer */
     *document = cursor;
-    
+
     if(root)
     {
         children[0] = skin_buffer_to_offset(root);
@@ -464,7 +487,7 @@ static struct skin_element* skin_parse_sublines_optional(const char** document,
     for(i = 0; i < sublines; i++)
     {
         children[i] = skin_buffer_to_offset(skin_parse_line_optional(&cursor, conditional));
-        if (children[i] < 0)
+        if (SKIN_PARSE_FAILED(children[i]))
             return NULL;
         skip_whitespace(&cursor);
 
@@ -480,13 +503,10 @@ static struct skin_element* skin_parse_sublines_optional(const char** document,
     }
 
 #ifdef ROCKBOX
-    if (callback)
+    if (callback(retval, callback_data) == CALLBACK_ERROR)
     {
-        if (callback(retval, callback_data) == CALLBACK_ERROR)
-        {
-            skin_error(GOT_CALLBACK_ERROR, *document);
-            return NULL;
-        }
+        skin_error(GOT_CALLBACK_ERROR, *document);
+        return NULL;
     }
 #endif
     *document = cursor;
@@ -499,10 +519,9 @@ static int skin_parse_tag(struct skin_element* element, const char** document)
 {
     const char* cursor = *document + 1;
     const char* bookmark;
-    char *open_square_bracket = NULL;
+    const char *open_square_bracket = NULL;
 
-    char tag_name[MAX_TAG_LENGTH];
-    char* tag_args;
+    const char* tag_args;
     const struct tag_info *tag;
     struct skin_tag_parameter* params = NULL;
 
@@ -513,31 +532,20 @@ static int skin_parse_tag(struct skin_element* element, const char** document)
     int optional = 0;
 
     /* Checking the tag name */
-    for (i=0; cursor[i] && i<MAX_TAG_LENGTH; i++)
-        tag_name[i] = cursor[i];
-
-    /* First we check the two characters after the '%', then a single char */
-    tag = NULL;
-    i = MAX_TAG_LENGTH;
-    while (!tag && i > 1)
-    {
-        tag_name[i-1] = '\0';
-        tag = find_tag(tag_name);
-        i--;
-    }
+    tag = find_tag(cursor);
 
     if(!tag)
     {
         skin_error(ILLEGAL_TAG, cursor);
         return 0;
     }
-    cursor += i;
+    cursor += tag->param_pos - 1; /*strlen(tag->name)*/;
 
     /* Copying basic tag info */
     if(element->type != CONDITIONAL && element->type != VIEWPORT)
         element->type = TAG;
     element->tag = tag;
-    tag_args = tag->params;
+    tag_args = tag->name + tag->param_pos;
     element->line = skin_line;
 
     /* Checking for the * flag */
@@ -552,15 +560,12 @@ static int skin_parse_tag(struct skin_element* element, const char** document)
        || (tag_args[0] == '|' && *cursor != ARGLISTOPENSYM)
        || (qmark && *cursor != ARGLISTOPENSYM))
     {
-        
+
 #ifdef ROCKBOX
-        if (callback)
+        if (callback(element, callback_data) == CALLBACK_ERROR)
         {
-            if (callback(element, callback_data) == CALLBACK_ERROR)
-            {
-                skin_error(GOT_CALLBACK_ERROR, cursor);
-                return 0;
-            }
+            skin_error(GOT_CALLBACK_ERROR, cursor);
+            return 0;
         }
 #endif
         *document = cursor;
@@ -634,7 +639,7 @@ static int skin_parse_tag(struct skin_element* element, const char** document)
 
         if (*tag_args == '[')
         {
-            /* we need to guess which type of param it is. 
+            /* we need to guess which type of param it is.
              * guess using this priority:
              * default > decimal/integer > single tag/code > string
              */
@@ -656,7 +661,7 @@ static int skin_parse_tag(struct skin_element* element, const char** document)
             {
                 haspercent = haspercent || (cursor[j] == '%');
                 hasdecimal = hasdecimal || (cursor[j] == '.');
-                number = number && (isdigit(cursor[j]) || 
+                number = number && (isdigit(cursor[j]) ||
                                     (cursor[j] == '.') ||
                                     (cursor[j] == '-') ||
                                     (cursor[j] == '%'));
@@ -676,12 +681,12 @@ static int skin_parse_tag(struct skin_element* element, const char** document)
             {
                 type_code = 'p';
             }
-            else if (number && 
+            else if (number &&
                      (strchr(temp_params, 'i') || strchr(temp_params, 'd')))
             {
                 type_code = strchr(temp_params, 'i') ? 'i' : 'd';
             }
-            else if (haspercent && 
+            else if (haspercent &&
                     (strchr(temp_params, 't') || strchr(temp_params, 'c')))
             {
                 type_code = strchr(temp_params, 't') ? 't' : 'c';
@@ -694,7 +699,7 @@ static int skin_parse_tag(struct skin_element* element, const char** document)
             {
                 skin_error(INSUFFICIENT_ARGS, cursor);
                 return 0;
-            }   
+            }
         }
         else
             type_code = *tag_args;
@@ -772,12 +777,17 @@ static int skin_parse_tag(struct skin_element* element, const char** document)
             /* Recursively parsing a code argument */
             params[i].type = CODE;
             params[i].data.code = skin_buffer_to_offset(skin_parse_code_as_arg(&cursor));
-            if(params[i].data.code < 0)
+            if (SKIN_PARSE_FAILED(params[i].data.code))
                 return 0;
         }
         else if (tolower(type_code) == 't')
         {
             struct skin_element* child = skin_alloc_element();
+            if (!child)
+            {
+                skin_error(MEMORY_LIMIT_EXCEEDED, cursor);
+                return 0;
+            }
             child->type = TAG;
             if (!skin_parse_tag(child, &cursor))
                 return 0;
@@ -785,7 +795,7 @@ static int skin_parse_tag(struct skin_element* element, const char** document)
             params[i].type = CODE;
             params[i].data.code = skin_buffer_to_offset(child);
         }
-            
+
 
         skip_whitespace(&cursor);
 
@@ -833,13 +843,10 @@ static int skin_parse_tag(struct skin_element* element, const char** document)
         return 0;
     }
 #ifdef ROCKBOX
-    if (callback)
+    if (callback(element, callback_data) == CALLBACK_ERROR)
     {
-        if (callback(element, callback_data) == CALLBACK_ERROR)
-        {
-            skin_error(GOT_CALLBACK_ERROR, *document);
-            return 0;
-        }
+        skin_error(GOT_CALLBACK_ERROR, *document);
+        return 0;
     }
 #endif
     *document = cursor;
@@ -889,9 +896,11 @@ static int skin_parse_text(struct skin_element* element, const char** document,
     element->next = skin_buffer_to_offset(NULL);
     text = skin_alloc_string(length);
     element->data = skin_buffer_to_offset(text);
+#ifdef OFFSETTYPE_OFFSET
     if (element->data < 0)
         return 0;
-    
+#endif
+
     for(dest = 0; dest < length; dest++)
     {
         /* Advancing cursor if we've encountered an escaped character */
@@ -902,15 +911,12 @@ static int skin_parse_text(struct skin_element* element, const char** document,
         cursor++;
     }
     text[length] = '\0';
-    
+
 #ifdef ROCKBOX
-    if (callback)
+    if (callback(element, callback_data) == CALLBACK_ERROR)
     {
-        if (callback(element, callback_data) == CALLBACK_ERROR)
-        {
-            skin_error(GOT_CALLBACK_ERROR, *document);
-            return 0;
-        }
+        skin_error(GOT_CALLBACK_ERROR, *document);
+        return 0;
     }
 #endif
 
@@ -919,19 +925,40 @@ static int skin_parse_text(struct skin_element* element, const char** document,
     return 1;
 }
 
+/* The last branch of a conditional, starting at cursor, is nothing but
+ * another conditional: an else-if link (%?a<x|%?b<y>>), or plain nesting
+ * (%?a<%?b<y>>) */
+static bool is_tail_conditional(const char* cursor)
+{
+    if (cursor[0] != TAGSYM || cursor[1] != CONDITIONSYM)
+        return false;
+    skip_tag(&cursor);  /* the whole conditional, branches included */
+    return *cursor == ENUMLISTCLOSESYM;
+}
+
 static int skin_parse_conditional(struct skin_element* element, const char** document)
 {
     const char* cursor = *document + 1; /* Starting past the "%" */
     const char* bookmark;
-    int children = 1;
+    int children;
     int i;
-    
+    int open_links = 0; /* else-if links parsed in this frame, see below */
+
 #ifdef ROCKBOX
-    bool feature_available = true;
-    const char *false_branch = NULL;
-    const char *conditional_end = NULL;
+    bool feature_available;
+    const char *false_branch;
+    const char *conditional_end;
 #endif
-    OFFSETTYPE(struct skin_element*)* children_array = NULL;
+    OFFSETTYPE(struct skin_element*)* children_array;
+
+next_link:
+    children = 1;
+#ifdef ROCKBOX
+    feature_available = true;
+    false_branch = NULL;
+    conditional_end = NULL;
+#endif
+    children_array = NULL;
 
     /* Some conditional tags allow for target feature checking,
      * so to handle that call the callback as usual with type == TAG
@@ -939,6 +966,7 @@ static int skin_parse_conditional(struct skin_element* element, const char** doc
      * value */
     element->type = TAG;
     element->line = skin_line;
+    element->is_conditional = true;
 
     /* Parsing the tag first */
     if(!skin_parse_tag(element, &cursor))
@@ -946,21 +974,18 @@ static int skin_parse_conditional(struct skin_element* element, const char** doc
 
     element->type = CONDITIONAL;
 #ifdef ROCKBOX
-    if (callback)
+    switch (callback(element, callback_data))
     {
-        switch (callback(element, callback_data))
-        {
-            case FEATURE_NOT_AVAILABLE:
-                feature_available = false;
-                break;
-            case CALLBACK_ERROR:
-                return 0;
-            default:
-                break;
-        }
+        case FEATURE_NOT_AVAILABLE:
+            feature_available = false;
+            break;
+        case CALLBACK_ERROR:
+            return 0;
+        default:
+            break;
     }
 #endif
-    
+
     /* Counting the children */
     if(*(cursor++) != ENUMLISTOPENSYM)
     {
@@ -998,7 +1023,7 @@ static int skin_parse_conditional(struct skin_element* element, const char** doc
         }
     }
 #ifdef ROCKBOX
-    if (*cursor == ENUMLISTCLOSESYM && 
+    if (*cursor == ENUMLISTCLOSESYM &&
         false_branch == NULL && !feature_available)
     {
         false_branch = cursor+1;
@@ -1016,11 +1041,11 @@ static int skin_parse_conditional(struct skin_element* element, const char** doc
     cursor = bookmark;
 #endif
     /* Parsing the children */
-    
+
     /* Feature tags could end up having 0 children which breaks
      * the render in dangerous ways. Minor hack, but insert an empty
      * child.  (e.g %?xx<foo> when xx isnt available ) */
-    
+
     if (children == 0)
     {
         const char* emptyline= "";
@@ -1032,7 +1057,7 @@ static int skin_parse_conditional(struct skin_element* element, const char** doc
         children_array[0] = skin_buffer_to_offset(skin_parse_code_as_arg(&emptyline));
     }
     else
-    {    
+    {
         children_array = skin_alloc_children(children);
         if (!children_array)
             return 0;
@@ -1045,8 +1070,50 @@ static int skin_parse_conditional(struct skin_element* element, const char** doc
                 skin_line++;
                 cursor++;
             }
+            /* Long else-if chains (%?a<x|%?b<y|%?c<z|...>>>) are common in
+             * themes. When the last branch is nothing but the next
+             * conditional, build its line the way skin_parse_line_optional()
+             * would and go on with that conditional in this frame, so the
+             * chain does not need stack for every link: all that is left to
+             * do for this one afterwards is its closing symbol. */
+            if (i == children - 1 && is_tail_conditional(cursor)
+#ifdef ROCKBOX
+                && !(element->tag->flags & FEATURE_TAG)
+#endif
+               )
+            {
+                struct skin_element *line = skin_alloc_element();
+                if (!line)
+                    return 0;
+                line->type = LINE;
+                line->line = skin_line;
+                line->children_count = 1;
+                OFFSETTYPE(struct skin_element*)* line_children =
+                    skin_alloc_children(1);
+                if (!line_children)
+                    return 0;
+#ifdef ROCKBOX
+                if (callback(line, callback_data) == CALLBACK_ERROR)
+                {
+                    skin_error(GOT_CALLBACK_ERROR, cursor);
+                    return 0;
+                }
+#endif
+                struct skin_element *next = skin_alloc_element();
+                if (!next)
+                    return 0;
+                line_children[0] = skin_buffer_to_offset(next);
+                line->children = skin_buffer_to_offset(line_children);
+                children_array[i] = skin_buffer_to_offset(line);
+                element->children = skin_buffer_to_offset(children_array);
+
+                element = next;
+                cursor++; /* past the "%", as on entry */
+                open_links++;
+                goto next_link;
+            }
             children_array[i] = skin_buffer_to_offset(skin_parse_code_as_arg(&cursor));
-            if (children_array[i] < 0)
+            if (SKIN_PARSE_FAILED(children_array[i]))
                 return 0;
             skip_whitespace(&cursor);
 #ifdef ROCKBOX
@@ -1070,8 +1137,19 @@ static int skin_parse_conditional(struct skin_element* element, const char** doc
             }
         }
     }
-    *document = cursor;
     element->children = skin_buffer_to_offset(children_array);
+
+    /* close the else-if links this frame went on with */
+    for (; open_links > 0; open_links--)
+    {
+        if (*cursor != ENUMLISTCLOSESYM)
+        {
+            skin_error(CLOSE_EXPECTED, cursor);
+            return 0;
+        }
+        cursor++;
+    }
+    *document = cursor;
 
     return 1;
 }
@@ -1092,9 +1170,9 @@ static int skin_parse_comment(struct skin_element* element, const char** documen
 
     element->type = COMMENT;
     element->line = skin_line;
-#ifdef ROCKBOX 
+#ifdef ROCKBOX
     element->data = INVALID_OFFSET;
-#else    
+#else
     element->data = text = skin_alloc_string(length);
     if (!element->data)
         return 0;
@@ -1139,10 +1217,23 @@ static struct skin_element* skin_parse_code_as_arg(const char** document)
         }
     }
 
+    struct skin_element *retval;
+    if (++parse_depth > parse_max_depth)
+        parse_max_depth = parse_depth;
+#ifndef SIMULATOR /* which warns instead, see skin_data_load() */
+    if (parse_depth > SKIN_MAX_DEPTH)
+    {
+        skin_error(DEPTH_LIMIT_EXCEEDED, *document);
+        parse_depth--;
+        return NULL;
+    }
+#endif
     if(sublines)
-        return skin_parse_sublines_optional(document, 1);
+        retval = skin_parse_sublines_optional(document, 1);
     else
-        return skin_parse_line_optional(document, 1);
+        retval = skin_parse_line_optional(document, 1);
+    parse_depth--;
+    return retval;
 }
 
 /* Memory management */
@@ -1159,6 +1250,7 @@ static struct skin_element* skin_alloc_element()
     retval->params_count = 0;
     retval->children_count = 0;
     retval->data = INVALID_OFFSET;
+    retval->is_conditional = false;
 
     return retval;
 

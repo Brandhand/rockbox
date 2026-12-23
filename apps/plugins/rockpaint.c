@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Antoine Cellerier <dionoea -at- videolan -dot- org>
  * Based on parts of rockpaint 0.45, Copyright (C) 2005 Eli Sherer
@@ -199,13 +198,23 @@
 #elif CONFIG_KEYPAD == MROBE500_PAD
 #define ROCKPAINT_QUIT      BUTTON_POWER
 
-#elif ( CONFIG_KEYPAD == SAMSUNG_YH820_PAD ) || \
-      ( CONFIG_KEYPAD == SAMSUNG_YH920_PAD )
-#define ROCKPAINT_QUIT      BUTTON_REC
+#elif ( CONFIG_KEYPAD == SAMSUNG_YH92X_PAD )
+#define ROCKPAINT_QUIT      ( BUTTON_REW | BUTTON_REPEAT )
 #define ROCKPAINT_DRAW      BUTTON_PLAY
-#define ROCKPAINT_MENU      BUTTON_FFWD
-#define ROCKPAINT_TOOLBAR   BUTTON_REW
-#define ROCKPAINT_TOOLBAR2  ( BUTTON_REW | BUTTON_LEFT )
+#define ROCKPAINT_MENU      ( BUTTON_REW | BUTTON_REL )
+#define ROCKPAINT_TOOLBAR   BUTTON_FFWD
+#define ROCKPAINT_TOOLBAR2  ( BUTTON_FFWD | BUTTON_LEFT )
+#define ROCKPAINT_UP        BUTTON_UP
+#define ROCKPAINT_DOWN      BUTTON_DOWN
+#define ROCKPAINT_LEFT      BUTTON_LEFT
+#define ROCKPAINT_RIGHT     BUTTON_RIGHT
+
+#elif ( CONFIG_KEYPAD == SAMSUNG_YH820_PAD )
+#define ROCKPAINT_QUIT      ( BUTTON_REW | BUTTON_REPEAT )
+#define ROCKPAINT_DRAW      BUTTON_PLAY
+#define ROCKPAINT_MENU      ( BUTTON_REW | BUTTON_REL )
+#define ROCKPAINT_TOOLBAR   BUTTON_FFWD
+#define ROCKPAINT_TOOLBAR2  BUTTON_REC
 #define ROCKPAINT_UP        BUTTON_UP
 #define ROCKPAINT_DOWN      BUTTON_DOWN
 #define ROCKPAINT_LEFT      BUTTON_LEFT
@@ -312,6 +321,156 @@
 
 #elif ( CONFIG_KEYPAD == DX50_PAD )
 #define ROCKPAINT_QUIT      (BUTTON_POWER|BUTTON_REL)
+
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+#define ROCKPAINT_QUIT        BUTTON_POWER
+#define ROCKPAINT_MENU        BUTTON_MENU
+
+#elif CONFIG_KEYPAD == XDUOO_X3_PAD
+#define ROCKPAINT_QUIT        BUTTON_POWER
+#define ROCKPAINT_DRAW        BUTTON_PLAY
+#define ROCKPAINT_MENU        (BUTTON_HOME | BUTTON_PWRALT)
+#define ROCKPAINT_TOOLBAR     BUTTON_VOL_UP
+#define ROCKPAINT_TOOLBAR2    BUTTON_VOL_DOWN
+#define ROCKPAINT_UP          BUTTON_HOME
+#define ROCKPAINT_DOWN        BUTTON_OPTION
+#define ROCKPAINT_LEFT        BUTTON_PREV
+#define ROCKPAINT_RIGHT       BUTTON_NEXT
+
+#elif CONFIG_KEYPAD == XDUOO_X3II_PAD
+#define ROCKPAINT_QUIT        BUTTON_POWER
+#define ROCKPAINT_DRAW        BUTTON_PLAY
+#define ROCKPAINT_MENU        (BUTTON_HOME | BUTTON_POWER)
+#define ROCKPAINT_TOOLBAR     BUTTON_VOL_UP
+#define ROCKPAINT_TOOLBAR2    BUTTON_VOL_DOWN
+#define ROCKPAINT_UP          BUTTON_HOME
+#define ROCKPAINT_DOWN        BUTTON_OPTION
+#define ROCKPAINT_LEFT        BUTTON_PREV
+#define ROCKPAINT_RIGHT       BUTTON_NEXT
+
+#elif CONFIG_KEYPAD == XDUOO_X20_PAD
+#define ROCKPAINT_QUIT        BUTTON_POWER
+#define ROCKPAINT_DRAW        BUTTON_PLAY
+#define ROCKPAINT_MENU        (BUTTON_HOME | BUTTON_POWER)
+#define ROCKPAINT_TOOLBAR     BUTTON_VOL_UP
+#define ROCKPAINT_TOOLBAR2    BUTTON_VOL_DOWN
+#define ROCKPAINT_UP          BUTTON_HOME
+#define ROCKPAINT_DOWN        BUTTON_OPTION
+#define ROCKPAINT_LEFT        BUTTON_PREV
+#define ROCKPAINT_RIGHT       BUTTON_NEXT
+
+#elif CONFIG_KEYPAD == IHIFI_770_PAD
+#define ROCKPAINT_QUIT        BUTTON_POWER
+#define ROCKPAINT_DRAW        BUTTON_PLAY
+#define ROCKPAINT_MENU        (BUTTON_HOME | BUTTON_POWER)
+#define ROCKPAINT_TOOLBAR     BUTTON_VOL_UP
+#define ROCKPAINT_TOOLBAR2    (BUTTON_VOL_UP | BUTTON_POWER)
+#define ROCKPAINT_UP          BUTTON_PREV
+#define ROCKPAINT_DOWN        BUTTON_NEXT
+#define ROCKPAINT_LEFT        BUTTON_HOME
+#define ROCKPAINT_RIGHT       BUTTON_VOL_DOWN
+
+#elif CONFIG_KEYPAD == IHIFI_800_PAD
+#define ROCKPAINT_QUIT        BUTTON_POWER
+#define ROCKPAINT_DRAW        BUTTON_PLAY
+#define ROCKPAINT_MENU        (BUTTON_HOME | BUTTON_POWER)
+#define ROCKPAINT_TOOLBAR     BUTTON_VOL_UP
+#define ROCKPAINT_TOOLBAR2    (BUTTON_VOL_UP | BUTTON_POWER)
+#define ROCKPAINT_UP          BUTTON_PREV
+#define ROCKPAINT_DOWN        BUTTON_NEXT
+#define ROCKPAINT_LEFT        BUTTON_HOME
+#define ROCKPAINT_RIGHT       BUTTON_VOL_DOWN
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+#define ROCKPAINT_QUIT      BUTTON_POWER
+#define ROCKPAINT_DRAW      BUTTON_SELECT
+#define ROCKPAINT_MENU      BUTTON_MENU
+#define ROCKPAINT_TOOLBAR   BUTTON_VOL_UP
+#define ROCKPAINT_TOOLBAR2  BUTTON_VOL_DOWN
+#define ROCKPAINT_UP        BUTTON_UP
+#define ROCKPAINT_DOWN      BUTTON_DOWN
+#define ROCKPAINT_LEFT      BUTTON_LEFT
+#define ROCKPAINT_RIGHT     BUTTON_RIGHT
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+/* use touchscreen */
+
+#elif CONFIG_KEYPAD == EROSQ_PAD
+#define ROCKPAINT_QUIT      BUTTON_POWER
+#define ROCKPAINT_DRAW      BUTTON_PLAY
+#define ROCKPAINT_MENU      BUTTON_MENU
+#define ROCKPAINT_TOOLBAR   BUTTON_VOL_UP
+#define ROCKPAINT_TOOLBAR2  BUTTON_VOL_DOWN
+#define ROCKPAINT_UP        BUTTON_PREV
+#define ROCKPAINT_DOWN      BUTTON_NEXT
+#define ROCKPAINT_LEFT      BUTTON_SCROLL_BACK
+#define ROCKPAINT_RIGHT     BUTTON_SCROLL_FWD
+
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+#define ROCKPAINT_QUIT      BUTTON_POWER
+#define ROCKPAINT_DRAW      BUTTON_SELECT
+#define ROCKPAINT_MENU      (BUTTON_POWER|BUTTON_SELECT)
+#define ROCKPAINT_TOOLBAR   BUTTON_VOLUP
+#define ROCKPAINT_TOOLBAR2  BUTTON_VOLDOWN
+#define ROCKPAINT_UP        BUTTON_UP
+#define ROCKPAINT_DOWN      BUTTON_DOWN
+#define ROCKPAINT_LEFT      BUTTON_LEFT
+#define ROCKPAINT_RIGHT     BUTTON_RIGHT
+
+#elif CONFIG_KEYPAD == MA_PAD
+#define ROCKPAINT_QUIT      BUTTON_BACK
+#define ROCKPAINT_DRAW      BUTTON_PLAY
+#define ROCKPAINT_MENU      BUTTON_MENU
+#define ROCKPAINT_TOOLBAR   (BUTTON_MENU|BUTTON_UP)
+#define ROCKPAINT_TOOLBAR2  (BUTTON_MENU|BUTTON_DOWN)
+#define ROCKPAINT_UP        BUTTON_UP
+#define ROCKPAINT_DOWN      BUTTON_DOWN
+#define ROCKPAINT_LEFT      BUTTON_LEFT
+#define ROCKPAINT_RIGHT     BUTTON_RIGHT
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+#define ROCKPAINT_QUIT      BUTTON_START
+#define ROCKPAINT_DRAW      BUTTON_A
+#define ROCKPAINT_MENU      BUTTON_B
+#define ROCKPAINT_TOOLBAR   BUTTON_X
+#define ROCKPAINT_TOOLBAR2  BUTTON_Y
+#define ROCKPAINT_UP        BUTTON_UP
+#define ROCKPAINT_DOWN      BUTTON_DOWN
+#define ROCKPAINT_LEFT      BUTTON_LEFT
+#define ROCKPAINT_RIGHT     BUTTON_RIGHT
+
+#elif CONFIG_KEYPAD == N3DS_PAD
+#define ROCKPAINT_QUIT      BUTTON_BACK
+#define ROCKPAINT_DRAW      BUTTON_SELECT
+#define ROCKPAINT_MENU      BUTTON_MENU
+#define ROCKPAINT_TOOLBAR   BUTTON_USER
+#define ROCKPAINT_TOOLBAR2  ( BUTTON_USER | BUTTON_REPEAT )
+#define ROCKPAINT_UP        BUTTON_UP
+#define ROCKPAINT_DOWN      BUTTON_DOWN
+#define ROCKPAINT_LEFT      BUTTON_LEFT
+#define ROCKPAINT_RIGHT     BUTTON_RIGHT
+
+#elif CONFIG_KEYPAD == ECHO_R1_PAD
+#define ROCKPAINT_QUIT      BUTTON_POWER
+#define ROCKPAINT_DRAW      BUTTON_A
+#define ROCKPAINT_MENU      BUTTON_B
+#define ROCKPAINT_TOOLBAR   BUTTON_X
+#define ROCKPAINT_TOOLBAR2  BUTTON_Y
+#define ROCKPAINT_UP        BUTTON_UP
+#define ROCKPAINT_DOWN      BUTTON_DOWN
+#define ROCKPAINT_LEFT      BUTTON_LEFT
+#define ROCKPAINT_RIGHT     BUTTON_RIGHT
+
+#elif CONFIG_KEYPAD == PSP_PAD
+#define ROCKPAINT_QUIT      BUTTON_BACK
+#define ROCKPAINT_DRAW      BUTTON_SELECT
+#define ROCKPAINT_MENU      BUTTON_MENU
+#define ROCKPAINT_TOOLBAR   BUTTON_USER
+#define ROCKPAINT_TOOLBAR2  ( BUTTON_USER | BUTTON_REPEAT )
+#define ROCKPAINT_UP        BUTTON_UP
+#define ROCKPAINT_DOWN      BUTTON_DOWN
+#define ROCKPAINT_LEFT      BUTTON_LEFT
+#define ROCKPAINT_RIGHT     BUTTON_RIGHT
 
 #else
 #error "Please define keys for this keypad"
@@ -842,8 +1001,8 @@ static void buffer_alpha_bitmap_part(
 static void buffer_putsxyofs( fb_data *buf, int buf_width, int buf_height,
                               int x, int y, int ofs, const unsigned char *str )
 {
-    unsigned short ch;
-    unsigned short *ucs;
+    ucschar_t ch;
+    ucschar_t *ucs;
 
     struct font *pf = rb->font_get( FONT_UI );
     if( !pf ) pf = rb->font_get( FONT_SYSFIXED );
@@ -904,7 +1063,7 @@ enum {
         TEXT_MENU_PREVIEW, TEXT_MENU_APPLY, TEXT_MENU_CANCEL,
      };
 
-MENUITEM_STRINGLIST(main_menu, "RockPaint", NULL,
+MENUITEM_STRINGLIST(main_menu, "Rockpaint", NULL,
                     "Resume", "New", "Load", "Save",
                     "Set Width", "Set Height",
                     "Brush Size", "Brush Speed",
@@ -979,15 +1138,15 @@ static bool callback_show_item(char *name, int attr, struct tree_context *tc)
 
 static bool browse( char *dst, int dst_size, const char *start )
 {
-    struct browse_context browse;
-
-    rb->browse_context_init(&browse, SHOW_ALL,
-                            BROWSE_SELECTONLY|BROWSE_NO_CONTEXT_MENU,
-                            NULL, NOICON, start, NULL);
-
-    browse.callback_show_item = callback_show_item;
-    browse.buf = dst;
-    browse.bufsize = dst_size;
+    struct browse_context browse = {
+        .dirfilter = SHOW_ALL,
+        .flags = BROWSE_SELECTONLY | BROWSE_NO_CONTEXT_MENU,
+        .icon = Icon_NOICON,
+        .root = start,
+        .buf = dst,
+        .bufsize = dst_size,
+        .callback_show_item = callback_show_item,
+    };
 
     rb->rockbox_browse(&browse);
 
@@ -1007,6 +1166,7 @@ static bool browse( char *dst, int dst_size, const char *start )
  *   In other words, cache_first-1 must be cached before cache_first-2 is cached.
  * - there is enough space to store all preview currently displayed.
  */
+#if 0 /* Broken crashy caching implementation that renders the font in the list  FS#13704 */
 static bool browse_fonts( char *dst, int dst_size )
 {
 #define LINE_SPACE 2
@@ -1185,7 +1345,7 @@ static bool browse_fonts( char *dst, int dst_size )
             li = tree->filesindir-1;
             if( reset_font )
             {
-             // fixme   rb->font_load(NULL, bbuf_s );
+             // fixme   rb->font_load(bbuf_s );
                 reset_font = false;
             }
             if( lvi-fvi+1 < tree->filesindir )
@@ -1259,6 +1419,35 @@ static bool browse_fonts( char *dst, int dst_size )
 #undef PREVIEW_SIZE
 #undef PREVIEW_NEXT
 }
+#else /* simple uncached non-rendered fallback */
+static bool browse_fonts( char *dst, int dst_size )
+{
+    /* taken from text_viewer */
+    char font[MAX_PATH], name[MAX_FILENAME+10];
+    rb->snprintf(name, sizeof(name), "%s.fnt", rb->global_settings->font_file);
+
+    struct browse_context browse = {
+        .dirfilter = SHOW_FONT,
+        .flags = BROWSE_SELECTONLY | BROWSE_NO_CONTEXT_MENU,
+        .title = rb->str(LANG_CUSTOM_FONT),
+        .icon = Icon_Menu_setting,
+        .root = FONT_DIR,
+        .selected = name,
+        .buf = font,
+        .bufsize = sizeof(font),
+        //.callback_show_item = &callback_show_font,
+    };
+
+    rb->rockbox_browse(&browse);
+
+    if (browse.flags & BROWSE_SELECTED)
+    {
+        rb->snprintf( dst, dst_size, "%s", font );
+        return true;
+    }
+    return false;
+}
+#endif
 
 /***********************************************************************
  * HSVRGB Color chooser
@@ -1747,7 +1936,7 @@ static void draw_text( int x, int y )
         {
             case TEXT_MENU_TEXT:
                 rb->lcd_set_foreground(COLOR_BLACK);
-                rb->kbd_input( buffer->text.text, MAX_TEXT );
+                rb->kbd_input( buffer->text.text, MAX_TEXT, NULL );
                 break;
 
             case TEXT_MENU_FONT:
@@ -1802,6 +1991,7 @@ static void draw_text( int x, int y )
                 rb->lcd_set_foreground( rp_colors[ drawcolor ] );
                 buffer_putsxyofs( save_buffer, COLS, ROWS, x, y, 0,
                                   buffer->text.text );
+                /* fallthrough */
             case TEXT_MENU_CANCEL:
             default:
                 restore_screen();
@@ -2665,7 +2855,9 @@ static void toolbar( void )
                 }
                 inv_cursor(true);
                 break;
-
+            case ROCKPAINT_QUIT:
+                if (state != State0)
+                    break;
             case ROCKPAINT_TOOLBAR:
             case ROCKPAINT_TOOLBAR2:
                 return;
@@ -2743,7 +2935,7 @@ static void goto_menu(void)
                 rb->lcd_set_foreground(COLOR_BLACK);
                 if (!filename[0])
                     rb->strcpy(filename,"/");
-                if( !rb->kbd_input( filename, MAX_PATH ) )
+                if( !rb->kbd_input( filename, MAX_PATH, NULL ) )
                 {
                     if( !check_extention( filename, ".bmp" ) )
                         rb->strcat(filename, ".bmp");
@@ -2763,7 +2955,7 @@ static void goto_menu(void)
             case MAIN_MENU_BRUSH_SIZE:
                 for(multi = 0; multi<4; multi++)
                     if(bsize == times_list[multi]) break;
-                rb->set_option( "Brush Size", &multi, INT, times_options, 4, NULL );
+                rb->set_option( "Brush Size", &multi, RB_INT, times_options, 4, NULL );
                 if( multi >= 0 )
                     bsize = times_list[multi];
                 break;
@@ -2771,7 +2963,7 @@ static void goto_menu(void)
             case MAIN_MENU_BRUSH_SPEED:
                 for(multi = 0; multi<3; multi++)
                     if(bspeed == times_list[multi]) break;
-                rb->set_option( "Brush Speed", &multi, INT, times_options, 3, NULL );
+                rb->set_option( "Brush Speed", &multi, RB_INT, times_options, 3, NULL );
                 if( multi >= 0 ) {
                     bspeed = times_list[multi];
                     incdec_x.step[0] = bspeed;
@@ -2788,7 +2980,7 @@ static void goto_menu(void)
             case MAIN_MENU_GRID_SIZE:
                 for(multi = 0; multi<4; multi++)
                     if(gridsize == gridsize_list[multi]) break;
-                rb->set_option( "Grid Size", &multi, INT, gridsize_options, 4, NULL );
+                rb->set_option( "Grid Size", &multi, RB_INT, gridsize_options, 4, NULL );
                 if( multi >= 0 )
                     gridsize = gridsize_list[multi];
                 break;

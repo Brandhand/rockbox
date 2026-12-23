@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Copyright (C) 2009 by Andrew Mahone
 *
@@ -24,5 +23,5 @@
 #include <plugin.h>
 #include "wrappers.h"
 
-#define filesize rb->filesize
+#define ffilesize rb->ffilesize
 #include "../../recorder/jpeg_load.c"

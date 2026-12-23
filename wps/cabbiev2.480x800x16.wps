@@ -5,13 +5,15 @@
 # TODO:
 #  * images for battery, hold button
 %wd
-%X(wpsbackdrop-480x800x16.bmp)
+%X(backdrop-480x800x16.bmp)
 
 #%xl(A,lock-240x320x16.bmp,11,0,2)
 #%xl(B,battery-240x320x16.bmp,46,0,10)
 %xl(C,volume-480x800x16.bmp,145,125,10)
 %xl(D,shuffle-480x800x16.bmp,240,133)
 %xl(E,repeat-480x800x16.bmp,343,121,4)
+%xl(shuffleoff,shuffleoff-480x800x16.bmp,236,133)
+%xl(repeatoff,repeatoff-480x800x16.bmp,339,121)
 %xl(F,playmode-480x800x16.bmp,403,119,5)
 %xl(G,popup-480x800x16.bmp,0,0)
 %xl(H,rew-480x800x16.bmp,0,5)
@@ -28,14 +30,14 @@
 # tap on current title info for playlist (ie. where albumart would normally be)
 %T(0,0,275,275,playlist)
 
-%s%ac%?it<%it|%fn>
-%s%ac%?ia<%ia|%?d(2)<%d(2)|%(root%)>>
 %s%ac%?id<%id|%?d(1)<%d(1)|%(root%)>>
+%s%ac%?it<%it|%fn>
+%s%ac%?ia<%ia|%?iA<%iA|%?d(2)<%d(2)|%(root%)>>>
 %ac%?iy<%iy|>
 %Vl(b,0,400,-,180,-)
 %ac%?ig<%ig|>
 %ac%?fv<%(vbr%) |>%fb kbit/s %fc
-%s%ac%?Ia<%Ia|%?D(2)<%D(2)|%(root%)>>
+%s%ac%?Ia<%Ia|%?IA<%IA|%?D(2)<%D(2)|%(root%)>>>
 %ac%Sx(Next Track:)
 %ac%s%?It<%It|%Fn>
 #
@@ -48,13 +50,13 @@
 
 # current track info - AA
 %Vl(d,0,370,-,-200,-)
-%s%ac%?it<%it|%fn>
-%s%ac%?ia<%ia|%?d(2)<%d(2)|%(root%)>>
 %s%ac%?id<%id|%?d(1)<%d(1)|%(root%)>>
+%s%ac%?it<%it|%fn>
+%s%ac%?ia<%ia|%?iA<%iA|%?d(2)<%d(2)|%(root%)>>>
 
 # next track info - AA
 %Vl(d,0,550,-,-200,-)
-%?C<%s%ac%Sx(Next:) %?Ia<%Ia|%?D(2)<%D(2)|%(root%)>> - %?It<%It|%Fn>|%s%ac%?Id<%Id|%?D(1)<%D(1)|%(root%)>>>
+%?C<%s%ac%Sx(Next:) %?Ia<%Ia|%?IA<%IA|%?D(2)<%D(2)|%(root%)>>> - %?It<%It|%Fn>|%s%ac%?Id<%Id|%?D(1)<%D(1)|%(root%)>>>
 
 # playtime
 %V(20,660,440,36,-)
@@ -72,11 +74,11 @@
 %T(small_vol,145,125,88,60,none)
 #
 # shuffle
-%?ps<%xd(D)>
+%?ps<%xd(D)|%xd(shuffleoff)>
 %T(237,130,100,50,shuffle)
 #
 # repeat
-%xd(E, %mm, -1)
+%?mm<%xd(repeatoff)|%xd(E, %mm, -1)>
 %T(340,121,50,70,repmode)
 #
 # playmode
@@ -113,3 +115,10 @@
 # needs to be at the end since touch regions need to be declared
 # before %Tl can be used
 %?Tl(small_vol,2.0)<%vs(show_vol,set,3)|%?mv(2.0)<%vs(show_vol,set,3)|%?Tl<%vs(show_vol,set,2)|%vs(show_vol,set,1)>>>
+#
+# Header font
+%Fl(2,27-Adobe-Helvetica-Bold.fnt)
+#
+# Header
+%V(25,23,430,27,2)%Vf(0F0B00)
+%acNOW PLAYING

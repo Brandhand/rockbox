@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2014 Franklin Wei, Benjamin Brown
  * Copyright (C) 2004 Gregory Montoir
@@ -34,8 +33,8 @@ enum plugin_status plugin_start(const void* parameter)
     (void) parameter;
 
     /* no trailing slashes */
-    const char *dataPath = "/.rockbox/xworld";
-    const char *savePath = "/.rockbox/xworld";
+    const char *dataPath = ROCKBOX_DIR "/xworld";
+    const char *savePath = ROCKBOX_DIR "/xworld";
     g_debugMask = XWORLD_DEBUGMASK;
 
     engine_create(&e, &sys, dataPath, savePath);

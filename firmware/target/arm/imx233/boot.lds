@@ -7,7 +7,7 @@ OUTPUT_ARCH(arm)
 STARTUP(target/arm/imx233/crt0.o)
 
 /* Leave a hole at the beginning of the RAM to load the firmware */
-#define RAM_HOLE    1024 * 1024
+#define RAM_HOLE    2048 * 1024
 
 /* Make a difference between virtual and physical address so that we can use
  * the resulting elf file with the elftosb tools which loads at the *physical*
@@ -31,7 +31,7 @@ SECTIONS
     {
         _dramcopystart = .;
     } > DRAM
-    
+
     .text :
     {
         *(.text*)
@@ -42,7 +42,6 @@ SECTIONS
     .itext :
     {
         _iramstart = .; // always 0
-        *(.vectors)
         KEEP(*(.vectors));// otherwise there are no references to it and the linker strip it
         *(.icode*)
         *(.irodata*)

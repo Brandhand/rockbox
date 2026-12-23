@@ -16,7 +16,6 @@
  * along with this program; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  *
- * $Id$
  */
 
 #include "codeclib.h"
@@ -28,7 +27,7 @@
 
 #if defined(CPU_COLDFIRE)
 #define FPM_COLDFIRE_EMAC
-#elif defined(CPU_ARM)
+#elif defined(CPU_ARM_CLASSIC)
 #define FPM_ARM
 #elif defined(CPU_MIPS)
 #define FPM_MIPS

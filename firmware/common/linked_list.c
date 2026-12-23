@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2014 by Michael Sevakis
  *
@@ -46,40 +45,19 @@ static struct ll_node * ll_search_prev(struct ll_head *list,
 }
 
 /**
- * Initializes the singly-linked list
- */
-void ll_init(struct ll_head *list)
-{
-    list->head = NULL;
-    list->tail = NULL;
-}
-
-/**
  * Adds a node to s singly-linked list using "insert next"
  */
 void ll_insert_next(struct ll_head *list, struct ll_node *node,
                     struct ll_node *newnode)
 {
-    if (node == NULL)
-    {
-        node = list->head;
+    struct ll_node **nodep = node != NULL ? &node->next : &list->head;
+    struct ll_node *next = *nodep;
 
-        newnode->next = node;
-        list->head = newnode;
+    newnode->next = next;
+    *nodep = newnode;
 
-        if (node == NULL)
-            list->tail = node;
-    }
-    else
-    {
-        struct ll_node *next = node->next;
-
-        newnode->next = next;
-        node->next = newnode;
-
-        if (next == NULL)
-            list->tail = newnode;
-    }
+    if (next == NULL)
+        list->tail = newnode;
 }
 
 /**
@@ -117,27 +95,16 @@ void ll_insert_last(struct ll_head *list, struct ll_node *node)
  */
 void ll_remove_next(struct ll_head *list, struct ll_node *node)
 {
-    if (node == NULL)
+    struct ll_node **nodep = node != NULL ? &node->next : &list->head;
+    struct ll_node *next = *nodep;
+
+    if (next != NULL)
     {
-        node = list->head->next;
+        next = next->next;
+        *nodep = next;
 
-        list->head = node;
-
-        if (node == NULL)
-            list->tail = NULL;
-    }
-    else
-    {
-        struct ll_node *next = node->next;
-
-        if (next != NULL)
-        {
-            next = next->next;
-            node->next = next;
-
-            if (!next)
-                list->tail = node;
-        }
+        if (next == NULL)
+           list->tail = node;
     }
 }
 
@@ -165,16 +132,36 @@ void ll_remove(struct ll_head *list, struct ll_node *node)
 
 /** (L)inked (L)ist (D)ouble **/
 
-/**
- * Initializes the doubly-linked list
- */
-void lld_init(struct lld_head *list)
+void lld_insert_next(struct lld_head *list, struct lld_node *node,
+                     struct lld_node *newnode)
 {
-    list->head = NULL;
-    list->tail = NULL;
+    struct lld_node **nodep = node != NULL ? &node->next : &list->head;
+    struct lld_node *next = *nodep;
 
-    /* tail could be stored in first item's prev pointer but this simplifies
-       the routines and maintains the non-circularity */
+    newnode->next = next;
+    newnode->prev = node;
+    *nodep = newnode;
+
+    if (next == NULL)
+        list->tail = newnode;
+    else
+        next->prev = newnode;
+}
+
+void lld_insert_prev(struct lld_head *list, struct lld_node *node,
+                     struct lld_node *newnode)
+{
+    struct lld_node **nodep = node != NULL ? &node->prev : &list->tail;
+    struct lld_node *prev = *nodep;
+
+    newnode->next = node;
+    newnode->prev = prev;
+    *nodep = newnode;
+
+    if (prev == NULL)
+        list->head = newnode;
+    else
+        prev->next = newnode;
 }
 
 /**
@@ -221,16 +208,14 @@ void lld_remove(struct lld_head *list, struct lld_node *node)
     struct lld_node *next = node->next;
     struct lld_node *prev = node->prev;
 
-    if (node == list->head)
+    if (prev == NULL)
         list->head = next;
-
-    if (node == list->tail)
-        list->tail = prev;
-
-    if (prev != NULL)
+    else
         prev->next = next;
 
-    if (next != NULL)
+    if (next == NULL)
+        list->tail = prev;
+    else
         next->prev = prev;
 }
 
@@ -260,14 +245,6 @@ static inline struct lldc_node * lldc_insert(struct lldc_head *list,
     }
 
     return head;
-}
-
-/**
- * Initializes the doubly-linked circular list
- */
-void lldc_init(struct lldc_head *list)
-{
-    list->head = NULL;
 }
 
 /**

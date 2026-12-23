@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Pacbox - a Pacman Emulator for Rockbox
  *
@@ -123,6 +122,17 @@
 #define PACMAN_COIN     (BUTTON_SELECT | BUTTON_DOWN)
 #define PACMAN_MENU     BUTTON_HOME
 
+#elif CONFIG_KEYPAD == SANSA_CLIP_PAD
+
+#define PACMAN_UP       BUTTON_UP
+#define PACMAN_DOWN     BUTTON_DOWN
+#define PACMAN_LEFT     BUTTON_LEFT
+#define PACMAN_RIGHT    BUTTON_RIGHT
+#define PACMAN_1UP      BUTTON_SELECT
+#define PACMAN_COIN_PRE BUTTON_SELECT
+#define PACMAN_COIN     (BUTTON_SELECT | BUTTON_DOWN)
+#define PACMAN_MENU     BUTTON_HOME
+
 #elif CONFIG_KEYPAD == IRIVER_H10_PAD
 
 #if defined(IRIVER_H10_5GB)
@@ -157,18 +167,6 @@
 #elif CONFIG_KEYPAD == COWON_D2_PAD
 
 #define PACMAN_MENU     (BUTTON_MENU|BUTTON_REL)
-
-#elif CONFIG_KEYPAD == IAUDIO67_PAD
-
-#define PACMAN_UP       BUTTON_STOP
-#define PACMAN_DOWN     BUTTON_PLAY
-#define PACMAN_LEFT     BUTTON_LEFT
-#define PACMAN_RIGHT    BUTTON_RIGHT
-#define PACMAN_1UP      BUTTON_VOLDOWN
-#define PACMAN_2UP      BUTTON_VOLUP
-#define PACMAN_COIN_PRE BUTTON_MENU
-#define PACMAN_COIN     (BUTTON_MENU | BUTTON_PLAY)
-#define PACMAN_MENU     BUTTON_POWER
 
 #elif CONFIG_KEYPAD == CREATIVEZVM_PAD
 
@@ -232,13 +230,22 @@
 #elif CONFIG_KEYPAD == ONDAVX777_PAD
 #define PACMAN_MENU     BUTTON_POWER
 
-#elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
+#elif CONFIG_KEYPAD == SAMSUNG_YH92X_PAD
 
-#define PACMAN_UP       BUTTON_UP
-#define PACMAN_DOWN     BUTTON_DOWN
-#define PACMAN_LEFT     BUTTON_LEFT
-#define PACMAN_RIGHT    BUTTON_RIGHT
+#define PACMAN_UP       BUTTON_RIGHT
+#define PACMAN_DOWN     BUTTON_LEFT
+#define PACMAN_LEFT     BUTTON_UP
+#define PACMAN_RIGHT    BUTTON_DOWN
+#define PACMAN_1UP      BUTTON_FFWD
+#define PACMAN_COIN     BUTTON_PLAY
+#define PACMAN_MENU     BUTTON_REW
+
+#elif CONFIG_KEYPAD == SAMSUNG_YH820_PAD
+
+#define PACMAN_UP       BUTTON_RIGHT
+#define PACMAN_DOWN     BUTTON_LEFT
+#define PACMAN_LEFT     BUTTON_UP
+#define PACMAN_RIGHT    BUTTON_DOWN
 #define PACMAN_1UP      BUTTON_FFWD
 #define PACMAN_2UP      BUTTON_REW
 #define PACMAN_COIN     BUTTON_PLAY
@@ -265,6 +272,7 @@
 #define PACMAN_2UP      BUTTON_BOTTOMRIGHT
 #define PACMAN_COIN     BUTTON_PLAYPAUSE
 #define PACMAN_MENU     BUTTON_POWER
+#define SKIP_LEVEL      BUTTON_VOL_DOWN
 
 #elif CONFIG_KEYPAD == SANSA_CONNECT_PAD
 
@@ -320,16 +328,129 @@
 #define PACMAN_COIN     BUTTON_PLAY
 
 #elif CONFIG_KEYPAD == CREATIVE_ZEN_PAD
-#define PACMAN_UP       BUTTON_UP
-#define PACMAN_DOWN     BUTTON_DOWN
-#define PACMAN_LEFT     BUTTON_LEFT
-#define PACMAN_RIGHT    BUTTON_RIGHT
+#define PACMAN_UP       BUTTON_LEFT
+#define PACMAN_DOWN     BUTTON_RIGHT
+#define PACMAN_LEFT     BUTTON_DOWN
+#define PACMAN_RIGHT    BUTTON_UP
 #define PACMAN_MENU     BUTTON_MENU
 #define PACMAN_1UP      BUTTON_SELECT
 #define PACMAN_COIN     BUTTON_PLAYPAUSE
 
 #elif CONFIG_KEYPAD == DX50_PAD
 #define PACMAN_MENU     BUTTON_POWER
+
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+#define PACMAN_MENU     BUTTON_MENU
+
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+#define PACMAN_UP       BUTTON_UP
+#define PACMAN_DOWN     BUTTON_DOWN
+#define PACMAN_LEFT     BUTTON_LEFT
+#define PACMAN_RIGHT    BUTTON_RIGHT
+#define PACMAN_MENU     BUTTON_POWER
+#define PACMAN_1UP      BUTTON_VOLUP
+#define PACMAN_COIN     BUTTON_VOLDOWN
+
+#elif CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
+#define PACMAN_UP       BUTTON_PREV
+#define PACMAN_DOWN     BUTTON_NEXT
+#define PACMAN_LEFT     BUTTON_HOME
+#define PACMAN_RIGHT    BUTTON_VOL_DOWN
+#define PACMAN_MENU     BUTTON_POWER
+#define PACMAN_1UP      BUTTON_VOL_UP
+#define PACMAN_COIN     BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == IHIFI_770_PAD || CONFIG_KEYPAD == IHIFI_800_PAD
+
+#define PACMAN_UP       BUTTON_PREV
+#define PACMAN_DOWN     BUTTON_NEXT
+#define PACMAN_LEFT     BUTTON_HOME
+#define PACMAN_RIGHT    BUTTON_VOL_DOWN
+#define PACMAN_MENU     BUTTON_POWER
+#define PACMAN_1UP      BUTTON_VOL_UP
+#define PACMAN_COIN     BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == EROSQ_PAD
+#define PACMAN_UP       BUTTON_PREV
+#define PACMAN_DOWN     BUTTON_NEXT
+#define PACMAN_LEFT     BUTTON_SCROLL_BACK
+#define PACMAN_RIGHT    BUTTON_SCROLL_FWD
+#define PACMAN_MENU     BUTTON_MENU
+#define PACMAN_1UP      BUTTON_VOL_UP
+#define PACMAN_COIN     BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+#define PACMAN_UP       BUTTON_UP
+#define PACMAN_DOWN     BUTTON_DOWN
+#define PACMAN_LEFT     BUTTON_LEFT
+#define PACMAN_RIGHT    BUTTON_RIGHT
+#define PACMAN_MENU     BUTTON_MENU
+#define PACMAN_1UP      BUTTON_VOL_UP
+#define PACMAN_COIN     BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+#define PACMAN_UP       BUTTON_TOPMIDDLE
+#define PACMAN_DOWN     BUTTON_BOTTOMMIDDLE
+#define PACMAN_LEFT     BUTTON_MIDLEFT
+#define PACMAN_RIGHT    BUTTON_MIDRIGHT
+#define PACMAN_MENU     BUTTON_TOPLEFT
+#define PACMAN_1UP      BUTTON_BOTTOMLEFT
+#define PACMAN_2UP      BUTTON_BOTTOMRIGHT
+#define PACMAN_COIN     BUTTON_CENTER
+
+#elif CONFIG_KEYPAD == MA_PAD
+
+#define PACMAN_UP      BUTTON_UP
+#define PACMAN_DOWN    BUTTON_DOWN
+#define PACMAN_LEFT    BUTTON_LEFT
+#define PACMAN_RIGHT   BUTTON_RIGHT
+#define PACMAN_1UP     BUTTON_BACK
+#define PACMAN_COIN    BUTTON_PLAY
+#define PACMAN_MENU    BUTTON_MENU
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+
+#define PACMAN_UP      BUTTON_UP
+#define PACMAN_DOWN    BUTTON_DOWN
+#define PACMAN_LEFT    BUTTON_LEFT
+#define PACMAN_RIGHT   BUTTON_RIGHT
+#define PACMAN_1UP     BUTTON_L
+#define PACMAN_2UP     BUTTON_R
+#define PACMAN_COIN    BUTTON_A
+#define PACMAN_MENU    BUTTON_START
+
+#elif CONFIG_KEYPAD == N3DS_PAD
+
+#define PACMAN_UP       BUTTON_UP
+#define PACMAN_DOWN     BUTTON_DOWN
+#define PACMAN_LEFT     BUTTON_LEFT
+#define PACMAN_RIGHT    BUTTON_RIGHT
+#define PACMAN_1UP      BUTTON_SELECT
+#define PACMAN_2UP      BUTTON_POWER
+#define PACMAN_COIN     BUTTON_USER
+#define PACMAN_MENU     BUTTON_MENU
+
+#elif CONFIG_KEYPAD == ECHO_R1_PAD
+
+#define PACMAN_UP       BUTTON_RIGHT
+#define PACMAN_DOWN     BUTTON_LEFT
+#define PACMAN_LEFT     BUTTON_UP
+#define PACMAN_RIGHT    BUTTON_DOWN
+#define PACMAN_1UP      BUTTON_SELECT
+#define PACMAN_2UP      BUTTON_START
+#define PACMAN_COIN     BUTTON_X
+#define PACMAN_MENU     BUTTON_VOL_UP
+
+#elif CONFIG_KEYPAD == PSP_PAD
+
+#define PACMAN_UP       BUTTON_UP
+#define PACMAN_DOWN     BUTTON_DOWN
+#define PACMAN_LEFT     BUTTON_LEFT
+#define PACMAN_RIGHT    BUTTON_RIGHT
+#define PACMAN_1UP      BUTTON_SELECT
+#define PACMAN_2UP      BUTTON_POWER
+#define PACMAN_COIN     BUTTON_USER
+#define PACMAN_MENU     BUTTON_MENU
 
 #else
 
@@ -364,22 +485,49 @@
 #endif
 #endif
 
-#if (LCD_HEIGHT >= 288)
+/* Calculate scaling and screen offset/clipping.
+   Put native portrait mode before landscape, if a screen resulution allows both.
+ */
+#if (LCD_WIDTH >= 224) && (LCD_HEIGHT >= 288)
+#define LCD_SCALE  100
+#define LCD_ROTATE 0
 #define XOFS ((LCD_WIDTH-224)/2)
 #define YOFS ((LCD_HEIGHT-288)/2)
-#elif (LCD_WIDTH >= 288)
+
+#elif (LCD_WIDTH >= 288) && (LCD_HEIGHT >= 224)
+#if defined(CREATIVE_ZEN)
+#define LCD_SCALE  100
+#define LCD_ROTATE 2
 #define XOFS ((LCD_WIDTH-288)/2)
 #define YOFS ((LCD_HEIGHT-224)/2)
-#elif (LCD_WIDTH >= 220)
-#define XOFS ((LCD_WIDTH-(288*3/4))/2)
-#define YOFS ((LCD_HEIGHT-(224*3/4))/2)
+#else
+#define LCD_SCALE  100
+#define LCD_ROTATE 1
+#define XOFS ((LCD_WIDTH-288)/2)
+#define YOFS ((LCD_HEIGHT-224)/2)
+#endif
+
 #elif (LCD_WIDTH >= 168) && (LCD_HEIGHT >= 216)
+#define LCD_SCALE  75
+#define LCD_ROTATE 0
 #define XOFS ((LCD_WIDTH-(224*3/4))/2)
 #define YOFS ((LCD_HEIGHT-(288*3/4))/2)
-#elif (LCD_WIDTH >= 144)
+
+#elif (LCD_WIDTH >= 216) && (LCD_HEIGHT >= 168)
+#define LCD_SCALE  75
+#define LCD_ROTATE 1
+#define XOFS ((LCD_WIDTH-(288*3/4))/2)
+#define YOFS ((LCD_HEIGHT-(224*3/4))/2)
+
+#elif (LCD_WIDTH >= 144) && (LCD_HEIGHT >= 112)
+#define LCD_SCALE  50
+#define LCD_ROTATE 1
 #define XOFS ((LCD_WIDTH-288/2)/2)
 #define YOFS ((LCD_HEIGHT-224/2)/2)
-#elif (LCD_WIDTH >= 128)
+
+#elif (LCD_WIDTH >= 112) && (LCD_HEIGHT >= 128)
+#define LCD_SCALE  50
+#define LCD_ROTATE 0
 #define XOFS ((LCD_WIDTH-224/2)/2)
 #if LCD_HEIGHT < 144
 #define YCLIP ((288-2*LCD_HEIGHT)/2)
@@ -388,14 +536,29 @@
 #define YCLIP 0
 #define YOFS ((LCD_HEIGHT-288/2)/2)
 #endif
+
+#elif (LCD_WIDTH >= 116) && (LCD_HEIGHT >= 90)
+#define LCD_SCALE  40
+#define LCD_ROTATE 1
+#define XOFS  ((LCD_HEIGHT-224*2/5)/2)
+#define YOFS  ((LCD_WIDTH-288*2/5)/2)
+
+#elif (LCD_WIDTH >= 75) && (LCD_HEIGHT >= 96)
+#define LCD_SCALE  33
+#define LCD_ROTATE 0
+#define XOFS  ((LCD_HEIGHT-224/3)/2)
+#define YOFS  ((LCD_WIDTH-288/3)/2)
+
+#else
+#error "unsupported screen resolution"
 #endif
 
 /* How many video frames (out of a possible 60) we display each second.
    NOTE: pacbox.c assumes this is an integer divisor of 60
  */
 #if defined(TOSHIBA_GIGABEAT_S) || defined (TOSHIBA_GIGABEAT_F) || \
-    defined(SANSA_FUZEPLUS)
-/* Gigabeat S,F and Sansa Fuze+ can manage the full framerate 
+    defined(SANSA_FUZEPLUS) || defined(ECHO_R1)
+/* Gigabeat S,F and Sansa Fuze+ can manage the full framerate
    (1 in 1 frames) */
 #define FPS 60
 #elif defined(IPOD_NANO)

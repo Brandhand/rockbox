@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 Amaury Pouly
  *
@@ -207,7 +206,7 @@ static void parse_number(struct context_t *ctx, struct lexem_t *lexem)
     {
         if(base == 10 && !isdigit(cur_char(ctx)))
             break;
-        byte v;
+        uint8_t v;
         if(convxdigit(cur_char(ctx), &v))
             break;
         lexem->num = base * lexem->num + v;
@@ -556,6 +555,8 @@ struct cmd_file_t *db_parse_file(const char *file)
     {
         if(g_debug)
             perror("Cannot read db file");
+        fclose(f);
+        free(buf);
         return NULL;
     }
     fclose(f);

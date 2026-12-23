@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Robert Bieber
  *
@@ -27,6 +26,9 @@
 #include "skin_debug.h"
 #include "tag_table.h"
 
+#define SKIN_XSTR(x) #x
+#define SKIN_STR(x) SKIN_XSTR(x)
+
 /* Global variables for debug output */
 int debug_indent_level = 0;
 extern int skin_line;
@@ -43,6 +45,9 @@ static char* error_message;
 static inline struct skin_element*
 get_child(OFFSETTYPE(struct skin_element**) children, int child)
 {
+    if ((void*)children == NULL) // Stupid type shenanigans
+        return NULL;
+
     struct skin_element **kids = SKINOFFSETTOPTR(skin_buffer, children);
     return kids[child];
 }
@@ -108,6 +113,12 @@ void skin_error(enum skin_errorcode error, const char* cursor)
     case GOT_CALLBACK_ERROR:
         error_message = "Parser callback returned error";
         break;
+    case NESTED_TOO_DEEP:
+        error_message = "Out of stack, nested too deeply";
+        break;
+    case DEPTH_LIMIT_EXCEEDED:
+        error_message = "Nested more than " SKIN_STR(SKIN_MAX_DEPTH) " levels deep";
+        break;
     };
 
 }
@@ -153,7 +164,14 @@ void skin_debug_tree(struct skin_element* root)
             break;
 
         case VIEWPORT:
-            printf("{ Viewport \n");
+            if (current->params_count == 0)
+                printf("{ Implicit root viewport\n");
+            else {
+                printf("{ Viewport w/ %d Parameters (font id is last one)\n", current->params_count);
+                debug_indent_level+=2;
+                skin_debug_params(current->params_count, SKINOFFSETTOPTR(skin_buffer, current->params));
+                debug_indent_level-=2;
+            }
 
             debug_indent_level++;
             skin_debug_tree(get_child(current->children, 0));
@@ -266,9 +284,14 @@ void skin_debug_params(int count, struct skin_tag_parameter params[])
         case INTEGER:
             printf("integer: %d", params[i].data.number);
             break;
-            
+
         case DECIMAL:
             printf("decimal: %d.%d", params[i].data.number/10,
+                              params[i].data.number%10);
+            break;
+
+        case PERCENT:
+            printf("percent: %d.%d", params[i].data.number/10,
                               params[i].data.number%10);
             break;
 
@@ -302,7 +325,7 @@ void skin_error_format_message(void)
     char text[128];
     if (!error_line_start)
         return;
-    char* line_end = strchr(error_line_start, '\n');
+    const char* line_end = strchr(error_line_start, '\n');
     int len = MIN(line_end - error_line_start, 80);
     if (!line_end)
         len = strlen(error_line_start);
@@ -322,7 +345,7 @@ void skin_error_format_message(void)
         text[i++] = '.';
         text[i++] = '.';
         text[i++] = '.';
-        for (j=error_col-10; error_line_start[j] && error_line_start[j] != '\n'; j++)
+        for (j=error_col-10; j < len && error_line_start[j] && error_line_start[j] != '\n'; j++)
             text[i++] = error_line_start[j];
         text[i] = '\0';
         error_col = 18;

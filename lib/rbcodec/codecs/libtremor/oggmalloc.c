@@ -1,7 +1,7 @@
 #include "os_types.h"
 #include <tlsf.h>
 
-#if defined(CPU_ARM) || defined(CPU_COLDFIRE) || defined(CPU_MIPS)
+#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
 #include <setjmp.h>
 extern jmp_buf rb_jump_buf;
 #define LONGJMP(x)  longjmp(rb_jump_buf, x)
@@ -31,7 +31,7 @@ void *ogg_malloc(size_t size)
 
     if (x == NULL)
         LONGJMP(1);
-    
+
     return x;
 }
 
@@ -41,7 +41,7 @@ void *ogg_calloc(size_t nmemb, size_t size)
 
     if (x == NULL)
         LONGJMP(1);
-    
+
     return x;
 }
 
@@ -51,7 +51,7 @@ void *ogg_realloc(void *ptr, size_t size)
 
     if (x == NULL)
         LONGJMP(1);
-    
+
     return x;
 }
 
@@ -72,8 +72,8 @@ void iram_malloc_init(void){
 void *iram_malloc(size_t size){
     void* x;
 
-    /* always ensure alignment to CACHEALIGN_SIZE byte */
-    size = (size + (CACHEALIGN_SIZE-1)) & ~(CACHEALIGN_SIZE-1);
+    /* align for best performance */
+    size = MEM_ALIGN_UP(size);
 
     if(size>iram_remain)
       return NULL;

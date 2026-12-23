@@ -31,6 +31,9 @@
 #include "panic.h"
 #include "pcm.h"
 #include "pcm-internal.h"
+#include "pcm_sampr.h"
+#include "pcm_sink.h"
+#include "audiohw.h"
 
 #include "sound/asound.h"
 #include "tinyalsa/asoundlib.h"
@@ -123,7 +126,7 @@ static void* pcm_thread_run(void* nothing)
 
 /* https://github.com/tinyalsa/tinyalsa/blob/master/tinypcminfo.c */
 
-static const char* format_lookup[] =
+static const char* const format_lookup[] =
 {
     /*[0] =*/ "S8",
     "U8",
@@ -187,26 +190,26 @@ static const unsigned int DEVICE = 0;
 static struct pcm_config _config;
 
 
-void pcm_play_dma_init(void)
+static void sink_dma_init(void)
 {
     TRACE;
 
 #ifdef DEBUG
 
     /*
-        DEBUG pcm_play_dma_init: Access: 0x000009
-        DEBUG pcm_play_dma_init: Format[0]: 0x000044
-        DEBUG pcm_play_dma_init: Format[1]: 0x000010
-        DEBUG pcm_play_dma_init: Format: S16_LE
-        DEBUG pcm_play_dma_init: Format: S24_LE
-        DEBUG pcm_play_dma_init: Format: S20_3LE
-        DEBUG pcm_play_dma_init: Subformat: 0x000001
-        DEBUG pcm_play_dma_init: Rate: min = 8000Hz, max = 192000Hz
-        DEBUG pcm_play_dma_init: Channels: min = 2, max = 2
-        DEBUG pcm_play_dma_init: Sample bits: min=16, max=32
-        DEBUG pcm_play_dma_init: Period size: min=8, max=10922
-        DEBUG pcm_play_dma_init: Period count: min=3, max=128
-        DEBUG pcm_play_dma_init: 0 mixer controls.
+        DEBUG sink_dma_init: Access: 0x000009
+        DEBUG sink_dma_init: Format[0]: 0x000044
+        DEBUG sink_dma_init: Format[1]: 0x000010
+        DEBUG sink_dma_init: Format: S16_LE
+        DEBUG sink_dma_init: Format: S24_LE
+        DEBUG sink_dma_init: Format: S20_3LE
+        DEBUG sink_dma_init: Subformat: 0x000001
+        DEBUG sink_dma_init: Rate: min = 8000Hz, max = 192000Hz
+        DEBUG sink_dma_init: Channels: min = 2, max = 2
+        DEBUG sink_dma_init: Sample bits: min=16, max=32
+        DEBUG sink_dma_init: Period size: min=8, max=10922
+        DEBUG sink_dma_init: Period count: min=3, max=128
+        DEBUG sink_dma_init: 0 mixer controls.
     */
 
     struct pcm_params* params = pcm_params_get(CARD, DEVICE, PCM_OUT);
@@ -310,7 +313,7 @@ void pcm_play_dma_init(void)
         pcm_thread_run relies on this size match. See pcm_mixer.h.
     */
     _config.channels          = 2;
-    _config.rate              = 44100;
+    _config.rate              = hw_freq_sampr[HW_FREQ_DEFAULT];
     _config.period_size       = 256;
     _config.period_count      = 4;
     _config.format            = PCM_FORMAT_S16_LE;
@@ -337,7 +340,7 @@ void pcm_play_dma_init(void)
 }
 
 
-void pcm_play_dma_start(const void *addr, size_t size)
+static void sink_dma_start(const void *addr, size_t size)
 {
     TRACE;
 
@@ -349,7 +352,7 @@ void pcm_play_dma_start(const void *addr, size_t size)
 
         DX90?
     */
-    if(! sysfs_set_char(SYSFS_MUTE, 'B'))
+    if(! sysfs_set_char(sysfs_paths[SYSFS_MUTE], 'B'))
     {
         DEBUGF("ERROR %s: Could not unmute.", __func__);
         panicf("ERROR %s: Could not unmute.", __func__);
@@ -364,23 +367,7 @@ void pcm_play_dma_start(const void *addr, size_t size)
     pthread_mutex_unlock(&_dma_suspended_mtx);
 }
 
-
-/* TODO: Why is this in the API if it gets never called? */
-void pcm_play_dma_pause(bool pause)
-{
-    TRACE;
-
-    pthread_mutex_lock(&_dma_suspended_mtx);
-    _dma_stopped = pause ? 1 : 0;
-    if(_dma_stopped == 0)
-    {
-        pthread_cond_signal(&_dma_suspended_cond);
-    }
-    pthread_mutex_unlock(&_dma_suspended_mtx);
-}
-
-
-void pcm_play_dma_stop(void)
+static void sink_dma_stop(void)
 {
     TRACE;
 
@@ -391,11 +378,11 @@ void pcm_play_dma_stop(void)
 }
 
 
-/* Unessecary play locks before pcm_play_dma_postinit. */
+/* Unessecary play locks before sink_dma_postinit. */
 static int _play_lock_recursion_count = -10000;
 
 
-void pcm_play_dma_postinit(void)
+static void sink_dma_postinit(void)
 {
     TRACE;
 
@@ -403,7 +390,7 @@ void pcm_play_dma_postinit(void)
 }
 
 
-void pcm_play_lock(void)
+static void sink_lock(void)
 {
     TRACE;
 
@@ -418,7 +405,7 @@ void pcm_play_lock(void)
 }
 
 
-void pcm_play_unlock(void)
+static void sink_unlock(void)
 {
     TRACE;
 
@@ -434,9 +421,9 @@ void pcm_play_unlock(void)
 }
 
 
-void pcm_dma_apply_settings(void)
+static void sink_set_freq(uint16_t freq)
 {
-    unsigned int rate = pcm_get_frequency();
+    unsigned int rate = hw_freq_sampr[freq];
 
     DEBUGF("DEBUG %s: Current sample rate: %u, next sampe rate: %u.", __func__, _config.rate, rate);
 
@@ -455,26 +442,6 @@ void pcm_dma_apply_settings(void)
     }
 }
 
-
-size_t pcm_get_bytes_waiting(void)
-{
-    TRACE;
-
-    return _pcm_buffer_size;
-}
-
-
-/* TODO: WTF */
-const void* pcm_play_dma_get_peak_buffer(int* count)
-{
-    TRACE;
-
-    uintptr_t addr = (uintptr_t) _pcm_buffer;
-    *count = _pcm_buffer_size / 4;
-    return (void*) ((addr + 3) & ~3);
-}
-
-
 void pcm_close_device(void)
 {
     TRACE;
@@ -486,3 +453,21 @@ void pcm_close_device(void)
     pcm_close(_alsa_handle);
     _alsa_handle = NULL;
 }
+
+struct pcm_sink builtin_pcm_sink = {
+    .caps = {
+        .samprs       = hw_freq_sampr,
+        .num_samprs   = HW_NUM_FREQ,
+        .default_freq = HW_FREQ_DEFAULT,
+        .volume_type  = PCM_NATIVE_VOLUME_TYPE,
+    },
+    .ops = {
+        .init     = sink_dma_init,
+        .postinit = sink_dma_postinit,
+        .set_freq = sink_set_freq,
+        .lock     = sink_lock,
+        .unlock   = sink_unlock,
+        .play     = sink_dma_start,
+        .stop     = sink_dma_stop,
+    },
+};

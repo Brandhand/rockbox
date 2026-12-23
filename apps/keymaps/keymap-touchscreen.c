@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Jonathan Gordon
  *
@@ -146,7 +145,6 @@ static const struct button_mapping button_context_settings[]  = {
     { ACTION_SETTINGS_INCREPEAT,    BUTTON_TOPMIDDLE|BUTTON_REPEAT,     BUTTON_NONE },
     { ACTION_SETTINGS_DEC,          BUTTON_BOTTOMMIDDLE,                BUTTON_NONE },
     { ACTION_SETTINGS_DECREPEAT,    BUTTON_BOTTOMMIDDLE|BUTTON_REPEAT,  BUTTON_NONE },
-    { ACTION_SETTINGS_RESET,        BUTTON_CENTER,                      BUTTON_NONE },
 
     { ACTION_STD_PREV,          BUTTON_MIDLEFT,                         BUTTON_NONE },
     { ACTION_STD_PREVREPEAT,    BUTTON_MIDLEFT|BUTTON_REPEAT,           BUTTON_NONE },
@@ -164,7 +162,6 @@ static const struct button_mapping button_context_settings_right_is_inc[]  = {
     { ACTION_SETTINGS_INCREPEAT,    BUTTON_MIDRIGHT|BUTTON_REPEAT,  BUTTON_NONE },
     { ACTION_SETTINGS_DEC,          BUTTON_MIDLEFT,                 BUTTON_NONE },
     { ACTION_SETTINGS_DECREPEAT,    BUTTON_MIDLEFT|BUTTON_REPEAT,   BUTTON_NONE },
-    { ACTION_SETTINGS_RESET,        BUTTON_CENTER,                  BUTTON_NONE },
 
     { ACTION_STD_CANCEL,            BUTTON_TOPLEFT,                 BUTTON_NONE },
 
@@ -179,8 +176,6 @@ static const struct button_mapping button_context_mainmenu[] =
 
 
 static const struct button_mapping button_context_yesno[]  = {
-    { ACTION_YESNO_ACCEPT,  BUTTON_TOPRIGHT,  BUTTON_NONE },
-    { ACTION_YESNO_ACCEPT,  BUTTON_BOTTOMLEFT,  BUTTON_NONE },
     LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_CUSTOM2|CONTEXT_YESNOSCREEN)
 }; /* button_context_settings_yesno */
 
@@ -256,6 +251,19 @@ static const struct button_mapping button_context_pitchscreen[]  = {
     { ACTION_PS_FASTER,         BUTTON_MIDRIGHT|BUTTON_REPEAT,     BUTTON_NONE },
     LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_CUSTOM2|CONTEXT_PITCHSCREEN)
 }; /* button_context_pitchcreen */
+
+static const struct button_mapping button_context_recscreen[] = {
+    {ACTION_REC_PAUSE,          BUTTON_CENTER,                      BUTTON_NONE},
+    {ACTION_REC_NEWFILE,        BUTTON_MIDRIGHT,                    BUTTON_NONE},
+    {ACTION_STD_MENU,           BUTTON_MIDLEFT,                     BUTTON_NONE},
+    {ACTION_STD_CANCEL,         BUTTON_MIDLEFT,                     BUTTON_NONE},
+    {ACTION_SETTINGS_INC,       BUTTON_BOTTOMRIGHT,                 BUTTON_NONE},
+    {ACTION_SETTINGS_INCREPEAT, BUTTON_BOTTOMRIGHT|BUTTON_REPEAT,   BUTTON_NONE},
+    {ACTION_SETTINGS_DEC,       BUTTON_BOTTOMLEFT,                  BUTTON_NONE},
+    {ACTION_SETTINGS_DECREPEAT, BUTTON_BOTTOMLEFT|BUTTON_REPEAT,    BUTTON_NONE},
+
+    LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_CUSTOM2|CONTEXT_RECSCREEN)
+}; /* button_context_recscreen */
 
 static const struct button_mapping button_context_keyboard[]  = {
 
@@ -387,7 +395,7 @@ const struct button_mapping* get_context_mapping(int context)
         return target_get_context_mapping(context & ~CONTEXT_CUSTOM2);
     }
 
-    switch (context)
+    switch (context & ~CONTEXT_LOCKED)
     {
         case CONTEXT_STD:
             return button_context_standard;
@@ -433,6 +441,8 @@ const struct button_mapping* get_context_mapping(int context)
             return button_context_quickscreen;
         case CONTEXT_PITCHSCREEN:
             return button_context_pitchscreen;
+        case CONTEXT_RECSCREEN:
+            return button_context_recscreen;
         case CONTEXT_KEYBOARD:
         case CONTEXT_MORSE_INPUT:
             return button_context_keyboard;

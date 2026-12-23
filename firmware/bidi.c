@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 by Gadi Cohen
  *
@@ -37,14 +36,38 @@
 #define _HEB_ORIENTATION_LTR 1
 #define _HEB_ORIENTATION_RTL 0
 
-#define ischar(c) ((c > 0x0589 && c < 0x0700) || \
-                   (c >= 0xfb50 && c <= 0xfefc) ? 1 : 0)
+/* ischar() now lives in bidi.h as the shared is_rtl_char() macro */
 #define _isblank(c) ((c==' ' || c=='\t') ? 1 : 0)
 #define _isnewline(c) ((c=='\n' || c=='\r') ? 1 : 0)
+/* ctype ispunct() is only defined for unsigned char values; feeding it a
+ * decoded Unicode codepoint (e.g. Hebrew final kaf U+05DA, gimel U+05D2) is
+ * undefined and some libcs then mis-report it as punctuation, which trims the
+ * final letter off its RTL block and throws it to the wrong end of the line.
+ * Restrict the punctuation test to ASCII. */
+#define _ispunct(c) ((c) < 0x80 && ispunct((int)(c)))
 #define XOR(a,b) ((a||b) && !(a&&b))
 
 #ifndef BOOTLOADER
-static const arab_t * arab_lookup(unsigned short uchar)
+/* True if the first strongly-directional character of the string is RTL, i.e.
+ * the string should be laid out right-to-left. */
+bool text_is_rtl(const unsigned char *str)
+{
+    while (*str)
+    {
+        ucschar_t c;
+        const unsigned char *next = utf8decode(str, &c);
+        if (is_rtl_char(c))
+            return true;
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))
+            return false;
+        if (next == str)
+            break;
+        str = next;
+    }
+    return false;
+}
+
+static const arab_t * arab_lookup(ucschar_t uchar)
 {
     if (uchar >= 0x621 && uchar <= 0x63a)
         return &(jointable[uchar - 0x621]);
@@ -57,15 +80,15 @@ static const arab_t * arab_lookup(unsigned short uchar)
     return 0;
 }
 
-static void arabjoin(unsigned short * stringprt, int length)
+static void arabjoin(ucschar_t *stringprt, int length)
 {
     bool connected = false;
-    unsigned short * writeprt = stringprt;
+    ucschar_t *writeprt = stringprt;
 
     const arab_t * prev = 0;
     const arab_t * cur;
     const arab_t * ligature = 0;
-    short uchar;
+    ucschar_t uchar;
 
     int i;
     for (i = 0; i <= length; i++) {
@@ -135,13 +158,13 @@ static void arabjoin(unsigned short * stringprt, int length)
 }
 #endif /* !BOOTLOADER */
 
-unsigned short *bidi_l2v(const unsigned char *str, int orientation)
+ucschar_t *bidi_l2v(const unsigned char *str, int orientation)
 {
-    static unsigned short  utf16_buf[SCROLL_LINE_SIZE];
-    unsigned short *target, *tmp;
+    static ucschar_t utf_buf[SCROLL_LINE_SIZE];
+    ucschar_t *target, *tmp;
 #ifndef BOOTLOADER
-    static unsigned short  bidi_buf[SCROLL_LINE_SIZE];
-    unsigned short *heb_str; /* *broken_str */
+    static ucschar_t bidi_buf[SCROLL_LINE_SIZE];
+    ucschar_t *heb_str; /* *broken_str */
     int block_start, block_end, block_type, block_length, i;
     int length = utf8length(str);
     length=length>=SCROLL_LINE_SIZE?SCROLL_LINE_SIZE-1:length;
@@ -152,21 +175,21 @@ unsigned short *bidi_l2v(const unsigned char *str, int orientation)
 
     tmp = str;
     */
-    target = tmp = utf16_buf;
-    while (*str && target < &utf16_buf[SCROLL_LINE_SIZE-1])
+    target = tmp = utf_buf;
+    while (*str && target < &utf_buf[SCROLL_LINE_SIZE-1])
         str = utf8decode(str, target++);
     *target = 0;
 
 #ifdef BOOTLOADER
     (void)orientation;
-    return utf16_buf;
-    
+    return utf_buf;
+
 #else /* !BOOTLOADER */
-    if (target == utf16_buf) /* empty string */
+    if (target == utf_buf) /* empty string */
         return target;
 
     /* properly join any arabic chars */
-    arabjoin(utf16_buf, length);
+    arabjoin(utf_buf, length);
 
     block_start=block_end=block_length=0;
 
@@ -179,14 +202,14 @@ unsigned short *bidi_l2v(const unsigned char *str, int orientation)
         target--;
     }
 
-    if (ischar(*tmp))
+    if (is_rtl_char(*tmp))
         block_type = _HEB_BLOCK_TYPE_HEB;
     else
         block_type = _HEB_BLOCK_TYPE_ENG;
 
     do {
-        while((XOR(ischar(*(tmp+1)),block_type)
-               || _isblank(*(tmp+1)) || ispunct((int)*(tmp+1))
+        while((XOR(is_rtl_char(*(tmp+1)),block_type)
+               || _isblank(*(tmp+1)) || _ispunct(*(tmp+1))
                || *(tmp+1)=='\n')
               && block_end < length-1) {
                 tmp++;
@@ -195,7 +218,7 @@ unsigned short *bidi_l2v(const unsigned char *str, int orientation)
         }
 
         if (block_type != orientation) {
-            while ((_isblank(*tmp) || ispunct((int)*tmp))
+            while ((_isblank(*tmp) || _ispunct(*tmp))
                    && *tmp!='/' && *tmp!='-' && block_end>block_start) {
                 tmp--;
                 block_end--;
@@ -204,7 +227,7 @@ unsigned short *bidi_l2v(const unsigned char *str, int orientation)
 
         for (i=block_start; i<=block_end; i++) {
             *target = (block_type == orientation) ?
-                      *(utf16_buf+i) : *(utf16_buf+block_end-i+block_start);
+                      *(utf_buf+i) : *(utf_buf+block_end-i+block_start);
             if (block_type!=orientation) {
                 switch (*target) {
                 case '(':
@@ -226,7 +249,7 @@ unsigned short *bidi_l2v(const unsigned char *str, int orientation)
     *target = 0;
 
 #if 0 /* Is this code really necessary? */
-    broken_str = utf16_buf;
+    broken_str = utf_buf;
     begin=end=length-1;
     target = broken_str;
 
@@ -246,7 +269,7 @@ unsigned short *bidi_l2v(const unsigned char *str, int orientation)
         if (char_count==max_chars) { /* try to avoid breaking words */
             int new_char_count = char_count;
             int new_begin = begin;
-            
+
             while (new_char_count>0) {
                 if (_isblank(heb_str[new_begin]) ||
                     _isnewline(heb_str[new_begin])) {
@@ -261,11 +284,11 @@ unsigned short *bidi_l2v(const unsigned char *str, int orientation)
             }
         }
         orig_begin=begin;
-        
+
         /* if (_isblank(heb_str[begin])) {
             heb_str[begin]='\n';
         } */
-        
+
         /* skip leading newlines */
         while (begin<=end && _isnewline(heb_str[begin])) {
             begin++;
@@ -282,7 +305,7 @@ unsigned short *bidi_l2v(const unsigned char *str, int orientation)
             target++;
         }
         begin=orig_begin;
-        
+
         if (begin<=0) {
             *target = 0;
             break;
@@ -295,4 +318,3 @@ unsigned short *bidi_l2v(const unsigned char *str, int orientation)
     return heb_str;
 #endif /* !BOOTLOADER */
 }
-

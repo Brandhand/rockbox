@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Orginal from Vision-8 Emulator / Copyright (C) 1997-1999  Marcel de Kogel
  * Modified for Archos by Blueloop (a.wenger@gmx.de)
@@ -57,7 +56,7 @@
 #ifndef EXTERN
 #define EXTERN extern
 #endif
- 
+
 typedef unsigned char byte;                     /* sizeof(byte)==1          */
 typedef unsigned short word;                    /* sizeof(word)>=2          */
 
@@ -390,11 +389,11 @@ static void op_system (word opcode)
         break;
     case 0xfc:
         scroll_left();
-        break;  
+        break;
     case 0xfd:
         DBG_(printf("SUPER: quit the emulator\n"));
         chip8_reset();
-        break;  
+        break;
     case 0xfe:
         DBG_(printf("SUPER: set CHIP-8 graphic mode\n"));
         memset (chip8_display,0,sizeof(chip8_display));
@@ -404,7 +403,7 @@ static void op_system (word opcode)
         DBG_(printf("SUPER: set SCHIP graphic mode\n"));
         memset (chip8_display,0,sizeof(chip8_display));
         chip8_super = 1;
-        break;  
+        break;
 #endif
         case 0xe0:
             memset (chip8_display,0,sizeof(chip8_display));
@@ -553,7 +552,7 @@ static void op_sprite (word opcode)
         x &= 64-1;
         y &= 32-1;
         q=chip8_display+y*CHIP8_WIDTH*2;
-        if(n == 0) 
+        if(n == 0)
             n = 16;
         if (n+y>32)
             n=32-y;
@@ -838,7 +837,7 @@ STATIC void chip8_execute(void)
         --chip8_regs.delay;
     if (chip8_regs.sound)
         if (--chip8_regs.sound == 0)
-            chip8_sound_off();       
+            chip8_sound_off();
 
     /* Update the machine status */
     chip8_interrupt ();
@@ -944,40 +943,8 @@ STATIC void chip8 (void)
 #endif
 
 /* variable button definitions */
-#if CONFIG_KEYPAD == RECORDER_PAD /* only 9 out of 16 chip8 buttons */
-#define CHIP8_OFF  BUTTON_OFF
-#define CHIP8_KEY1 BUTTON_F1
-#define CHIP8_KEY2 BUTTON_UP
-#define CHIP8_KEY3 BUTTON_F3
-#define CHIP8_KEY4 BUTTON_LEFT
-#define CHIP8_KEY5 BUTTON_PLAY
-#define CHIP8_KEY6 BUTTON_RIGHT
-#define CHIP8_KEY7 BUTTON_F2
-#define CHIP8_KEY8 BUTTON_DOWN
-#define CHIP8_KEY9 BUTTON_ON
-
-#elif CONFIG_KEYPAD == ARCHOS_AV300_PAD /* only 9 out of 16 chip8 buttons */
-#define CHIP8_OFF  BUTTON_OFF
-#define CHIP8_KEY1 BUTTON_F1
-#define CHIP8_KEY2 BUTTON_UP
-#define CHIP8_KEY3 BUTTON_F3
-#define CHIP8_KEY4 BUTTON_LEFT
-#define CHIP8_KEY5 BUTTON_SELECT
-#define CHIP8_KEY6 BUTTON_RIGHT
-#define CHIP8_KEY7 BUTTON_F2
-#define CHIP8_KEY8 BUTTON_DOWN
-#define CHIP8_KEY9 BUTTON_ON
-
-#elif CONFIG_KEYPAD == ONDIO_PAD /* even more limited */
-#define CHIP8_OFF  BUTTON_OFF
-#define CHIP8_KEY2 BUTTON_UP
-#define CHIP8_KEY4 BUTTON_LEFT
-#define CHIP8_KEY5 BUTTON_MENU
-#define CHIP8_KEY6 BUTTON_RIGHT
-#define CHIP8_KEY8 BUTTON_DOWN
-
-#elif (CONFIG_KEYPAD == IRIVER_H100_PAD) || \
-      (CONFIG_KEYPAD == IRIVER_H300_PAD)
+#if (CONFIG_KEYPAD == IRIVER_H100_PAD) || \
+    (CONFIG_KEYPAD == IRIVER_H300_PAD)
 #define CHIP8_OFF  BUTTON_OFF
 #define CHIP8_KEY2 BUTTON_UP
 #define CHIP8_KEY4 BUTTON_LEFT
@@ -1124,7 +1091,7 @@ CONFIG_KEYPAD == SANSA_M200_PAD
 #define CHIP8_KEY8 BUTTON_DOWN
 #define CHIP8_KEY9 BUTTON_VIEW
 #define CHIP8_KEY0 BUTTON_VOL_DOWN
- 
+
 #elif CONFIG_KEYPAD == PHILIPS_SA9200_PAD
 #define CHIP8_OFF  BUTTON_POWER
 #define CHIP8_KEY1 BUTTON_LEFT
@@ -1144,8 +1111,9 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define CHIP8_OFF  BUTTON_POWER
 
 #elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
-#define CHIP8_OFF  BUTTON_REC
+      (CONFIG_KEYPAD == SAMSUNG_YH92X_PAD)
+#define CHIP8_OFF  BUTTON_REW
+#define CHIP8_KEY0 BUTTON_FFWD
 #define CHIP8_KEY2 BUTTON_UP
 #define CHIP8_KEY4 BUTTON_LEFT
 #define CHIP8_KEY5 BUTTON_PLAY
@@ -1262,6 +1230,119 @@ CONFIG_KEYPAD == MROBE500_PAD
 #elif (CONFIG_KEYPAD == DX50_PAD)
 #define CHIP8_OFF  BUTTON_POWER
 
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+#define CHIP8_OFF   BUTTON_POWER
+#define CHIP8_KEY1  BUTTON_TOPLEFT
+#define CHIP8_KEY2  BUTTON_TOPMIDDLE
+#define CHIP8_KEY3  BUTTON_TOPRIGHT
+#define CHIP8_KEY4  BUTTON_MIDLEFT
+#define CHIP8_KEY5  BUTTON_CENTER
+#define CHIP8_KEY6  BUTTON_MIDRIGHT
+#define CHIP8_KEY7  BUTTON_BOTTOMLEFT
+#define CHIP8_KEY8  BUTTON_BOTTOMMIDDLE
+#define CHIP8_KEY9  BUTTON_BOTTOMRIGHT
+
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+#define CHIP8_OFF     BUTTON_POWER
+#define CHIP8_KEY2    BUTTON_UP
+#define CHIP8_KEY4    BUTTON_DOWN
+#define CHIP8_KEY5    BUTTON_SELECT
+#define CHIP8_KEY6    BUTTON_RIGHT
+#define CHIP8_KEY8    BUTTON_LEFT
+
+#elif CONFIG_KEYPAD == XDUOO_X3_PAD || CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
+#define CHIP8_OFF  BUTTON_POWER
+#define CHIP8_KEY2 BUTTON_HOME
+#define CHIP8_KEY4 BUTTON_PREV
+#define CHIP8_KEY5 BUTTON_PLAY
+#define CHIP8_KEY6 BUTTON_NEXT
+#define CHIP8_KEY8 BUTTON_OPTION
+
+#elif CONFIG_KEYPAD == IHIFI_770_PAD || CONFIG_KEYPAD == IHIFI_800_PAD
+#define CHIP8_OFF  BUTTON_POWER
+#define CHIP8_KEY2 BUTTON_NEXT
+#define CHIP8_KEY4 BUTTON_HOME
+#define CHIP8_KEY5 BUTTON_VOL_UP
+#define CHIP8_KEY6 BUTTON_VOL_DOWN
+#define CHIP8_KEY8 BUTTON_PREV
+
+#elif CONFIG_KEYPAD == EROSQ_PAD
+#define CHIP8_OFF  BUTTON_POWER
+#define CHIP8_KEY2 BUTTON_NEXT
+#define CHIP8_KEY4 BUTTON_MENU
+#define CHIP8_KEY5 BUTTON_PLAY
+#define CHIP8_KEY6 BUTTON_BACK
+#define CHIP8_KEY8 BUTTON_PREV
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+#define CHIP8_OFF   BUTTON_POWER
+#define CHIP8_KEY2  BUTTON_MENU
+#define CHIP8_KEY4  BUTTON_LEFT
+#define CHIP8_KEY5  BUTTON_SELECT
+#define CHIP8_KEY6  BUTTON_RIGHT
+#define CHIP8_KEY8  BUTTON_BACK
+
+#elif (CONFIG_KEYPAD == MA_PAD)
+#define CHIP8_OFF  BUTTON_BACK
+#define CHIP8_KEY2 BUTTON_UP
+#define CHIP8_KEY4 BUTTON_DOWN
+#define CHIP8_KEY5 BUTTON_PLAY
+#define CHIP8_KEY6 BUTTON_RIGHT
+#define CHIP8_KEY8 BUTTON_LEFT
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+#define CHIP8_OFF  BUTTON_START
+#define CHIP8_KEY1 BUTTON_Y
+#define CHIP8_KEY2 BUTTON_A
+#define CHIP8_KEY3 BUTTON_X
+#define CHIP8_KEY4 BUTTON_LEFT
+#define CHIP8_KEY5 BUTTON_UP
+#define CHIP8_KEY6 BUTTON_RIGHT
+#define CHIP8_KEY7 BUTTON_B
+#define CHIP8_KEY8 BUTTON_DOWN
+#define CHIP8_KEY9 BUTTON_R
+#define CHIP8_KEY0 BUTTON_L
+
+#elif (CONFIG_KEYPAD == N3DS_PAD)
+#define CHIP8_OFF  (BUTTON_BACK|BUTTON_REPEAT)
+#define CHIP8_KEY1 BUTTON_MENU
+#define CHIP8_KEY2 BUTTON_UP
+#define CHIP8_KEY3 BUTTON_DOWN
+#define CHIP8_KEY4 BUTTON_LEFT
+#define CHIP8_KEY5 BUTTON_SELECT
+#define CHIP8_KEY6 BUTTON_RIGHT
+#define CHIP8_KEY7 BUTTON_BACK
+#define CHIP8_KEY8 BUTTON_POWER
+#define CHIP8_KEY9 BUTTON_USER
+
+#elif (CONFIG_KEYPAD == ECHO_R1_PAD)
+#define CHIP8_OFF  BUTTON_POWER
+#define CHIP8_KEY1 BUTTON_Y
+#define CHIP8_KEY2 BUTTON_UP
+#define CHIP8_KEY3 BUTTON_B
+#define CHIP8_KEY4 BUTTON_LEFT
+#define CHIP8_KEY5 BUTTON_A
+#define CHIP8_KEY6 BUTTON_RIGHT
+#define CHIP8_KEY7 BUTTON_SELECT
+#define CHIP8_KEY8 BUTTON_DOWN
+#define CHIP8_KEY9 BUTTON_START
+#define CHIP8_KEYA BUTTON_X
+
+#elif (CONFIG_KEYPAD == PSP_PAD)
+#define CHIP8_OFF  (BUTTON_BACK|BUTTON_REPEAT)
+#define CHIP8_KEY1 BUTTON_MENU
+#define CHIP8_KEY2 BUTTON_UP
+#define CHIP8_KEY3 BUTTON_DOWN
+#define CHIP8_KEY4 BUTTON_LEFT
+#define CHIP8_KEY5 BUTTON_SELECT
+#define CHIP8_KEY6 BUTTON_RIGHT
+#define CHIP8_KEY7 BUTTON_BACK
+#define CHIP8_KEY8 BUTTON_POWER
+#define CHIP8_KEY9 BUTTON_USER
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+/* use touchscreen */
+
 #else
 #error No keymap defined!
 #endif
@@ -1302,50 +1383,18 @@ static byte chip8_keymap[16];
 static unsigned long starttimer; /* Timer value at the beginning */
 static unsigned long cycles; /* Number of update cycles (50Hz) */
 
-#if (CONFIG_CODEC != SWCODEC) && !defined(SIMULATOR)
-static bool is_playing;
-
-/* one frame of bitswapped mp3 data */
-static unsigned char beep[]={255,
-223, 28, 35,  0,192,210, 35,226, 72,188,242,  1,128,166, 16, 68,146,252,151, 19,
- 10,180,245,127, 96,184,  3,184, 30,  0,118, 59,128,121,102,  6,212,  0, 97,  6,
- 42, 65, 28,134,192,145, 57, 38,136, 73, 29, 38,132, 15, 21, 70, 91,185, 99,198,
- 15,192, 83,  6, 33,129, 20,  6, 97, 33,  4,  6,245,128, 92,  6, 24,  0, 86,  6,
- 56,129, 44, 24,224, 25, 13, 48, 50, 82,180, 11,251,106,249, 59, 24, 82,175,223,
-252,119, 76,134,120,236,149,250,247,115,254,145,173,174,168,180,255,107,195, 89,
- 24, 25, 48,131,192, 61, 48, 64, 10,176, 49, 64,  1,152, 50, 32,  8,140, 48, 16,
-  5,129, 51,196,187, 41,177, 23,138, 70, 50,  8, 10,242, 48,192,  3,248,226,  0,
- 20,100, 18, 96, 41, 96, 78,102,  7,201,122, 76,119, 20,137, 37,177, 15,132,224,
- 20, 17,191, 67,147,187,116,211, 41,169, 63,172,182,186,217,155,111,140,104,254,
-111,181,184,144, 17,148, 21,101,166,227,100, 86, 85, 85, 85}; 
-/* callback to request more mp3 data */
-static void callback(const void** start, size_t* size)
-{
-    *start = beep; /* give it the same frame again */
-    *size = sizeof(beep);
-}
-#endif /* PLATFORM_NATIVE */
-
 /****************************************************************************/
 /* Turn sound on                                                            */
 /****************************************************************************/
-static void chip8_sound_on (void) 
+static void chip8_sound_on (void)
 {
-#if(CONFIG_CODEC != SWCODEC) && !defined(SIMULATOR)
-    if (!is_playing)
-        rb->mp3_play_pause(true); /* kickoff audio */
-#endif
 }
 
 /****************************************************************************/
 /* Turn sound off                                                           */
 /****************************************************************************/
-static void chip8_sound_off (void) 
-{ 
-#if (CONFIG_CODEC != SWCODEC) && !defined(SIMULATOR)
-    if (!is_playing)
-        rb->mp3_play_pause(false); /* pause audio */
-#endif
+static void chip8_sound_off (void)
+{
 }
 
 /****************************************************************************/
@@ -1353,7 +1402,7 @@ static void chip8_sound_off (void)
 /****************************************************************************/
 static void chip8_update_display(void)
 {
-    int x, lcd_x, y, i;
+    int x, y, i;
     byte w;
     byte* row;
     /* frame buffer in hardware fomat */
@@ -1362,7 +1411,7 @@ static void chip8_update_display(void)
     for (y=0;y<CHIP8_HEIGHT/8;++y)
     {
         row = lcd_framebuf[y];
-        for (x=0, lcd_x=0;x<CHIP8_WIDTH;++x,++lcd_x)
+        for (x=0;x<CHIP8_WIDTH;++x)
         {
             w = 0;
             for (i=0;i<8;i++)
@@ -1431,6 +1480,10 @@ static void chip8_keyboard(void)
 #ifdef CHIP8_KEY9
     case CHIP8_KEY9:                chip8_virtual_keys[9] = 1; break;
     case CHIP8_KEY9 | BUTTON_REL:   chip8_virtual_keys[9] = 0; break;
+#endif
+#ifdef CHIP8_KEYA
+    case CHIP8_KEYA:                chip8_virtual_keys[10] = 1; break;
+    case CHIP8_KEYA | BUTTON_REL:   chip8_virtual_keys[10] = 0; break;
 #endif
 
     default:
@@ -1543,26 +1596,11 @@ static bool chip8_run(const char* file)
     rb->lcd_drawrect(CHIP8_X-1,CHIP8_Y-1,CHIP8_LCDWIDTH+2,CHIP8_HEIGHT+2);
 #endif
     rb->lcd_update();
-#if (CONFIG_CODEC != SWCODEC) && !defined(SIMULATOR)
-    /* init sound */
-    is_playing = rb->mp3_is_playing(); /* would we disturb playback? */
-    if (!is_playing) /* no? then we can make sound */
-    {   /* prepare */
-        rb->mp3_play_data(beep, sizeof(beep), callback);
-    }
-#endif
     starttimer = *rb->current_tick;
 
     chip8_iperiod=15;
     cycles = 0;
     chip8();
-
-#if (CONFIG_CODEC != SWCODEC) && !defined(SIMULATOR)
-    if (!is_playing)
-    {   /* stop it if we used audio */
-        rb->mp3_play_stop(); /* Stop audio playback */
-    }
-#endif
 
     if (chip8_running == 3) {
         /* unsupported instruction */
@@ -1593,7 +1631,7 @@ enum plugin_status plugin_start(const void* parameter)
     }
     else
     {
-        filename = (char*) parameter; 
+        filename = (char*) parameter;
     }
 
     /* now go ahead and have fun! */

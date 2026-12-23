@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Will Robertson
  *
@@ -169,6 +168,11 @@ void INIT_ATTR lcd_init_device(void)
 
     lcd_enable_interface(true);
     lcd_sync_settings();
+}
+
+void lcd_awake(void)
+{
+    /* Nothing to do */
 }
 
 void lcd_sleep(void)

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Greg White
  *
@@ -29,7 +28,6 @@
 #include "lcd.h"
 #include "../kernel-internal.h"
 #include "storage.h"
-#include "fat.h"
 #include "file_internal.h"
 #include "disk.h"
 #include "font.h"
@@ -45,7 +43,6 @@
 #include "loader_strerror.h"
 #include "rbunicode.h"
 #include "usb.h"
-#include "mmu-arm.h"
 #include "rtc.h"
 #include "version.h"
 

@@ -8,6 +8,9 @@
 
 #undef WIN32
 
+#define NO_DEPACKERS  // We don't support these
+//#define NO_HQMIXER    // We don't have the oomph
+
 #ifndef NO_MMSUPP_DEFINES
 #define snprintf(...)		rb->snprintf(__VA_ARGS__)
 #define fdprintf(...)		rb->fdprintf(__VA_ARGS__)
@@ -26,8 +29,12 @@
 #define strcat(a,b)         rb->strcat(a,b)
 #undef strncmp
 #define strncmp(a,b,c)      rb->strncmp(a,b,c)
+#undef strncpy
+#define strncpy(a,b,c)      rb->strncpy(a,b,c)
 #undef strcasecmp
 #define strcasecmp(a,b)     rb->strcasecmp(a,b)
+#undef strstr
+#define strstr(a,b)         rb->strstr(a,b)
 
 #undef open
 #define open(a,b)		rb->open(a,b)
@@ -39,8 +46,8 @@
 #define read(a,b,c)		rb->read(a,b,c)
 #undef write
 #define write(a,b,c)	rb->write(a,b,c)
-#undef filesize
-#define filesize(a)		rb->filesize(a)
+#undef ffilesize
+#define ffilesize(a)		rb->ffilesize(a)
 #endif
 
 #define malloc(x)		tlsf_malloc(x)
@@ -62,17 +69,6 @@ void mmsupp_printf(const char *fmt, ...);
 int mmsupp_sprintf(char *buf, const char *fmt, ... );
 
 extern const struct plugin_api * rb;
-
-
-#ifdef SIMULATOR 
-#define SAMPLE_RATE SAMPR_44		/* Simulator requires 44100Hz */
-#else
-#if (HW_SAMPR_CAPS & SAMPR_CAP_22)  /* use 22050Hz if we can */
-#define SAMPLE_RATE SAMPR_22        /* 22050 */
-#else
-#define SAMPLE_RATE SAMPR_44        /* 44100 */
-#endif
-#endif
 
 #define BUF_SIZE 4096*8
 #define NBUF   2

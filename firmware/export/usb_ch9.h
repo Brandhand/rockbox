@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) by Linux Kernel Developers
  *
@@ -292,7 +291,7 @@ struct usb_string_descriptor {
         uint8_t  bDescriptorType;
 
         uint16_t wString[];             /* UTF-16LE encoded */
-} __attribute__ ((packed));
+} __attribute__ ((packed)) __attribute__((aligned(2)));
 
 /* note that "string" zero is special, it holds language codes that
  * the device supports, not Unicode characters.
@@ -338,6 +337,16 @@ struct usb_endpoint_descriptor {
  */
 #define USB_ENDPOINT_NUMBER_MASK        0x0f    /* in bEndpointAddress */
 #define USB_ENDPOINT_DIR_MASK           0x80
+
+#define USB_ENDPOINT_SYNCTYPE_MASK      0x0c    /* in bmAttributes */
+#define USB_ENDPOINT_SYNC_NONE          (0 << 2)
+#define USB_ENDPOINT_SYNC_ASYNC         (1 << 2)
+#define USB_ENDPOINT_SYNC_ADAPTIVE      (2 << 2)
+#define USB_ENDPOINT_SYNC_SYNC          (3 << 2)
+
+#define USB_ENDPOINT_USAGE_DATA         (0 << 4) /* in bmAttributes */
+#define USB_ENDPOINT_USAGE_FEEDBACK     (1 << 4)
+#define USB_ENDPOINT_USAGE_IMPLICITFEEDBACK (2 << 4)
 
 #define USB_ENDPOINT_XFERTYPE_MASK      0x03    /* in bmAttributes */
 #define USB_ENDPOINT_XFER_CONTROL       0
@@ -389,6 +398,23 @@ struct usb_debug_descriptor {
         uint8_t  bDebugInEndpoint;
         uint8_t  bDebugOutEndpoint;
 } __attribute__((packed));
+
+/*-------------------------------------------------------------------------*/
+
+/* USB_DT_INTERFACE_ASSOCIATION: groups interfaces */
+struct usb_interface_assoc_descriptor {
+        uint8_t  bLength;
+        uint8_t  bDescriptorType;
+
+        uint8_t  bFirstInterface;
+        uint8_t  bInterfaceCount;
+        uint8_t  bFunctionClass;
+        uint8_t  bFunctionSubClass;
+        uint8_t  bFunctionProtocol;
+        uint8_t  iFunction;
+} __attribute__ ((packed));
+
+#define USB_DT_INTERFACE_ASSOCIATION_SIZE	8
 
 /*-------------------------------------------------------------------------*/
 /* USB 2.0 defines three speeds, here's how Linux identifies them */

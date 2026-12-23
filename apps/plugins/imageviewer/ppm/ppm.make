@@ -4,14 +4,13 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 
 PPMSRCDIR := $(IMGVSRCDIR)/ppm
 PPMBUILDDIR := $(IMGVBUILDDIR)/ppm
 
 PPM_SRC := $(call preprocess, $(PPMSRCDIR)/SOURCES)
-PPM_OBJ := $(call c2obj, $(PPM_SRC))
+PPM_OBJ := $(call c2obj, $(PPM_SRC)) $(IMGV_PLUGIN_CRT0)
 
 OTHER_SRC += $(PPM_SRC)
 

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright © 2008 Rafaël Carré
  *
@@ -30,11 +29,15 @@
 #include "storage.h"
 #include "lcd-target.h"
 
-#ifdef RK27_GENERIC
+#if defined(RK27_GENERIC)
 #define DEBUG_CANCEL BUTTON_VOL
+#elif defined(SAMSUNG_YPCP3)
+#define DEBUG_CANCEL BUTTON_BACK
 #elif defined(HM60X) || defined(HM801) || (CONFIG_KEYPAD == MA_PAD) || \
     (CONFIG_KEYPAD == IHIFI_PAD)
 #define DEBUG_CANCEL BUTTON_LEFT
+#elif (CONFIG_KEYPAD == IHIFI_770_PAD) || (CONFIG_KEYPAD == IHIFI_800_PAD)
+#define DEBUG_CANCEL BUTTON_POWER
 #endif
 
 /*  Skeleton for adding target specific debug info to the debug menu
@@ -42,8 +45,6 @@
 
 #define _DEBUG_PRINTF(a, varargs...) lcd_putsf(0, line++, (a), ##varargs);
 
-extern unsigned long sd_debug_time_rd;
-extern unsigned long sd_debug_time_wr;
 extern enum lcd_type_t lcd_type;
 
 bool dbg_hw_info(void)
@@ -70,8 +71,6 @@ bool dbg_hw_info(void)
         _DEBUG_PRINTF("LCD type: %s", lcd_type == LCD_V1 ? "V1 (HX8340b)": "V2");
 #endif
         line++;
-        _DEBUG_PRINTF("sd_debug_time_rd: %d", sd_debug_time_rd);
-        _DEBUG_PRINTF("sd_debug_time_wr: %d", sd_debug_time_wr);
         for(int i = 0; i < 4; i++)
         {
             unsigned long memmap = *(&MEMMAPA + i);

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 Dan Everton
  *
@@ -25,15 +24,15 @@
 #include "action.h"
 #include "menu.h"
 #include "menu_common.h"
-#if CONFIG_CODEC == SWCODEC
 #include "pcmbuf.h"
-#endif
 
-#if CONFIG_CODEC == SWCODEC
 /* Use this callback if your menu adjusts DSP settings. */
-int lowlatency_callback(int action, const struct menu_item_ex *this_item)
+int lowlatency_callback(int action,
+                        const struct menu_item_ex *this_item,
+                        struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
     switch (action)
     {
         case ACTION_ENTER_MENUITEM: /* on entering an item */
@@ -45,5 +44,3 @@ int lowlatency_callback(int action, const struct menu_item_ex *this_item)
     }
     return action;
 }
-#endif
-

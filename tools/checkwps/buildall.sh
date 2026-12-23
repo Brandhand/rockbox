@@ -1,7 +1,14 @@
 #!/bin/sh
 rootdir=`dirname $0`
-toolsdir=$rootdir/..
+
+now=`pwd`
+cd $rootdir
+rootdir=`pwd`
+cd $now
+
 outdir=$rootdir/output
+toolsdir=$rootdir/..
+
 jobs="1"
 err="0"
 
@@ -40,12 +47,25 @@ then
     exit
 fi
 
+builddir=`mktemp -d`
+
+echo > $rootdir/checkwps.failures
+
+pushd $builddir > /dev/null
 awk -f $rootdir/parse_configure.awk $rootdir/../configure | (
-    while read target model
+    while read target model blonly
     do
-        make -j $jobs clean
-        $toolsdir/configure --target=$model --type=C --ram=32 --lcdwidth=100 --lcdheight=100 # 32 should always give default RAM, assume 100x100 for RaaA for now
-        make -j $jobs
-        mv checkwps.$model $outdir
+	if [ "$blonly" == "no" ] ; then
+          make -j $jobs clean
+          $toolsdir/configure --target=$model --type=C --ram=32 --lcdwidth=100 --lcdheight=100 # 32 should always give default RAM, assume 100x100 for RaaA for now
+          make -j $jobs
+          if [ -f checkwps.$model ] ; then
+              mv checkwps.$model $outdir
+          else
+              echo "checkwps.$model" >> $rootdir/checkwps.failures
+          fi
+	fi
     done
 )
+popd > /dev/null
+rm -Rf $builddir

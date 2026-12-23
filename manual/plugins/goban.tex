@@ -28,7 +28,7 @@ permanently.  The \fname {/sgf/gbn\_def.sgf} file is also the file loaded if ano
 is not selected.\\
 
 The information panel which displays the current move number may also contain
-these markers: 
+these markers:
 
 \begin{table}
     \begin{rbtabular}{\textwidth}{lX}%
@@ -37,20 +37,20 @@ these markers:
       \emph{* } & There are sibling variations which can be navigated to using the %
       \emph{Next Variation} menu option of the \emph{Context Menu}%
       \opt{SANSA_E200_PAD,SANSA_C200_PAD,SANSA_CLIP_PAD,%
-         RECORDER_PAD,MROBE100_PAD,GIGABEAT_PAD,GIGABEAT_S_PAD,IRIVER_H100_PAD,%
+         MROBE100_PAD,GIGABEAT_PAD,GIGABEAT_S_PAD,IRIVER_H100_PAD,%
          IRIVER_H300_PAD,PBELL_VIBE500_PAD,MPIO_HD200_PAD,SANSA_FUZEPLUS_PAD,%
          SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{ or the %
          \opt{SANSA_FUZEPLUS_PAD}{\ButtonBottomRight}%
          \opt{SANSA_E200_PAD,SANSA_C200_PAD}{\ButtonRec}%
          \opt{SANSA_CLIP_PAD}{\ButtonHome}%
-         \opt{RECORDER_PAD}{\ButtonOn}%
          \opt{MROBE100_PAD}{\ButtonPower}%
          \opt{GIGABEAT_PAD}{\ButtonA}%
          \opt{GIGABEAT_S_PAD}{\ButtonPlay}%
          \opt{PBELL_VIBE500_PAD}{\ButtonCancel}%
          \opt{MPIO_HD200_PAD}{Long \ButtonFunc}%
          \opt{MPIO_HD300_PAD}{\ButtonMenu}%
-         \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonPlay+\ButtonDown}
+         \opt{SAMSUNG_YH92X_PAD}{\ButtonFF{} + \ButtonUp}
+         \opt{SAMSUNG_YH820_PAD}{\ButtonRec{} + \ButtonUp}
          \opt{IRIVER_H100_PAD,IRIVER_H300_PAD}{\ButtonRec} button}. \\
       \emph{C } & There is a comment at the current node.  It can be viewed/edited using
                 the \emph{Add/Edit Comment} menu option of the \emph{Context Menu}. \\
@@ -60,76 +60,69 @@ these markers:
 \subsubsection{Controls}
     \begin{btnmap}
         \nopt{IPOD_1G2G_PAD,IPOD_3G_PAD,IPOD_4G_PAD,IRIVER_H10_PAD,%
-            MPIO_HD200_PAD,MPIO_HD300_PAD,touchscreen}{\ButtonUp}%
+            MPIO_HD200_PAD,MPIO_HD300_PAD,touchscreen,XDUOO_X3_PAD}{\ButtonUp}%
         \opt{IPOD_1G2G_PAD,IPOD_3G_PAD,IPOD_4G_PAD}{\ButtonMenu}%
         \opt{IRIVER_H10_PAD,MPIO_HD300_PAD}{\ButtonScrollUp}
         \opt{MPIO_HD200_PAD}{\ButtonRew}
         \opt{touchscreen}{\TouchTopMiddle}
+        \opt{XDUOO_X3_PAD}{\ButtonHome}
             &
         \opt{HAVEREMOTEKEYMAP}{
             &}
         Move cursor up
         \\
-        
+
         \nopt{IPOD_1G2G_PAD,IPOD_3G_PAD,IPOD_4G_PAD,IRIVER_H10_PAD,%
-            MPIO_HD200_PAD,MPIO_HD300_PAD,touchscreen}{\ButtonDown}%
+            MPIO_HD200_PAD,MPIO_HD300_PAD,touchscreen,XDUOO_X3_PAD}{\ButtonDown}%
         \opt{IPOD_1G2G_PAD,IPOD_3G_PAD,IPOD_4G_PAD}{\ButtonPlay}%
         \opt{IRIVER_H10_PAD,MPIO_HD300_PAD}{\ButtonScrollDown}
         \opt{MPIO_HD200_PAD}{\ButtonFF}
         \opt{touchscreen}{\TouchBottomMiddle}
+        \opt{XDUOO_X3_PAD}{\ButtonOption}
             &
         \opt{HAVEREMOTEKEYMAP}{
             &}
         Move cursor down
         \\
-            
-        \nopt{MPIO_HD200_PAD,MPIO_HD300_PAD,touchscreen}{\ButtonLeft}
+
+        \nopt{MPIO_HD200_PAD,MPIO_HD300_PAD,touchscreen,XDUOO_X3_PAD}{\ButtonLeft}
         \opt{MPIO_HD200_PAD}{\ButtonVolDown}
         \opt{MPIO_HD300_PAD}{\ButtonRew}
         \opt{touchscreen}{\TouchMidLeft}
+        \opt{XDUOO_X3_PAD}{\ButtonPrev}
             &
         \opt{HAVEREMOTEKEYMAP}{
             &}
         Move cursor left
-        \opt{ONDIO_PAD}{if in \emph{board} navigation mode, or retreat one
-            node in the game tree if in \emph{tree} navigation mode}
         \\
-             
-        \nopt{MPIO_HD200_PAD,MPIO_HD300_PAD,touchscreen}{\ButtonRight}
+
+        \nopt{MPIO_HD200_PAD,MPIO_HD300_PAD,touchscreen,XDUOO_X3_PAD}{\ButtonRight}
         \opt{MPIO_HD200_PAD}{\ButtonVolUp}
         \opt{MPIO_HD300_PAD}{\ButtonFF}
         \opt{touchscreen}{\TouchMidRight}
+        \opt{XDUOO_X3_PAD}{\ButtonNext}
             &
         \opt{HAVEREMOTEKEYMAP}{
             &}
         Move cursor right
-        \opt{ONDIO_PAD}{if in \emph{board} navigation mode, or advance one
-            node in the game tree if in \emph{tree} navigation mode}
         \\
-            
-        \opt{ONDIO_PAD}{
-            \ButtonOff
-                &
-            Toggle between \emph{board} and \emph{tree} navigation modes
-            \\
-        }
-        
-        \nopt{IRIVER_H10_PAD,ONDIO_PAD,RECORDER_PAD,IAUDIO_M3_PAD,PBELL_VIBE500_PAD%
+
+        \nopt{IRIVER_H10_PAD,IAUDIO_M3_PAD,PBELL_VIBE500_PAD%
             ,MPIO_HD200_PAD,MPIO_HD300_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD%
-            ,touchscreen}{\ButtonSelect}%
-        \opt{IRIVER_H10_PAD,RECORDER_PAD,PBELL_VIBE500_PAD,SAMSUNG_YH92X_PAD%
+            ,touchscreen,XDUOO_X3_PAD,RG_NANO_PAD}{\ButtonSelect}%
+        \opt{IRIVER_H10_PAD,PBELL_VIBE500_PAD,SAMSUNG_YH92X_PAD%
             ,SAMSUNG_YH820_PAD}{\ButtonPlay}%
-        \opt{ONDIO_PAD}{\ButtonMenu}
         \opt{MPIO_HD200_PAD}{\ButtonFunc}
         \opt{MPIO_HD300_PAD}{\ButtonEnter}
         \opt{touchscreen}{\TouchCenter}
+        \opt{RG_NANO_PAD}{\ButtonA}
+        \opt{XDUOO_X3_PAD}{\ButtonPlay}
             &
         \opt{HAVEREMOTEKEYMAP}{
             &}
         Play a move (or use a tool if play-mode has been changed).
         \\
-            
-        \nopt{ONDIO_PAD}{
+
             \opt{SANSA_E200_PAD,SANSA_FUZE_PAD,IPOD_1G2G_PAD,IPOD_3G_PAD%
                 ,IPOD_4G_PAD}{\ButtonScrollBack}%
             \opt{SANSA_CLIP_PAD,SANSA_M200_PAD,SANSA_C200_PAD,GIGABEAT_PAD%
@@ -139,17 +132,19 @@ these markers:
             \opt{MROBE100_PAD}{\ButtonMenu}%
             \opt{SANSA_FUZEPLUS_PAD}{\ButtonBack}%
             \opt{IAUDIO_X5_PAD}{\ButtonPlay}%
-            \opt{RECORDER_PAD}{\ButtonFOne}
             \opt{touchscreen}{\TouchBottomLeft}
             \opt{PBELL_VIBE500_PAD}{\ButtonOK{} + \ButtonLeft}
             \opt{MPIO_HD200_PAD,MPIO_HD300_PAD}{\ButtonRec + \ButtonRew}
-            \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonRew}
+            \opt{SAMSUNG_YH92X_PAD}{\ButtonFF{} + \ButtonLeft}
+            \opt{SAMSUNG_YH820_PAD}{\ButtonRec{} + \ButtonLeft}
+            \opt{RG_NANO_PAD}{\ButtonL}
+            \opt{XDUOO_X3_PAD}{\ButtonVolDown}
                 &
             \opt{HAVEREMOTEKEYMAP}{
                 &}
             Retreat one node in the game tree
             \\
-            
+
             \opt{scrollwheel}{\ButtonScrollFwd}%
             \opt{SANSA_CLIP_PAD,SANSA_M200_PAD,SANSA_C200_PAD,GIGABEAT_PAD%
                 ,GIGABEAT_S_PAD}{\ButtonVolUp}%
@@ -157,30 +152,30 @@ these markers:
             \opt{IRIVER_H100_PAD,IRIVER_H300_PAD}{\ButtonOn}%
             \opt{MROBE100_PAD,SANSA_FUZEPLUS_PAD}{\ButtonPlay}%
             \opt{IAUDIO_X5_PAD}{\ButtonRec}%
-            \opt{RECORDER_PAD}{\ButtonFThree}
             \opt{touchscreen}{\TouchBottomRight}
             \opt{PBELL_VIBE500_PAD}{\ButtonOK{} + \ButtonRight}
             \opt{MPIO_HD200_PAD,MPIO_HD300_PAD}{\ButtonRec + \ButtonFF}
-            \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonFF}
+            \opt{SAMSUNG_YH92X_PAD}{\ButtonFF{} + \ButtonRight}
+            \opt{SAMSUNG_YH820_PAD}{\ButtonRec{} + \ButtonRight}
+            \opt{RG_NANO_PAD}{\ButtonR}
+            \opt{XDUOO_X3_PAD}{\ButtonVolUp}
                 &
             \opt{HAVEREMOTEKEYMAP}{
                 &}
             Advance one node in the game tree
             \\
-        }
-        
+
         \opt{SANSA_E200_PAD,SANSA_FUZE_PAD,SANSA_CLIP_PAD,SANSA_M200_PAD%
-            ,SANSA_C200_PAD,IRIVER_H10_PAD,IAUDIO_X5_PAD,SANSA_FUZEPLUS_PAD%
+            ,SANSA_C200_PAD,IRIVER_H10_PAD,IAUDIO_X5_PAD,SANSA_FUZEPLUS_PAD,XDUOO_X3_PAD%
             }{\ButtonPower}%
         \opt{MROBE100_PAD}{\ButtonDisplay}%
         \opt{IPOD_1G2G_PAD,IPOD_3G_PAD,IPOD_4G_PAD}{Long \ButtonSelect}%
         \opt{GIGABEAT_PAD,GIGABEAT_S_PAD,PBELL_VIBE500_PAD,MPIO_HD300_PAD}%
             {\ButtonMenu}%
         \opt{IRIVER_H100_PAD,IRIVER_H300_PAD}{\ButtonMode}%
-        \opt{RECORDER_PAD}{\ButtonFTwo}%
-        \opt{ONDIO_PAD}{Long \ButtonMenu}
         \opt{MPIO_HD200_PAD}{Long \ButtonPlay}
-        \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonPlay+\ButtonLeft}
+        \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonRew}
+        \opt{RG_NANO_PAD}{\ButtonB}
         \opt{touchscreen}{\TouchTopLeft}
             &
         \opt{HAVEREMOTEKEYMAP}{
@@ -188,13 +183,13 @@ these markers:
         Main Menu
         \\
 
-%        \nopt{IPOD_1G2G_PAD,IPOD_3G_PAD,IPOD_4G_PAD,ONDIO_PAD,RECORDER_PAD}{%
         \opt{SANSA_E200_PAD,SANSA_FUZE_PAD,SANSA_C200_PAD,GIGABEAT_PAD,GIGABEAT_S_PAD%
             ,IRIVER_H100_PAD,IRIVER_H300_PAD,MROBE100_PAD,IAUDIO_X5_PAD,IRIVER_H10_PAD%
             ,MPIO_HD200_PAD,PBELL_VIBE500_PAD,touchscreen,SANSA_FUZEPLUS_PAD%
-            ,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{% 
+            ,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD,RG_NANO_PAD}{%
             \nopt{IRIVER_H10_PAD,touchscreen,PBELL_VIBE500_PAD,SAMSUNG_YH92X_PAD,%
-                MPIO_HD200_PAD,MPIO_HD300_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH820_PAD}%
+                MPIO_HD200_PAD,MPIO_HD300_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH820_PAD%
+                ,RG_NANO_PAD}%
                 {Long \ButtonSelect}%
             \opt{IRIVER_H10_PAD}{Long \ButtonPlay}
             \opt{touchscreen}{Long \TouchCenter}
@@ -202,29 +197,31 @@ these markers:
             \opt{SANSA_FUZEPLUS_PAD}{\ButtonBottomLeft}
             \opt{MPIO_HD200_PAD}{Long \ButtonFunc}
             \opt{MPIO_HD300_PAD}{Long \ButtonEnter}
-            \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonPlay+\ButtonDown}%
+            \opt{RG_NANO_PAD}{\ButtonX}
+            \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{Long \ButtonPlay}%
                 &
             \opt{HAVEREMOTEKEYMAP}{
                 &}
             Context Menu
             \\
         }
-        
-        \opt{SANSA_E200_PAD,SANSA_C200_PAD,SANSA_FUZE_PAD,RECORDER_PAD,MROBE100_PAD%
+
+        \opt{SANSA_E200_PAD,SANSA_C200_PAD,SANSA_FUZE_PAD,MROBE100_PAD%
             ,GIGABEAT_PAD,GIGABEAT_S_PAD,IRIVER_H100_PAD,IRIVER_H300_PAD,SANSA_CLIP_PAD%
             ,PBELL_VIBE500_PAD,MPIO_HD200_PAD,touchscreen,SANSA_FUZEPLUS_PAD,
-            ,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{%
+            ,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD,RG_NANO_PAD}{%
             \opt{SANSA_E200_PAD,SANSA_C200_PAD,IRIVER_H100_PAD,IRIVER_H300_PAD%
                 ,MPIO_HD200_PAD,MPIO_HD300_PAD}{\ButtonRec}%
             \opt{SANSA_FUZE_PAD,SANSA_CLIP_PAD}{\ButtonHome}%
-            \opt{RECORDER_PAD}{\ButtonOn}%
             \opt{MROBE100_PAD}{\ButtonPower}%
             \opt{GIGABEAT_PAD}{\ButtonA}%
             \opt{GIGABEAT_S_PAD}{\ButtonPlay}%
             \opt{touchscreen}{\TouchTopRight}%
             \opt{PBELL_VIBE500_PAD}{\ButtonCancel}%
             \opt{SANSA_FUZEPLUS_PAD}{\ButtonBottomRight}%
-            \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonPlay+\ButtonUp}%
+            \opt{SAMSUNG_YH92X_PAD}{\ButtonFF{} + \ButtonUp}%
+            \opt{RG_NANO_PAD}{\ButtonY}
+            \opt{SAMSUNG_YH820_PAD}{\ButtonRec{} + \ButtonUp}%
                 &
             \opt{HAVEREMOTEKEYMAP}{
                 &}
@@ -293,7 +290,7 @@ these markers:
 \item [Options. ]
     Customize the behavior of the plugin in certain ways.
     \begin{description}
-        \item[Show Child Variations?] Enable this to mark child variations on 
+        \item[Show Child Variations?] Enable this to mark child variations on
             he board if there are more than one.  Note: variations which don't
             start with a move are not visible in this way.
         \item[Disable Idle Poweroff?] Enable this if you do not want the \dap{}
@@ -348,4 +345,3 @@ these markers:
         \item[Done.] Go back to the previous screen.
     \end{description}
 \end{description}
-

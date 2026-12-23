@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id: keymap-sdl.c 28704 2010-11-29 11:28:53Z teru $
  *
  * Copyright (C) 2013 Lorenzo Miori
  *
@@ -99,7 +98,7 @@ static const struct button_mapping button_context_settings_right_is_inc[]  = {
 static const struct button_mapping button_context_yesno[]  = {
     LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_STD)
 }; /* button_context_settings_yesno */
-
+#if 0
 static const struct button_mapping button_context_colorchooser[]  = {
     LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_CUSTOM|CONTEXT_SETTINGS),
 }; /* button_context_colorchooser */
@@ -107,7 +106,7 @@ static const struct button_mapping button_context_colorchooser[]  = {
 static const struct button_mapping button_context_eq[]  = {
     LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_CUSTOM|CONTEXT_SETTINGS),
 }; /* button_context_eq */
-
+#endif
 /** Bookmark Screen **/
 static const struct button_mapping button_context_bmark[]  = {
     LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_LIST),
@@ -132,7 +131,7 @@ static const struct button_mapping button_context_radio[]  = {
 
 const struct button_mapping* target_get_context_mapping(int context)
 {
-    switch (context)
+    switch (context & ~CONTEXT_LOCKED)
     {
         case CONTEXT_STD:
             return button_context_standard;

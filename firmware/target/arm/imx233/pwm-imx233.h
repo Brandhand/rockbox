@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 by Amaury Pouly
  *
@@ -22,12 +21,6 @@
 #define __PWM_IMX233_H__
 
 #include "system.h"
-
-#include "regs/regs-pwm.h"
-
-/* fake field for simpler programming */
-#define BP_PWM_CTRL_PWMx_ENABLE(x)  (x)
-#define BM_PWM_CTRL_PWMx_ENABLE(x)  (1 << (x))
 
 #define IMX233_PWM_MAX_PERIOD   (1 << 16)
 

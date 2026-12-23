@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Mat Holton
  *
@@ -28,35 +27,8 @@
 
 
 /* variable button definitions */
-#if CONFIG_KEYPAD == RECORDER_PAD
-#define AST_PAUSE BUTTON_ON
-#define AST_QUIT BUTTON_OFF
-#define AST_THRUST BUTTON_UP
-#define AST_HYPERSPACE BUTTON_DOWN
-#define AST_LEFT BUTTON_LEFT
-#define AST_RIGHT BUTTON_RIGHT
-#define AST_FIRE BUTTON_PLAY
-
-#elif CONFIG_KEYPAD == ARCHOS_AV300_PAD
-#define AST_PAUSE BUTTON_ON
-#define AST_QUIT BUTTON_OFF
-#define AST_THRUST BUTTON_UP
-#define AST_HYPERSPACE BUTTON_DOWN
-#define AST_LEFT BUTTON_LEFT
-#define AST_RIGHT BUTTON_RIGHT
-#define AST_FIRE BUTTON_SELECT
-
-#elif CONFIG_KEYPAD == ONDIO_PAD
-#define AST_PAUSE (BUTTON_MENU | BUTTON_OFF)
-#define AST_QUIT BUTTON_OFF
-#define AST_THRUST BUTTON_UP
-#define AST_HYPERSPACE BUTTON_DOWN
-#define AST_LEFT BUTTON_LEFT
-#define AST_RIGHT BUTTON_RIGHT
-#define AST_FIRE BUTTON_MENU
-
-#elif (CONFIG_KEYPAD == IRIVER_H100_PAD) || \
-      (CONFIG_KEYPAD == IRIVER_H300_PAD)
+#if (CONFIG_KEYPAD == IRIVER_H100_PAD) || \
+    (CONFIG_KEYPAD == IRIVER_H300_PAD)
 #define AST_PAUSE BUTTON_REC
 #define AST_QUIT BUTTON_OFF
 #define AST_THRUST BUTTON_UP
@@ -78,10 +50,10 @@
 
 #elif (CONFIG_KEYPAD == IPOD_4G_PAD) || (CONFIG_KEYPAD == IPOD_3G_PAD) || \
       (CONFIG_KEYPAD == IPOD_1G2G_PAD)
-#define AST_PAUSE (BUTTON_SELECT | BUTTON_PLAY)
-#define AST_QUIT (BUTTON_SELECT | BUTTON_MENU)
-#define AST_THRUST BUTTON_MENU
-#define AST_HYPERSPACE BUTTON_PLAY
+#define AST_PAUSE BUTTON_PLAY
+#define AST_QUIT BUTTON_MENU
+#define AST_THRUST BUTTON_RIGHT
+#define AST_HYPERSPACE BUTTON_LEFT
 #define AST_LEFT BUTTON_SCROLL_BACK
 #define AST_RIGHT BUTTON_SCROLL_FWD
 #define AST_FIRE BUTTON_SELECT
@@ -230,9 +202,10 @@
 #define AST_QUIT BUTTON_POWER
 
 #elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
+      (CONFIG_KEYPAD == SAMSUNG_YH92X_PAD)
+
 #define AST_PAUSE      BUTTON_FFWD
-#define AST_QUIT       BUTTON_REC
+#define AST_QUIT       BUTTON_REW
 #define AST_THRUST     BUTTON_UP
 #define AST_HYPERSPACE BUTTON_DOWN
 #define AST_LEFT       BUTTON_LEFT
@@ -240,6 +213,7 @@
 #define AST_FIRE       BUTTON_PLAY
 
 #elif (CONFIG_KEYPAD == PBELL_VIBE500_PAD)
+
 #define AST_PAUSE      BUTTON_PLAY
 #define AST_QUIT       BUTTON_REC
 #define AST_THRUST     BUTTON_UP
@@ -284,8 +258,8 @@
 #define AST_QUIT BUTTON_POWER
 #define AST_THRUST BUTTON_UP
 #define AST_HYPERSPACE BUTTON_DOWN
-#define AST_LEFT BUTTON_LEFT
-#define AST_RIGHT BUTTON_RIGHT
+#define AST_LEFT BUTTON_SCROLL_BACK
+#define AST_RIGHT BUTTON_SCROLL_FWD
 #define AST_FIRE BUTTON_SELECT
 
 #elif (CONFIG_KEYPAD == SAMSUNG_YPR0_PAD)
@@ -340,6 +314,102 @@
 #define AST_LEFT        BUTTON_LEFT
 #define AST_RIGHT       BUTTON_PLAY
 #define AST_FIRE        BUTTON_RIGHT
+
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+#define AST_QUIT        BUTTON_POWER
+
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+#define AST_QUIT        BUTTON_POWER
+#define AST_THRUST      BUTTON_UP
+#define AST_HYPERSPACE  BUTTON_VOLUP
+#define AST_LEFT        BUTTON_LEFT
+#define AST_RIGHT       BUTTON_RIGHT
+#define AST_FIRE        BUTTON_SELECT
+
+#elif (CONFIG_KEYPAD == XDUOO_X3_PAD) || (CONFIG_KEYPAD == XDUOO_X3II_PAD) ||  (CONFIG_KEYPAD == XDUOO_X20_PAD)
+#define AST_PAUSE       BUTTON_VOL_UP
+#define AST_QUIT        BUTTON_POWER
+#define AST_THRUST      BUTTON_HOME
+#define AST_HYPERSPACE  BUTTON_OPTION
+#define AST_LEFT        BUTTON_PREV
+#define AST_RIGHT       BUTTON_NEXT
+#define AST_FIRE        BUTTON_PLAY
+
+#elif (CONFIG_KEYPAD == IHIFI_770_PAD) || (CONFIG_KEYPAD == IHIFI_800_PAD)
+#define AST_PAUSE       BUTTON_PLAY
+#define AST_QUIT        BUTTON_POWER
+#define AST_THRUST      BUTTON_NEXT
+#define AST_HYPERSPACE  BUTTON_PREV
+#define AST_LEFT        BUTTON_HOME
+#define AST_RIGHT       BUTTON_VOL_DOWN
+#define AST_FIRE        BUTTON_VOL_UP
+
+#elif (CONFIG_KEYPAD == EROSQ_PAD)
+#define AST_PAUSE       BUTTON_PREV
+#define AST_QUIT        BUTTON_POWER
+#define AST_THRUST      BUTTON_PLAY
+#define AST_HYPERSPACE  BUTTON_MENU
+#define AST_LEFT        BUTTON_SCROLL_BACK
+#define AST_RIGHT       BUTTON_SCROLL_FWD
+#define AST_FIRE        BUTTON_BACK
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+#define AST_PAUSE       BUTTON_MENU
+#define AST_QUIT        BUTTON_POWER
+#define AST_THRUST      BUTTON_SELECT
+#define AST_HYPERSPACE  BUTTON_BACK
+#define AST_LEFT        BUTTON_LEFT
+#define AST_RIGHT       BUTTON_RIGHT
+#define AST_FIRE        BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+/* use touchscreen */
+
+#elif CONFIG_KEYPAD == MA_PAD
+#define AST_PAUSE       BUTTON_MENU
+#define AST_QUIT        BUTTON_BACK
+#define AST_THRUST      BUTTON_PLAY
+#define AST_HYPERSPACE  BUTTON_UP
+#define AST_LEFT        BUTTON_LEFT
+#define AST_RIGHT       BUTTON_RIGHT
+#define AST_FIRE        BUTTON_DOWN
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+#define AST_PAUSE       BUTTON_X
+#define AST_QUIT        BUTTON_START
+#define AST_THRUST      BUTTON_UP
+#define AST_HYPERSPACE  BUTTON_DOWN
+#define AST_LEFT        BUTTON_LEFT
+#define AST_RIGHT       BUTTON_RIGHT
+#define AST_FIRE        BUTTON_A
+
+#elif CONFIG_KEYPAD == N3DS_PAD
+#define AST_PAUSE       BUTTON_MENU
+#define AST_QUIT        BUTTON_BACK
+#define AST_THRUST      BUTTON_UP
+#define AST_HYPERSPACE  BUTTON_DOWN
+#define AST_LEFT        BUTTON_LEFT
+#define AST_RIGHT       BUTTON_RIGHT
+#define AST_FIRE        BUTTON_SELECT
+
+#elif CONFIG_KEYPAD == ECHO_R1_PAD
+
+#define AST_PAUSE       BUTTON_START
+#define AST_QUIT        BUTTON_POWER
+#define AST_THRUST      BUTTON_UP
+#define AST_HYPERSPACE  BUTTON_DOWN
+#define AST_LEFT        BUTTON_LEFT
+#define AST_RIGHT       BUTTON_RIGHT
+#define AST_FIRE        BUTTON_A
+
+#elif CONFIG_KEYPAD == PSP_PAD
+#define AST_PAUSE       BUTTON_MENU
+#define AST_QUIT        BUTTON_BACK
+#define AST_THRUST      BUTTON_UP
+#define AST_HYPERSPACE  BUTTON_DOWN
+#define AST_LEFT        BUTTON_LEFT
+#define AST_RIGHT       BUTTON_RIGHT
+#define AST_FIRE        BUTTON_SELECT
 
 #else
 #error No keymap defined!
@@ -1880,8 +1950,11 @@ static bool spacerocks_help(void)
 
 #define PLUGIN_OTHER 10
 static bool ingame;
-static int spacerocks_menu_cb(int action, const struct menu_item_ex *this_item)
+static int spacerocks_menu_cb(int action,
+                             const struct menu_item_ex *this_item,
+                             struct gui_synclist *this_list)
 {
+    (void)this_list;
     if (action == ACTION_REQUEST_MENUITEM
         && !ingame && ((intptr_t)this_item)==0)
         return ACTION_EXIT_MENUITEM;
@@ -1891,7 +1964,7 @@ static int spacerocks_menu_cb(int action, const struct menu_item_ex *this_item)
 static int spacerocks_menu(void)
 {
     int selection = 0;
-    MENUITEM_STRINGLIST(main_menu, "Spacerocks Menu", spacerocks_menu_cb,
+    MENUITEM_STRINGLIST(main_menu, "Spacerocks", spacerocks_menu_cb,
                         "Resume Game", "Start New Game",
                         "Help", "High Scores",
                         "Playback Control", "Quit");
@@ -2091,10 +2164,12 @@ enum plugin_status plugin_start(const void* parameter)
 #endif
     /* universal font */
     rb->lcd_setfont(FONT_SYSFIXED);
+
     /* Turn off backlight timeout */
     backlight_ignore_timeout();
+
     highscore_load(SCORE_FILE, highscores, NUM_SCORES);
-    rb->srand(*rb->current_tick);
+
 
     /* create stars once, and once only: */
     create_stars();
@@ -2104,6 +2179,7 @@ enum plugin_status plugin_start(const void* parameter)
 
     rb->lcd_setfont(FONT_UI);
     highscore_save(SCORE_FILE, highscores, NUM_SCORES);
+
     /* Turn on backlight timeout (revert to settings) */
     backlight_use_settings();
 

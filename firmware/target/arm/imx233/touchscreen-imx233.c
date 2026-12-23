@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2012 by Amaury Pouly
  *
@@ -23,9 +22,6 @@
 #include "kernel.h"
 #include "touchscreen-imx233.h"
 #include "stdlib.h"
-#ifdef SAMSUNG_YPZ5
-#include "pinctrl-imx233.h"
-#endif
 
 /* Description:
  * the driver basically has 2 modes:
@@ -57,6 +53,10 @@ enum touch_state_t
 
 static enum touch_state_t touch_state;
 static int touch_chan = -1;
+#if IMX233_SUBTARGET < 3700
+/* See imx233_touchscreen_init() */
+static int touch_chan_xp = -1, touch_chan_yp = -1;
+#endif
 static int touch_delay = -1;
 static int touch_x, touch_y;
 /* once a touch is confirmed, the parameters are copied to these value for
@@ -78,39 +78,22 @@ static void touch_channel_irq(int chan)
     process();
 }
 
-#ifdef SAMSUNG_YPZ5
-/* On this target we need to manually setup pulldown pins,
- * using specific GPIO lines
- */
-static void pulldown_setup(bool xminus_enable, bool yminus_enable,
-    bool xplus_enable, bool yplus_enable)
-{
-    /* TX+ */
-    imx233_pinctrl_set_gpio(0, 25, xplus_enable);
-    /* TX- */
-    imx233_pinctrl_set_gpio(3, 15, xminus_enable);
-    /* TY+ */
-    imx233_pinctrl_set_gpio(0, 26, yplus_enable);
-    /* TY- */
-    imx233_pinctrl_set_gpio(1, 21, yminus_enable);
-}
-#endif
-
 static void kick_measure(bool pull_x, bool pull_y, bool detect, int src)
 {
-    if(touch_chan >= 0)
-        imx233_lradc_release_channel(touch_chan);
-    touch_chan = imx233_lradc_acquire_channel(src, TIMEOUT_NOBLOCK);
-    if(touch_chan < 0)
-        panicf("touchscreen: cannot get adc channel");
+#if IMX233_SUBTARGET < 3700
+    /* Select proper channel on STMP3600 */
+    if(src == LRADC_SRC_XPLUS)
+        touch_chan = touch_chan_xp;
+    else if(src == LRADC_SRC_XPLUS)
+        touch_chan = touch_chan_xp;
+    else
+        panicf("Unknown channel source %d in touchscreen", src);
+#endif
     /* enable interrupt */
     imx233_lradc_set_channel_irq_callback(touch_chan, &touch_channel_irq);
     imx233_icoll_enable_interrupt(INT_SRC_LRADC_CHx(touch_chan), true);
     imx233_lradc_enable_channel_irq(touch_chan, true);
     /* setup measurement: x- pull down and x+ pull up */
-#ifdef SAMSUNG_YPZ5
-    pulldown_setup(pull_x, pull_y, pull_x, pull_y);
-#endif
     imx233_lradc_setup_touch(pull_x, pull_y, pull_x, pull_y, detect);
     imx233_lradc_enable_touch_detect_irq(false);
     imx233_lradc_enable_channel_irq(touch_chan, true);
@@ -130,9 +113,6 @@ static void enter_state(enum touch_state_t state)
     switch(state)
     {
         case TOUCH_STATE_WAIT:
-#ifdef SAMSUNG_YPZ5
-            pulldown_setup(false, false, false, false);
-#endif
             imx233_lradc_setup_touch(false, false, false, false, true);
             imx233_lradc_enable_touch_detect_irq(true);
             break;
@@ -192,7 +172,23 @@ void imx233_touchscreen_init(void)
 {
     touch_delay = imx233_lradc_acquire_delay(TIMEOUT_NOBLOCK);
     if(touch_delay < 0)
-        panicf("Cannot acquire channel and delays for touchscreen measurement");
+        panicf("Cannot acquire delay for touchscreen measurement");
+#if IMX233_SUBTARGET >= 3700
+    /* On STMP3700+, any channel can measure any source so one channel is enough
+     * for all operations */
+    touch_chan = imx233_lradc_acquire_channel(LRADC_SRC_XPLUS, TIMEOUT_NOBLOCK);
+    if(touch_chan < 0)
+        panicf("touchscreen: cannot get adc channel");
+#else
+    /* On STMP3600, channel mapping is fixed for touch screen so we need to reserve
+     * two channels */
+    touch_chan_xp = imx233_lradc_acquire_channel(LRADC_SRC_XPLUS, TIMEOUT_NOBLOCK);
+    if(touch_chan_xp < 0)
+        panicf("touchscreen: cannot get adc X+ channel");
+    touch_chan_yp = imx233_lradc_acquire_channel(LRADC_SRC_YPLUS, TIMEOUT_NOBLOCK);
+    if(touch_chan_yp < 0)
+        panicf("touchscreen: cannot get adc Y+ channel");
+#endif
     imx233_touchscreen_enable(false);
 }
 

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Karl Kurbjun
  *
@@ -33,7 +32,7 @@
 #define MODEL_NUMBER 22
 
 /* define this if you use an ATA controller */
-#define CONFIG_STORAGE STORAGE_ATA
+#define CONFIG_STORAGE STORAGE(0, ATA)
 
 /*define this if the ATA controller and method of USB access support LBA48 */
 #define HAVE_LBA48
@@ -41,8 +40,8 @@
 /* Define this to add support for ATA DMA */
 //#define HAVE_ATA_DMA
 
-/* define this if you have a bitmap LCD display */
-#define HAVE_LCD_BITMAP
+
+
 
 /* define this if you have a colour LCD */
 #define HAVE_LCD_COLOR
@@ -65,9 +64,6 @@
 /* define this if the target has volume keys which can be used in the lists */
 #define HAVE_VOLUME_IN_LIST
 
-/* define this if you want viewport clipping enabled for safe LCD functions */
-#define HAVE_VIEWPORT_CLIP
-
 /* LCD dimensions */
 #define CONFIG_LCD LCD_MROBE500
 
@@ -81,7 +77,7 @@
 #define _RESOLUTION         _LCD_RES_VGA
 #define _ORIENTATION        _LCD_LANDSCAPE
 
-#if _RESOLUTION == _LCD_RES_VGA 
+#if _RESOLUTION == _LCD_RES_VGA
 #define LCD_NATIVE_WIDTH 480
 #define LCD_NATIVE_HEIGHT 640
 #define LCD_DPI 216
@@ -143,8 +139,8 @@
 /* define this if the target has volume keys which can be used in the lists */
 #define HAVE_VOLUME_IN_LIST
 
-/* Define this if you do software codec */
-#define CONFIG_CODEC SWCODEC
+
+
 
 //#define HAVE_HARDWARE_BEEP
 
@@ -175,7 +171,7 @@
 #define HAVE_SW_POWEROFF
 
 /* The number of bytes reserved for loadable codecs */
-#define CODEC_SIZE 0x100000
+#define CODEC_SIZE 0x80000
 
 /* The number of bytes reserved for loadable plugins */
 #if LCD_NATIVE_WIDTH < 480
@@ -191,14 +187,14 @@
 #define BATTERY_CAPACITY_MIN 1000        /* min. capacity selectable */
 #define BATTERY_CAPACITY_MAX 2000        /* max. capacity selectable */
 #define BATTERY_CAPACITY_INC 100         /* capacity increment */
-#define BATTERY_TYPES_COUNT  1          /* only one type */
+
 
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 
 /* define current usage levels */
 #define CURRENT_NORMAL     85 /* Measured */
 #define CURRENT_BACKLIGHT  200 /* Over 200 mA total measured when on */
-#define CURRENT_RECORD     0  /* no recording */
+#define CURRENT_REMOTE     2   /* FIXME: placeholder value */
 
 /* Hardware controlled charging with monitoring */
 #define CONFIG_CHARGING CHARGING_MONITOR
@@ -213,6 +209,7 @@
 #define CONFIG_USBOTG       USBOTG_M66591
 
 #define HAVE_USBSTACK
+#define HAVE_BOOTLOADER_USB_MODE
 //#define HAVE_USB_POWER
 //#define USBPOWER_BUTTON     BUTTON_POWER
 //#define USBPOWER_BTN_IGNORE BUTTON_TOUCH
@@ -223,7 +220,7 @@
 #define HAVE_USB_HID_MOUSE
 
 /* Define this if hardware supports alternate blitting */
-#define HAVE_LCD_MODES LCD_MODE_RGB565 | LCD_MODE_YUV | LCD_MODE_PAL256
+#define HAVE_LCD_MODES (LCD_MODE_RGB565 | LCD_MODE_YUV | LCD_MODE_PAL256)
 
 #define CONFIG_CPU DM320
 
@@ -241,18 +238,11 @@
 /* Define this if you have ATA power-off control */
 #define HAVE_ATA_POWER_OFF
 
-/* Offset ( in the firmware file's header ) to the file CRC */
-#define FIRMWARE_OFFSET_FILE_CRC 0
-
-/* Offset ( in the firmware file's header ) to the real data */
-#define FIRMWARE_OFFSET_FILE_DATA 8
-
 /* Define this if you have adjustable CPU frequency */
 #define HAVE_ADJUSTABLE_CPU_FREQ
 
 #define BOOTFILE_EXT "mrobe500"
 #define BOOTFILE "rockbox." BOOTFILE_EXT
-#define BOOTDIR "/.rockbox"
 
 #define IRAM_LCDFRAMEBUFFER IBSS_ATTR /* put the lcd frame buffer in IRAM */
 

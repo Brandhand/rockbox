@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Copyright (C) 2009 by Andrew Mahone
 *
@@ -53,6 +52,7 @@
 #define strlen rb->strlen
 #define strlcpy rb->strlcpy
 #define strrchr rb->strrchr
+#define fix_path_part rb->fix_path_part
 
 #endif
 

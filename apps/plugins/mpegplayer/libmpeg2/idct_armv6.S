@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 by Jens Arnold
  *
@@ -19,6 +18,9 @@
  *
  ****************************************************************************/
 
+#include "config.h"
+
+    .syntax unified
 
     .global     mpeg2_idct_copy
     .type       mpeg2_idct_copy, %function
@@ -36,7 +38,7 @@
 
 .row_loop:
     ldmia   r0!, {r2, r3, r10, r11} @ fetch f0, f2, f4, f6, f1, f3, f5, f7
-    ldrd    r4, L_W1357         @ load  W1, W3, W5, W7
+    ldrd    r4, r5, L_W1357     @ load  W1, W3, W5, W7
 
     smuad   r6, r4, r10         @ b0 = W1 * f1 + W3 * f3
     smultt  r7, r5, r10         @ -b1 = W7 * f3
@@ -56,7 +58,7 @@
     smlatb  r7, r4, r10, r7     @ b1 += W3 * f1
     smlatt  r8, r4, r11, r8     @ b2 += W3 * f7
 
-    ldrd    r4, L_W0246         @ load  W0, W2, W4, W6
+    ldrd    r4, r5, L_W0246     @ load  W0, W2, W4, W6
     add     r2, r2, #1          @ f0 += 1
 
     smulbb  r10, r5, r3         @ a0' = W4 * f4
@@ -127,7 +129,7 @@ L_W0246:
 
 .col_loop:
     ldmia   r0!, {r2, r3, r10, r11} @ fetch f0, f2, f4, f6, f1, f3, f5, f7
-    ldrd    r4, L_W1357         @ load  W1, W3, W5, W7
+    ldrd    r4, r5, L_W1357     @ load  W1, W3, W5, W7
 
     smuad   r6, r4, r10         @ b0 = W1 * f1 + W3 * f3
     smultt  r7, r5, r10         @ -b1 = W7 * f3
@@ -147,7 +149,7 @@ L_W0246:
     smlatb  r7, r4, r10, r7     @ b1 += W3 * f1
     smlatt  r8, r4, r11, r8     @ b2 += W3 * f7
 
-    ldrd    r4, L_W0246         @ load  W0, W2, W4, W6
+    ldrd    r4, r5, L_W0246     @ load  W0, W2, W4, W6
     add     r2, r2, #32         @ DC offset: 0.5
 
     smulbb  r10, r5, r3         @ a0' = W4 * f4
@@ -228,7 +230,7 @@ mpeg2_idct_copy:
 mpeg2_idct_add:
     cmp    r0, #129
     mov    r0, r1
-    ldreqsh r1, [r0, #0]
+    ldrsheq r1, [r0, #0]
     bne    1f
     and    r1, r1, #0x70
     cmp    r1, #0x40
@@ -260,7 +262,7 @@ mpeg2_idct_add:
     strd   r4, [r1]             @ r4, r5
     add    r1, r1, r2
     cmp    r0, r3
-    ldrlod r8, [r1]             @ r8, r9
+    ldrdlo r8, [r1]             @ r8, r9
     blo    2b
 
     ldmfd  sp!, {r4-r11, pc}
@@ -291,7 +293,7 @@ mpeg2_idct_add:
     strd   r0, [r2]             @ r0, r1
     add    r2, r2, r3
     cmp    r2, r12
-    ldrlod r0, [r2]             @ r0, r1
+    ldrdlo r0, [r2]             @ r0, r1
     blo    4b
 
     ldmfd  sp!, {r4, pc}

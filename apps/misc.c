@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Daniel Stenberg
  *
@@ -28,6 +27,10 @@
 #include "misc.h"
 #include "system.h"
 #include "lcd.h"
+#include "language.h" /* is_lang_rtl() */
+#include "iap-usb.h"
+#include "rbpaths.h"
+
 #ifdef HAVE_DIRCACHE
 #include "dircache.h"
 #endif
@@ -52,16 +55,17 @@
 #include "power.h"
 #include "powermgmt.h"
 #include "backlight.h"
-#include "version.h"
 #include "font.h"
 #include "splash.h"
 #include "tagcache.h"
-#include "scrobbler.h"
 #include "sound.h"
 #include "playlist.h"
 #include "yesno.h"
 #include "viewport.h"
 #include "list.h"
+#include "fixedpoint.h"
+#include "open_plugin.h"
+#include "statusbar-skinned.h"
 
 #include "debug.h"
 
@@ -73,7 +77,7 @@
 #include "iap.h"
 #endif
 
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
 #include "ata_mmc.h"
 #endif
 #include "tree.h"
@@ -81,24 +85,25 @@
 #if defined(HAVE_RECORDING) && !defined(__PCTOOL__)
 #include "recording.h"
 #endif
-#if defined(HAVE_LCD_BITMAP) && !defined(__PCTOOL__)
+#if !defined(__PCTOOL__)
 #include "bmp.h"
 #include "icons.h"
-#endif /* End HAVE_LCD_BITMAP */
+#endif /* !__PCTOOL__ */
 #include "bookmark.h"
 #include "wps.h"
 #include "playback.h"
-#if CONFIG_CODEC == SWCODEC
 #include "voice_thread.h"
-#else
-#include "mp3_playback.h"
-#endif
+#include "scrobbler.h"
 
 #ifdef BOOTFILE
 #if !defined(USB_NONE) && !defined(USB_HANDLED_BY_OF) \
         || defined(HAVE_HOTSWAP_STORAGE_AS_MAIN)
 #include "rolo.h"
 #endif
+#endif
+
+#ifndef PLUGIN
+#include "core_alloc.h" /*core_load_bmp()*/
 #endif
 
 #ifdef HAVE_HARDWARE_CLICK
@@ -109,53 +114,74 @@
 const unsigned char * const byte_units[] =
 {
     ID2P(LANG_BYTE),
-    ID2P(LANG_KILOBYTE),
-    ID2P(LANG_MEGABYTE),
-    ID2P(LANG_GIGABYTE)
+    ID2P(LANG_KIBIBYTE),
+    ID2P(LANG_MEBIBYTE),
+    ID2P(LANG_GIBIBYTE)
 };
 
-const unsigned char * const * const kbyte_units = &byte_units[1];
+const unsigned char * const * const kibyte_units = &byte_units[1];
+
+/* units used with format_time_auto, option_select.c->option_get_valuestring() */
+const unsigned char * const unit_strings_core[] =
+{
+    [UNIT_INT] = "",    [UNIT_MS]  = "ms",
+    [UNIT_SEC] = "s",   [UNIT_MIN] = "min",
+    [UNIT_HOUR]= "hr",  [UNIT_KHZ] = "kHz",
+    [UNIT_DB]  = "dB",  [UNIT_PERCENT] = "%",
+    [UNIT_MAH] = "mAh", [UNIT_PIXEL] = "px",
+    [UNIT_PER_SEC] = "per sec",
+    [UNIT_HERTZ] = "Hz",
+    [UNIT_MB]  = "MB",  [UNIT_KBIT]  = "kb/s",
+    [UNIT_PM_TICK] = "units/10ms",
+};
 
 /* Format a large-range value for output, using the appropriate unit so that
  * the displayed value is in the range 1 <= display < 1000 (1024 for "binary"
  * units) if possible, and 3 significant digits are shown. If a buffer is
  * given, the result is snprintf()'d into that buffer, otherwise the result is
  * voiced.*/
-char *output_dyn_value(char *buf, int buf_size, int value,
-                       const unsigned char * const *units, bool bin_scale)
+char *output_dyn_value(char *buf,
+                       int buf_size,
+                       int64_t value,
+                       const unsigned char * const *units,
+                       unsigned int unit_count,
+                       bool binary_scale)
 {
-    int scale = bin_scale ? 1024 : 1000;
-    int fraction = 0;
-    int unit_no = 0;
+    unsigned int scale = binary_scale ? 1024 : 1000;
+    unsigned int fraction = 0;
+    unsigned int unit_no = 0;
+    uint64_t value_abs = (value < 0) ? -value : value;
     char tbuf[5];
+    int value2;
 
-    while (value >= scale)
+    while (value_abs >= scale && unit_no < (unit_count - 1))
     {
-        fraction = value % scale;
-        value /= scale;
+        fraction = value_abs % scale;
+        value_abs /= scale;
         unit_no++;
     }
-    if (bin_scale)
-        fraction = fraction * 1000 / 1024;
 
-    if (value >= 100 || !unit_no)
+    value2 = (value < 0) ? -value_abs : value_abs; /* preserve sign */
+    fraction = (fraction * 1000 / scale) / 10;
+
+    if (value_abs >= 100 || fraction >= 100 || !unit_no)
         tbuf[0] = '\0';
-    else if (value >= 10)
-        snprintf(tbuf, sizeof(tbuf), "%01d", fraction / 100);
+    else if (value_abs >= 10)
+        snprintf(tbuf, sizeof(tbuf), "%01u", fraction / 10);
     else
-        snprintf(tbuf, sizeof(tbuf), "%02d", fraction / 10);
+        snprintf(tbuf, sizeof(tbuf), "%02u", fraction);
 
     if (buf)
     {
         if (*tbuf)
-            snprintf(buf, buf_size, "%d%s%s%s", value, str(LANG_POINT),
+            snprintf(buf, buf_size, "%d%s%s%s", value2, str(LANG_POINT),
                      tbuf, P2STR(units[unit_no]));
         else
-            snprintf(buf, buf_size, "%d%s", value, P2STR(units[unit_no]));
+            snprintf(buf, buf_size, "%d%s", value2, P2STR(units[unit_no]));
     }
     else
     {
-        talk_fractional(tbuf, value, P2ID(units[unit_no]));
+        talk_fractional(tbuf, value2, P2ID(units[unit_no]));
     }
     return buf;
 }
@@ -164,7 +190,8 @@ char *output_dyn_value(char *buf, int buf_size, int value,
  * returns true if the playlist should be replaced */
 bool warn_on_pl_erase(void)
 {
-    if (global_settings.warnon_erase_dynplaylist &&
+    if (global_status.resume_index != -1 &&
+        global_settings.warnon_erase_dynplaylist &&
         !global_settings.party_mode &&
         playlist_modified(NULL))
     {
@@ -172,12 +199,59 @@ bool warn_on_pl_erase(void)
             {ID2P(LANG_WARN_ERASEDYNPLAYLIST_PROMPT)};
         static const struct text_message message={lines, 1};
 
-        return (gui_syncyesno_run(&message, NULL, NULL) == YESNO_YES);
+        if (gui_syncyesno_run(&message, NULL, NULL) == YESNO_YES)
+            return true;
+        else
+        {
+            splash(HZ, ID2P(LANG_CANCEL));
+            return false;
+        }
     }
     else
         return true;
 }
 
+bool show_search_progress(bool init, int display_count, int current, int total)
+{
+    static long last_tick, talked_tick;
+
+    /* Don't show splashes for 1/2 second after starting search */
+    if (init)
+    {
+        last_tick = current_tick + HZ/2;
+        talked_tick = 0;
+        return true;
+    }
+
+    /* Update progress every 1/10 of a second */
+    if (TIME_AFTER(current_tick, last_tick + HZ/10))
+    {
+        if (total != current)
+            /* (voiced) */
+            splash_progress(current, total, str(LANG_PLAYLIST_SEARCH_MSG),
+                            display_count, str(LANG_OFF_ABORT));
+        else
+        {
+            if (global_settings.talk_menu &&
+                TIME_AFTER(current_tick, talked_tick + (HZ * 5)))
+            {
+                talked_tick = current_tick;
+                talk_number(display_count, false);
+                talk_id(LANG_PLAYLIST_SEARCH_MSG, true);
+            }
+            /* (voiced above) */
+            splashf(0, str(LANG_PLAYLIST_SEARCH_MSG),
+                    display_count, str(LANG_OFF_ABORT));
+        }
+
+        if (action_userabort(TIMEOUT_NOBLOCK))
+            return false;
+        last_tick = current_tick;
+        yield();
+    }
+
+    return true;
+}
 
 /* Performance optimized version of the read_line() (see below) function. */
 int fast_readline(int fd, char *buf, int buf_size, void *parameters,
@@ -215,7 +289,7 @@ int fast_readline(int fd, char *buf, int buf_size, void *parameters,
         count++;
         if (next)
         {
-            pos = buf_size - ((long)next - (long)buf) - 1;
+            pos = buf_size - ((intptr_t)next - (intptr_t)buf) - 1;
             memmove(buf, next, pos);
         }
         else
@@ -224,6 +298,8 @@ int fast_readline(int fd, char *buf, int buf_size, void *parameters,
 
     return 0;
 }
+
+#endif /* !defined(__PCTOOL__) */
 
 /* parse a line from a configuration file. the line format is:
 
@@ -249,17 +325,30 @@ bool settings_parseline(char* line, char** name, char** value)
         return false;
 
     *name = line;
-    *ptr = 0;
+    *ptr = '\0'; /* terminate previous */
     ptr++;
     ptr = skip_whitespace(ptr);
     *value = ptr;
+
+    /* strip whitespace from the right side of value */
+    ptr += strlen(ptr);
+    ptr--;
+    while ((ptr > (*value) - 1) && isspace(*ptr))
+    {
+        *ptr = '\0';
+        ptr--;
+    }
+
     return true;
 }
+
+#ifndef __PCTOOL__
 
 static void system_flush(void)
 {
     playlist_shutdown();
     tree_flush();
+    open_plugin_cache_flush();
     call_storage_idle_notifys(true); /*doesnt work on usb and shutdown from ata thread */
 }
 
@@ -268,23 +357,32 @@ static void system_restore(void)
     tree_restore();
 }
 
-static bool clean_shutdown(void (*callback)(void *), void *parameter)
+static bool clean_shutdown(enum shutdown_type sd_type,
+                           void (*callback)(void *), void *parameter)
 {
     long msg_id = -1;
+
+    if (!global_settings.show_shutdown_message && get_sleep_timer_active())
+        talk_disable(true);
+
+    status_save(true);
 
 #if CONFIG_CHARGING && !defined(HAVE_POWEROFF_WHILE_CHARGING)
     if(!charger_inserted())
 #endif
     {
         bool batt_safe = battery_level_safe();
-#if CONFIG_CODEC != SWCODEC || defined(HAVE_RECORDING)
+#if defined(HAVE_RECORDING)
         int audio_stat = audio_status();
 #endif
 
         FOR_NB_SCREENS(i)
+            viewportmanager_theme_enable(i, true, NULL);
+        clear_screen_buffer(false);
+        FOR_NB_SCREENS(i)
         {
-            screens[i].clear_display();
             screens[i].update();
+            screens[i].scroll_stop();
         }
 
         if (batt_safe)
@@ -295,12 +393,17 @@ static bool clean_shutdown(void (*callback)(void *), void *parameter)
             {
                 cancel_shutdown();
                 splash(HZ, ID2P(LANG_TAGCACHE_BUSY));
+                FOR_NB_SCREENS(i)
+                    viewportmanager_theme_undo(i, false);
                 return false;
             }
 #endif
             level = battery_level();
             if (level > 10 || level < 0)
-                splash(0, str(LANG_SHUTTINGDOWN));
+            {
+                if (global_settings.show_shutdown_message)
+                    splash(0, str(LANG_SHUTTINGDOWN));
+            }
             else
             {
                 msg_id = LANG_WARNING_BATTERY_LOW;
@@ -314,17 +417,12 @@ static bool clean_shutdown(void (*callback)(void *), void *parameter)
             splashf(0, "%s %s", str(LANG_WARNING_BATTERY_EMPTY),
                                 str(LANG_SHUTTINGDOWN));
         }
-#if CONFIG_CODEC != SWCODEC
-        if (global_settings.fade_on_stop
-            && (audio_stat & AUDIO_STATUS_PLAY))
-        {
-            fade(false, false);
-        }
-#endif
 
+#ifdef HAVE_DISK_STORAGE
         if (batt_safe) /* do not save on critical battery */
+#endif
         {
-#if defined(HAVE_RECORDING) && CONFIG_CODEC == SWCODEC
+#if defined(HAVE_RECORDING)
             if (audio_stat & AUDIO_STATUS_RECORD)
             {
                 rec_command(RECORDING_CMD_STOP);
@@ -341,31 +439,15 @@ static bool clean_shutdown(void (*callback)(void *), void *parameter)
             if (callback != NULL)
                 callback(parameter);
 
-#if CONFIG_CODEC != SWCODEC
-            /* wait for audio_stop or audio_stop_recording to complete */
-            while (audio_status())
-                sleep(1);
-#endif
-
-#if defined(HAVE_RECORDING) && CONFIG_CODEC == SWCODEC
+#if defined(HAVE_RECORDING)
             audio_close_recording();
 #endif
             scrobbler_shutdown(true);
 
-            if(global_settings.talk_menu)
-            {
-                bool enqueue = false;
-                if(msg_id != -1)
-                {
-                    talk_id(msg_id, enqueue);
-                    enqueue = true;
-                }
-                talk_id(LANG_SHUTTINGDOWN, enqueue);
-#if CONFIG_CODEC == SWCODEC
-                voice_wait();
+#ifdef IPOD_ACCESSORY_PROTOCOL
+            /* the settings saved above are only written by system_flush() */
+            iap_prepare_shutdown(true);
 #endif
-            }
-
             system_flush();
 #ifdef HAVE_EEPROM_SETTINGS
             if (firmware_settings.initialized)
@@ -376,12 +458,32 @@ static bool clean_shutdown(void (*callback)(void *), void *parameter)
             }
 #endif
         }
-#ifdef HAVE_DIRCACHE
+#ifdef HAVE_DISK_STORAGE
         else
+        {
+#ifdef IPOD_ACCESSORY_PROTOCOL
+            /* the settings saved above may still be written */
+            iap_prepare_shutdown(false);
+#endif
+#ifdef HAVE_DIRCACHE
             dircache_disable();
 #endif
+        }
+#endif
 
-        shutdown_hw();
+        if(global_settings.talk_menu)
+        {
+            bool enqueue = false;
+            if(msg_id != -1)
+            {
+                talk_id(msg_id, enqueue);
+                enqueue = true;
+            }
+            talk_id(LANG_SHUTTINGDOWN, enqueue);
+            voice_wait();
+        }
+
+        shutdown_hw(sd_type);
     }
     return false;
 }
@@ -399,27 +501,12 @@ bool list_stop_handler(void)
     {
         if (!global_settings.party_mode)
         {
-#if CONFIG_CODEC != SWCODEC
-            if (global_settings.fade_on_stop)
-                fade(false, false);
-#endif
             bookmark_autobookmark(true);
             audio_stop();
             ret = true;  /* bookmarking can make a refresh necessary */
         }
     }
 #if CONFIG_CHARGING
-#if (CONFIG_KEYPAD == RECORDER_PAD) && !defined(HAVE_SW_POWEROFF)
-    else
-    {
-        if (charger_inserted())
-            charging_splash();
-        else
-            shutdown_screen(); /* won't return if shutdown actually happens */
-
-        ret = true;  /* screen is dirty, caller needs to refresh */
-    }
-#endif
 #ifndef HAVE_POWEROFF_WHILE_CHARGING
     {
         static long last_off = 0;
@@ -441,6 +528,7 @@ bool list_stop_handler(void)
 
 #if CONFIG_CHARGING
 static bool waiting_to_resume_play = false;
+static bool paused_on_unplugged = false;
 static long play_resume_tick;
 
 static void car_adapter_mode_processing(bool inserted)
@@ -452,10 +540,10 @@ static void car_adapter_mode_processing(bool inserted)
             /*
              * Just got plugged in, delay & resume if we were playing
              */
-            if (audio_status() & AUDIO_STATUS_PAUSE)
+            if ((audio_status() & AUDIO_STATUS_PAUSE) && paused_on_unplugged)
             {
                 /* delay resume a bit while the engine is cranking */
-                play_resume_tick = current_tick + HZ*5;
+                play_resume_tick = current_tick + HZ*global_settings.car_adapter_mode_delay;
                 waiting_to_resume_play = true;
             }
         }
@@ -467,8 +555,11 @@ static void car_adapter_mode_processing(bool inserted)
             if ((audio_status() & AUDIO_STATUS_PLAY) &&
                 !(audio_status() & AUDIO_STATUS_PAUSE))
             {
-                pause_action(true, true);
+                pause_action(true);
+                paused_on_unplugged = true;
             }
+            else if (!waiting_to_resume_play)
+                paused_on_unplugged = false;
             waiting_to_resume_play = false;
         }
     }
@@ -478,6 +569,9 @@ static void car_adapter_tick(void)
 {
     if (waiting_to_resume_play)
     {
+        if ((audio_status() & AUDIO_STATUS_PLAY) &&
+                !(audio_status() & AUDIO_STATUS_PAUSE))
+                waiting_to_resume_play = false;
         if (TIME_AFTER(current_tick, play_resume_tick))
         {
             if (audio_status() & AUDIO_STATUS_PAUSE)
@@ -496,9 +590,9 @@ void car_adapter_mode_init(void)
 #endif
 
 #ifdef HAVE_HEADPHONE_DETECTION
-static void unplug_change(bool inserted)
+static void hp_unplug_change(bool inserted)
 {
-    static bool headphone_caused_pause = false;
+    static bool headphone_caused_pause = true;
 
     if (global_settings.unplug_mode)
     {
@@ -509,23 +603,65 @@ static void unplug_change(bool inserted)
             if ((audio_stat & AUDIO_STATUS_PLAY) &&
                     headphone_caused_pause &&
                     global_settings.unplug_mode > 1 )
-                unpause_action(true, true);
+            {
+                unpause_action(true);
+            }
             headphone_caused_pause = false;
         } else {
             if ((audio_stat & AUDIO_STATUS_PLAY) &&
                     !(audio_stat & AUDIO_STATUS_PAUSE))
             {
                 headphone_caused_pause = true;
-                pause_action(false, false);
+                pause_action(false);
             }
         }
     }
-}
+
+#ifdef HAVE_SPEAKER
+    /* update speaker status */
+    audio_enable_speaker(global_settings.speaker_mode);
 #endif
+}
+#endif /*HAVE_HEADPHONE_DETECTION*/
+
+#ifdef HAVE_LINEOUT_DETECTION
+static void lo_unplug_change(bool inserted)
+{
+#ifdef HAVE_LINEOUT_POWEROFF
+    lineout_set(inserted);
+#else
+#ifdef AUDIOHW_HAVE_LINEOUT
+    audiohw_set_lineout_volume(0,0); /*hp vol re-set by this function as well*/
+#endif
+    static bool lineout_caused_pause = true;
+
+    if (global_settings.unplug_mode)
+    {
+        int audio_stat = audio_status();
+        if (inserted)
+        {
+            backlight_on();
+            if ((audio_stat & AUDIO_STATUS_PLAY) &&
+                    lineout_caused_pause &&
+                    global_settings.unplug_mode > 1 )
+                unpause_action(true);
+            lineout_caused_pause = false;
+        } else {
+            if ((audio_stat & AUDIO_STATUS_PLAY) &&
+                    !(audio_stat & AUDIO_STATUS_PAUSE))
+            {
+                lineout_caused_pause = true;
+                pause_action(false);
+            }
+        }
+    }
+#endif /*HAVE_LINEOUT_POWEROFF*/
+}
+#endif /*HAVE_LINEOUT_DETECTION*/
 
 long default_event_handler_ex(long event, void (*callback)(void *), void *parameter)
 {
-#if CONFIG_PLATFORM & (PLATFORM_ANDROID|PLATFORM_MAEMO)
+#if CONFIG_PLATFORM & (PLATFORM_ANDROID)
     static bool resume = false;
 #endif
 
@@ -542,32 +678,38 @@ long default_event_handler_ex(long event, void (*callback)(void *), void *parame
             }
             break;
         case SYS_USB_CONNECTED:
+        {
+            intptr_t seqnum = button_get_data();
             if (callback != NULL)
                 callback(parameter);
-#if (CONFIG_STORAGE & STORAGE_MMC) && (defined(ARCHOS_ONDIOSP) || defined(ARCHOS_ONDIOFM))
-            if (!mmc_touched() ||
-                (mmc_remove_request() == SYS_HOTSWAP_EXTRACTED))
-#endif
-            {
-                system_flush();
+            system_flush();
 #ifdef BOOTFILE
 #if !defined(USB_NONE) && !defined(USB_HANDLED_BY_OF)
-                check_bootfile(false); /* gets initial size */
+            check_bootfile(false); /* gets initial size */
 #endif
 #endif
-                gui_usb_screen_run(false);
+            gui_usb_screen_run(false, seqnum);
 #ifdef BOOTFILE
 #if !defined(USB_NONE) && !defined(USB_HANDLED_BY_OF)
-                check_bootfile(true);
+            check_bootfile(true);
 #endif
 #endif
-                system_restore();
-            }
+            system_restore();
             return SYS_USB_CONNECTED;
+        }
 
         case SYS_POWEROFF:
-            if (!clean_shutdown(callback, parameter))
-                return SYS_POWEROFF;
+        case SYS_REBOOT:
+        {
+            enum shutdown_type sd_type;
+            if (event == SYS_POWEROFF)
+                sd_type = SHUTDOWN_POWER_OFF;
+            else
+                sd_type = SHUTDOWN_REBOOT;
+
+            if (!clean_shutdown(sd_type, callback, parameter))
+                return event;
+        }
             break;
 #if CONFIG_CHARGING
         case SYS_CHARGER_CONNECTED:
@@ -576,13 +718,17 @@ long default_event_handler_ex(long event, void (*callback)(void *), void *parame
 
         case SYS_CHARGER_DISCONNECTED:
             car_adapter_mode_processing(false);
-            /*reset rockbox battery runtime*/
-            global_status.runtime = 0;
+            reset_runtime();
             return SYS_CHARGER_DISCONNECTED;
 
         case SYS_CAR_ADAPTER_RESUME:
-            unpause_action(true, true);
+            unpause_action(true);
             return SYS_CAR_ADAPTER_RESUME;
+#endif
+#ifdef IPOD_ACCESSORY_PROTOCOL
+        case SYS_IAP_LOAD_PLAYLIST:
+            iap_load_playlist_ui();
+            return SYS_IAP_LOAD_PLAYLIST;
 #endif
 #ifdef HAVE_HOTSWAP_STORAGE_AS_MAIN
         case SYS_FS_CHANGED:
@@ -603,14 +749,23 @@ long default_event_handler_ex(long event, void (*callback)(void *), void *parame
 #endif
 #ifdef HAVE_HEADPHONE_DETECTION
         case SYS_PHONE_PLUGGED:
-            unplug_change(true);
+            hp_unplug_change(true);
             return SYS_PHONE_PLUGGED;
 
         case SYS_PHONE_UNPLUGGED:
-            unplug_change(false);
+            hp_unplug_change(false);
             return SYS_PHONE_UNPLUGGED;
 #endif
-#if CONFIG_PLATFORM & (PLATFORM_ANDROID|PLATFORM_MAEMO)
+#ifdef HAVE_LINEOUT_DETECTION
+        case SYS_LINEOUT_PLUGGED:
+            lo_unplug_change(true);
+            return SYS_LINEOUT_PLUGGED;
+
+        case SYS_LINEOUT_UNPLUGGED:
+            lo_unplug_change(false);
+            return SYS_LINEOUT_UNPLUGGED;
+#endif
+#if CONFIG_PLATFORM & (PLATFORM_ANDROID)
         /* stop playback if we receive a call */
         case SYS_CALL_INCOMING:
             resume = audio_status() == AUDIO_STATUS_PLAY;
@@ -635,8 +790,8 @@ long default_event_handler_ex(long event, void (*callback)(void *), void *parame
              * event data is available in the last button data */
             int volume = button_get_data();
             DEBUGF("SYS_VOLUME_CHANGED: %d\n", volume);
-            if (global_settings.volume != volume) {
-                global_settings.volume = volume;
+            if (global_status.volume != volume) {
+                global_status.volume = volume;
                 if (firstvolume) {
                     setvol();
                     firstvolume = false;
@@ -653,9 +808,9 @@ long default_event_handler_ex(long event, void (*callback)(void *), void *parame
             if (status & AUDIO_STATUS_PLAY)
             {
                 if (status & AUDIO_STATUS_PAUSE)
-                    unpause_action(true, true);
+                    unpause_action(true);
                 else
-                    pause_action(true, true);
+                    pause_action(true);
             }
             else
                 if (playlist_resume() != -1)
@@ -675,6 +830,14 @@ long default_event_handler_ex(long event, void (*callback)(void *), void *parame
         case BUTTON_MULTIMEDIA_STOP:
             list_stop_handler();
             return event;
+        case BUTTON_MULTIMEDIA_VOLUME_UP:
+        case BUTTON_MULTIMEDIA_VOLUME_UP|BUTTON_REPEAT:
+            adjust_volume(1);
+            return event;
+        case BUTTON_MULTIMEDIA_VOLUME_DOWN:
+        case BUTTON_MULTIMEDIA_VOLUME_DOWN|BUTTON_REPEAT:
+            adjust_volume(-1);
+            return event;
         case BUTTON_MULTIMEDIA_REW:
         case BUTTON_MULTIMEDIA_FFWD:
             /* not supported yet, needs to be done in the WPS */
@@ -687,55 +850,6 @@ long default_event_handler_ex(long event, void (*callback)(void *), void *parame
 long default_event_handler(long event)
 {
     return default_event_handler_ex(event, NULL, NULL);
-}
-
-int show_logo( void )
-{
-#ifdef HAVE_LCD_BITMAP
-    char version[32];
-    int font_h, font_w;
-
-    snprintf(version, sizeof(version), "Ver. %s", rbversion);
-
-    lcd_clear_display();
-#if defined(SANSA_CLIP) || defined(SANSA_CLIPV2) || defined(SANSA_CLIPPLUS)
-    /* display the logo in the blue area of the screen */
-    lcd_setfont(FONT_SYSFIXED);
-    lcd_getstringsize((unsigned char *)"A", &font_w, &font_h);
-    lcd_putsxy((LCD_WIDTH/2) - ((strlen(version)*font_w)/2),
-               0, (unsigned char *)version);
-    lcd_bmp(&bm_rockboxlogo, (LCD_WIDTH - BMPWIDTH_rockboxlogo) / 2, 16);
-#else
-    lcd_bmp(&bm_rockboxlogo, (LCD_WIDTH - BMPWIDTH_rockboxlogo) / 2, 10);
-    lcd_setfont(FONT_SYSFIXED);
-    lcd_getstringsize((unsigned char *)"A", &font_w, &font_h);
-    lcd_putsxy((LCD_WIDTH/2) - ((strlen(version)*font_w)/2),
-               LCD_HEIGHT-font_h, (unsigned char *)version);
-#endif
-    lcd_setfont(FONT_UI);
-
-#else
-    char *rockbox = "  ROCKbox!";
-
-    lcd_clear_display();
-    lcd_double_height(true);
-    lcd_puts(0, 0, rockbox);
-    lcd_puts_scroll(0, 1, rbversion);
-#endif
-    lcd_update();
-
-#ifdef HAVE_REMOTE_LCD
-    lcd_remote_clear_display();
-    lcd_remote_bmp(&bm_remote_rockboxlogo, 0, 10);
-    lcd_remote_setfont(FONT_SYSFIXED);
-    lcd_remote_getstringsize((unsigned char *)"A", &font_w, &font_h);
-    lcd_remote_putsxy((LCD_REMOTE_WIDTH/2) - ((strlen(version)*font_w)/2),
-                       LCD_REMOTE_HEIGHT-font_h, (unsigned char *)version);
-    lcd_remote_setfont(FONT_UI);
-    lcd_remote_update();
-#endif
-
-    return 0;
 }
 
 #ifdef BOOTFILE
@@ -779,6 +893,7 @@ void check_bootfile(bool do_rolo)
                 }
             }
             mtime = info.mtime;
+            break;
         }
     }
     closedir(dir);
@@ -786,21 +901,120 @@ void check_bootfile(bool do_rolo)
 #endif
 #endif
 
-/* check range, set volume and save settings */
+/* set volume and save settings */
 void setvol(void)
 {
-    const int min_vol = sound_min(SOUND_VOLUME);
-    const int max_vol = sound_max(SOUND_VOLUME);
-    if (global_settings.volume < min_vol)
-        global_settings.volume = min_vol;
-    if (global_settings.volume > max_vol)
-        global_settings.volume = max_vol;
-    if (global_settings.volume > global_settings.volume_limit)
-        global_settings.volume = global_settings.volume_limit;
-
-    sound_set_volume(global_settings.volume);
+    sound_set_volume(global_status.volume);
+    iap_on_volume(global_status.volume);
     global_status.last_volume_change = current_tick;
-    settings_save();
+    status_save(false);
+}
+
+#ifdef HAVE_PERCEPTUAL_VOLUME
+static short norm_tab[MAX_NORM_VOLUME_STEPS+2];
+static int norm_tab_num_steps;
+static int norm_tab_size;
+
+static void update_norm_tab(void)
+{
+    const int lim = global_settings.volume_adjust_norm_steps;
+    if (lim == norm_tab_num_steps)
+        return;
+    norm_tab_num_steps = lim;
+
+    const int min = sound_min(SOUND_VOLUME);
+    const int max = sound_max(SOUND_VOLUME);
+    const int step = sound_steps(SOUND_VOLUME);
+
+    /* Ensure the table contains the minimum volume */
+    norm_tab[0] = min;
+    norm_tab_size = 1;
+
+    for (int i = 1; i < lim - 1; ++i)
+    {
+        int vol = from_normalized_volume(i, min, max, lim);
+        int rem = vol % step;
+
+        vol -= rem;
+        if (abs(rem) > step/2)
+            vol += rem < 0 ? -step : step;
+
+        /* Add volume step, ignoring any duplicate entries that may
+         * occur due to rounding */
+        if (vol != norm_tab[norm_tab_size-1])
+            norm_tab[norm_tab_size++] = vol;
+    }
+
+    /* Ensure the table contains the maximum volume */
+    if (norm_tab[norm_tab_size-1] != max)
+        norm_tab[norm_tab_size++] = max;
+}
+
+void set_normalized_volume(int vol)
+{
+    update_norm_tab();
+
+    if (vol < 0)
+        vol = 0;
+    if (vol >= norm_tab_size)
+        vol = norm_tab_size - 1;
+
+    global_status.volume = norm_tab[vol];
+}
+
+int get_normalized_volume(void)
+{
+    update_norm_tab();
+
+    int a = 0, b = norm_tab_size - 1;
+    while (a != b)
+    {
+        int i = (a + b + 1) / 2;
+        if (global_status.volume < norm_tab[i])
+            b = i - 1;
+        else
+            a = i;
+    }
+
+    return a;
+}
+#else
+void set_normalized_volume(int vol)
+{
+    global_status.volume = vol * sound_steps(SOUND_VOLUME);
+}
+
+int get_normalized_volume(void)
+{
+    return global_status.volume / sound_steps(SOUND_VOLUME);
+}
+#endif
+
+void adjust_volume(int steps)
+{
+#ifdef HAVE_PERCEPTUAL_VOLUME
+    adjust_volume_ex(steps, global_settings.volume_adjust_mode);
+#else
+    adjust_volume_ex(steps, VOLUME_ADJUST_DIRECT);
+#endif
+}
+
+void adjust_volume_ex(int steps, enum volume_adjust_mode mode)
+{
+    switch (mode)
+    {
+    case VOLUME_ADJUST_PERCEPTUAL:
+#ifdef HAVE_PERCEPTUAL_VOLUME
+        set_normalized_volume(get_normalized_volume() + steps);
+        break;
+#endif
+    case VOLUME_ADJUST_DIRECT:
+    default:
+        global_status.volume += steps * sound_steps(SOUND_VOLUME);
+        break;
+    }
+
+    setvol();
 }
 
 char* strrsplt(char* str, int c)
@@ -825,32 +1039,21 @@ char* strrsplt(char* str, int c)
  */
 char *strip_extension(char* buffer, int buffer_size, const char *filename)
 {
-    char *dot = strrchr(filename, '.');
-    int len;
-
-    if (buffer_size <= 0)
+    if (!buffer || !filename || buffer_size <= 0)
     {
         return NULL;
     }
 
-    buffer_size--;  /* Make room for end nil */
+    off_t dotpos = (strrchr(filename, '.') - filename) + 1;
 
-    if (dot != 0 && filename[0] != '.')
-    {
-        len = dot - filename;
-        len = MIN(len, buffer_size);
-    }
-    else
-    {
-        len = buffer_size;
-    }
-
-    strlcpy(buffer, filename, len + 1);
+    /* no match on filename beginning with '.' or beyond buffer_size */
+    if(dotpos > 1 && dotpos < buffer_size)
+        buffer_size = dotpos;
+    strmemccpy(buffer, filename, buffer_size);
 
     return buffer;
 }
 
-#if CONFIG_CODEC == SWCODEC
 /* Play a standard sound */
 void system_sound_play(enum system_sound sound)
 {
@@ -871,6 +1074,13 @@ void system_sound_play(enum system_sound sound)
         [SOUND_TRACK_NO_MORE] =
         { &global_settings.beep,
           1000, 100, 1500 },
+        [SOUND_LIST_EDGE_BEEP_NOWRAP] =
+        { &global_settings.keyclick,
+          1000, 40, 1500 },
+        [SOUND_LIST_EDGE_BEEP_WRAP] =
+        { &global_settings.keyclick,
+          2000, 20, 1500 },
+
     };
 
     const struct beep_params *params = &beep_params[sound];
@@ -995,7 +1205,32 @@ void replaygain_update(void)
     settings.type = replaygain_setting_mode(settings.type);
     dsp_replaygain_set_settings(&settings);
 }
-#endif /* CONFIG_CODEC == SWCODEC */
+
+void format_sound_value_ex(char *buf, size_t buf_sz, int snd, int val, bool skin_token)
+{
+    int numdec = sound_numdecimals(snd);
+    const char *unit = sound_unit(snd);
+    int physval = sound_val2phys(snd, val);
+
+    unsigned int factor = ipow(10, numdec);
+    if (factor == 0)
+    {
+        DEBUGF("DIVISION BY ZERO: format_sound_value s:%d v:%d", snd, val);
+        factor = 1;
+    }
+    unsigned int av = abs(physval);
+    unsigned int i = av / factor;
+    unsigned int d = av - i*factor;
+
+    snprintf(buf, buf_sz, "%s%u%.*s%.*u%s%s", physval < 0 ? "-" : &" "[skin_token],
+             i, numdec, ".", numdec, d, &" "[skin_token], skin_token ? "" : unit);
+}
+
+/* format a sound value as "-1.05 dB", or " 1.05 dB" */
+void format_sound_value(char *buf, size_t buf_sz, int snd, int val)
+{
+    format_sound_value_ex(buf, buf_sz, snd, val, false);
+}
 
 #endif /* !defined(__PCTOOL__) */
 
@@ -1007,34 +1242,55 @@ void replaygain_update(void)
  */
 int read_line(int fd, char* buffer, int buffer_size)
 {
+    if (!buffer || buffer_size-- <= 0)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+
+    unsigned char rdbuf[32];
+    off_t rdbufend = 0;
+    int rdbufidx = 0;
     int count = 0;
     int num_read = 0;
 
-    errno = 0;
-
     while (count < buffer_size)
     {
-        unsigned char c;
+        if (rdbufidx >= rdbufend)
+        {
+            rdbufidx = 0;
+            rdbufend = read(fd, rdbuf, sizeof (rdbuf));
 
-        if (1 != read(fd, &c, 1))
+            if (rdbufend <= 0)
+                break;
+
+            num_read += rdbufend;
+        }
+
+        int c = rdbuf[rdbufidx++];
+
+        if (c == '\n')
             break;
 
-        num_read++;
-
-        if ( c == '\n' )
-            break;
-
-        if ( c == '\r' )
+        if (c == '\r')
             continue;
 
         buffer[count++] = c;
     }
 
-    buffer[MIN(count, buffer_size - 1)] = 0;
+    rdbufidx -= rdbufend;
 
-    return errno ? -1 : num_read;
+    if (rdbufidx < 0)
+    {
+        /* "put back" what wasn't read from the buffer */
+        num_read += rdbufidx;
+        rdbufend = lseek(fd, rdbufidx, SEEK_CUR);
+    }
+
+    buffer[count] = '\0';
+
+    return rdbufend >= 0 ? num_read : -1;
 }
-
 
 char* skip_whitespace(char* const str)
 {
@@ -1046,6 +1302,238 @@ char* skip_whitespace(char* const str)
     return s;
 }
 
+#if !defined(CHECKWPS) && !defined(DBTOOL)
+
+int confirm_delete_yesno(const char *name, const char *title)
+{
+    const char *lines[] = { ID2P(LANG_REALLY_DELETE), name };
+    const char *yes_lines[] = { ID2P(LANG_DELETING), name };
+    const struct text_message message = { lines, 2 };
+    const struct text_message yes_message = { yes_lines, 2 };
+    return gui_syncyesno_run_w_title(title, &message, &yes_message, NULL);
+}
+
+/*  time_split_units()
+    split time values depending on base unit
+    unit_idx: UNIT_HOUR, UNIT_MIN, UNIT_SEC, UNIT_MS
+    abs_value: absolute time value
+    units_in: array of unsigned ints with UNIT_IDX_TIME_COUNT fields
+*/
+unsigned int time_split_units(int unit_idx, unsigned long abs_val,
+                              unsigned long (*units_in)[UNIT_IDX_TIME_COUNT])
+{
+    unsigned int base_idx = UNIT_IDX_HR;
+    unsigned long hours;
+    unsigned long minutes  = 0;
+    unsigned long seconds  = 0;
+    unsigned long millisec = 0;
+
+    switch (unit_idx & UNIT_IDX_MASK) /*Mask off upper bits*/
+    {
+            case UNIT_MS:
+                base_idx = UNIT_IDX_MS;
+                millisec = abs_val;
+                abs_val  = abs_val  /  1000U;
+                millisec = millisec - (1000U * abs_val);
+                /* fallthrough and calculate the rest of the units */
+            case UNIT_SEC:
+                if (base_idx == UNIT_IDX_HR)
+                    base_idx = UNIT_IDX_SEC;
+                seconds  = abs_val;
+                abs_val  = abs_val  / 60U;
+                seconds  = seconds - (60U * abs_val);
+                /* fallthrough and calculate the rest of the units */
+            case UNIT_MIN:
+                if (base_idx == UNIT_IDX_HR)
+                    base_idx = UNIT_IDX_MIN;
+                minutes  = abs_val;
+                abs_val  = abs_val / 60U;
+                minutes  = minutes -(60U * abs_val);
+                /* fallthrough and calculate the rest of the units */
+            case UNIT_HOUR:
+            default:
+                hours    = abs_val;
+                break;
+    }
+
+    (*units_in)[UNIT_IDX_HR]  = hours;
+    (*units_in)[UNIT_IDX_MIN] = minutes;
+    (*units_in)[UNIT_IDX_SEC] = seconds;
+    (*units_in)[UNIT_IDX_MS]  = millisec;
+
+    return base_idx;
+}
+
+/* format_time_auto - return an auto ranged time string;
+   buffer:  needs to be at least 25 characters for full range
+
+   unit_idx: specifies lowest or base index of the value
+   add | UNIT_LOCK_ to keep place holder of units that would normally be
+   discarded.. For instance, UNIT_LOCK_HR would keep the hours place, ex: string
+   00:10:10 (0 HRS 10 MINS 10 SECONDS) normally it would return as 10:10
+   add | UNIT_TRIM_ZERO to supress leading zero on the largest unit
+
+   value: should be passed in the same form as unit_idx
+
+   supress_unit: may be set to true and in this case the
+   hr, min, sec, ms identifiers will be left off the resulting string but
+   since right to left languages are handled it is advisable to leave units
+   as an indication of the text direction
+*/
+
+const char *format_time_auto(char *buffer, int buf_len, long value,
+                                  int unit_idx, bool supress_unit)
+{
+    const char * const sign        = &"-"[value < 0 ? 0 : 1];
+    bool               is_rtl      = lang_is_rtl();
+    char               timebuf[25]; /* -2147483648:00:00.00\0 */
+    int                len;
+#if 0 /* unused */
+    int left_offset;
+#endif
+    unsigned char      base_idx, max_idx;
+
+    unsigned long  units_in[UNIT_IDX_TIME_COUNT];
+    unsigned char  fwidth[UNIT_IDX_TIME_COUNT] =
+                   {
+                        [UNIT_IDX_HR]  = 0, /* hr is variable length */
+                        [UNIT_IDX_MIN] = 2,
+                        [UNIT_IDX_SEC] = 2,
+                        [UNIT_IDX_MS]  = 3,
+                   }; /* {0,2,2,3}; Field Widths */
+    unsigned char  offsets[UNIT_IDX_TIME_COUNT] =
+                   {
+                        [UNIT_IDX_HR]  = 10,/* ?:59:59.999 Std offsets    */
+                        [UNIT_IDX_MIN] = 7, /*0?:+1:+4.+7 need calculated */
+                        [UNIT_IDX_SEC] = 4,/* 999.59:59:0  RTL offsets    */
+                        [UNIT_IDX_MS]  = 0,/* 0  .4 :7 :10 won't change   */
+                   }; /* {10,7,4,0}; Offsets */
+    static const uint16_t unitlock[UNIT_IDX_TIME_COUNT] =
+                   {
+                        [UNIT_IDX_HR]  = UNIT_LOCK_HR,
+                        [UNIT_IDX_MIN] = UNIT_LOCK_MIN,
+                        [UNIT_IDX_SEC] = UNIT_LOCK_SEC,
+                        [UNIT_IDX_MS]  = 0,
+                   }; /* unitlock */
+    static const uint16_t units[UNIT_IDX_TIME_COUNT] =
+                   {
+                        [UNIT_IDX_HR]  = UNIT_HOUR,
+                        [UNIT_IDX_MIN] = UNIT_MIN,
+                        [UNIT_IDX_SEC] = UNIT_SEC,
+                        [UNIT_IDX_MS]  = UNIT_MS,
+                   }; /* units */
+
+#if 0 /* unused */
+    if (idx_pos != NULL)
+    {
+        (*idx_pos)[0] = MIN((*idx_pos)[0], UNIT_IDX_TIME_COUNT - 1);
+        unit_idx |= unitlock[(*idx_pos)[0]];
+    }
+#endif
+
+    base_idx = time_split_units(unit_idx, labs(value), &units_in);
+
+    if (units_in[UNIT_IDX_HR] || (unit_idx & unitlock[UNIT_IDX_HR]))
+        max_idx = UNIT_IDX_HR;
+    else if (units_in[UNIT_IDX_MIN] || (unit_idx & unitlock[UNIT_IDX_MIN]))
+        max_idx = UNIT_IDX_MIN;
+    else if (units_in[UNIT_IDX_SEC] || (unit_idx & unitlock[UNIT_IDX_SEC]))
+        max_idx = UNIT_IDX_SEC;
+    else if (units_in[UNIT_IDX_MS])
+        max_idx = UNIT_IDX_MS;
+    else /* value is 0 */
+        max_idx = base_idx;
+
+    if (!is_rtl)
+    {
+        len = snprintf(timebuf, sizeof(timebuf),
+                       "%02lu:%02lu:%02lu.%03lu",
+                       units_in[UNIT_IDX_HR],
+                       units_in[UNIT_IDX_MIN],
+                       units_in[UNIT_IDX_SEC],
+                       units_in[UNIT_IDX_MS]);
+
+        fwidth[UNIT_IDX_HR]   = len - offsets[UNIT_IDX_HR];
+
+        /* calculate offsets of the other fields based on length of previous */
+        offsets[UNIT_IDX_MS]  = fwidth[UNIT_IDX_HR] + offsets[UNIT_IDX_MIN];
+        offsets[UNIT_IDX_SEC] = fwidth[UNIT_IDX_HR] + offsets[UNIT_IDX_SEC];
+        offsets[UNIT_IDX_MIN] = fwidth[UNIT_IDX_HR] + 1;
+        offsets[UNIT_IDX_HR]  = 0;
+
+        timebuf[offsets[base_idx] + fwidth[base_idx]] = '\0';
+
+#if 0 /* unused */
+        left_offset  = -(offsets[max_idx]);
+        left_offset +=
+#endif
+        strlcpy(buffer, sign, buf_len);
+
+        /* trim leading zero on the max_idx */
+        if ((unit_idx & UNIT_TRIM_ZERO) == UNIT_TRIM_ZERO &&
+            timebuf[offsets[max_idx]] == '0' && fwidth[max_idx] > 1)
+        {
+            offsets[max_idx]++;
+        }
+
+        strlcat(buffer, &timebuf[offsets[max_idx]], buf_len);
+
+        if (!supress_unit)
+        {
+            strlcat(buffer, " ", buf_len);
+            strlcat(buffer, unit_strings_core[units[max_idx]], buf_len);
+        }
+    }
+    else /*RTL Languages*/
+    {
+        len = snprintf(timebuf, sizeof(timebuf),
+                       "%03lu.%02lu:%02lu:%02lu",
+                       units_in[UNIT_IDX_MS],
+                       units_in[UNIT_IDX_SEC],
+                       units_in[UNIT_IDX_MIN],
+                       units_in[UNIT_IDX_HR]);
+
+        fwidth[UNIT_IDX_HR] = len - offsets[UNIT_IDX_HR];
+
+#if 0 /* unused */
+        left_offset = -(offsets[base_idx]);
+#endif
+
+        /* trim leading zero on the max_idx */
+        if ((unit_idx & UNIT_TRIM_ZERO) == UNIT_TRIM_ZERO &&
+            timebuf[offsets[max_idx]] == '0' && fwidth[max_idx] > 1)
+        {
+            timebuf[offsets[max_idx]] = timebuf[offsets[max_idx]+1];
+            fwidth[max_idx]--;
+        }
+
+        timebuf[offsets[max_idx] + fwidth[max_idx]] = '\0';
+
+        if (!supress_unit)
+        {
+            strmemccpy(buffer, unit_strings_core[units[max_idx]], buf_len);
+#if 0 /* unused */
+            left_offset +=
+#endif
+            strlcat(buffer, " ", buf_len);
+            strlcat(buffer, &timebuf[offsets[base_idx]], buf_len);
+        }
+        else
+            strmemccpy(buffer, &timebuf[offsets[base_idx]], buf_len);
+
+        strlcat(buffer, sign, buf_len);
+    }
+#if 0 /* unused */
+    if (idx_pos != NULL)
+    {
+        (*idx_pos)[1]= fwidth[*(idx_pos)[0]];
+        (*idx_pos)[0]= left_offset + offsets[(*idx_pos)[0]];
+    }
+#endif
+
+    return buffer;
+}
+
 /* Format time into buf.
  *
  * buf      - buffer to format to.
@@ -1054,22 +1542,91 @@ char* skip_whitespace(char* const str)
  */
 void format_time(char* buf, int buf_size, long t)
 {
-    int const time = abs(t / 1000);
-    int const hours = time / 3600;
-    int const minutes = time / 60 - hours * 60;
-    int const seconds = time % 60;
-    const char * const sign = &"-"[t < 0 ? 0 : 1];
+    unsigned long units_in[UNIT_IDX_TIME_COUNT] = {0};
+    time_split_units(UNIT_MS, labs(t), &units_in);
+    int hashours = units_in[UNIT_IDX_HR] > 0;
+    snprintf(buf, buf_size, "%.*s%.0lu%.*s%.*lu:%.2lu",
+             t < 0, "-", units_in[UNIT_IDX_HR], hashours, ":",
+             hashours+1, units_in[UNIT_IDX_MIN], units_in[UNIT_IDX_SEC]);
+}
 
-    if ( hours == 0 )
+const char* format_sleeptimer(char* buffer, size_t buffer_size,
+                              int value, const char* unit)
+{
+    (void) unit;
+    int minutes, hours;
+
+    if (value) {
+        hours = value / 60;
+        minutes = value - (hours * 60);
+        snprintf(buffer, buffer_size, "%d:%02d", hours, minutes);
+        return buffer;
+    } else {
+        return str(LANG_OFF);
+    }
+}
+
+static int seconds_to_min(int secs)
+{
+    return (secs + 10) / 60;  /* round up for 50+ seconds */
+}
+
+char* string_sleeptimer(char *buffer, size_t buffer_len)
+{
+    int sec = get_sleep_timer();
+    char timer_buf[10];
+
+    snprintf(buffer, buffer_len, "%s (%s)",
+             str(sec ? LANG_SLEEP_TIMER_CANCEL_CURRENT
+                 : LANG_SLEEP_TIMER_START_CURRENT),
+             format_sleeptimer(timer_buf, sizeof(timer_buf),
+                sec ? seconds_to_min(sec)
+                    : global_settings.sleeptimer_duration, NULL));
+    return buffer;
+}
+
+/* If a sleep timer is running, cancel it, otherwise start one */
+int toggle_sleeptimer(void)
+{
+    set_sleeptimer_duration(get_sleep_timer() ? 0
+                    : global_settings.sleeptimer_duration);
+    return 0;
+}
+
+void talk_sleeptimer(int custom_duration)
+{
+    int seconds = custom_duration < 0 ? get_sleep_timer() : custom_duration*60;
+    long talk_ids[] = {
+        custom_duration >= 0 ? LANG_SLEEP_TIMER :
+        (seconds ? LANG_SLEEP_TIMER_CANCEL_CURRENT : LANG_SLEEP_TIMER_START_CURRENT),
+        VOICE_PAUSE,
+        custom_duration == 0 ? LANG_OFF :
+        (seconds ? seconds_to_min(seconds)
+            : global_settings.sleeptimer_duration) | UNIT_MIN << UNIT_SHIFT,
+        TALK_FINAL_ID
+    };
+    talk_idarray(talk_ids, true);
+}
+
+#if CONFIG_RTC
+void talk_timedate(void)
+{
+    struct tm *tm = get_time();
+    if (!global_settings.talk_menu)
+        return;
+    talk_id(LANG_CURRENT_TIME, false);
+    if (valid_time(tm))
     {
-        snprintf(buf, buf_size, "%s%d:%02d", sign, minutes, seconds);
+        talk_time(tm, true);
+        talk_date(get_time(), true);
     }
     else
     {
-        snprintf(buf, buf_size, "%s%d:%02d:%02d", sign, hours, minutes,
-                 seconds);
+        talk_id(LANG_UNKNOWN, true);
     }
 }
+#endif /* CONFIG_RTC */
+#endif /* !defined(CHECKWPS) && !defined(DBTOOL)*/
 
 /**
  * Splits str at each occurence of split_char and puts the substrings into vector,
@@ -1083,25 +1640,77 @@ void format_time(char* buf, int buf_size, long t)
 int split_string(char *str, const char split_char, char *vector[], const int vector_length)
 {
     int i;
-    char *p = str;
+    char sep[2] = {split_char, '\0'};
+    char *e, *p = strtok_r(str, sep, &e);
 
-    /* skip leading splitters */
-    while(*p == split_char) p++;
-
-    /* *p in the condition takes care of trailing splitters */
-    for(i = 0; p && *p && i < vector_length; i++)
+    /* strtok takes care of leading & trailing splitters */
+    for(i = 0; i < vector_length; i++)
     {
         vector[i] = p;
-        if ((p = strchr(p, split_char)))
-        {
-            *p++ = '\0';
-            while(*p == split_char) p++; /* skip successive splitters */
-        }
+        if (!p)
+            break;
+        p = strtok_r(NULL, sep, &e);
     }
 
     return i;
 }
 
+/* returns match index from option list
+ * returns -1 if option was not found
+ * option list is array of char pointers with the final item set to null
+ * ex - const char * const option[] = { "op_a", "op_b", "op_c", NULL}
+ */
+int string_option(const char *option, const char *const oplist[], bool ignore_case)
+{
+    const char *op;
+    int (*cmp_fn)(const char*, const char*) = &strcasecmp;
+    if (!ignore_case)
+        cmp_fn = strcmp;
+    for (int i=0; (op=oplist[i]) != NULL; i++)
+    {
+        if (cmp_fn(op, option) == 0)
+            return i;
+    }
+    return -1;
+}
+
+/* Make sure part of path only contain chars valid for a FAT32 long name.
+ * Double quotes are replaced with single quotes, other unsupported chars
+ * are replaced with an underscore.
+ *
+ * path   - path to modify.
+ * offset - where in path to start checking.
+ * count  - number of chars to check.
+ */
+void fix_path_part(char* path, int offset, int count)
+{
+    static const char invalid_chars[] = "*/:<>?\\|";
+    int i;
+
+    path += offset;
+
+    for (i = 0; i <= count; i++, path++)
+    {
+        if (*path == 0)
+            return;
+        if (*path == '"')
+            *path = '\'';
+        else if (strchr(invalid_chars, *path))
+            *path = '_';
+    }
+}
+
+/* open but with a builtin printf for assembling the path */
+int open_pathfmt(char *buf, size_t size, int oflag, const char *pathfmt, ...)
+{
+    va_list ap;
+    va_start(ap, pathfmt);
+    vsnprintf(buf, size, pathfmt, ap);
+    va_end(ap);
+    if ((oflag & O_PATH) == O_PATH)
+        return -1;
+    return open(buf, oflag, 0666);
+}
 
 /** Open a UTF-8 file and set file descriptor to first byte after BOM.
  *  If no BOM is present this behaves like open().
@@ -1173,7 +1782,6 @@ int hex_to_rgb(const char* hex, int* color)
 }
 #endif /* HAVE_LCD_COLOR */
 
-#ifdef HAVE_LCD_BITMAP
 /* '0'-'3' are ASCII 0x30 to 0x33 */
 #define is0123(x) (((x) & 0xfc) == 0x30)
 #if !defined(__PCTOOL__) || defined(CHECKWPS)
@@ -1216,7 +1824,6 @@ int clamp_value_wrap(int value, int max, int min)
     return value;
 }
 #endif
-#endif
 
 
 #ifndef __PCTOOL__
@@ -1225,32 +1832,260 @@ int clamp_value_wrap(int value, int max, int min)
 static enum current_activity
         current_activity[MAX_ACTIVITY_DEPTH] = {ACTIVITY_UNKNOWN};
 static int current_activity_top = 0;
-void push_current_activity(enum current_activity screen)
+
+static void push_current_activity_refresh(enum current_activity screen, bool refresh)
 {
     current_activity[current_activity_top++] = screen;
-#ifdef HAVE_LCD_BITMAP
     FOR_NB_SCREENS(i)
     {
         skinlist_set_cfg(i, NULL);
-        skin_update(CUSTOM_STATUSBAR, i, SKIN_REFRESH_ALL);
+        if (refresh)
+            skin_update(CUSTOM_STATUSBAR, i, SKIN_REFRESH_ALL);
     }
-#endif
+    if (refresh)
+        sb_skin_force_next_update();
+}
+
+static void pop_current_activity_refresh(bool refresh)
+{
+    current_activity_top--;
+    FOR_NB_SCREENS(i)
+    {
+        skinlist_set_cfg(i, NULL);
+        if (refresh)
+            skin_update(CUSTOM_STATUSBAR, i, SKIN_REFRESH_ALL);
+    }
+    if (refresh)
+        sb_skin_force_next_update();
+}
+
+void push_current_activity(enum current_activity screen)
+{
+    push_current_activity_refresh(screen, true);
+}
+
+void push_activity_without_refresh(enum current_activity screen)
+{
+    push_current_activity_refresh(screen, false);
 }
 
 void pop_current_activity(void)
 {
+    pop_current_activity_refresh(true);
+#if 0
     current_activity_top--;
-#ifdef HAVE_LCD_BITMAP
     FOR_NB_SCREENS(i)
     {
         skinlist_set_cfg(i, NULL);
-        skin_update(CUSTOM_STATUSBAR, i, SKIN_REFRESH_ALL);
+        if (ACTIVITY_REFRESH_NOW == refresh)
+            skin_update(CUSTOM_STATUSBAR, i, SKIN_REFRESH_ALL);
     }
 #endif
 }
+
+void pop_current_activity_without_refresh(void)
+{
+    pop_current_activity_refresh(false);
+}
+
 enum current_activity get_current_activity(void)
 {
     return current_activity[current_activity_top?current_activity_top-1:0];
 }
 
-#endif
+/* core_load_bmp opens bitmp filename and allocates space for it
+*  you must set bm->data with the result from core_get_data(handle)
+*  you must also call core_free(handle) when finished with the bitmap
+*  returns handle, ALOC_ERR(0) on failure
+* ** Extended error info truth table **
+*  [ Handle ][buf_reqd]
+*  [  > 0   ][  > 0   ] buf_reqd indicates how many bytes were used
+*  [ALOC_ERR][  > 0   ] buf_reqd indicates how many bytes are needed
+*  [ALOC_ERR][READ_ERR] there was an error reading the file or it is empty
+*/
+int core_load_bmp(const char * filename, struct bitmap *bm, const int bmformat,
+                  ssize_t *buf_reqd, struct buflib_callbacks *ops)
+{
+    ssize_t buf_size;
+    ssize_t size_read = 0;
+    int handle = CLB_ALOC_ERR;
+
+    int fd = open(filename, O_RDONLY);
+    *buf_reqd = CLB_READ_ERR;
+
+    if (fd < 0) /* Exit if file opening failed */
+    {
+        DEBUGF("read_bmp_file: can't open '%s', rc: %d\n", filename, fd);
+        return CLB_ALOC_ERR;
+    }
+
+    buf_size = read_bmp_fd(fd, bm, 0, bmformat|FORMAT_RETURN_SIZE, NULL);
+
+    if (buf_size > 0)
+    {
+        handle = core_alloc_ex(buf_size, ops);
+        if (handle > 0)
+        {
+            bm->data = core_get_data_pinned(handle);
+            lseek(fd, 0, SEEK_SET); /* reset to beginning of file */
+            size_read = read_bmp_fd(fd, bm, buf_size, bmformat, NULL);
+
+            if (size_read > 0) /* free unused alpha channel, if any */
+            {
+                core_shrink(handle, bm->data, size_read);
+                *buf_reqd = size_read;
+            }
+
+            core_put_data_pinned(bm->data);
+            bm->data = NULL; /* do this to force a crash later if the
+                                    caller doesnt call core_get_data() */
+        }
+        else
+            *buf_reqd = buf_size; /* couldn't allocate pass bytes needed */
+
+        if (size_read <= 0)
+        {
+            /* error reading file */
+            core_free(handle); /* core_free() ignores free handles (<= 0) */
+            handle = CLB_ALOC_ERR;
+        }
+    }
+
+    close(fd);
+    return handle;
+}
+
+/*
+ * Normalized volume routines adapted from alsamixer volume_mapping.c
+ */
+/*
+ * Copyright (c) 2010 Clemens Ladisch <clemens@ladisch.de>
+ *
+ * Permission to use, copy, modify, and/or distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ */
+/*
+ * "The mapping is designed so that the position in the interval is proportional
+ * to the volume as a human ear would perceive it (i.e., the position is the
+ * cubic root of the linear sample multiplication factor).  For controls with
+ * a small range (24 dB or less), the mapping is linear in the dB values so
+ * that each step has the same size visually.  Only for controls without dB
+ * information, a linear mapping of the hardware volume register values is used
+ * (this is the same algorithm as used in the old alsamixer)."
+ */
+
+#define NVOL_FRACBITS 16
+#define NVOL_UNITY    (1L << NVOL_FRACBITS)
+
+#define nvol_div(x,y) fp_div((x), (y), NVOL_FRACBITS)
+#define nvol_mul(x,y) fp_mul((x), (y), NVOL_FRACBITS)
+#define nvol_exp10(x) fp_exp10((x), NVOL_FRACBITS)
+#define nvol_log10(x) fp_log10((x), NVOL_FRACBITS)
+
+static long get_nvol_factor(void)
+{
+    long factor = 600L << NVOL_FRACBITS;
+    long numdecimals = sound_numdecimals(SOUND_VOLUME);
+
+    if (numdecimals == 0)
+        factor /= 10;
+
+    /* nothing *actually* needs this, but: */
+    while (numdecimals-- > 1)
+        factor *= 10;
+
+    return factor;
+}
+
+long to_normalized_volume(long vol, long min_vol, long max_vol, long max_norm)
+{
+    long norm, min_norm;
+    long factor = get_nvol_factor();
+
+    vol <<= NVOL_FRACBITS;
+    min_vol <<= NVOL_FRACBITS;
+    max_vol <<= NVOL_FRACBITS;
+    max_norm <<= NVOL_FRACBITS;
+
+    min_norm = nvol_exp10(nvol_div(min_vol - max_vol, factor));
+    norm = nvol_exp10(nvol_div(vol - max_vol, factor));
+    norm = nvol_div(norm - min_norm, NVOL_UNITY - min_norm);
+
+    return nvol_mul(norm, max_norm) >> NVOL_FRACBITS;
+}
+
+long from_normalized_volume(long norm, long min_vol, long max_vol, long max_norm)
+{
+    long vol, min_norm;
+    long factor = get_nvol_factor();
+
+    norm <<= NVOL_FRACBITS;
+    min_vol <<= NVOL_FRACBITS;
+    max_vol <<= NVOL_FRACBITS;
+    max_norm <<= NVOL_FRACBITS;
+
+    vol = nvol_div(norm, max_norm);
+
+    min_norm = nvol_exp10(nvol_div(min_vol - max_vol, factor));
+    vol = nvol_mul(vol, NVOL_UNITY - min_norm) + min_norm;
+    vol = nvol_mul(nvol_log10(vol), factor) + max_vol;
+
+    return vol >> NVOL_FRACBITS;
+}
+
+void clear_screen_buffer(bool update)
+{
+    struct viewport vp;
+    struct viewport *last_vp;
+    FOR_NB_SCREENS(i)
+    {
+        struct screen * screen = &screens[i];
+        viewport_set_defaults(&vp, screen->screen_type);
+        last_vp = screen->set_viewport(&vp);
+        screen->clear_viewport();
+        if (update) {
+            screen->update_viewport();
+        }
+        screen->set_viewport(last_vp);
+    }
+}
+
+void validate_start_directory_init(void) /* INIT_ATTR */
+{
+    char * const dirpath = global_settings.start_directory;
+    char *slash = strrchr(dirpath, PATH_SEPCH);
+
+    if (!slash)
+    {
+        path_append(dirpath, PATH_ROOTSTR, PA_SEP_HARD,
+                    sizeof(global_settings.start_directory));
+        return; /* if this doesn't exist we have bigger issues */
+    }
+    else if(slash[1] != '\0') /* ending slash required */
+    {
+        path_append(dirpath, dirpath, PA_SEP_HARD,
+                    sizeof(global_settings.start_directory));
+    }
+    if (slash != dirpath && !dir_exists(dirpath))
+    {
+        path_append(dirpath, PATH_ROOTSTR,
+            PA_SEP_HARD, sizeof(global_settings.start_directory));
+    }
+
+    if (!global_settings.keep_directory) /* reset to root / if !keep_directory */
+    {
+        path_append(global_status.browse_last_folder, PATH_ROOTSTR, PA_SEP_HARD,
+                    sizeof(global_status.browse_last_folder));
+    }
+}
+
+#endif /* ndef __PCTOOL__ */

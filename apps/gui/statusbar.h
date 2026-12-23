@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 by Kevin Ferrare
  *
@@ -23,13 +22,10 @@
 #define _GUI_STATUSBAR_H_
 
 #include "config.h"
+#include "button.h"
 #include "status.h"
 #include "screen_access.h"
 #include "events.h"
-
-#define STATUSBAR_X_POS                         0
-#define STATUSBAR_Y_POS                         0 /* MUST be a multiple of 8 */
-#define STATUSBAR_HEIGHT                        8
 
 struct status_info {
     int battlevel;
@@ -60,14 +56,15 @@ enum statusbar_values { STATUSBAR_OFF = 0, STATUSBAR_TOP, STATUSBAR_BOTTOM };
 
 struct gui_statusbar
 {
-    long battery_icon_switch_tick;
-
-    long volume_icon_switch_tick;
-    int last_volume;
-    bool redraw_volume; /* true if the volume gauge needs updating */
-
     struct status_info info;
     struct status_info lastinfo;
+
+    bool redraw_volume; /* true if the volume gauge needs updating */
+    int last_volume;
+    long volume_icon_switch_tick;
+
+    long battery_icon_switch_tick;
+
 #if CONFIG_RTC
     struct tm *time;
     int last_tm_min;
@@ -102,8 +99,7 @@ struct gui_syncstatusbar
 };
 
 extern void gui_syncstatusbar_init(struct gui_syncstatusbar * bars) INIT_ATTR;
-extern void gui_syncstatusbar_draw(struct gui_syncstatusbar * bars,
-                                    bool force_redraw);
+
 #if !defined(HAVE_REMOTE_LCD) || defined(__PCTOOL__)
 #include "settings.h"
 #define statusbar_position(a) ((enum statusbar_values)global_settings.statusbar)

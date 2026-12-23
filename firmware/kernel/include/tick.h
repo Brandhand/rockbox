@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Björn Stenberg
  *
@@ -23,9 +22,13 @@
 
 #include "config.h"
 #include "system.h" /* for NULL */
-extern void init_tick(void);
+extern void init_tick(void) INIT_ATTR;
 
 #define HZ      100 /* number of ticks per second */
+
+/* Convert milliseconds to ticks, rounding up, suitable for calculating delays */
+#define MS_TO_TICKS(x) \
+    (((x) + ((1000 / HZ) - 1)) / (1000 / HZ))
 
 #define MAX_NUM_TICK_TASKS 8
 

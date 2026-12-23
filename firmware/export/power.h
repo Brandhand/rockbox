@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing
  *
@@ -22,6 +21,7 @@
 #define _POWER_H_
 
 #include "config.h"
+#include <stdbool.h>
 
 #if CONFIG_CHARGING
 enum power_input_flags {

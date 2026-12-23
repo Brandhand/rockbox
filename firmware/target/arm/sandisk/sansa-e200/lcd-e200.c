@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Rockbox driver for Sansa e200 LCDs
  *
@@ -457,6 +456,11 @@ void lcd_enable(bool on)
 #endif
 
 #if defined(HAVE_LCD_SLEEP)
+void lcd_awake(void)
+{
+    /* Nothing to do */
+}
+
 void lcd_sleep(void)
 {
     LCD_REG_6 &= ~1;

@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Floating on-screen display
 *
@@ -22,10 +21,6 @@
 ****************************************************************************/
 #ifndef OSD_H
 #define OSD_H
-
-#ifndef HAVE_LCD_BITMAP
-#error OSD requires bitmapped LCD
-#endif
 
 /* At this time: assumes use of the default viewport for normal drawing */
 

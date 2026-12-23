@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (c) 2002 by Greg Haerr <greg@censoft.com>
  *
@@ -30,12 +29,10 @@
  */
 #include "config.h"
 
-#if defined(HAVE_LCD_BITMAP) || (CONFIG_PLATFORM & PLATFORM_HOSTED)
 #ifndef __PCTOOL__
 #include "font_cache.h"
 #include "sysfont.h"
 #endif
-
 
 /*
  * Fonts are specified by number, and used for display
@@ -56,6 +53,7 @@ enum {
 /* SYSFONT, FONT_UI, FONT_UI_REMOTE + MAXUSERFONTS fonts in skins */
 #define MAXFONTS (FONT_FIRSTUSERFONT + MAXUSERFONTS)
 #define FONT_UI MAXFONTS
+#define FONT_LASTUSERFONT (MAXFONTS-1)
 
 /*
  * .fnt loadable font file format definition
@@ -88,7 +86,7 @@ struct font {
     int          maxwidth;        /* max width in pixels*/
     unsigned int height;          /* height in pixels*/
     int          ascent;          /* ascent (baseline) height*/
-    int          firstchar;       /* first character in bitmap*/
+    unsigned int firstchar;       /* first character in bitmap*/
     int          size;            /* font size in glyphs*/
     int          depth;           /* depth of the font, 0=1bit and 1=4bit */
     const unsigned char *bits;    /* 8-bit column bitmap data*/
@@ -97,29 +95,29 @@ struct font {
     const unsigned char *width;   /* character widths or NULL if fixed*/
     int          defaultchar;     /* default char (not glyph index)*/
     int32_t      bits_size;       /* # bytes of glyph bits*/
-    
+
     /* file, buffer and cache management */
     int          fd;              /* fd for the font file. >= 0 if cached */
     int          fd_width;        /* fd for the font file. >= 0 if cached */
-    int          fd_offset;       /* fd for the font file. >= 0 if cached */    
+    int          fd_offset;       /* fd for the font file. >= 0 if cached */
     int          handle;          /* core_allocator handle */
-    unsigned char *buffer_start;    /* buffer to store the font in */       
-    unsigned char *buffer_position; /* position in the buffer */    
+    unsigned char *buffer_start;    /* buffer to store the font in */
+    unsigned char *buffer_position; /* position in the buffer */
     unsigned char *buffer_end;      /* end of the buffer */
     size_t         buffer_size;     /* size of the buffer in bytes */
     bool         disabled;        /* font disabled (use blank as fallback if not in cache) */
-#ifndef __PCTOOL__    
+#ifndef __PCTOOL__
     struct font_cache cache;
     uint32_t file_width_offset;    /* offset to file width data    */
     uint32_t file_offset_offset;   /* offset to file offset data   */
     int long_offset;
-#endif    
-    
+#endif
+
 };
 
 /* font routines*/
 void font_init(void) INIT_ATTR;
-const char* font_filename(int font_id);
+bool font_filename_matches_loaded_id(int font_id, const char *filename);
 int font_load(const char *path);
 int font_load_ex(const char *path, size_t buffer_size, int glyphs);
 void font_unload(int font_id);
@@ -134,16 +132,12 @@ void font_disable_all(void);
 void font_enable_all(void);
 
 struct font* font_get(int font);
+void set_ui_font(int font); /* when FONT_UI is supplied this font will be tried first */
 
+int font_measurestring(const unsigned char *str, size_t maxbytes, size_t maxwidth, int *w, int *h, int fontnum);
+int font_getstringnsize(const unsigned char *str, size_t maxbytes, int *w, int *h, int fontnumber);
 int font_getstringsize(const unsigned char *str, int *w, int *h, int fontnumber);
-int font_get_width(struct font* ft, unsigned short ch);
-const unsigned char * font_get_bits(struct font* ft, unsigned short ch);
-
-#else /* HAVE_LCD_BITMAP */
-
-#define font_init()
-#define font_load(x)
-
-#endif
+int font_get_width(struct font* ft, ucschar_t ch);
+const unsigned char * font_get_bits(struct font* ft, ucschar_t ch);
 
 #endif

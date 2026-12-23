@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Björn Stenberg
  *
@@ -21,10 +20,10 @@
 #ifndef _KEYBOARD_H
 #define _KEYBOARD_H
 
-int kbd_input(char* buffer, int buflen);
+/* '*kbd', same format as https://www.rockbox.org/wiki/LoadableKeyboardLayouts */
 
-#ifdef HAVE_LCD_BITMAP
+int kbd_input(char* buffer, int buflen, ucschar_t *kbd);
+
 int load_kbd(unsigned char* filename);
-#endif
 
 #endif

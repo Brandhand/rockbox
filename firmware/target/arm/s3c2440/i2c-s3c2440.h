@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Michael Sevakis
  *
@@ -41,6 +40,6 @@
 /* IICLC */
 #define I2C_FLT_ENB         (1 << 2)
 
-void i2c_init(void);
+void i2c_init(void) INIT_ATTR;
 void i2c_write(int addr, const unsigned char *data, int count);
 

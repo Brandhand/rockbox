@@ -7,7 +7,7 @@
 #define MODEL_NAME   "Philips GoGear HDD63x0"
 
 /* define this if you use an ATA controller */
-#define CONFIG_STORAGE STORAGE_ATA
+#define CONFIG_STORAGE STORAGE(0, ATA)
 
 /*define this if the ATA controller and method of USB access support LBA48 */
 #define HAVE_LBA48
@@ -27,8 +27,8 @@
 #define REC_SAMPR_CAPS  (SAMPR_CAP_96 | SAMPR_CAP_88 | SAMPR_CAP_48 | \
                          SAMPR_CAP_44 | SAMPR_CAP_32 | SAMPR_CAP_8)
 
-/* define this if you have a bitmap LCD display */
-#define HAVE_LCD_BITMAP
+
+
 
 /* define this if you have a colour LCD */
 #define HAVE_LCD_COLOR
@@ -85,8 +85,8 @@
 /* define this if the target has volume keys which can be used in the lists */
 #define HAVE_VOLUME_IN_LIST
 
-/* Define this if you do software codec */
-#define CONFIG_CODEC SWCODEC
+
+
 
 /* define this if you have a real-time clock. The HDD16x0 has a PCF8563 RTC,
    but it's register compatible with the E8564. */
@@ -99,7 +99,7 @@
 #define HAVE_SW_POWEROFF
 
 /* The number of bytes reserved for loadable codecs */
-#define CODEC_SIZE 0x100000
+#define CODEC_SIZE 0x80000
 
 /* The number of bytes reserved for loadable plugins */
 #define PLUGIN_BUFFER_SIZE 0x80000
@@ -139,11 +139,11 @@
 /* Define this if you can detect headphones */
 #define HAVE_HEADPHONE_DETECTION
 
-#define BATTERY_CAPACITY_DEFAULT 840 /* default battery capacity */
-#define BATTERY_CAPACITY_MIN     800 /* min. capacity selectable */
-#define BATTERY_CAPACITY_MAX    1200 /* max. capacity selectable */
+#define BATTERY_CAPACITY_DEFAULT 830 /* default battery capacity */
+#define BATTERY_CAPACITY_MIN     600 /* min. capacity selectable */
+#define BATTERY_CAPACITY_MAX     900 /* max. capacity selectable */
 #define BATTERY_CAPACITY_INC      20 /* capacity increment */
-#define BATTERY_TYPES_COUNT        1 /* only one type */
+
 
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 
@@ -160,6 +160,8 @@
 #define CONFIG_I2C I2C_PP5020
 
 /* define this if the hardware can be powered off while charging */
+/* It doesn't make sense because original bootloader starts the DAP
+   right after */
 /* #define HAVE_POWEROFF_WHILE_CHARGING */
 
 /* The start address index for ROM builds */
@@ -184,11 +186,6 @@
 /* We're able to shut off power to the HDD */
 #define HAVE_ATA_POWER_OFF
 
-/* Offset ( in the firmware file's header ) to the file CRC and data. These are
-   only used when loading the old format rockbox.e200 file */
-#define FIRMWARE_OFFSET_FILE_CRC    0x0
-#define FIRMWARE_OFFSET_FILE_DATA   0x8
-
 /* USB On-the-go */
 #define CONFIG_USBOTG USBOTG_ARC
 
@@ -204,15 +201,12 @@
 #define MI4_FORMAT
 #define BOOTFILE_EXT    "mi4"
 #define BOOTFILE        "rockbox." BOOTFILE_EXT
-#define BOOTDIR "/.rockbox"
 
 #define ICODE_ATTR_TREMOR_NOT_MDCT
 
-/* DMA is used only for reading on PP502x because although reads are ~8x faster
- * writes appear to be ~25% slower.
- */
-/* TODO: it does not work - it hangs the player */
-/* #define HAVE_ATA_DMA */
+#ifndef BOOTLOADER
+#define HAVE_ATA_DMA
+#endif
 
 /* Define this if a programmable hotkey is mapped */
 #define HAVE_HOTKEY

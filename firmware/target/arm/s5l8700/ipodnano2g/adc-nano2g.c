@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id: adc-s5l8700.c 21775 2009-07-11 14:12:02Z bertrik $
  *
  * Copyright (C) 2009 by Bertrik Sikken
  *
@@ -22,7 +21,7 @@
 #include "config.h"
 
 #include "inttypes.h"
-#include "s5l8700.h"
+#include "s5l87xx.h"
 #include "adc.h"
 #include "adc-target.h"
 #include "pmu-target.h"

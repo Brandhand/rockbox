@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Michael Sevakis
  * Copyright (C) 2008 by Rob Purchase
@@ -28,6 +27,7 @@
 #include "i2s.h"
 #include "pcm.h"
 #include "pcm-internal.h"
+#include "pcm_sink.h"
 
 struct dma_data
 {
@@ -62,18 +62,31 @@ struct dma_data dma_play_data SHAREDBSS_ATTR =
     .state = 0
 };
 
-const void * pcm_play_dma_get_peak_buffer(int *count)
+#ifdef SAMSUNG_YPP2
+static void tcc780x_pcm_refill(void) ICODE_ATTR;
+static void tcc780x_pcm_refill(void)
 {
-    unsigned long addr = (unsigned long)dma_play_data.p;
-    size_t cnt = dma_play_data.size;
-    *count = cnt >> 2;
-    return (void *)((addr + 2) & ~3);
-}
+    uint16_t *p = dma_play_data.p;
 
-void pcm_play_dma_init(void)
+    /* Zero-extend each 16-bit sample into its channel register.
+     * Use the same sample width for startup and every FIQ refill. */
+    for (int frame = 0; frame < 4; ++frame)
+    {
+        uint16_t left = *p++;
+        uint16_t right = *p++;
+        DADO_L(frame) = left;
+        DADO_R(frame) = right;
+    }
+
+    dma_play_data.p = p;
+    dma_play_data.size -= 16;
+}
+#endif
+
+static void sink_dma_init(void)
 {
     DAVC = 0x0;         /* Digital Volume = max */
-#ifdef COWON_D2
+#if defined(COWON_D2) || defined(SAMSUNG_YPP2)
     /* Set DAI clock divided from PLL0 (192MHz).
        The best approximation of 256*44.1kHz is 11.291MHz. */
     BCLKCTR &= ~DEV_DAI;
@@ -82,19 +95,6 @@ void pcm_play_dma_init(void)
 
     /* Enable DAI block in Master mode, 256fs->32fs, 16bit LSB */
     DAMR = 0x3c8e80;
-#elif defined(IAUDIO_7)
-    BCLKCTR &= ~DEV_DAI;
-    PCLK_DAI = (0x800a << 16) | (PCLK_DAI & 0xffff);
-    BCLKCTR |= DEV_DAI;
-
-    /* Master mode, 256->64fs, 16bit LSB*/
-    DAMR = 0x3cce20;
-#elif defined(LOGIK_DAX)
-    /* TODO */
-#elif defined(SANSA_M200)
-    /* TODO */
-#elif defined(SANSA_C100)
-    /* TODO */
 #else
 #error "Target isn't supported"
 #endif
@@ -110,13 +110,9 @@ void pcm_play_dma_init(void)
 #endif
 }
 
-void pcm_play_dma_postinit(void)
+static void sink_set_freq(uint16_t freq)
 {
-    audiohw_postinit();
-}
-
-void pcm_dma_apply_settings(void)
-{
+    (void)freq;
 }
 
 static void play_start_pcm(void)
@@ -126,6 +122,9 @@ static void play_start_pcm(void)
 
     if (dma_play_data.size >= 16)
     {
+#ifdef SAMSUNG_YPP2
+        tcc780x_pcm_refill();
+#else
         DADO_L(0) = *dma_play_data.p++;
         DADO_R(0) = *dma_play_data.p++;
         DADO_L(1) = *dma_play_data.p++;
@@ -135,6 +134,7 @@ static void play_start_pcm(void)
         DADO_L(3) = *dma_play_data.p++;
         DADO_R(3) = *dma_play_data.p++;
         dma_play_data.size -= 16;
+#endif
     }
 
     DAMR |= (1<<14);   /* enable tx */
@@ -146,7 +146,7 @@ static void play_stop_pcm(void)
     dma_play_data.state = 0;
 }
 
-void pcm_play_dma_start(const void *addr, size_t size)
+static void sink_dma_start(const void *addr, size_t size)
 {
     dma_play_data.p_r  = addr;
     dma_play_data.size = size;
@@ -161,7 +161,7 @@ void pcm_play_dma_start(const void *addr, size_t size)
     play_start_pcm();
 }
 
-void pcm_play_dma_stop(void)
+static void sink_dma_stop(void)
 {
     play_stop_pcm();
     dma_play_data.size = 0;
@@ -170,7 +170,7 @@ void pcm_play_dma_stop(void)
 #endif
 }
 
-void pcm_play_lock(void)
+static void sink_lock(void)
 {
     int status = disable_fiq_save();
 
@@ -182,7 +182,7 @@ void pcm_play_lock(void)
     restore_fiq(status);
 }
 
-void pcm_play_unlock(void)
+static void sink_unlock(void)
 {
    int status = disable_fiq_save();
 
@@ -194,19 +194,23 @@ void pcm_play_unlock(void)
    restore_fiq(status);
 }
 
-void pcm_play_dma_pause(bool pause)
-{
-    if (pause) {
-        play_stop_pcm();
-    } else {
-        play_start_pcm();
-    }
-}
-
-size_t pcm_get_bytes_waiting(void)
-{
-    return dma_play_data.size & ~3;
-}
+struct pcm_sink builtin_pcm_sink = {
+    .caps = {
+        .samprs       = hw_freq_sampr,
+        .num_samprs   = HW_NUM_FREQ,
+        .default_freq = HW_FREQ_DEFAULT,
+        .volume_type  = PCM_NATIVE_VOLUME_TYPE,
+    },
+    .ops = {
+        .init     = sink_dma_init,
+        .postinit = audiohw_postinit,
+        .set_freq = sink_set_freq,
+        .lock     = sink_lock,
+        .unlock   = sink_unlock,
+        .play     = sink_dma_start,
+        .stop     = sink_dma_stop,
+    },
+};
 
 #ifdef HAVE_RECORDING
 /* TODO: implement */
@@ -242,7 +246,27 @@ const void * pcm_rec_dma_get_peak_buffer(void)
 }
 #endif
 
-#if defined(CPU_TCC77X) || defined(CPU_TCC780X)
+#if defined(SAMSUNG_YPP2)
+/* Retain the YP-P2 C refill path. The shared assembly handler below
+ * maintains stack alignment independently. */
+void fiq_handler(void) ICODE_ATTR __attribute__((interrupt("FIQ")));
+void fiq_handler(void)
+{
+    CREQ = DAI_TX_IRQ_MASK | DAI_RX_IRQ_MASK;
+    bool new_buffer = false;
+
+    if (dma_play_data.size < 16)
+        new_buffer = pcm_play_dma_complete_callback(PCM_DMAST_OK,
+                         &dma_play_data.p_r, &dma_play_data.size);
+
+    if (dma_play_data.size >= 16)
+    {
+        tcc780x_pcm_refill();
+        if (new_buffer)
+            pcm_play_dma_status_callback(PCM_DMAST_STARTED);
+    }
+}
+#elif defined(CPU_TCC780X)
 void fiq_handler(void) ICODE_ATTR __attribute__((naked));
 void fiq_handler(void)
 {
@@ -253,15 +277,14 @@ void fiq_handler(void)
      * r0-r3 and r12 is a working register.
      */
     asm volatile (
+        BEGIN_ARM_ASM_SYNTAX_UNIFIED
         "sub     lr, lr, #4          \n"
-        "stmfd   sp!, { r0-r3, lr }  \n" /* stack scratch regs and lr */
+        /* Save r4 as well to keep the stack eight-byte aligned for C calls. */
+        "stmfd   sp!, { r0-r4, lr }  \n"
         "mov     r14, #0             \n" /* Was the callback called? */
 #if defined(CPU_TCC780X)
         "mov     r8, #0xc000         \n" /* DAI_TX_IRQ_MASK | DAI_RX_IRQ_MASK */
         "ldr     r9, =0xf3001004     \n" /* CREQ */
-#elif defined(CPU_TCC77X)
-        "mov     r8, #0x0030         \n" /* DAI_TX_IRQ_MASK | DAI_RX_IRQ_MASK */
-        "ldr     r9, =0x80000104     \n" /* CREQ */
 #endif
         "str     r8, [r9]            \n" /* clear DAI IRQs */
         "ldmia   r11, { r8-r9 }      \n" /* r8 = p, r9 = size */
@@ -289,14 +312,14 @@ void fiq_handler(void)
         "stmia   r11, { r8-r9 }      \n" /* save p and size */
 
         "cmp     r14, #0             \n" /* Callback called? */
-        "ldmeqfd sp!, { r0-r3, pc }^ \n" /* no? -> exit */
+        "ldmfdeq sp!, { r0-r4, pc }^ \n" /* no? -> exit */
 
         "ldr     r1, =pcm_play_status_callback \n"
         "ldr     r1, [r1]            \n"
         "cmp     r1, #0              \n"
         "movne   r0, %1              \n"
         "blxne   r1                  \n"
-        "ldmfd   sp!, { r0-r3, pc }^ \n" /* exit */
+        "ldmfd   sp!, { r0-r4, pc }^ \n" /* exit */
 
     ".more_data:                     \n"
         "mov     r14, #1             \n" /* Remember we got more data in this FIQ */
@@ -306,11 +329,12 @@ void fiq_handler(void)
         "mov     lr, pc              \n"
         "ldr     pc, =pcm_play_dma_complete_callback \n"
         "cmp     r0, #0              \n" /* any more to play? */
-        "ldmneia r11, { r8-r9 }      \n" /* load new p and size */
+        "ldmiane r11, { r8-r9 }      \n" /* load new p and size */
         "cmpne   r9, #0x0f           \n" /* did we actually get enough data? */
         "bhi     .fill_fifo          \n" /* not stop and enough? refill */
-        "ldmfd   sp!, { r0-r3, pc }^ \n" /* exit */
+        "ldmfd   sp!, { r0-r4, pc }^ \n" /* exit */
         ".ltorg                      \n"
+        END_ARM_ASM_SYNTAX_UNIFIED
         : : "i"(PCM_DMAST_OK), "i"(PCM_DMAST_STARTED)
     );
 }

@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Copyright (C) 2008 by Maurus Cuelenaere
 *
@@ -54,12 +53,10 @@ void lcd_set_contrast(int val)
 
 void lcd_set_invert_display(bool yesno) {
   (void) yesno;
-  /* TODO: */
 }
 
 void lcd_set_flip(bool yesno) {
   (void) yesno;
-  /* TODO: */
 }
 
 static void enable_venc(bool enable)
@@ -124,7 +121,6 @@ static void lcd_display_on(bool reset)
     IO_GIO_BITSET2 = (1 << 4);
     sleep_ms(5);
     IO_GIO_BITCLR2 = (1 << 8);
-    /*TODO: figure out what OF does after this... */
     IO_GIO_BITSET2 = (1 << 8);
     sleep_ms(1);
     
@@ -246,12 +242,32 @@ return;
 }
 #endif
 
+/*
+ * Push FRAME out of the D-cache so the OSD can actually see it.
+ *
+ * crt0.S maps SDRAM write-back cached (map_section with CACHE_ALL), and the
+ * OSD fetches FRAME by DMA straight from physical memory. Anything written to
+ * FRAME can therefore sit in the cache and never reach the controller,
+ * leaving the panel showing stale contents that only resolve as cache lines
+ * happen to get evicted -- which looks like the image slowly bleeding into
+ * whatever was there before.
+ *
+ * Both DM320 targets that actually work do this: mrobe-500 calls
+ * commit_dcache_range() ("Flush the area that is being copied from") and
+ * sansa-connect calls commit_dcache() ("Flush cache to memory"). This target
+ * never flushed at all.
+ */
+static inline void lcd_commit_frame(void)
+{
+    commit_dcache_range((void *)FRAME, LCD_WIDTH*LCD_HEIGHT*sizeof(fb_data));
+}
+
 void lcd_set_direct_fb(bool yes)
 {
     unsigned int addr;
     direct_fb_access = yes;
     if(yes)
-        addr = ((unsigned int)&lcd_framebuffer-CONFIG_SDRAM_START) / 32;
+        addr = ((unsigned int)FBADDR(0,0)-CONFIG_SDRAM_START) / 32;
     else
         addr = ((unsigned int)FRAME-CONFIG_SDRAM_START) / 32;
     IO_OSD_OSDWINADH = addr >> 16;
@@ -315,11 +331,25 @@ void lcd_init_device(void)
         DM320_REG(0x0864) = 0; /* ???? */
     }
     else
+    {
+        /* system_init() writes IO_CLK_MOD1 = CLK_MOD1_CPBUS, which gates the
+         * VENC
+         * and OSD clocks the Creative loader left running. _lcd_enabled()
+         * still reports "on" (it reads VDCTL), so nothing switched them back
+         * on and the
+         * panel got no refresh ("colors", ). mrobe-500 and sansa-connect
+         * both set these two bits unconditionally in their LCD init. Clock
+         * source
+         * selection (CLK_SEL1/OSEL/O2DIV) is left exactly as Creative set it.
+         * */
+        bitset16(&IO_CLK_MOD1, CLK_MOD1_VENC | CLK_MOD1_OSD);
         lcd_on = true;
+    }
 
     /* Based on lcd-mr500.c from Catalin Patulea */
     /* Clear the Frame */
     memset16(FRAME, 0x0000, LCD_WIDTH*LCD_HEIGHT);
+    lcd_commit_frame();
     
     IO_OSD_MODE = 0x00ff;
     IO_OSD_VIDWINMD = 0x0002;
@@ -410,6 +440,8 @@ void lcd_update_rect(int x, int y, int width, int height)
         src+=x;
     }
 #endif
+
+    lcd_commit_frame();
 }
 
 /* Update the display.
@@ -421,7 +453,8 @@ void lcd_update(void)
 #if CONFIG_ORIENTATION == SCREEN_PORTRAIT
     lcd_copy_buffer_rect((fb_data *)FRAME, FBADDR(0,0),
                          LCD_WIDTH*LCD_HEIGHT, 1);
+    lcd_commit_frame();
 #else
-    lcd_update_rect(0, 0, LCD_WIDTH, LCD_HEIGHT);
+    lcd_update_rect(0, 0, LCD_WIDTH, LCD_HEIGHT);  /* flushes internally */
 #endif
 }

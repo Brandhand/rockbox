@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 by Linus Nielsen Feltzing
  * Copyright (C) 2007 by Christian Gmeiner
@@ -25,9 +24,10 @@
 #include "config.h"
 #include "system.h"
 #include "sound.h"
-#ifdef HAVE_SW_VOLUME_CONTROL
-#include "pcm_sw_volume.h"
-#endif /* HAVE_SW_VOLUME_CONTROL */
+
+#ifndef BOOTLOADER
+#include "settings.h" /* sound_current */
+#endif
 
 /* Define sound_setting_entries table */
 #define AUDIOHW_SOUND_SETTINGS_ENTRIES
@@ -37,6 +37,10 @@
 #define AUDIOHW_SOUND_SETTINGS_VAL2PHYS
 #include "audiohw_settings.h"
 
+/* Returns current sound settings from global_settings */
+#define SOUND_CUR_SET(name, var) \
+        case SOUND_##name: return var;
+
 extern bool audio_is_initialized;
 
 static const struct sound_setting_entry * get_setting_entry(int setting)
@@ -45,7 +49,7 @@ static const struct sound_setting_entry * get_setting_entry(int setting)
         { "", 0, 0, 0, 0, 0 };
 
     static const struct sound_setting_entry default_entry =
-        { &default_info, NULL }; 
+        { &default_info, NULL };
 
     if ((unsigned)setting >= ARRAYLEN(sound_setting_entries))
         return &default_entry;
@@ -102,7 +106,96 @@ void sound_set(int setting, int value)
         sound_set_val(value);
 }
 
-#if !defined(AUDIOHW_HAVE_CLIPPING)
+int sound_current(int setting)
+{
+    switch(setting)
+    {
+#ifndef BOOTLOADER
+#ifndef PLATFORM_HAS_VOLUME_CHANGE
+        SOUND_CUR_SET(VOLUME,             global_status.volume)
+#endif
+#if defined(AUDIOHW_HAVE_BASS)
+        SOUND_CUR_SET(BASS,               global_settings.bass)
+#endif
+#if defined(AUDIOHW_HAVE_TREBLE)
+        SOUND_CUR_SET(TREBLE,             global_settings.treble)
+#endif
+        SOUND_CUR_SET(BALANCE,            global_settings.balance)
+        SOUND_CUR_SET(CHANNELS,           global_settings.channel_config)
+        SOUND_CUR_SET(STEREO_WIDTH,       global_settings.stereo_width)
+#if defined(AUDIOHW_HAVE_BASS_CUTOFF)
+        SOUND_CUR_SET(BASS_CUTOFF,        global_settings.bass_cutoff)
+#endif
+#if defined(AUDIOHW_HAVE_TREBLE_CUTOFF)
+        SOUND_CUR_SET(TREBLE_CUTOFF,      global_settings.treble_cutoff)
+#endif
+#if defined(AUDIOHW_HAVE_DEPTH_3D)
+        SOUND_CUR_SET(DEPTH_3D,           global_settings.depth_3d)
+#endif
+#if defined(AUDIOHW_HAVE_FILTER_ROLL_OFF)
+        SOUND_CUR_SET(FILTER_ROLL_OFF,    global_settings.roll_off)
+#endif
+#if defined(AUDIOHW_HAVE_POWER_MODE)
+        SOUND_CUR_SET(POWER_MODE,         global_settings.power_mode)
+#endif
+
+#if 0 /*WRONG -- these need to index the hw_eq_bands[AUDIOHW_EQ_BAND_NUM] struct*/
+/* Hardware EQ tone controls */
+#if defined(AUDIOHW_HAVE_EQ)
+        SOUND_CUR_SET(EQ_BAND1_GAIN,      global_settings.hw_eq_band1_gain)
+#if defined(AUDIOHW_HAVE_EQ_BAND1_FREQUENCY)
+        SOUND_CUR_SET(EQ_BAND1_FREQUENCY, global_settings.hw_eq_band1_frequency)
+#endif
+#if defined(AUDIOHW_HAVE_EQ_BAND2)
+        SOUND_CUR_SET(EQ_BAND2_GAIN,      global_settings.hw_eq_band2_gain)
+#if defined(AUDIOHW_HAVE_EQ_BAND2_FREQUENCY)
+        SOUND_CUR_SET(EQ_BAND2_FREQUENCY, global_settings.hw_eq_band2_frequency)
+#endif
+#if defined(AUDIOHW_HAVE_EQ_BAND2_WIDTH)
+        SOUND_CUR_SET(EQ_BAND2_WIDTH,     global_settings.hw_eq_band2_width)
+#endif
+#endif /* AUDIOHW_HAVE_EQ_BAND2 */
+#if defined(AUDIOHW_HAVE_EQ_BAND3)
+        SOUND_CUR_SET(EQ_BAND3_GAIN,      global_settings.hw_eq_band3_gain)
+#if defined(AUDIOHW_HAVE_EQ_BAND3_FREQUENCY)
+        SOUND_CUR_SET(EQ_BAND3_FREQUENCY, global_settings.hw_eq_band3_frequency)
+#endif
+#if defined(AUDIOHW_HAVE_EQ_BAND3_WIDTH)
+        SOUND_CUR_SET(EQ_BAND3_WIDTH,     global_settings.hw_eq_band3_width)
+#endif
+#endif /* AUDIOHW_HAVE_EQ_BAND3 */
+#if defined(AUDIOHW_HAVE_EQ_BAND4)
+        SOUND_CUR_SET(EQ_BAND4_GAIN,      global_settings.hw_eq_band4_gain)
+#if defined(AUDIOHW_HAVE_EQ_BAND4_FREQUENCY)
+        SOUND_CUR_SET(EQ_BAND4_FREQUENCY, global_settings.hw_eq_band4_frequency)
+#endif
+#if defined(AUDIOHW_HAVE_EQ_BAND4_WIDTH)
+        SOUND_CUR_SET(EQ_BAND4_WIDTH,     global_settings.hw_eq_band4_width)
+#endif
+#endif /* AUDIOHW_HAVE_EQ_BAND4 */
+#if defined(AUDIOHW_HAVE_EQ_BAND5)
+        SOUND_CUR_SET(EQ_BAND5_GAIN,      global_settings.hw_eq_band5_gain)
+#if defined(AUDIOHW_HAVE_EQ_BAND5_FREQUENCY)
+        SOUND_CUR_SET(EQ_BAND5_FREQUENCY, global_settings.hw_eq_band5_frequency)
+#endif
+
+#endif /* AUDIOHW_HAVE_EQ_BAND5 */
+#endif /* AUDIOHW_HAVE_EQ */
+#endif /*IF 0*/
+
+#endif /*ndef BOOTLOADER*/
+#ifdef INT_MIN
+        default:
+            return INT_MIN;
+#else
+        default:
+            return -32768;
+#endif
+
+
+    } /* switch(setting)  */
+}/* sound_current */
+
 /*
  * The prescaler compensates for any kind of boosts, to prevent clipping.
  *
@@ -210,19 +303,28 @@ static void set_prescaled_volume(void)
     audiohw_set_lineout_volume(0, 0);
 #endif /* AUDIOHW_HAVE_LINEOUT */
 }
-#endif /* AUDIOIHW_HAVE_CLIPPING */
 
 void sound_set_volume(int value)
 {
     if (!audio_is_initialized)
         return;
 
-#if defined(AUDIOHW_HAVE_CLIPPING)
-    audiohw_set_volume(value);
-#else
+#ifndef BOOTLOADER
+    /* Apply limits */
+    const int min_vol = sound_min(SOUND_VOLUME);
+    const int max_vol = sound_max(SOUND_VOLUME);
+    if (value < min_vol)
+        value = min_vol;
+    if (value > max_vol)
+        value = max_vol;
+    if (value > global_settings.volume_limit)
+        value = global_settings.volume_limit;
+
+    global_status.volume = value;
+#endif
+
     sound_prescaler.volume = sound_value_to_cb(SOUND_VOLUME, value);
     set_prescaled_volume();
-#endif
 }
 
 void sound_set_balance(int value)
@@ -230,12 +332,8 @@ void sound_set_balance(int value)
     if (!audio_is_initialized)
         return;
 
-#if defined(AUDIOHW_HAVE_BALANCE)
-    audiohw_set_balance(value);
-#else
     sound_prescaler.balance = value;
     set_prescaled_volume();
-#endif
 }
 
 #if defined(AUDIOHW_HAVE_BASS)
@@ -246,10 +344,8 @@ void sound_set_bass(int value)
 
     audiohw_set_bass(value);
 
-#if !defined(AUDIOHW_HAVE_CLIPPING)
     sound_prescaler.bass = sound_value_to_cb(SOUND_BASS, value);
     set_prescaled_volume();
-#endif
 }
 #endif /* AUDIOHW_HAVE_BASS */
 
@@ -261,10 +357,8 @@ void sound_set_treble(int value)
 
     audiohw_set_treble(value);
 
-#if !defined(AUDIOHW_HAVE_CLIPPING)
     sound_prescaler.treble = sound_value_to_cb(SOUND_TREBLE, value);
     set_prescaled_volume();
-#endif
 }
 #endif /* AUDIOHW_HAVE_TREBLE */
 
@@ -321,6 +415,16 @@ void sound_set_filter_roll_off(int value)
         return;
 
     audiohw_set_filter_roll_off(value);
+}
+#endif
+
+#if defined(AUDIOHW_HAVE_POWER_MODE)
+void sound_set_power_mode(int value)
+{
+    if (!audio_is_initialized)
+        return;
+
+    audiohw_set_power_mode(value);
 }
 #endif
 
@@ -399,11 +503,9 @@ static void sound_set_hw_eq_band_gain(unsigned int band, int value)
 
     audiohw_set_eq_band_gain(band, value);
 
-#if !defined (AUDIOHW_HAVE_CLIPPING)
     int setting = sound_enum_hw_eq_band_setting(band, AUDIOHW_EQ_GAIN);
     sound_prescaler.eq_gain[band] = sound_value_to_cb(setting, value);
     set_prescaled_volume();
-#endif /* AUDIOHW_HAVE_CLIPPING */
 }
 
 void sound_set_hw_eq_band1_gain(int value)
@@ -520,72 +622,6 @@ void sound_set_hw_eq_band4_width(int value)
 #endif
 #endif /* AUDIOHW_HAVE_EQ */
 
-#if CONFIG_CODEC == MAS3587F || CONFIG_CODEC == MAS3539F
-void sound_set_loudness(int value)
-{
-    if (!audio_is_initialized)
-        return;
-
-    audiohw_set_loudness(value);
-}
-
-void sound_set_avc(int value)
-{
-    if (!audio_is_initialized)
-        return;
-
-    audiohw_set_avc(value);
-}
-
-void sound_set_mdb_strength(int value)
-{
-    if (!audio_is_initialized)
-        return;
-
-    audiohw_set_mdb_strength(value);
-}
-
-void sound_set_mdb_harmonics(int value)
-{
-    if (!audio_is_initialized)
-        return;
-
-    audiohw_set_mdb_harmonics(value);
-}
-
-void sound_set_mdb_center(int value)
-{
-    if (!audio_is_initialized)
-        return;
-
-    audiohw_set_mdb_center(value);
-}
-
-void sound_set_mdb_shape(int value)
-{
-    if (!audio_is_initialized)
-        return;
-
-    audiohw_set_mdb_shape(value);
-}
-
-void sound_set_mdb_enable(int value)
-{
-    if (!audio_is_initialized)
-        return;
-
-    audiohw_set_mdb_enable(value);
-}
-
-void sound_set_superbass(int value)
-{
-    if (!audio_is_initialized)
-        return;
-
-    audiohw_set_superbass(value);
-}
-#endif /* CONFIG_CODEC == MAS3587F || CONFIG_CODEC == MAS3539F */
-
 #if defined(HAVE_PITCHCONTROL)
 void sound_set_pitch(int32_t pitch)
 {
@@ -593,6 +629,8 @@ void sound_set_pitch(int32_t pitch)
         return;
 
     audiohw_set_pitch(pitch);
+    /* filter out invalid by grabbing the value actually set */
+    global_status.resume_pitch = audiohw_get_pitch();
 }
 
 int32_t sound_get_pitch(void)

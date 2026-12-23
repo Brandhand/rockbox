@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Björn Stenberg
  *
@@ -42,6 +41,13 @@ int usb_drv_recv_setup(struct usb_ctrlrequest *req);
 void usb_drv_set_address(int address);
 int usb_drv_port_speed(void);
 void usb_drv_configure_endpoint(int ep_num, int type);
+
+/* USB_STRING_INITIALIZER(u"Example String") */
+#define USB_STRING_INITIALIZER(S) { \
+    sizeof(struct usb_string_descriptor) + sizeof(S) - sizeof(*S), \
+    USB_DT_STRING, \
+    S \
+}
 
 #endif /* _USB_DRV_H */
  

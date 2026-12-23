@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2012 by Amaury Pouly
  *
@@ -19,6 +18,8 @@
  *
  ****************************************************************************/
 #include "config.h"
+
+.syntax unified
 
 .data
 was_aborted:
@@ -45,7 +46,7 @@ safe_read8_faulty_addr:
     @ if(value != NULL)
     cmp     r1, #0
     @   *value = r0
-    strneb  r0, [r1]
+    strbne  r0, [r1]
     @ return true;
     mov     r0, #1
     bx      lr
@@ -72,7 +73,7 @@ safe_read16_faulty_addr:
     @ if(value != NULL)
     cmp     r1, #0
     @   *value = r0
-    strneh  r0, [r1]
+    strhne  r0, [r1]
     @ return true;
     mov     r0, #1
     bx      lr
@@ -105,7 +106,7 @@ safe_read32_faulty_addr:
     bx      lr
 .size       safe_read32, . - safe_read32
 
-#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
+#if (CONFIG_PLATFORM & PLATFORM_NATIVE) && defined(CPU_ARM_CLASSIC)
 .section    .text.data_abort_handler
 .type       data_abort_handler, %function
 .global     data_abort_handler

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Marcin Bukat
  *
@@ -47,8 +46,7 @@ static const struct button_mapping button_context_standard[]  = {
 /*  { ACTION_STD_KEYLOCK,        BUTTON_,                       BUTTON_ }, */
 /*  { ACTION_STD_REC,            BUTTON_,                       BUTTON_ }, */
 /*  { ACTION_STD_HOTKEY,         BUTTON_,                       BUTTON_ }, */
-/*  { ACTION_F3,                 BUTTON_,                       BUTTON_ }, */
-  
+
     LAST_ITEM_IN_LIST
 }; /* button_context_standard */
 
@@ -106,8 +104,10 @@ static const struct button_mapping button_context_settings[]  = {
 static const struct button_mapping button_context_yesno[]  = {
     { ACTION_YESNO_ACCEPT,       BUTTON_FUNC,                   BUTTON_NONE },
     { ACTION_YESNO_ACCEPT,       BUTTON_PLAY,                   BUTTON_NONE },
+    { ACTION_STD_CANCEL,         BUTTON_VOL_UP,                 BUTTON_NONE },
+    { ACTION_STD_CANCEL,         BUTTON_VOL_DOWN,               BUTTON_NONE },
 
-    LAST_ITEM_IN_LIST
+    LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_STD)
 }; /* button_context_yesno */
 
 static const struct button_mapping button_context_bmark[]  = {
@@ -168,7 +168,6 @@ static const struct button_mapping button_context_recscreen[]  = {
     { ACTION_REC_PAUSE,          BUTTON_PLAY,                   BUTTON_NONE },
     { ACTION_REC_NEWFILE,        BUTTON_FUNC|BUTTON_REPEAT,     BUTTON_FUNC },
 /*  { ACTION_REC_F2,             BUTTON_,                       BUTTON_ }, */
-/*  { ACTION_REC_F3,             BUTTON_,                       BUTTON_ }, */
 
     LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_SETTINGS)
 }; /* button_context_recscreen */
@@ -212,8 +211,7 @@ static const struct button_mapping button_rc_context_standard[]  = {
 /*  { ACTION_STD_KEYLOCK,        BUTTON_,                          BUTTON_ }, */
 /*  { ACTION_STD_REC,            BUTTON_,                          BUTTON_ }, */
 /*  { ACTION_STD_HOTKEY,         BUTTON_,                          BUTTON_ }, */
-/*  { ACTION_F3,                 BUTTON_,                          BUTTON_ }, */
-  
+
     LAST_ITEM_IN_LIST
 }; /* button_context_standard */
 
@@ -272,7 +270,7 @@ static const struct button_mapping button_rc_context_yesno[]  = {
     { ACTION_YESNO_ACCEPT,       BUTTON_RC_FUNC,                   BUTTON_NONE },
     { ACTION_YESNO_ACCEPT,       BUTTON_RC_PLAY,                   BUTTON_NONE },
 
-    LAST_ITEM_IN_LIST
+    LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_STD)
 }; /* button_context_yesno */
 
 static const struct button_mapping button_rc_context_radio[]  = {

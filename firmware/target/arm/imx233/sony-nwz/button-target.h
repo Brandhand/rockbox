@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2013 by Amaury Pouly
  *
@@ -31,6 +30,8 @@ bool button_debug_screen(void);
 #ifdef SONY_NWZE360
 #define HAS_BUTTON_HOLD
 #endif
+
+#define IMX233_BUTTON_LRADC_MARGIN  100
 
 /* Main unit's buttons */
 #define BUTTON_POWER                0x00000001

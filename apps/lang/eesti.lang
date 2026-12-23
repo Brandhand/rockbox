@@ -4,7 +4,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License
@@ -1334,7 +1333,7 @@
 </phrase>
 <phrase>
   id: LANG_TAGCACHE_DISK
-  desc: 
+  desc:
   user: core
   <source>
     *: ""
@@ -1973,7 +1972,7 @@
     *: "Äratusalarm"
   </dest>
   <voice>
-    *: "Äratusalarm
+    *: "Äratusalarm"
   </voice>
 </phrase>
 <phrase>
@@ -2057,7 +2056,7 @@
     *: "Küsi - ainult hiljutised"
   </dest>
   <voice>
-    *: "Küsi - ainult hiljutised
+    *: "Küsi - ainult hiljutised"
   </voice>
 </phrase>
 <phrase>
@@ -2170,7 +2169,7 @@
   </dest>
   <voice>
     *: "Veeri"
-  </voice>	
+  </voice>
 </phrase>
 <phrase>
   id: LANG_VOICE_DIR_HOVER
@@ -2961,16 +2960,13 @@
   desc: should lines scroll out of the screen
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scrolls Out Of View"
+    *: "Screen Scrolls Out of View"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Kerimiseribad vaateväljast väljas"
+    *: "Kerimiseribad vaateväljast väljas"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Kerimiseribad vaateväljast väljas"
+    *: "Kerimiseribad vaateväljast väljas"
   </voice>
 </phrase>
 <phrase>
@@ -2978,16 +2974,13 @@
   desc: Pixels to advance per Screen scroll
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scroll Step Size"
+    *: "Screen Scroll Step Size"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Ekraanikerimise aste pikkus"
+    *: "Ekraanikerimise aste pikkus"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Ekraanikerimise aste pikkus"
+    *: "Ekraanikerimise aste pikkus"
   </voice>
 </phrase>
 <phrase>
@@ -3205,7 +3198,7 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Minimum Of Range"
+    *: "Minimum of Range"
   </source>
   <dest>
     *: "Väikseim ulatus"
@@ -3219,7 +3212,7 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Maximum Of Range"
+    *: "Maximum of Range"
   </source>
   <dest>
     *: "Suurim ulatus"
@@ -3257,7 +3250,7 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BATTERY_TYPE_ALKALINE
+  id: LANG_BATTERY_TYPE_1
   desc: in battery settings
   user: core
   <source>
@@ -3271,7 +3264,7 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BATTERY_TYPE_NIMH
+  id: LANG_BATTERY_TYPE_2
   desc: in battery settings
   user: core
   <source>
@@ -3334,7 +3327,7 @@
     *: "Set Time/Date"
   </source>
   <dest>
-    *: "Sea kella/kuupäeva
+    *: "Sea kella/kuupäeva"
   </dest>
   <voice>
     *: "Sea kella ja kuupäeva"
@@ -3555,7 +3548,7 @@
   desc: text for onplay menu entry
   user: core
   <source>
-    *: "Set As Backdrop"
+    *: "Set as Backdrop"
   </source>
   <dest>
     *: "Sea backdropina"
@@ -3793,7 +3786,7 @@
   desc: in playlist menu.
   user: core
   <source>
-    *: "Search In Playlist"
+    *: "Search in Playlist"
   </source>
   <dest>
     *: "Otsi esitusloendist"
@@ -3906,13 +3899,13 @@
   user: core
   <source>
     *: "Battery: %d%% %dh %dm"
-    archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondiosp,archosondiofm,iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "Batt: %d%% %dh %dm"
+    archosondiofm,iriverifp7xx: "%d%% %dh %dm"
+    ipodmini1g,ipodmini2g,iriverh10: "Batt: %d%% %dh %dm"
   </source>
   <dest>
     *: "Battery: %d%% %dh %dm"
-    archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondiosp,archosondiofm,iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "Batt: %d%% %dh %dm"
+    archosondiofm,iriverifp7xx: "%d%% %dh %dm"
+    ipodmini1g,ipodmini2g,iriverh10: "Batt: %d%% %dh %dm"
   </dest>
   <voice>
     *: "Aku"
@@ -3952,12 +3945,15 @@
   user: core
   <source>
     *: "Int:"
+    xduoox3: "mSD1:"
   </source>
   <dest>
     *: "Int:"
+    xduoox3: "MSD1:"
   </dest>
   <voice>
     *: "Seesmine"
+    xduoox3: "micro S D 1"
   </voice>
 </phrase>
 <phrase>
@@ -3965,27 +3961,42 @@
   desc: in info menu;  name for external disk with multivolume (Ondio; keep short!)
   user: core
   <source>
-    *: "MMC:"
+    *: none
+    archosondio*: "MMC:"
+    multivolume: "HD1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "mSD:"
+    xduoox3: "mSD2:"
   </source>
   <dest>
-    *: "MMK:"
+    *: none
+    archosondio*: "MMK:"
+    multivolume: "HD1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "MSD:"
+    xduoox3: "MSD2:"
   </dest>
   <voice>
-    *: "Multimeedia kaart"
+    *: none
+    archosondio*: "Multimeedia kaart"
+    multivolume: "H D 1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "micro S D"
+    xduoox3: "micro S D 2"
   </voice>
 </phrase>
 <phrase>
-  id: VOICE_CURRENT_TIME
-  desc: spoken only, for wall clock announce
+  id: LANG_CURRENT_TIME
+  desc: for wall clock announce
   user: core
   <source>
-    *: ""
+    *: none
+    rtc: "Current Time"
   </source>
   <dest>
-    *: ""
+    *: none
+    rtc: "Kellaaeg"
   </dest>
   <voice>
-    *: "Kellaaeg:"
+    *: none
+    rtc: "Kellaaeg"
   </voice>
 </phrase>
 <phrase>
@@ -4092,21 +4103,23 @@
   user: core
   <source>
     *: "OFF = Revert"
-    iriverh100,iriverh120,iriverh300: "STOP = Revert"
-    ipod*,sansac200*,mpiohd300: "MENU = Revert"
-    iaudiox5: "RECORD = Revert"
-    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Revert"
     gigabeatfx: "POWER = Revert"
+    iaudiox5: "RECORD = Revert"
+    ipod*,mpiohd300,sansac200*: "MENU = Revert"
+    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Revert"
+    iriverh100,iriverh120,iriverh300: "STOP = Revert"
+    samsungyh*: "REW = Revert"
     sansafuzeplus: "BACK = Revert"
     vibe500: "CANCEL = Revert"
   </source>
   <dest>
     *: "OFF tagasi pöördumiseks"
-    iriverh100,iriverh120,iriverh300: "STOP tagasi pöördumiseks"
-    ipod*,sansac200*,mpiohd300: "MENU tagasi pöördumiseks"
-    iaudiox5: "RECORD tagasi pöördumiseks"
-    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV tagasi pöördumiseks"
     gigabeatfx: "POWER tagasi pöördumiseks"
+    iaudiox5: "RECORD tagasi pöördumiseks"
+    ipod*,mpiohd300,sansac200*: "MENU tagasi pöördumiseks"
+    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV tagasi pöördumiseks"
+    iriverh100,iriverh120,iriverh300: "STOP tagasi pöördumiseks"
+    samsungyh*: "REW tagasi pöördumiseks"
     sansafuzeplus: "BACK tagasi pöördumiseks"
     vibe500: "C tagasi pöördumiseks"
   </dest>
@@ -4191,11 +4204,13 @@
   <source>
     *: "The disk is full. Press OFF to continue."
     iriverh100,iriverh120,iriverh300: "The disk is full. Press STOP to continue."
+    samsungyh*: "Disk full. Press LEFT to continue."
     vibe500: "The disk is full. Press PREV to continue."
   </source>
   <dest>
     *: "The disk is full. Press OFF to continue."
     iriverh100,iriverh120,iriverh300: "The disk is full. Press STOP to continue."
+    samsungyh*: "Disk full. Press LEFT to continue."
     vibe500: "The disk is full. Press PREV to continue."
   </dest>
   <voice>
@@ -4291,10 +4306,10 @@
   desc: The time until the alarm will go off shown in the alarm menu for the RTC alarm mod.
   user: core
   <source>
-    *: "Waking Up In %d:%02d"
+    *: "Waking Up in %d:%02d"
   </source>
   <dest>
-    *: "Waking Up In %d:%02d"
+    *: "Waking Up in %d:%02d"
   </dest>
   <voice>
     *: ""
@@ -4335,16 +4350,16 @@
   <source>
     *: "PLAY=Set OFF=Cancel"
     ipod*: "SELECT=Set MENU=Cancel"
-    vibe500: "OK=Set C=Cancel"
     mpiohd300: "ENTER=Set MENU=Cancel"
     sansafuzeplus: "SELECT=Set  BACK=Cancel"
+    vibe500: "OK=Set C=Cancel"
   </source>
   <dest>
     *: "PLAY=Set OFF=Cancel"
     ipod*: "SELECT=Set MENU=Cancel"
-    vibe500: "OK=Set C=Cancel"
     mpiohd300: "ENTER=Set MENU=Cancel"
     sansafuzeplus: "SELECT=Set  BACK=Cancel"
+    vibe500: "OK=Set C=Cancel"
   </dest>
   <voice>
     *: ""
@@ -4417,7 +4432,7 @@
     *: "Title"
   </dest>
   <voice>
-    *: ""
+    *: "Title"
   </voice>
 </phrase>
 <phrase>
@@ -4431,7 +4446,7 @@
     *: "Artist"
   </dest>
   <voice>
-    *: ""
+    *: "Artist"
   </voice>
 </phrase>
 <phrase>
@@ -4445,7 +4460,7 @@
     *: "Album"
   </dest>
   <voice>
-    *: ""
+    *: "Album"
   </voice>
 </phrase>
 <phrase>
@@ -4459,7 +4474,7 @@
     *: "Tracknum"
   </dest>
   <voice>
-    *: ""
+    *: "Tracknum"
   </voice>
 </phrase>
 <phrase>
@@ -4473,7 +4488,7 @@
     *: "Genre"
   </dest>
   <voice>
-    *: ""
+    *: "Genre"
   </voice>
 </phrase>
 <phrase>
@@ -4487,7 +4502,7 @@
     *: "Year"
   </dest>
   <voice>
-    *: ""
+    *: "Year"
   </voice>
 </phrase>
 <phrase>
@@ -4501,7 +4516,7 @@
     *: "Length"
   </dest>
   <voice>
-    *: ""
+    *: "Length"
   </voice>
 </phrase>
 <phrase>
@@ -4515,7 +4530,7 @@
     *: "Playlist"
   </dest>
   <voice>
-    *: ""
+    *: "Playlist"
   </voice>
 </phrase>
 <phrase>
@@ -4529,7 +4544,7 @@
     *: "Bitrate"
   </dest>
   <voice>
-    *: ""
+    *: "Bitrate"
   </voice>
 </phrase>
 <phrase>
@@ -4537,13 +4552,13 @@
   desc: in browse_id3
   user: core
   <source>
-    *: " (VBR)"
+    *: "(VBR)"
   </source>
   <dest>
-    *: " (VBR)"
+    *: "(VBR)"
   </dest>
   <voice>
-    *: ""
+    *: "VBR"
   </voice>
 </phrase>
 <phrase>
@@ -4557,7 +4572,7 @@
     *: "Frequency"
   </dest>
   <voice>
-    *: ""
+    *: "Frequency"
   </voice>
 </phrase>
 <phrase>
@@ -4571,7 +4586,7 @@
     *: "Track Gain"
   </dest>
   <voice>
-    *: ""
+    *: "Track Gain"
   </voice>
 </phrase>
 <phrase>
@@ -4585,7 +4600,7 @@
     *: "Album Gain"
   </dest>
   <voice>
-    *: ""
+    *: "Album Gain"
   </voice>
 </phrase>
 <phrase>
@@ -4599,7 +4614,7 @@
     *: "Path"
   </dest>
   <voice>
-    *: ""
+    *: "Path"
   </voice>
 </phrase>
 <phrase>
@@ -4607,13 +4622,13 @@
   desc: in tag viewer
   user: core
   <source>
-    *: "<No Info>"
+    *: "[No Info]"
   </source>
   <dest>
-    *: "<No Info>"
+    *: "[No Info]"
   </dest>
   <voice>
-    *: ""
+    *: "No Info"
   </voice>
 </phrase>
 <phrase>
@@ -6722,19 +6737,17 @@
   user: core
   <source>
     *: "OFF to abort"
-    iriverh100,iriverh120,iriverh300: "STOP to abort"
-    ipod*: "PLAY/PAUSE to abort"
     iaudiox5: "Long PLAY to abort"
-    iriverh10,iriverh10_5gb: "PREV to abort"
-    sansae200*,sansac200*,vibe500: "PREV to abort"
+    ipod*: "PLAY/PAUSE to abort"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "PREV to abort"
+    iriverh100,iriverh120,iriverh300: "STOP to abort"
   </source>
   <dest>
     *: "OFF katkestamiseks"
-    iriverh100,iriverh120,iriverh300: "STOP katkestamiseks"
-    ipod*: "PLAY/PAUSE katkestamiseks"
     iaudiox5: "Long PLAY katkestamiseks"
-    iriverh10,iriverh10_5gb: "PREV katkestamiseks"
-    sansae200*,sansac200*,vibe500: "PREV katkestamiseks"
+    ipod*: "PLAY/PAUSE katkestamiseks"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "PREV katkestamiseks"
+    iriverh100,iriverh120,iriverh300: "STOP katkestamiseks"
   </dest>
   <voice>
     *: ""
@@ -6749,34 +6762,6 @@
   </source>
   <dest>
     *: "Faile pole"
-  </dest>
-  <voice>
-    *: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BACKDROP_LOADED
-  desc: deprecated
-  user: core
-  <source>
-    *: ""
-  </source>
-  <dest>
-    *: ""
-  </dest>
-  <voice>
-    *: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BACKDROP_FAILED
-  desc: deprecated
-  user: core
-  <source>
-    *: ""
-  </source>
-  <dest>
-    *: ""
   </dest>
   <voice>
     *: ""
@@ -7049,20 +7034,6 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_FM_SAVE_CHANGES
-  desc: deprecated
-  user: core
-  <source>
-    *: ""
-  </source>
-  <dest>
-    *: ""
-  </dest>
-  <voice>
-    *: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_PIXELS
   desc: In the settings menu
   user: core
@@ -7162,13 +7133,13 @@
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_ALL_TRACKS
-  desc: "<All tracks>" entry in tag browser
+  desc: "[All tracks]" entry in tag browser
   user: core
   <source>
-    *: "<All tracks>"
+    *: "[All tracks]"
   </source>
   <dest>
-    *: "<Kõik lood>"
+    *: "[Kõik lood]"
   </dest>
   <voice>
     *: "All tracks"
@@ -7201,7 +7172,7 @@
   <voice>
     *: "Remote Scrolling Options"
   </voice>
-</phrase>   
+</phrase>
 <phrase>
   id: LANG_SYSFONT_RECORD_TRIGGER
   desc: in recording settings_menu
@@ -7289,6 +7260,7 @@
 <phrase>
   id: LANG_AGC_DJSET
   desc: AGC preset
+  user: core
   <source>
     *: "DJ-Set (slow)"
   </source>
@@ -7498,6 +7470,7 @@
 <phrase>
   id: LANG_AGC_LIVE
   desc: AGC preset
+  user: core
   <source>
     *: "Live (slow)"
   </source>
@@ -7567,6 +7540,7 @@
 <phrase>
   id: LANG_SPLIT_SIZE
   desc: in record timesplit options
+  user: core
   <source>
     *: "Split Filesize"
   </source>
@@ -7901,7 +7875,7 @@
 </phrase>
 <phrase>
   id: LANG_FILESIZE
-  desc: in record timesplit options and in track information viewer 
+  desc: in record timesplit options and in track information viewer
   user: core
   <source>
     *: "Filesize"

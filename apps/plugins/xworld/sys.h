@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2014 Franklin Wei, Benjamin Brown
  * Copyright (C) 2004 Gregory Montoir
@@ -23,12 +22,18 @@
 #ifndef __XWORLD_SYS_H__
 #define __XWORLD_SYS_H__
 
+#include "plugin.h"
 #include "intern.h"
 
-#define SYS_NEGATIVE_COLOR
+#if (PLUGIN_BUFFER_SIZE >= 0x80000 && defined(HAVE_LCD_COLOR) && LCD_DEPTH < 24)
+#define SYS_MOTION_BLUR
+/* must be odd */
+#define BLUR_FRAMES 3
+#endif
+
 #define NUM_COLORS 16
 #define MAX_MUTEXES 16
-#define SETTINGS_FILE "settings.xfg"
+#define SETTINGS_FILE "settings.zfg" /* change when backwards-compatibility is broken */
 #define CODE_X 80
 #define CODE_Y 36
 
@@ -58,12 +63,14 @@ struct keymapping_t {
     int down;
     int left;
     int right;
-#if (CONFIG_KEYPAD == SANSA_FUZEPLUS_PAD)
+
+    /* These aren't conditional, even if they aren't used (this is to
+     * prevent headers and source from having varying defintions of
+     * this structure, leading to memory corruption */
     int upleft;
     int upright;
     int downleft;
     int downright;
-#endif
 };
 
 typedef void (*AudioCallback)(void *param, uint8_t *stream, int len);
@@ -103,6 +110,7 @@ struct System {
         bool sound_enabled;
         int sound_bufsize;
         bool zoom;
+        bool blur;
     } settings;
 };
 

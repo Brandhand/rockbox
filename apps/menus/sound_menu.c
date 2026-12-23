@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Jonathan Gordon
  *
@@ -38,28 +37,38 @@
 #include "option_select.h"
 #include "misc.h"
 
-static int32_t get_dec_talkid(int value, int unit)
+static const char* vol_limit_format(char* buffer, size_t buffer_size, int value,
+                      const char* unit)
 {
-    return TALK_ID_DECIMAL(value, 1, unit);
+    (void)unit;
+    format_sound_value(buffer, buffer_size, SOUND_VOLUME, value);
+    return buffer;
 }
 
-static int volume_limit_callback(int action,const struct menu_item_ex *this_item)
+static int volume_limit_callback(int action,
+                                 const struct menu_item_ex *this_item,
+                                 struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
 
     static struct int_setting volume_limit_int_setting;
-    volume_limit_int_setting.option_callback = NULL;
-    volume_limit_int_setting.unit = UNIT_DB;
-    volume_limit_int_setting.min = sound_min(SOUND_VOLUME);
-    volume_limit_int_setting.max = sound_max(SOUND_VOLUME);
-    volume_limit_int_setting.step = sound_steps(SOUND_VOLUME);
-    volume_limit_int_setting.formatter = NULL;
-    volume_limit_int_setting.get_talk_id = get_dec_talkid;
+
+    volume_limit_int_setting = (struct int_setting)
+    {
+        .option_callback = NULL,
+        .unit = UNIT_DB,
+        .step = sound_steps(SOUND_VOLUME),
+        .min = sound_min(SOUND_VOLUME),
+        .max = sound_max(SOUND_VOLUME),
+        .formatter = vol_limit_format,
+        .get_talk_id = NULL
+    };
 
     struct settings_list setting;
     setting.flags = F_BANFROMQS|F_INT_SETTING|F_T_INT|F_NO_WRAP;
     setting.lang_id = LANG_VOLUME_LIMIT;
-    setting.default_val.int_ = sound_max(SOUND_VOLUME);
+    setting.default_val.int_ = volume_limit_int_setting.max;
     setting.int_setting = &volume_limit_int_setting;
 
     switch (action)
@@ -67,6 +76,7 @@ static int volume_limit_callback(int action,const struct menu_item_ex *this_item
         case ACTION_ENTER_MENUITEM:
             setting.setting = &global_settings.volume_limit;
             option_screen(&setting, NULL, false, ID2P(LANG_VOLUME_LIMIT));
+            /* Fallthrough */
         case ACTION_EXIT_MENUITEM: /* on exit */
             setvol();
             break;
@@ -76,7 +86,7 @@ static int volume_limit_callback(int action,const struct menu_item_ex *this_item
 
 /***********************************/
 /*    SOUND MENU                   */
-MENUITEM_SETTING(volume, &global_settings.volume, NULL);
+MENUITEM_SETTING(volume, &global_status.volume, NULL);
 MENUITEM_SETTING(volume_limit, &global_settings.volume_limit, volume_limit_callback);
 #ifdef AUDIOHW_HAVE_BASS
 MENUITEM_SETTING(bass, &global_settings.bass,
@@ -110,18 +120,10 @@ MENUITEM_SETTING(treble_cutoff, &global_settings.treble_cutoff, NULL);
 
 MENUITEM_SETTING(balance, &global_settings.balance, NULL);
 MENUITEM_SETTING(channel_config, &global_settings.channel_config,
-#if CONFIG_CODEC == SWCODEC
     lowlatency_callback
-#else
-    NULL
-#endif
 );
 MENUITEM_SETTING(stereo_width, &global_settings.stereo_width,
-#if CONFIG_CODEC == SWCODEC
     lowlatency_callback
-#else
-    NULL
-#endif
 );
 
 #ifdef AUDIOHW_HAVE_DEPTH_3D
@@ -132,7 +134,14 @@ MENUITEM_SETTING(depth_3d, &global_settings.depth_3d, NULL);
 MENUITEM_SETTING(roll_off, &global_settings.roll_off, NULL);
 #endif
 
-#if CONFIG_CODEC == SWCODEC
+#ifdef HAVE_EROS_QN_CODEC
+MENUITEM_SETTING(hp_lo_select, &global_settings.hp_lo_select,NULL);
+#endif
+
+#ifdef AUDIOHW_HAVE_POWER_MODE
+MENUITEM_SETTING(power_mode, &global_settings.power_mode, NULL);
+#endif
+
     /* Crossfeed Submenu */
     MENUITEM_SETTING(crossfeed, &global_settings.crossfeed, lowlatency_callback);
     MENUITEM_SETTING(crossfeed_direct_gain,
@@ -148,8 +157,11 @@ MENUITEM_SETTING(roll_off, &global_settings.roll_off, NULL);
               &crossfeed_hf_attenuation, &crossfeed_hf_cutoff);
 
 #ifdef HAVE_PITCHCONTROL
-static int timestretch_callback(int action,const struct menu_item_ex *this_item)
+static int timestretch_callback(int action,
+                                const struct menu_item_ex *this_item,
+                                struct gui_synclist *this_list)
 {
+    (void)this_list;
     switch (action)
     {
         case ACTION_EXIT_MENUITEM: /* on exit */
@@ -157,7 +169,7 @@ static int timestretch_callback(int action,const struct menu_item_ex *this_item)
                 splash(HZ*2, ID2P(LANG_PLEASE_REBOOT));
             break;
     }
-    lowlatency_callback(action, this_item);
+    lowlatency_callback(action, this_item, NULL);
     return action;
 }
     MENUITEM_SETTING(timestretch_enabled,
@@ -211,21 +223,9 @@ static int timestretch_callback(int action,const struct menu_item_ex *this_item)
     MAKE_MENU(compressor_menu,ID2P(LANG_COMPRESSOR), NULL, Icon_NOICON,
               &compressor_threshold, &compressor_gain, &compressor_ratio,
               &compressor_knee, &compressor_attack, &compressor_release);
-#endif
-
-#if (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-    MENUITEM_SETTING(loudness, &global_settings.loudness, NULL);
-    MENUITEM_SETTING(avc, &global_settings.avc, NULL);
-    MENUITEM_SETTING(superbass, &global_settings.superbass, NULL);
-    MENUITEM_SETTING(mdb_enable, &global_settings.mdb_enable, NULL);
-    MENUITEM_SETTING(mdb_strength, &global_settings.mdb_strength, NULL);
-    MENUITEM_SETTING(mdb_harmonics, &global_settings.mdb_harmonics, NULL);
-    MENUITEM_SETTING(mdb_center, &global_settings.mdb_center, NULL);
-    MENUITEM_SETTING(mdb_shape, &global_settings.mdb_shape, NULL);
-#endif
 
 #ifdef HAVE_SPEAKER
-    MENUITEM_SETTING(speaker_enabled, &global_settings.speaker_enabled, NULL);
+    MENUITEM_SETTING(speaker_mode, &global_settings.speaker_mode, NULL);
 #endif
 
 #ifdef AUDIOHW_HAVE_EQ
@@ -256,20 +256,19 @@ MAKE_MENU(sound_settings, ID2P(LANG_SOUND_SETTINGS), NULL, Icon_Audio,
 #ifdef AUDIOHW_HAVE_FILTER_ROLL_OFF
           ,&roll_off
 #endif
-#if CONFIG_CODEC == SWCODEC
+#ifdef HAVE_EROS_QN_CODEC
+          ,&hp_lo_select
+#endif
+#ifdef AUDIOHW_HAVE_POWER_MODE
+          ,&power_mode
+#endif
           ,&crossfeed_menu, &equalizer_menu, &dithering_enabled
           ,&surround_menu, &pbe_menu, &afr_enabled
 #ifdef HAVE_PITCHCONTROL
           ,&timestretch_enabled
 #endif
           ,&compressor_menu
-#endif
-#if (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-         ,&loudness,&avc,&superbass,&mdb_enable,&mdb_strength
-         ,&mdb_harmonics,&mdb_center,&mdb_shape
-#endif
 #ifdef HAVE_SPEAKER
-         ,&speaker_enabled
+         ,&speaker_mode
 #endif
          );
-

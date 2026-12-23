@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Daniel Stenberg
  *
@@ -20,7 +19,7 @@
  ****************************************************************************/
 /*
  * Parts of this code has been stolen from the Ample project and was written
- * by David H�deman. It has since been extended and enhanced pretty much by
+ * by David Härdeman. It has since been extended and enhanced pretty much by
  * all sorts of friendly Rockbox people.
  *
  */
@@ -71,7 +70,9 @@ static int getsonglength(int fd, struct mp3entry *entry)
     if(bytecount < 0)
         return -1;
 
-    bytecount += entry->id3v2len;
+    /* Subtract the meta information from the file size to get
+       the true size of the MP3 stream */
+    entry->filesize -= entry->id3v1len + entry->id3v2len;
 
     /* Validate byte count, in case the file has been edited without
      * updating the header.
@@ -99,15 +100,16 @@ static int getsonglength(int fd, struct mp3entry *entry)
         }
     }
 
+    entry->filesize -= bytecount;
+    bytecount += entry->id3v2len;
+
     entry->bitrate   = info.bitrate;
     entry->frequency = info.frequency;
     entry->layer     = info.layer;
     switch(entry->layer) {
-#if CONFIG_CODEC==SWCODEC
         case 0:
             entry->codectype=AFMT_MPA_L1;
             break;
-#endif
         case 1:
             entry->codectype=AFMT_MPA_L2;
             break;
@@ -127,7 +129,7 @@ static int getsonglength(int fd, struct mp3entry *entry)
         if (info.bitrate < 8)
             filetime = 0;
         else
-            filetime = (entry->filesize - bytecount) / (info.bitrate / 8);
+            filetime = entry->filesize / (info.bitrate >> 3);
         /* bitrate is in kbps so this delivers milliseconds. Doing bitrate / 8
          * instead of filesize * 8 is exact, because mpeg audio bitrates are
          * always multiples of 8, and it avoids overflows. */
@@ -138,12 +140,10 @@ static int getsonglength(int fd, struct mp3entry *entry)
     entry->vbr = info.is_vbr;
     entry->has_toc = info.has_toc;
 
-#if CONFIG_CODEC==SWCODEC
     if (!entry->lead_trim)
         entry->lead_trim = info.enc_delay;
     if (!entry->tail_trim)
         entry->tail_trim = info.enc_padding;
-#endif
 
     memcpy(entry->toc, info.toc, sizeof(info.toc));
 
@@ -162,10 +162,9 @@ static int getsonglength(int fd, struct mp3entry *entry)
 bool get_mp3_metadata(int fd, struct mp3entry *entry)
 {
     entry->title = NULL;
-    entry->filesize = filesize(fd);
+    entry->filesize = ffilesize(fd);
+    entry->id3v1len = getid3v1len(fd);
     entry->id3v2len = getid3v2len(fd);
-    entry->tracknum = 0;
-    entry->discnum = 0;
 
     if (entry->id3v2len)
         setid3v2title(fd, entry);
@@ -173,10 +172,6 @@ bool get_mp3_metadata(int fd, struct mp3entry *entry)
     if (len < 0)
         return false;
     entry->length = len;
-
-    /* Subtract the meta information from the file size to get
-       the true size of the MP3 stream */
-    entry->filesize -= entry->first_frame_offset;
 
     /* only seek to end of file if no id3v2 tags were found */
     if (!entry->id3v2len) {

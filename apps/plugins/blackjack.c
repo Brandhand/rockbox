@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Tom Ross
  *
@@ -42,37 +41,7 @@ enum {
     BJ_END,
 };
 
-#if CONFIG_KEYPAD == RECORDER_PAD
-#define BJACK_SELECT_NAME   "PLAY"
-#define BJACK_STAY_NAME     "F1"
-#define BJACK_QUIT_NAME     "OFF"
-#define BJACK_DOUBLE_NAME   "F2"
-#define BJACK_SELECT        BUTTON_PLAY
-#define BJACK_QUIT          BUTTON_OFF
-#define BJACK_MAX           (BUTTON_ON|BUTTON_UP)
-#define BJACK_MIN           (BUTTON_ON|BUTTON_DOWN)
-#define BJACK_STAY          BUTTON_F1
-#define BJACK_DOUBLEDOWN    BUTTON_F2
-#define BJACK_UP            BUTTON_UP
-#define BJACK_DOWN          BUTTON_DOWN
-#define BJACK_RIGHT         BUTTON_RIGHT
-#define BJACK_LEFT          BUTTON_LEFT
-
-#elif CONFIG_KEYPAD == ONDIO_PAD
-#define BJACK_SELECT_NAME    "MENU"
-#define BJACK_STAY_NAME     "RIGHT"
-#define BJACK_QUIT_NAME     "OFF"
-#define BJACK_DOUBLE_NAME   "UP"
-#define BJACK_SELECT        BUTTON_MENU
-#define BJACK_QUIT          BUTTON_OFF
-#define BJACK_STAY          BUTTON_RIGHT
-#define BJACK_DOUBLEDOWN    BUTTON_UP
-#define BJACK_UP            BUTTON_UP
-#define BJACK_DOWN          BUTTON_DOWN
-#define BJACK_RIGHT         BUTTON_RIGHT
-#define BJACK_LEFT          BUTTON_LEFT
-
-#elif CONFIG_KEYPAD == IRIVER_H10_PAD
+#if CONFIG_KEYPAD == IRIVER_H10_PAD
 #define BJACK_SELECT_NAME    "PLAY"
 #define BJACK_STAY_NAME     ">>|"
 #define BJACK_QUIT_NAME     "POWER"
@@ -129,22 +98,6 @@ enum {
 #define BJACK_MIN           (BUTTON_PLAY|BUTTON_DOWN)
 #define BJACK_STAY          BUTTON_REC
 #define BJACK_DOUBLEDOWN    BUTTON_PLAY
-#define BJACK_UP            BUTTON_UP
-#define BJACK_DOWN          BUTTON_DOWN
-#define BJACK_RIGHT         BUTTON_RIGHT
-#define BJACK_LEFT          BUTTON_LEFT
-
-#elif CONFIG_KEYPAD == IRIVER_IFP7XX_PAD
-#define BJACK_SELECT_NAME    "MODE"
-#define BJACK_STAY_NAME     "MODE"
-#define BJACK_QUIT_NAME     "PLAY"
-#define BJACK_DOUBLE_NAME   "SELECT"
-#define BJACK_SELECT        BUTTON_MODE
-#define BJACK_QUIT          BUTTON_PLAY
-#define BJACK_MAX           (BUTTON_EQ|BUTTON_UP)
-#define BJACK_MIN           (BUTTON_EQ|BUTTON_DOWN)
-#define BJACK_STAY          BUTTON_MODE
-#define BJACK_DOUBLEDOWN    BUTTON_SELECT
 #define BJACK_UP            BUTTON_UP
 #define BJACK_DOWN          BUTTON_DOWN
 #define BJACK_RIGHT         BUTTON_RIGHT
@@ -226,22 +179,6 @@ enum {
 #define BJACK_MIN           BUTTON_VOL_DOWN
 #define BJACK_STAY          BUTTON_RIGHT
 #define BJACK_DOUBLEDOWN    BUTTON_LEFT
-#define BJACK_UP            BUTTON_UP
-#define BJACK_DOWN          BUTTON_DOWN
-#define BJACK_RIGHT         BUTTON_RIGHT
-#define BJACK_LEFT          BUTTON_LEFT
-
-#elif CONFIG_KEYPAD == TATUNG_TPJ1022_PAD
-#define BJACK_SELECT_NAME    "MAIN"
-#define BJACK_STAY_NAME     "MENU"
-#define BJACK_QUIT_NAME     "POWER"
-#define BJACK_DOUBLE_NAME   "DOWN"
-#define BJACK_SELECT        BUTTON_MAIN
-#define BJACK_QUIT          BUTTON_POWER
-#define BJACK_MAX           (BUTTON_REC|BUTTON_UP)
-#define BJACK_MIN           (BUTTON_REC|BUTTON_DOWN)
-#define BJACK_STAY          BUTTON_MENU
-#define BJACK_DOUBLEDOWN    BUTTON_DOWN
 #define BJACK_UP            BUTTON_UP
 #define BJACK_DOWN          BUTTON_DOWN
 #define BJACK_RIGHT         BUTTON_RIGHT
@@ -394,15 +331,15 @@ enum {
 #define BJACK_QUIT          BUTTON_POWER
 
 #elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
+      (CONFIG_KEYPAD == SAMSUNG_YH92X_PAD)
 #define BJACK_SELECT_NAME  "PLAY"
-#define BJACK_STAY_NAME    "RECORD"
-#define BJACK_QUIT_NAME    "REW"
-#define BJACK_DOUBLE_NAME  "FFWD"
+#define BJACK_STAY_NAME    "FFWD"
+#define BJACK_QUIT_NAME    "LONG REW"
+#define BJACK_DOUBLE_NAME  "REW"
 #define BJACK_SELECT       BUTTON_PLAY
-#define BJACK_QUIT         BUTTON_REW
-#define BJACK_STAY         BUTTON_REC
-#define BJACK_DOUBLEDOWN   BUTTON_FFWD
+#define BJACK_QUIT         (BUTTON_REW|BUTTON_REPEAT)
+#define BJACK_STAY         BUTTON_FFWD
+#define BJACK_DOUBLEDOWN   (BUTTON_REW|BUTTON_REL)
 #define BJACK_UP           BUTTON_UP
 #define BJACK_DOWN         BUTTON_DOWN
 #define BJACK_RIGHT        BUTTON_RIGHT
@@ -555,6 +492,187 @@ enum {
 #define BJACK_QUIT_NAME     "Power"
 #define BJACK_DOUBLE_NAME   "Right"
 
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+#define BJACK_QUIT          BUTTON_POWER
+#define BJACK_QUIT_NAME     "Power"
+
+#elif CONFIG_KEYPAD == AGPTEK_ROCKER_PAD
+#define BJACK_SELECT        BUTTON_SELECT
+#define BJACK_QUIT          BUTTON_POWER
+#define BJACK_STAY          (BUTTON_VOLUP|BUTTON_SELECT)
+#define BJACK_DOUBLEDOWN    (BUTTON_VOLUP|BUTTON_DOWN)
+#define BJACK_UP            BUTTON_UP
+#define BJACK_DOWN          BUTTON_DOWN
+#define BJACK_RIGHT         BUTTON_RIGHT
+#define BJACK_LEFT          BUTTON_LEFT
+#define BJACK_SELECT_NAME   "Select"
+#define BJACK_STAY_NAME     "Option+Select"
+#define BJACK_QUIT_NAME     "Volume up"
+#define BJACK_DOUBLE_NAME   "Option+Down"
+
+#elif CONFIG_KEYPAD == IRIVER_E150_PAD
+#define BJACK_SELECT        BUTTON_SELECT
+#define BJACK_QUIT          BUTTON_POWER
+#define BJACK_STAY          (BUTTON_VOLUP|BUTTON_SELECT)
+#define BJACK_DOUBLEDOWN    (BUTTON_VOLUP|BUTTON_DOWN)
+#define BJACK_UP            BUTTON_UP
+#define BJACK_DOWN          BUTTON_DOWN
+#define BJACK_RIGHT         BUTTON_RIGHT
+#define BJACK_LEFT          BUTTON_LEFT
+#define BJACK_SELECT_NAME   "Select"
+#define BJACK_STAY_NAME     "Vol+ + Select"
+#define BJACK_QUIT_NAME     "Power"
+#define BJACK_DOUBLE_NAME   "Vol+ + Down"
+
+#elif CONFIG_KEYPAD == XDUOO_X3_PAD || CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
+#define BJACK_SELECT_NAME   "PLAY"
+#define BJACK_STAY_NAME     "NEXT"
+#define BJACK_QUIT_NAME     "POWER"
+#define BJACK_DOUBLE_NAME   "PREV"
+#define BJACK_SELECT        BUTTON_PLAY
+#define BJACK_QUIT          BUTTON_POWER
+#define BJACK_MAX           BUTTON_VOL_UP
+#define BJACK_MIN           BUTTON_VOL_DOWN
+#define BJACK_STAY          BUTTON_NEXT
+#define BJACK_DOUBLEDOWN    BUTTON_PREV
+#define BJACK_UP            BUTTON_HOME
+#define BJACK_DOWN          BUTTON_OPTION
+#define BJACK_RIGHT         BUTTON_NEXT
+#define BJACK_LEFT          BUTTON_PREV
+
+#elif CONFIG_KEYPAD == IHIFI_770_PAD || CONFIG_KEYPAD == IHIFI_800_PAD
+#define BJACK_SELECT_NAME   "PLAY"
+#define BJACK_STAY_NAME     "NEXT"
+#define BJACK_QUIT_NAME     "POWER"
+#define BJACK_DOUBLE_NAME   "PREV"
+#define BJACK_SELECT        BUTTON_PLAY
+#define BJACK_QUIT          BUTTON_POWER
+#define BJACK_MAX           BUTTON_VOL_UP
+#define BJACK_MIN           BUTTON_VOL_DOWN
+#define BJACK_STAY          BUTTON_NEXT
+#define BJACK_DOUBLEDOWN    BUTTON_PREV
+#define BJACK_UP            BUTTON_HOME
+#define BJACK_DOWN          (BUTTON_POWER | BUTTON_HOME)
+#define BJACK_RIGHT         BUTTON_NEXT
+#define BJACK_LEFT          BUTTON_PREV
+
+#elif CONFIG_KEYPAD == EROSQ_PAD
+#define BJACK_SELECT_NAME   "PLAY"
+#define BJACK_STAY_NAME     "NEXT"
+#define BJACK_QUIT_NAME     "POWER"
+#define BJACK_DOUBLE_NAME   "PREV"
+#define BJACK_SELECT        BUTTON_PLAY
+#define BJACK_QUIT          BUTTON_POWER
+#define BJACK_MAX           BUTTON_VOL_UP
+#define BJACK_MIN           BUTTON_VOL_DOWN
+#define BJACK_STAY          BUTTON_MENU
+#define BJACK_DOUBLEDOWN    BUTTON_BACK
+#define BJACK_UP            BUTTON_PREV
+#define BJACK_DOWN          BUTTON_NEXT
+#define BJACK_RIGHT         BUTTON_SCROLL_FWD
+#define BJACK_LEFT          BUTTON_SCROLL_BACK
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+#define BJACK_SELECT_NAME   "SELECT"
+#define BJACK_STAY_NAME     "PLAY"
+#define BJACK_QUIT_NAME     "POWER"
+#define BJACK_DOUBLE_NAME   "MENU"
+#define BJACK_SELECT        BUTTON_SELECT
+#define BJACK_QUIT          BUTTON_POWER
+#define BJACK_MAX           BUTTON_VOL_UP
+#define BJACK_MIN           BUTTON_VOL_DOWN
+#define BJACK_STAY          BUTTON_PLAY
+#define BJACK_DOUBLEDOWN    BUTTON_MENU
+#define BJACK_UP            BUTTON_UP
+#define BJACK_DOWN          BUTTON_DOWN
+#define BJACK_RIGHT         BUTTON_RIGHT
+#define BJACK_LEFT          BUTTON_LEFT
+
+#elif CONFIG_KEYPAD == MA_PAD
+#define BJACK_SELECT_NAME   "PLAY"
+#define BJACK_STAY_NAME     "BACK"
+#define BJACK_QUIT_NAME     "BACK+MENU"
+#define BJACK_DOUBLE_NAME   "MENU"
+#define BJACK_SELECT        BUTTON_PLAY
+#define BJACK_QUIT          (BUTTON_BACK|BUTTON_MENU)
+#define BJACK_MAX           (BUTTON_UP|BUTTON_MENU)
+#define BJACK_MIN           (BUTTON_DOWN|BUTTON_MENU)
+#define BJACK_STAY          BUTTON_BACK
+#define BJACK_DOUBLEDOWN    BUTTON_MENU
+#define BJACK_UP            BUTTON_UP
+#define BJACK_DOWN          BUTTON_DOWN
+#define BJACK_RIGHT         BUTTON_RIGHT
+#define BJACK_LEFT          BUTTON_LEFT
+
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+#define BJACK_QUIT          BUTTON_POWER
+#define BJACK_QUIT_NAME     "QUIT"
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+#define BJACK_SELECT_NAME   "A"
+#define BJACK_STAY_NAME     "Y"
+#define BJACK_QUIT_NAME     "START"
+#define BJACK_DOUBLE_NAME   "R"
+#define BJACK_SELECT        BUTTON_A
+#define BJACK_QUIT          BUTTON_START
+#define BJACK_MAX           BUTTON_X
+#define BJACK_MIN           BUTTON_B
+#define BJACK_STAY          BUTTON_Y
+#define BJACK_DOUBLEDOWN    BUTTON_R
+#define BJACK_UP            BUTTON_UP
+#define BJACK_DOWN          BUTTON_DOWN
+#define BJACK_RIGHT         BUTTON_RIGHT
+#define BJACK_LEFT          BUTTON_LEFT
+
+#elif CONFIG_KEYPAD == N3DS_PAD
+#define BJACK_SELECT_NAME   "A"
+#define BJACK_STAY_NAME     "X"
+#define BJACK_QUIT_NAME     "B"
+#define BJACK_DOUBLE_NAME   "Y"
+#define BJACK_SELECT        BUTTON_SELECT
+#define BJACK_QUIT          BUTTON_BACK
+#define BJACK_MAX           (BUTTON_LEFT|BUTTON_UP)
+#define BJACK_MIN           (BUTTON_RIGHT|BUTTON_DOWN)
+#define BJACK_STAY          BUTTON_MENU
+#define BJACK_DOUBLEDOWN    BUTTON_USER
+#define BJACK_UP            BUTTON_UP
+#define BJACK_DOWN          BUTTON_DOWN
+#define BJACK_RIGHT         BUTTON_RIGHT
+#define BJACK_LEFT          BUTTON_LEFT
+
+#elif CONFIG_KEYPAD == ECHO_R1_PAD
+#define BJACK_SELECT_NAME   "A"
+#define BJACK_STAY_NAME     "X"
+#define BJACK_QUIT_NAME     "B"
+#define BJACK_DOUBLE_NAME   "Y"
+#define BJACK_SELECT        BUTTON_A
+#define BJACK_QUIT          BUTTON_POWER
+#define BJACK_MAX           BUTTON_B
+#define BJACK_MIN           BUTTON_Y
+#define BJACK_STAY          BUTTON_X
+#define BJACK_DOUBLEDOWN    BUTTON_START
+#define BJACK_UP            BUTTON_UP
+#define BJACK_DOWN          BUTTON_DOWN
+#define BJACK_RIGHT         BUTTON_RIGHT
+#define BJACK_LEFT          BUTTON_LEFT
+
+#elif CONFIG_KEYPAD == PSP_PAD
+#define BJACK_SELECT_NAME   "Cross"
+#define BJACK_STAY_NAME     "Triangle"
+#define BJACK_QUIT_NAME     "Circle"
+#define BJACK_DOUBLE_NAME   "Square"
+#define BJACK_SELECT        BUTTON_SELECT
+#define BJACK_QUIT          BUTTON_BACK
+#define BJACK_MAX           (BUTTON_LEFT|BUTTON_UP)
+#define BJACK_MIN           (BUTTON_RIGHT|BUTTON_DOWN)
+#define BJACK_STAY          BUTTON_MENU
+#define BJACK_DOUBLEDOWN    BUTTON_USER
+#define BJACK_UP            BUTTON_UP
+#define BJACK_DOWN          BUTTON_DOWN
+#define BJACK_RIGHT         BUTTON_RIGHT
+#define BJACK_LEFT          BUTTON_LEFT
+
 #else
 #error No keymap defined!
 #endif
@@ -649,7 +767,7 @@ static struct highscore highscores[NUM_SCORES];
 ******************************************************************************/
 static void blackjack_init(struct game_context* bj) {
     /* seed the rand generator */
-    rb->srand(*rb->current_tick);
+
 
     /* reset card positions */
     dealer_x = 4;
@@ -1017,7 +1135,7 @@ static void blackjack_savegame(struct game_context* bj) {
 /*****************************************************************************
 * blackjack_get_yes_no() gets a yes/no answer from the user
 ******************************************************************************/
-static unsigned int blackjack_get_yes_no(char message[20]) {
+static unsigned int blackjack_get_yes_no(const char *message) {
     int button;
     unsigned int w, h, b, choice = 0;
     bool breakout = false;
@@ -1078,7 +1196,7 @@ static unsigned int blackjack_get_yes_no(char message[20]) {
 /*****************************************************************************
 * blackjack_get_amount() gets an amount from the player to be used
 ******************************************************************************/
-static signed int blackjack_get_amount(const char message[20],
+static signed int blackjack_get_amount(const char *message,
                                        signed int lower_limit,
                                        signed int upper_limit,
                                        signed int start) {
@@ -1270,8 +1388,8 @@ static unsigned int insurance(struct game_context* bj) {
 
     insurance = blackjack_get_yes_no("Buy Insurance?");
     bj->asked_insurance = true;
-    max_amount = bj->current_bet < (unsigned int)bj->player_money ?
-                            bj->current_bet/2 : (unsigned int)bj->player_money;
+    max_amount = bj->current_bet/2 < (unsigned int)bj->player_money-bj->current_bet ?
+            bj->current_bet/2 : (unsigned int)bj->player_money-bj->current_bet;
     if (insurance != 0) return 0;
 
     insurance = blackjack_get_amount("How much?", 0, max_amount, 0);
@@ -1320,8 +1438,11 @@ static bool blackjack_help(void) {
     return false;
 }
 
-static int blackjack_menu_cb(int action, const struct menu_item_ex *this_item)
+static int blackjack_menu_cb(int action,
+                             const struct menu_item_ex *this_item,
+                             struct gui_synclist *this_list)
 {
+    (void)this_list;
     int i = ((intptr_t)this_item);
     if(action == ACTION_REQUEST_MENUITEM
        && !resume && (i==0 || i==5))
@@ -1336,7 +1457,7 @@ static unsigned int blackjack_menu(void) {
     int selection = 0;
     bool breakout = false;
 
-    MENUITEM_STRINGLIST(menu, "BlackJack Menu", blackjack_menu_cb,
+    MENUITEM_STRINGLIST(menu, "Blackjack", blackjack_menu_cb,
                         "Resume Game", "Start New Game",
                         "High Scores", "Help",
                         "Playback Control",
@@ -1456,7 +1577,7 @@ static int blackjack(struct game_context* bj) {
             temp_var = insurance(bj);
             if (bj->dealer_total == 21) {
                 rb->splash(HZ, "Dealer has blackjack");
-                bj->player_money += temp_var;
+                bj->player_money += temp_var * 2;
                 bj->end_hand = true;
                 breakout = true;
                 redraw_board(bj);
@@ -1472,12 +1593,19 @@ static int blackjack(struct game_context* bj) {
         }
         if(!bj->end_hand && bj->split_status == 0 &&
            bj->player_cards[0][0].num == bj->player_cards[0][1].num) {
-            split(bj);
-            redraw_board(bj);
-            rb->lcd_update_rect(0, LCD_HEIGHT/2, LCD_WIDTH, LCD_HEIGHT/2);
-            if (bj->split_status == 2) {
-                todo++;
-                player_x = bj->num_player_cards[0] * 10 + 4;
+            if((signed int)bj->current_bet * 2 <= bj->player_money) {
+                split(bj);
+                redraw_board(bj);
+                rb->lcd_update_rect(0, LCD_HEIGHT/2, LCD_WIDTH, LCD_HEIGHT/2);
+                if (bj->split_status == 2) {
+                    todo++;
+                    player_x = bj->num_player_cards[0] * 10 + 4;
+                }
+            }
+            else {
+                rb->splash(HZ, "Not enough money to split.");
+                redraw_board(bj);
+                rb->lcd_update();
             }
         }
 
@@ -1517,10 +1645,8 @@ static int blackjack(struct game_context* bj) {
                          bj->num_player_cards[0]==2 && todo==1) {
                         double_down(bj);
                         dbl_down = true;
-                        if (bj->player_total < 22) {
+                        if (bj->player_total < 22)
                             bj->end_hand = true;
-                            finish_game(bj);
-                        }
                     }
                     else if((signed int)bj->current_bet * 2 >
                             bj->player_money){
@@ -1542,10 +1668,8 @@ static int blackjack(struct game_context* bj) {
                     bj->player_cards[done][temp].is_soft_ace = false;
                     bj->player_total -= 10;
                     update_total(bj);
-                    if (dbl_down) {
+                    if (dbl_down)
                         bj->end_hand = true;
-                        finish_game(bj);
-                    }
                 }
                 else
                     bj->end_hand = true;
@@ -1558,13 +1682,13 @@ static int blackjack(struct game_context* bj) {
                         temp = bj->player_total;
                         bj->player_total = temp_var;
                         temp_var = temp;
+                        bj->current_bet /= 2;
                         finish_game(bj);
                         rb->lcd_getstringsize(" Split 1 ", &w, &h);
                         rb->lcd_putsxy(LCD_WIDTH/2-w/2, LCD_HEIGHT/2-3*h/2,
                                        " Split 1 ");
                         rb->lcd_update_rect(LCD_WIDTH/2-w/2, LCD_HEIGHT/2-3*h/2,
                                             w,h);
-                        bj->current_bet /= 2;
                         rb->lcd_update_rect(LCD_WIDTH/2-w/2, LCD_HEIGHT/2-3*h/2,
                                             w,h);
                         rb->sleep(HZ*2);

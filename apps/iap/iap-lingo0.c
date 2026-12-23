@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Alan Korr & Nick Robinson
  *
@@ -21,6 +20,10 @@
 #include "iap-lingo.h"
 #include "kernel.h"
 #include "system.h"
+#include "tuner.h"
+#if CONFIG_TUNER
+#include "ipod_remote_tuner.h"
+#endif
 
 /*
  * This macro is meant to be used inside an IAP mode message handler.
@@ -45,10 +48,13 @@
 
 static void cmd_ack(const unsigned char cmd, const unsigned char status)
 {
-    IAP_TX_INIT(0x00, 0x02);
-    IAP_TX_PUT(status);
-    IAP_TX_PUT(cmd);
-    iap_send_tx();
+    if (cmd  != 0){
+        IAP_TX_INIT(0x00, 0x02);
+        IAP_TX_PUT(status);
+        IAP_TX_PUT(cmd);
+
+        iap_send_tx();
+    }
 }
 
 #define cmd_ok(cmd) cmd_ack((cmd), IAP_ACK_OK)
@@ -59,6 +65,7 @@ static void cmd_pending(const unsigned char cmd, const uint32_t msdelay)
     IAP_TX_PUT(0x06);
     IAP_TX_PUT(cmd);
     IAP_TX_PUT_U32(msdelay);
+
     iap_send_tx();
 }
 
@@ -120,6 +127,12 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
              */
             iap_interface_state_change(IST_STANDARD);
             iap_reset_device(&device);
+
+            /* Legacy Identify has no authentication at all, so grant
+             * access, or CHECKAUTH blocks every lingo command that
+             * needs it.
+             */
+            device.auth.state = AUST_AUTH;
 
             switch (lingo) {
                 case 0x04:
@@ -387,7 +400,7 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
         {
             IAP_TX_INIT(0x00, 0x0E);
             IAP_TX_PUT_U32(IAP_IPOD_MODEL);
-            IAP_TX_PUT_STRING("ROCKBOX");
+            IAP_TX_PUT_STRING(IAP_IPOD_VARIANT);
 
             iap_send_tx();
             break;
@@ -425,9 +438,10 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
             CHECKLEN(3);
 
             /* Supported lingos and versions are read from the lingo_versions
-             * array
+             * array. It only covers lingoes 0-31, and LINGO_SUPPORTED()
+             * masks the index, so check the range first.
              */
-            if (LINGO_SUPPORTED(lingo)) {
+            if ((lingo < 32) && LINGO_SUPPORTED(lingo)) {
                 IAP_TX_INIT(0x00, 0x10);
                 IAP_TX_PUT(lingo);
                 IAP_TX_PUT(LINGO_MAJOR(lingo));
@@ -465,20 +479,74 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
          */
         case 0x13:
         {
-            uint32_t lingoes = get_u32(&buf[2]);
-            uint32_t options = get_u32(&buf[6]);
-            uint32_t deviceid = get_u32(&buf[0x0A]);
+            uint32_t lingoes, options, deviceid;
             bool seen_unsupported = false;
             unsigned char i;
 
             CHECKLEN(14);
+            lingoes = get_u32(&buf[2]);
+            options = get_u32(&buf[6]);
+            deviceid = get_u32(&buf[0x0A]);
 
             /* Issuing this command exits any extended interface states */
             iap_interface_state_change(IST_STANDARD);
 
+            /*
+             * Actions by remote listed            Apple Firmware   Rockbox Firmware
+             * Apple remote on Radio pause/play  - Mutes            Mutes
+             *                       vol up/down - Vol Up/Dn        Vol Up/Dn
+             *                       FF/FR       - Station Up/Dn    Station Up/Dn
+             *                  iPod Pause/Play  - Mutes            Mutes
+             *                       Vol up/down - Vol Up/Dn        Vol Up/Dn
+             *                       FF/FR       - Station Up/Dn    Station Up/Dn
+             *                 Remote pause/play - Pause/Play       Pause/Play
+             *                       vol up/down - Vol Up/Dn        Vol Up/Dn
+             *                       FF/FR       - Next/Prev Track  Next/Prev Track
+             *                  iPod Pause/Play  - Pause/Play       Pause/Play
+             *                       Vol up/down - Vol Up/Dn        Vol Up/Dn
+             *                       FF/FR       - Next/Prev Track  Next/Prev Track
+             *
+             * The following bytes are returned by the accessories listed
+             * FF 55 0E 00 13 00 00 00 3D 00 00 00 04 00 00 00 00 9E robi DAB Radio Remote
+             * FF 55 0E 00 13 00 00 00 35 00 00 00 04 00 00 00 00 A6 (??) FM Transmitter
+             * FF 55 0E 00 13 00 00 00 8D 00 00 00 0E 00 00 00 03 41 Apple Radio Remote
+             *
+             * Bytes 9-12 = Options         11111100 0000 00 00
+             *                              54321098 7654 32 10
+             * 00000004 = 00000000 00000000 00000000 0000 01 00 Bits 2
+             * 00000004 = 00000000 00000000 00000000 0000 01 00 Bits 2
+             * 0000000E = 00000000 00000000 00000000 0000 01 10 Bits 12
+             *
+             * Bit 0: Authentication 00 = No Authentication 
+	     *                       01 = Defer Auth until required (V1)
+             * Bit 1:                10 = Authenticate Immediately (V2) 
+	     *                       11 = Reserved
+             * Bit 2: Power Requirements 00 = Low Power Only 10 = Reserved
+             * Bit 3:                    01 = Int High Power 11 = Reserved
+             *
+             * Bytes 13-16 = Device ID
+             * 00000000
+             * 00000000
+             * 00000003
+             *
+             * Bytes 5-8 = lingoes spoken   11111100 00000000
+             *                              54321098 76543210
+             * 0000003D = 00000000 00000000 00000000 00111101 Bits 2345
+             * 00000035 = 00000000 00000000 00000000 00110101 Bits 245
+             * 0000008D = 00000000 00000000 00000000 10001101 Bits 237
+             *
+             *
+             * Bit 0: Must be set by all devices. See above
+             * Bit 1: Microphone Lingo
+             * Bit 2: Simple Remote
+             * Bit 3: Display Remote
+             * Bit 4: Extended Remote
+             * Bit 5: RF Transmitter lingo
+             */
+
             /* Loop through the lingoes advertised by the device.
              * If it tries to use a lingo we do not support, return
-             * a Command Failed ACK.
+             * a Command Failed ACK, as the iPod Classic firmware does.
              */
             for(i=0; i<32; i++) {
                 if (lingoes & BIT_N(i)) {
@@ -526,38 +594,59 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
             if (deviceid && (options & 0x03) && !DEVICE_AUTH_RUNNING) {
                 device.auth.state = AUST_INIT;
             } else {
+                /* No authentication requested: grant access now, or
+                 * CHECKAUTH rejects every lingo command that needs it
+                 * and the accessory retries forever.
+                 */
+                device.auth.state = AUST_AUTH;
                 device.accinfo = ACCST_INIT;
             }
 
             cmd_ok(cmd);
 
+            /* Bit 0: Must be set by all devices. See above*/
+            /* Bit 1: Microphone Lingo */
+            /* Bit 2: Simple Remote */
+            /* Bit 3: Display Remote */
+            /* Bit 4: Extended Remote */
             /* Bit 5: RF Transmitter lingo */
             if (lingoes & (1 << 5))
             {
                 /* FM transmitter sends this: */
                 /* FF 55 0E 00 13 00 00 00 35 00 00 00 04 00 00 00 00 A6 (??)*/
-
+                /* 0x00000035 = 00000000 00000000 00000000 00110101 */
+                /* 1<<5                                      1      */
                 /* GetAccessoryInfo */
-                unsigned char data2[] = {0x00, 0x27, 0x00};
-                iap_send_pkt(data2, sizeof(data2));
+                IAP_TX_INIT(0x00, 0x27);
+                IAP_TX_PUT(0x00);
+
+                iap_send_tx();
+
                 /* RF Transmitter: Begin transmission */
-                unsigned char data3[] = {0x05, 0x02};
-                iap_send_pkt(data3, sizeof(data3));
+                IAP_TX_INIT(0x05, 0x02);
+
+                iap_send_tx();
             }
-
-
-#if 0
+            /* Bit 6: USB Host Control */
             /* Bit 7: RF Tuner lingo */
+#if CONFIG_TUNER
             if (lingoes & (1 << 7))
             {
-                /* ipod fm remote sends this: */
-                /* FF 55 0E 00 13 00 00 00 8D 00 00 00 0E 00 00 00 03 41 */
+                /* ipod fm radio remote sends this: */
+                /* FF 55 0E 00 13 00 00 00 8D 00 00 00 0E 00 00 00 03 */
+                /* 0x0000008D = 00000000 00000000 00000000 00011101   */
+                /* 1<<7                                               */
                 radio_present = 1;
-                /* GetDevAuthenticationInfo */
-                unsigned char data4[] = {0x00, 0x14};
-                iap_send_pkt(data4, sizeof(data4));
             }
 #endif
+            /* Bit 8: Accessory Equalizer Lingo */
+            /* Bit 9: Reserved */
+            /* Bit 10: Digial Audio Lingo */
+            /* Bit 11: Reserved */
+            /* Bit 12: Storage Lingo */
+            /* Bit 13: Reserved */
+            /* .................*/
+            /* Bit 31: Reserved */
             break;
         }
 
@@ -594,7 +683,8 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
         {
             /* There are two formats of this packet. One with only
              * the version information bytes (for Auth version 1.0)
-             * and the long form shown above
+             * and the long form shown above but it must be at least 4
+             * bytes long
              */
             CHECKLEN(4);
 
@@ -603,8 +693,10 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
                 break;
             }
 
-            /* We only support version 2.0 */
-            if ((buf[2] != 2) || (buf[3] != 0)) {
+            device.auth.version = (buf[2] << 8) | buf[3];
+
+            /* We only support authentication versions 1.0 and 2.0 */
+            if ((device.auth.version != 0x100) && (device.auth.version != 0x200)) {
                 /* Version mismatches are signalled by AckDevAuthenticationInfo
                  * with the status set to Authentication Information unsupported
                  */
@@ -616,61 +708,77 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
                 iap_send_tx();
                 break;
             }
-
-            /* There must be at least one byte of certificate data
-             * in the packet
-             */
-            CHECKLEN(7);
-
-            switch (device.auth.state)
-            {
-                /* This is the first packet. Note the maximum section number
-                 * so we can check it later.
+            if (device.auth.version == 0x100) {
+                /* If we could really do authentication we'd have to
+                 * check the certificate here. Since we can't, just acknowledge
+                 * the packet later with an "everything OK" AckDevAuthenticationInfo
+                 * and change device.auth.state to AuthenticateState_CertificateDone
                  */
-                case AUST_CERTREQ:
+                device.auth.state = AUST_CERTALLRECEIVED;
+            } else {
+                /* Version 2.00 requires at least one byte of certificate data
+                 * in the packet
+                 */
+                CHECKLEN(7);
+                switch (device.auth.state)
                 {
-                    device.auth.max_section = buf[5];
-                    device.auth.state = AUST_CERTBEG;
+                    /* This is the first packet. Note the maximum section number
+                     * so we can check it later.
+                     */
+                    case AUST_CERTREQ:
+                    {
+                        device.auth.max_section = buf[5];
+                        device.auth.state = AUST_CERTBEG;
 
-                    /* Intentional fall-through */
-                }
-                /* All following packets */
-                case AUST_CERTBEG:
-                {
-                    /* Check if this is the expected section */
-                    if (buf[4] != device.auth.next_section) {
+                        /* Intentional fall-through */
+                    }
+                    /* All following packets */
+                    case AUST_CERTBEG:
+                    {
+                        /* Check if this is the expected section */
+                        if (buf[4] != device.auth.next_section) {
+                            cmd_ack(cmd, IAP_ACK_BAD_PARAM);
+                            break;
+                        }
+
+                        /* Is this the last section? */
+                        if (device.auth.next_section == device.auth.max_section) {
+                            /* If we could really do authentication we'd have to
+                             * check the certificate here. Since we can't, just acknowledge
+                             * the packet later with an "everything OK" AckDevAuthenticationInfo
+                             * and change device.auth.state to AuthenticateState_CertificateDone
+                             */
+                            device.auth.state = AUST_CERTALLRECEIVED;
+                        } else {
+                            device.auth.next_section++;
+                            cmd_ok(cmd);
+                        }
+                        break;
+                    }
+                    default:
+                    {
                         cmd_ack(cmd, IAP_ACK_BAD_PARAM);
                         break;
                     }
-
-                    /* Is this the last section? */
-                    if (device.auth.next_section == device.auth.max_section) {
-                        /* If we could really do authentication we'd have to
-                         * check the certificate here. Since we can't, just acknowledge
-                         * the packet with an "everything OK" AckDevAuthenticationInfo
-                         *
-                         * Also, start GetAccessoryInfo process
-                         */
-                        IAP_TX_INIT(0x00, 0x16);
-                        IAP_TX_PUT(0x00);
-
-                        iap_send_tx();
-                        device.auth.state = AUST_CERTDONE;
-                        device.accinfo = ACCST_INIT;
-                    } else {
-                        device.auth.next_section++;
-                        cmd_ok(cmd);
-                    }
-                    break;
-                }
-
-                default:
-                {
-                    cmd_ack(cmd, IAP_ACK_BAD_PARAM);
-                    break;
                 }
             }
+            if (device.auth.state == AUST_CERTALLRECEIVED) {
+                /* We've received all the certificate data so just
+                 *Acknowledge everything OK
+                 */
+                IAP_TX_INIT(0x00, 0x16);
+                IAP_TX_PUT(0x00);
 
+                iap_send_tx();
+
+                /* GetAccessoryInfo*/
+                IAP_TX_INIT(0x00, 0x27);
+                IAP_TX_PUT(0x00);
+
+                iap_send_tx();
+
+                device.auth.state = AUST_CERTDONE;
+            }
             break;
         }
 
@@ -725,6 +833,17 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
 
             iap_send_tx();
             device.auth.state = AUST_AUTH;
+#if CONFIG_TUNER
+            if (radio_present == 1)
+            {
+                /* GetTunerCaps */
+                IAP_TX_INIT(0x07, 0x01);
+
+                iap_send_tx();
+            }
+#endif
+            iap_set_remote_volume();
+
             break;
         }
 
@@ -907,7 +1026,9 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
                     CHECKLEN(7);
 
                     device.capabilities = get_u32(&buf[0x03]);
-                    /* Type 0x00 was already queried, that's where this information comes from */
+                    /* Type 0x00 was already queried, that's where this 
+		     * information comes from 
+		     */
                     device.capabilities_queried = 0x01;
                     device.capabilities &= ~0x01;
                     break;
@@ -966,7 +1087,14 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
 
                 iap_send_tx();
             } else {
-                cmd_ack(cmd, IAP_ACK_BAD_PARAM);
+                /* Report setting 0 for the classes we do not implement.
+                 * Accessories may query a preference before setting it,
+                 * and some disconnect when the query is rejected.
+                 */
+                IAP_TX_PUT(buf[2]);
+                IAP_TX_PUT(0x00);
+
+                iap_send_tx();
             }
 
             break;
@@ -1015,9 +1143,55 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
                     cmd_ok(cmd);
                 }
             } else {
-                cmd_ack(cmd, IAP_ACK_BAD_PARAM);
+                /* Accept the classes we do not implement, such as video
+                 * out, as Apple's firmware does. Accessories that get
+                 * Bad Parameter here disconnect and retry in a loop.
+                 */
+                cmd_ok(cmd);
             }
 
+            break;
+        }
+
+        /* GetiPodOptionsForLingo (0x4B)
+         *
+         * Request the features the iPod supports for a lingo
+         *
+         * Packet format (offset in buf[]: Description)
+         * 0x00: Lingo ID: General Lingo, always 0x00
+         * 0x01: Command, always 0x4B
+         * 0x02: Lingo ID to report the options of
+         *
+         * Returns:
+         * RetiPodOptionsForLingo
+         *
+         * Packet format (offset in data[]: Description)
+         * 0x00: Lingo ID: General Lingo, always 0x00
+         * 0x01: Command, always 0x4C
+         * 0x02: Lingo ID
+         * 0x03-0x0A: Option bits, MSB first
+         *
+         * Returns on failure:
+         * IAP_ACK_BAD_PARAM for a lingo the iPod doesn't support
+         */
+        case 0x4B:
+        {
+            CHECKLEN(3);
+
+            if (buf[2] >= 32 || !LINGO_SUPPORTED(buf[2]))
+            {
+                cmd_ack(cmd, IAP_ACK_BAD_PARAM);
+                break;
+            }
+
+            /* None of the optional features of any lingo are
+             * implemented */
+            IAP_TX_INIT(0x00, 0x4C);
+            IAP_TX_PUT(buf[2]);
+            IAP_TX_PUT_U32(0x00);
+            IAP_TX_PUT_U32(0x00);
+
+            iap_send_tx();
             break;
         }
 
@@ -1026,9 +1200,8 @@ void iap_handlepkt_mode0(const unsigned int len, const unsigned char *buf)
         {
 #ifdef LOGF_ENABLE
             logf("iap: Unsupported Mode00 Command");
-#else
-            cmd_ack(cmd, IAP_ACK_BAD_PARAM);
 #endif
+            cmd_ack(cmd, IAP_ACK_BAD_PARAM);
             break;
         }
     }

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2004-2006 Antoine Cellerier <dionoea -at- videolan -dot- org>
  *
@@ -23,8 +22,6 @@
 
 #include "lib/playback_control.h"
 
-
-
 /* what the minesweeper() function can return */
 enum minesweeper_status {
     MINESWEEPER_WIN,
@@ -34,43 +31,8 @@ enum minesweeper_status {
 };
 
 /* variable button definitions */
-#if CONFIG_KEYPAD == RECORDER_PAD
-#   define MINESWP_LEFT     BUTTON_LEFT
-#   define MINESWP_RIGHT    BUTTON_RIGHT
-#   define MINESWP_UP       BUTTON_UP
-#   define MINESWP_DOWN     BUTTON_DOWN
-#   define MINESWP_QUIT     BUTTON_OFF
-#   define MINESWP_TOGGLE   BUTTON_ON
-#   define MINESWP_TOGGLE2  BUTTON_F1
-#   define MINESWP_DISCOVER BUTTON_PLAY
-#   define MINESWP_DISCOVER2 BUTTON_F2
-#   define MINESWP_INFO     BUTTON_F3
-
-#elif CONFIG_KEYPAD == ARCHOS_AV300_PAD
-#   define MINESWP_LEFT     BUTTON_LEFT
-#   define MINESWP_RIGHT    BUTTON_RIGHT
-#   define MINESWP_UP       BUTTON_UP
-#   define MINESWP_DOWN     BUTTON_DOWN
-#   define MINESWP_QUIT     BUTTON_OFF
-#   define MINESWP_TOGGLE   BUTTON_ON
-#   define MINESWP_TOGGLE2  BUTTON_F1
-#   define MINESWP_DISCOVER BUTTON_SELECT
-#   define MINESWP_DISCOVER2 BUTTON_F2
-#   define MINESWP_INFO     BUTTON_F3
-
-#elif CONFIG_KEYPAD == ONDIO_PAD
-#   define MINESWP_LEFT     BUTTON_LEFT
-#   define MINESWP_RIGHT    BUTTON_RIGHT
-#   define MINESWP_UP       BUTTON_UP
-#   define MINESWP_DOWN     BUTTON_DOWN
-#   define MINESWP_QUIT     BUTTON_OFF
-#   define MINESWP_TOGGLE_PRE BUTTON_MENU
-#   define MINESWP_TOGGLE   (BUTTON_MENU | BUTTON_REL)
-#   define MINESWP_DISCOVER (BUTTON_MENU | BUTTON_REPEAT)
-#   define MINESWP_INFO     (BUTTON_MENU | BUTTON_OFF)
-
-#elif (CONFIG_KEYPAD == IRIVER_H100_PAD) || \
-      (CONFIG_KEYPAD == IRIVER_H300_PAD)
+#if (CONFIG_KEYPAD == IRIVER_H100_PAD) || \
+    (CONFIG_KEYPAD == IRIVER_H300_PAD)
 #   define MINESWP_LEFT     BUTTON_LEFT
 #   define MINESWP_RIGHT    BUTTON_RIGHT
 #   define MINESWP_UP       BUTTON_UP
@@ -247,16 +209,27 @@ CONFIG_KEYPAD == ONDAVX777_PAD || \
 CONFIG_KEYPAD == MROBE500_PAD
 #   define MINESWP_QUIT     BUTTON_POWER
 
-#elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
+#elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD)
 #   define MINESWP_LEFT     BUTTON_LEFT
 #   define MINESWP_RIGHT    BUTTON_RIGHT
 #   define MINESWP_UP       BUTTON_UP
 #   define MINESWP_DOWN     BUTTON_DOWN
-#   define MINESWP_QUIT     BUTTON_REC
+#   define MINESWP_QUIT     (BUTTON_REW|BUTTON_REPEAT)
 #   define MINESWP_TOGGLE   BUTTON_PLAY
-#   define MINESWP_DISCOVER BUTTON_REW
-#   define MINESWP_INFO     BUTTON_FFWD
+#   define MINESWP_DISCOVER BUTTON_FFWD
+#   define MINESWP_INFO     BUTTON_REC
+
+#elif (CONFIG_KEYPAD == SAMSUNG_YH92X_PAD)
+#   define MINESWP_LEFT     BUTTON_LEFT
+#   define MINESWP_RIGHT    BUTTON_RIGHT
+#   define MINESWP_UP       BUTTON_UP
+#   define MINESWP_DOWN     BUTTON_DOWN
+#   define MINESWP_QUIT     (BUTTON_REW|BUTTON_REPEAT)
+#   define MINESWP_TOGGLE   (BUTTON_PLAY|BUTTON_REL)
+#   define MINESWP_TOGGLE_PRE BUTTON_PLAY
+#   define MINESWP_DISCOVER BUTTON_FFWD
+#   define MINESWP_INFO     (BUTTON_PLAY|BUTTON_REPEAT)
+#   define MINESWP_INFO_PRE BUTTON_PLAY
 
 #elif (CONFIG_KEYPAD == PBELL_VIBE500_PAD)
 #   define MINESWP_LEFT     BUTTON_PREV
@@ -377,8 +350,136 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define MINESWP_DISCOVER    BUTTON_SELECT
 #define MINESWP_INFO        BUTTON_MENU
 
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+#define MINESWP_LEFT        BUTTON_LEFT
+#define MINESWP_RIGHT       BUTTON_RIGHT
+#define MINESWP_UP          BUTTON_UP
+#define MINESWP_DOWN        BUTTON_DOWN
+#define MINESWP_QUIT        BUTTON_POWER
+#define MINESWP_TOGGLE      BUTTON_VOLUP
+#define MINESWP_DISCOVER    BUTTON_SELECT
+#define MINESWP_INFO        BUTTON_VOLDOWN
+
 #elif (CONFIG_KEYPAD == DX50_PAD)
 #   define MINESWP_QUIT     (BUTTON_POWER|BUTTON_REL)
+
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+#   define MINESWP_QUIT     BUTTON_POWER
+
+#elif (CONFIG_KEYPAD == XDUOO_X3_PAD)
+#   define MINESWP_LEFT       BUTTON_PREV
+#   define MINESWP_RIGHT      BUTTON_NEXT
+#   define MINESWP_UP         BUTTON_HOME
+#   define MINESWP_DOWN       BUTTON_OPTION
+#   define MINESWP_QUIT       BUTTON_POWER
+#   define MINESWP_TOGGLE_PRE BUTTON_PLAY
+#   define MINESWP_TOGGLE     (BUTTON_PLAY | BUTTON_REL)
+#   define MINESWP_TOGGLE2    BUTTON_VOL_DOWN
+#   define MINESWP_DISCOVER   (BUTTON_PLAY | BUTTON_REPEAT)
+#   define MINESWP_DISCOVER2  BUTTON_VOL_UP
+#   define MINESWP_INFO       (BUTTON_PLAY | BUTTON_OPTION)
+
+#elif (CONFIG_KEYPAD == XDUOO_X3II_PAD) || (CONFIG_KEYPAD == XDUOO_X20_PAD)
+#   define MINESWP_LEFT       BUTTON_PREV
+#   define MINESWP_RIGHT      BUTTON_NEXT
+#   define MINESWP_UP         BUTTON_HOME
+#   define MINESWP_DOWN       BUTTON_OPTION
+#   define MINESWP_QUIT       BUTTON_POWER
+#   define MINESWP_TOGGLE_PRE BUTTON_PLAY
+#   define MINESWP_TOGGLE     (BUTTON_PLAY | BUTTON_REL)
+#   define MINESWP_TOGGLE2    BUTTON_VOL_DOWN
+#   define MINESWP_DISCOVER   (BUTTON_PLAY | BUTTON_REPEAT)
+#   define MINESWP_DISCOVER2  BUTTON_VOL_UP
+#   define MINESWP_INFO       (BUTTON_PLAY | BUTTON_OPTION)
+
+#elif (CONFIG_KEYPAD == IHIFI_770_PAD) || (CONFIG_KEYPAD == IHIFI_800_PAD)
+#   define MINESWP_LEFT       BUTTON_HOME
+#   define MINESWP_RIGHT      BUTTON_VOL_DOWN
+#   define MINESWP_UP         BUTTON_PREV
+#   define MINESWP_DOWN       BUTTON_NEXT
+#   define MINESWP_QUIT       BUTTON_POWER
+#   define MINESWP_TOGGLE_PRE BUTTON_PLAY
+#   define MINESWP_TOGGLE     (BUTTON_POWER | BUTTON_PREV)
+#   define MINESWP_TOGGLE2    (BUTTON_POWER | BUTTON_NEXT)
+#   define MINESWP_DISCOVER   (BUTTON_POWER | BUTTON_VOL_UP)
+#   define MINESWP_DISCOVER2  (BUTTON_POWER | BUTTON_VOL_DOWN)
+#   define MINESWP_INFO       (BUTTON_POWER | BUTTON_HOME)
+
+#elif (CONFIG_KEYPAD == EROSQ_PAD)
+#   define MINESWP_LEFT       BUTTON_SCROLL_BACK
+#   define MINESWP_RIGHT      BUTTON_SCROLL_FWD
+#   define MINESWP_UP         BUTTON_PREV
+#   define MINESWP_DOWN       BUTTON_NEXT
+#   define MINESWP_QUIT       BUTTON_POWER
+#   define MINESWP_TOGGLE_PRE BUTTON_PLAY
+#   define MINESWP_TOGGLE     (BUTTON_PLAY | BUTTON_REL)
+#   define MINESWP_DISCOVER   (BUTTON_PLAY | BUTTON_REPEAT)
+#   define MINESWP_INFO       BUTTON_VOL_UP
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+#   define MINESWP_LEFT         BUTTON_LEFT
+#   define MINESWP_RIGHT        BUTTON_RIGHT
+#   define MINESWP_UP           BUTTON_UP
+#   define MINESWP_DOWN         BUTTON_DOWN
+#   define MINESWP_QUIT         BUTTON_POWER
+#   define MINESWP_TOGGLE_PRE   BUTTON_SELECT
+#   define MINESWP_TOGGLE       (BUTTON_SELECT|BUTTON_REL)
+#   define MINESWP_DISCOVER     (BUTTON_SELECT|BUTTON_REPEAT)
+#   define MINESWP_INFO         BUTTON_MENU
+
+#elif CONFIG_KEYPAD == MA_PAD
+#   define MINESWP_LEFT         BUTTON_LEFT
+#   define MINESWP_RIGHT        BUTTON_RIGHT
+#   define MINESWP_UP           BUTTON_UP
+#   define MINESWP_DOWN         BUTTON_DOWN
+#   define MINESWP_QUIT         BUTTON_BACK
+#   define MINESWP_TOGGLE_PRE   BUTTON_PLAY
+#   define MINESWP_TOGGLE       (BUTTON_PLAY|BUTTON_REL)
+#   define MINESWP_DISCOVER     (BUTTON_MENU|BUTTON_REPEAT)
+#   define MINESWP_INFO         BUTTON_MENU
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+/* use touchscreen */
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+#   define MINESWP_LEFT         BUTTON_LEFT
+#   define MINESWP_RIGHT        BUTTON_RIGHT
+#   define MINESWP_UP           BUTTON_UP
+#   define MINESWP_DOWN         BUTTON_DOWN
+#   define MINESWP_QUIT         BUTTON_START
+#   define MINESWP_TOGGLE       BUTTON_X
+#   define MINESWP_DISCOVER     BUTTON_A
+#   define MINESWP_INFO         BUTTON_Y
+
+#elif CONFIG_KEYPAD == N3DS_PAD
+#   define MINESWP_LEFT         BUTTON_LEFT
+#   define MINESWP_RIGHT        BUTTON_RIGHT
+#   define MINESWP_UP           BUTTON_UP
+#   define MINESWP_DOWN         BUTTON_DOWN
+#   define MINESWP_QUIT         BUTTON_BACK
+#   define MINESWP_TOGGLE       BUTTON_USER
+#   define MINESWP_DISCOVER     BUTTON_SELECT
+#   define MINESWP_INFO         BUTTON_MENU
+
+#elif CONFIG_KEYPAD == ECHO_R1_PAD
+#   define MINESWP_LEFT         BUTTON_LEFT
+#   define MINESWP_RIGHT        BUTTON_RIGHT
+#   define MINESWP_UP           BUTTON_UP
+#   define MINESWP_DOWN         BUTTON_DOWN
+#   define MINESWP_QUIT         BUTTON_POWER
+#   define MINESWP_TOGGLE       BUTTON_B
+#   define MINESWP_DISCOVER     BUTTON_A
+#   define MINESWP_INFO         BUTTON_START
+
+#elif CONFIG_KEYPAD == PSP_PAD
+#   define MINESWP_LEFT         BUTTON_LEFT
+#   define MINESWP_RIGHT        BUTTON_RIGHT
+#   define MINESWP_UP           BUTTON_UP
+#   define MINESWP_DOWN         BUTTON_DOWN
+#   define MINESWP_QUIT         BUTTON_BACK
+#   define MINESWP_TOGGLE       BUTTON_USER
+#   define MINESWP_DISCOVER     BUTTON_SELECT
+#   define MINESWP_INFO         BUTTON_MENU
 
 #else
 #error No keymap defined!
@@ -736,7 +837,7 @@ static enum minesweeper_status menu( void )
     int selection = 0, result = MINESWEEPER_QUIT;
     bool menu_quit = false;
 
-    MENUITEM_STRINGLIST( menu, "Minesweeper Menu", NULL, "Play Minesweeper",
+    MENUITEM_STRINGLIST( menu, "Minesweeper", NULL, "Play Minesweeper",
                          "Mine Percentage", "Number of Rows",
                          "Number of Columns", "Playback Control", "Quit" );
 
@@ -788,7 +889,7 @@ static enum minesweeper_status minesweeper( void )
 {
     int i, j;
     int button;
-#if defined(HAVE_TOUCHSCREEN) || defined(MINESWP_TOGGLE_PRE)
+#if defined(HAVE_TOUCHSCREEN) || defined(MINESWP_TOGGLE_PRE) || defined(MINESWP_INFO_PRE)
     int lastbutton = BUTTON_NONE;
 #endif
 
@@ -813,7 +914,7 @@ static enum minesweeper_status minesweeper( void )
     mine_raster.height = height*TileSize;
 #endif
 
-    rb->srand( *rb->current_tick );
+
     minesweeper_init();
     x = 0;
     y = 0;
@@ -977,6 +1078,10 @@ static enum minesweeper_status minesweeper( void )
             /* show how many mines you think you have found and how many
              * there really are on the game */
             case MINESWP_INFO:
+#ifdef MINESWP_INFO_PRE
+                if( lastbutton != MINESWP_INFO_PRE )
+                    break;
+#endif
                 if( no_mines )
                     break;
                 int flags_used = count_flags();
@@ -996,7 +1101,7 @@ static enum minesweeper_status minesweeper( void )
                     return MINESWEEPER_USB;
                 break;
         }
-#if defined(HAVE_TOUCHSCREEN) || defined(MINESWP_TOGGLE_PRE)
+#if defined(HAVE_TOUCHSCREEN) || defined(MINESWP_TOGGLE_PRE) || defined(MINESWP_INFO_PRE)
         if( button != BUTTON_NONE )
             lastbutton = button;
 #endif

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Michael Sevakis
  *
@@ -32,6 +31,7 @@
  *   31 - bit 31 is set
  *   32 - no bits set
  ****************************************************************************/
+    .syntax unified
     .align  2
     .global find_first_set_bit
     .type   find_first_set_bit,%function

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing
  *
@@ -31,17 +30,14 @@
 #include "lcd.h"
 #include "led.h"
 #include "audio.h"
-#if CONFIG_CODEC == SWCODEC
 #include "thread.h"
 #include "enc_config.h"
 #include "playback.h"
 #if defined(HAVE_SPDIF_IN) || defined(HAVE_SPDIF_OUT)
 #include "spdif.h"
 #endif
-#endif /* CONFIG_CODEC == SWCODEC */
 #include "pcm_record.h"
 #include "recording.h"
-#include "mp3_playback.h"
 #include "button.h"
 #include "kernel.h"
 #include "settings.h"
@@ -64,70 +60,51 @@
 #include "talk.h"
 #include "sound.h"
 #include "storage.h"
-#if (CONFIG_STORAGE & STORAGE_ATA) && (CONFIG_LED == LED_REAL) \
+#if CONFIG_STORAGE_HAS(ATA) && (CONFIG_LED == LED_REAL) \
    && !defined(SIMULATOR)
 #include "ata.h"
 #endif
 #include "splash.h"
 #include "screen_access.h"
 #include "action.h"
-#include "radio.h"
+#ifdef HAVE_FMRADIO_REC
+# include "radio.h"
+#endif
 #include "viewport.h"
+#include "skin_engine/skin_engine.h"
+#include "skin_engine/wps_internals.h"
+#include "statusbar-skinned.h"
 #include "list.h"
 #include "general.h"
 #include "appevents.h"
 
 #ifdef HAVE_RECORDING
-/* This array holds the record timer interval lengths, in seconds */
-static const unsigned long rec_timer_seconds[] =
+/* This array holds the record size interval lengths, in mebibytes */
+static const unsigned short rec_size_mbytes[] =
 {
-    0,        /* 0 means OFF */
-    5*60,     /* 00:05 */
-    10*60,    /* 00:10 */
-    15*60,    /* 00:15 */
-    30*60,    /* 00:30 */
-    60*60,    /* 01:00 */
-    74*60,    /* 01:14 */
-    80*60,    /* 01:20 */
-    2*60*60,  /* 02:00 */
-    4*60*60,  /* 04:00 */
-    6*60*60,  /* 06:00 */
-    8*60*60,  /* 08:00 */
-    10L*60*60, /* 10:00 */
-    12L*60*60, /* 12:00 */
-    18L*60*60, /* 18:00 */
-    24L*60*60  /* 24:00 */
-};
-
-static unsigned int rec_timesplit_seconds(void)
-{
-    return rec_timer_seconds[global_settings.rec_timesplit];
-}
-
-/* This array holds the record size interval lengths, in bytes */
-static const unsigned long rec_size_bytes[] =
-{
-    0,               /* 0 means OFF */
-    5*1024*1024,     /* 5MB */
-    10*1024*1024,    /* 10MB */
-    15*1024*1024,    /* 15MB */
-    32*1024*1024,    /* 32MB */
-    64*1024*1024,    /* 64MB */
-    75*1024*1024,    /* 75MB */
-    100*1024*1024,   /* 100MB */
-    128*1024*1024,   /* 128MB */
-    256*1024*1024,   /* 256MB */
-    512*1024*1024,   /* 512MB */
-    650*1024*1024,   /* 650MB */
-    700*1024*1024,   /* 700MB */
-    1024*1024*1024,  /* 1GB */
-    1536*1024*1024,  /* 1.5GB */
-    1792*1024*1024,  /* 1.75GB  */
+    0,     /* 0 means OFF */
+    5,     /* 5MB */
+    10,    /* 10MB */
+    15,    /* 15MB */
+    32,    /* 32MB */
+    64,    /* 64MB */
+    75,    /* 75MB */
+    100,   /* 100MB */
+    128,   /* 128MB */
+    256,   /* 256MB */
+    512,   /* 512MB */
+    650,   /* 650MB */
+    700,   /* 700MB */
+    1024,  /* 1GB */
+    1536,  /* 1.5GB */
+    1792,  /* 1.75GB  */
 };
 
 static unsigned long rec_sizesplit_bytes(void)
 {
-    return rec_size_bytes[global_settings.rec_sizesplit];
+    unsigned long sz_mbytes = rec_size_mbytes[global_settings.rec_sizesplit];
+    unsigned long sz_bytes = sz_mbytes << 20;
+    return sz_bytes;
 }
 
 void settings_apply_trigger(void)
@@ -169,11 +146,6 @@ bool in_recording_screen(void)
     return (rec_status & RCSTAT_IN_RECSCREEN) != 0;
 }
 
-#if CONFIG_KEYPAD == RECORDER_PAD
-static bool f2_rec_screen(void);
-static bool f3_rec_screen(void);
-#endif
-
 #define MAX_FILE_SIZE 0x7F800000 /* 2 GB - 4 MB */
 
 #ifndef HAVE_REMOTE_LCD
@@ -183,8 +155,15 @@ static int screen_update = NB_SCREENS;
 static bool remote_display_on = true;
 #endif
 
-/* as we have the ability to disable the remote, we need an alternative loop */
-#define FOR_NB_ACTIVE_SCREENS(i) for(int i = 0; i < screen_update; i++)
+/* With a theme's recording screen skin (.wrs, .rwrs for the remote), the
+ * skin draws the screen and the settings list goes where it says,
+ * %Vi(-,...); a screen without one is drawn as it always was. As we have the
+ * ability to disable the remote, the screens drawn here are counted by
+ * screen_update. */
+static bool rec_skinned[NB_SCREENS];
+static bool rec_any_skinned;
+#define FOR_NB_UNSKINNED_SCREENS(i) \
+    for(int i = 0; i < screen_update; i++) if (!rec_skinned[i])
 
 static bool update_list = false;   /* (GIU) list needs updating */
 
@@ -195,18 +174,8 @@ static bool update_list = false;   /* (GIU) list needs updating */
 static int file_number = -1;
 #endif /* CONFIG_RTC */
 
-#if CONFIG_CODEC == SWCODEC
-
 #define REC_FILE_ENDING(rec_format) \
     (audio_formats[rec_format_afmt[rec_format]].ext_list)
-
-#else  /* CONFIG_CODEC != SWCODEC */
-
-/* default record file extension for HWCODEC */
-#define REC_FILE_ENDING(rec_format) \
-    (audio_formats[AFMT_MPA_L3].ext_list)
-
-#endif /* CONFIG_CODEC == SWCODEC */
 
 /* path for current file */
 static char path_buffer[MAX_PATH];
@@ -229,6 +198,7 @@ static short balance_mem[BAL_MEM_SIZE];
 #define AGC_MODE_SIZE 5
 #define AGC_SAFETY_MODE 0
 
+/* Note iriver devices overwrite these strings */ 
 static const char* agc_preset_str[] =
 { "Off", "S", "L", "D", "M", "V" };
 /*  "Off",
@@ -275,9 +245,9 @@ static long hist_time = 0;
 
 static void set_gain(void)
 {
+    switch(global_settings.rec_source) {
 #ifdef HAVE_MIC_REC
-    if(global_settings.rec_source == AUDIO_SRC_MIC)
-    {
+    case AUDIO_SRC_MIC:
         if (global_settings.rec_mic_gain > sound_max(SOUND_MIC_GAIN))
             global_settings.rec_mic_gain = sound_max(SOUND_MIC_GAIN);
 
@@ -286,10 +256,11 @@ static void set_gain(void)
 
         audio_set_recording_gain(global_settings.rec_mic_gain,
                                  0, AUDIO_GAIN_MIC);
-    }
-    else
+        break;
 #endif /* MIC */
-    {
+#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
+    HAVE_LINE_REC_(case AUDIO_SRC_LINEIN:)
+    HAVE_FMRADIO_REC_(case AUDIO_SRC_FMRADIO:)
         if (global_settings.rec_left_gain > sound_max(SOUND_LEFT_GAIN))
             global_settings.rec_left_gain = sound_max(SOUND_LEFT_GAIN);
 
@@ -302,11 +273,13 @@ static void set_gain(void)
         if (global_settings.rec_right_gain < sound_min(SOUND_RIGHT_GAIN))
             global_settings.rec_right_gain = sound_min(SOUND_RIGHT_GAIN);
 
-        /* AUDIO_SRC_LINEIN, AUDIO_SRC_FMRADIO, AUDIO_SRC_SPDIF */
         audio_set_recording_gain(global_settings.rec_left_gain,
                                  global_settings.rec_right_gain,
                                  AUDIO_GAIN_LINEIN);
+        break;
+#endif
     }
+
     /* reset the clipping indicators */
     peak_meter_set_clip_hold(global_settings.peak_meter_clip_hold);
     update_list = true;
@@ -374,6 +347,11 @@ static bool agc_gain_is_max(bool left, bool right)
 
 static void change_recording_gain(bool increment, bool left, bool right)
 {
+#if !defined(HAVE_LINE_REC) || !defined(HAVE_FMRADIO_REC)
+    (void)left;
+    (void)right;
+#endif
+
     int factor = (increment ? 1 : -1);
 
     switch (global_settings.rec_source)
@@ -548,39 +526,9 @@ static void auto_gain_control(int *peak_l, int *peak_r, int *balance)
 }
 #endif /* HAVE_AGC */
 
-static const char* const fmtstr[] =
-{
-    "%c%d %s",            /* no decimals */
-    "%c%d.%d %s ",        /* 1 decimal */
-    "%c%d.%02d %s "       /* 2 decimals */
-};
-
-static const char factor[] = {1, 10, 100};
-
 static char *fmt_gain(int snd, int val, char *str, int len)
 {
-    int i, d, numdec;
-    const char *unit;
-    char sign = ' ';
-
-    val = sound_val2phys(snd, val);
-    if(val < 0)
-    {
-        sign = '-';
-        val = -val;
-    }
-    numdec = sound_numdecimals(snd);
-    unit = sound_unit(snd);
-
-    if(numdec)
-    {
-        i = val / factor[numdec];
-        d = val % factor[numdec];
-        snprintf(str, len, fmtstr[numdec], sign, i, d, unit);
-    }
-    else
-        snprintf(str, len, fmtstr[numdec], sign, val, unit);
-
+    format_sound_value(str, len, snd, val);
     return str;
 }
 
@@ -666,18 +614,12 @@ void rec_init_recording_options(struct audio_recording_options *options)
     options->rec_frequency         = global_settings.rec_frequency;
     options->rec_channels          = global_settings.rec_channels;
     options->rec_prerecord_time    = global_settings.rec_prerecord_time;
-#if CONFIG_CODEC == SWCODEC
     options->rec_mono_mode         = global_settings.rec_mono_mode;
     options->rec_source_flags      = 0;
     options->enc_config.rec_format = global_settings.rec_format;
     global_to_encoder_config(&options->enc_config);
-#else
-    options->rec_quality           = global_settings.rec_quality;
-    options->rec_editable          = global_settings.rec_editable;
-#endif
 }
 
-#if CONFIG_CODEC == SWCODEC
 void rec_set_source(int source, unsigned flags)
 {
     /* Set audio input source, power up/down devices */
@@ -687,14 +629,11 @@ void rec_set_source(int source, unsigned flags)
     peak_meter_playback((flags & SRCF_RECORDING) == 0);
     peak_meter_enable(true);
 }
-#endif /* CONFIG_CODEC == SWCODEC */
 
 void rec_set_recording_options(struct audio_recording_options *options)
 {
-#if CONFIG_CODEC == SWCODEC
     rec_set_source(options->rec_source,
                    options->rec_source_flags | SRCF_RECORDING);
-#endif
     audio_set_recording_options(options);
 }
 
@@ -705,9 +644,7 @@ void rec_command(enum recording_command cmd)
         case RECORDING_CMD_STOP_SHUTDOWN:
             pm_activate_clipcount(false);
             audio_stop_recording();
-#if CONFIG_CODEC == SWCODEC
             audio_close_recording();
-#endif
             sys_poweroff();
             break;
         case RECORDING_CMD_STOP:
@@ -715,16 +652,11 @@ void rec_command(enum recording_command cmd)
             audio_stop_recording();
             break;
         case RECORDING_CMD_START:
-            /* steal mp3 buffer, create unique filename and start recording */
-            pm_reset_clipcount();
-            pm_activate_clipcount(true);
-            audio_record(rec_create_filename(path_buffer));
-            break;
         case RECORDING_CMD_START_NEWFILE:
             /* create unique filename and start recording*/
             pm_reset_clipcount();
-            pm_activate_clipcount(true); /* just to be sure */
-            audio_new_file(rec_create_filename(path_buffer));
+            pm_activate_clipcount(true);
+            audio_record(rec_create_filename(path_buffer));
             break;
         case RECORDING_CMD_PAUSE:
             pm_activate_clipcount(false);
@@ -754,12 +686,6 @@ static void trigger_listener(int trigger_status)
             if(!(audio_status() & AUDIO_STATUS_RECORD))
             {
                 rec_status |= RCSTAT_HAVE_RECORDED;
-                rec_command(RECORDING_CMD_START);
-#if CONFIG_CODEC != SWCODEC
-                /* give control to mpeg thread so that it can start
-                   recording */
-                yield(); yield(); yield();
-#endif
             }
 
             /* if we're already recording this is a retrigger */
@@ -818,48 +744,24 @@ static void trigger_listener(int trigger_status)
 /* Stuff for drawing the screen */
 
 enum rec_list_items_stereo {
-    ITEM_VOLUME = 0,
-    ITEM_GAIN = 1,
-    ITEM_GAIN_L = 2,
-    ITEM_GAIN_R = 3,
-#ifdef HAVE_AGC
-    ITEM_AGC_MODE = 4,
-    ITEM_AGC_MAXDB = 5,
-    ITEM_FILENAME = 7,
-    ITEM_COUNT = 7,
-#else
-    ITEM_FILENAME = 7,
-    ITEM_COUNT = 5,
+#ifndef HAVE_RECORDING_WITHOUT_MONITORING
+    ITEM_VOLUME,
 #endif
-};
-
-enum rec_list_items_mono {
-    ITEM_VOLUME_M = 0,
-    ITEM_GAIN_M = 1,
-#ifdef HAVE_AGC
-    ITEM_AGC_MODE_M = 4,
-    ITEM_AGC_MAXDB_M = 5,
-    ITEM_FILENAME_M = 7,
-    ITEM_COUNT_M = 5,
-#else
-    ITEM_FILENAME_M = 7,
-    ITEM_COUNT_M = 3,
+    ITEM_GAIN,
+#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
+    ITEM_GAIN_L,
+    ITEM_GAIN_R,
 #endif
-};
-
+#ifdef HAVE_AGC
+    ITEM_AGC_MODE,
+    ITEM_AGC_MAXDB,
+#endif
 #ifdef HAVE_SPDIF_REC
-enum rec_list_items_spdif {
-    ITEM_VOLUME_D = 0,
-#if CONFIG_CODEC == SWCODEC
-    ITEM_SAMPLERATE_D = 6,
-    ITEM_FILENAME_D = 7,
-    ITEM_COUNT_D = 3,
-#else
-    ITEM_FILENAME_D = 7,
-    ITEM_COUNT_D = 2,
+    ITEM_SAMPLERATE,
 #endif
+    ITEM_FILENAME,
+    ITEM_COUNT,
 };
-#endif
 
 static int listid_to_enum[ITEM_COUNT];
 
@@ -876,33 +778,39 @@ static const char* reclist_get_name(int selected_item, void * data,
 
     switch (listid_to_enum[selected_item])
     {
+#ifndef HAVE_RECORDING_WITHOUT_MONITORING
         case ITEM_VOLUME:
             snprintf(buffer, buffer_len, "%s: %s", str(LANG_VOLUME),
                      fmt_gain(SOUND_VOLUME,
-                              global_settings.volume,
+                              global_status.volume,
                               buf2, sizeof(buf2)));
             break;
+#endif
         case ITEM_GAIN:
+            switch(global_settings.rec_source) {
 #ifdef HAVE_MIC_REC
-            if(global_settings.rec_source == AUDIO_SRC_MIC)
-            {
+            case AUDIO_SRC_MIC:
                 /* Draw MIC recording gain */
                 snprintf(buffer, buffer_len, "%s: %s", str(LANG_GAIN),
                          fmt_gain(SOUND_MIC_GAIN,
                                   global_settings.rec_mic_gain,
                                   buf2, sizeof(buf2)));
-            }
-            else
+                break;
 #endif /* MIC */
-            {
+#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
+            HAVE_LINE_REC_(case AUDIO_SRC_LINEIN:)
+            HAVE_FMRADIO_REC_(case AUDIO_SRC_FMRADIO:) {
                 int avg_gain = (global_settings.rec_left_gain +
                                 global_settings.rec_right_gain) / 2;
                 snprintf(buffer, buffer_len, "%s: %s", str(LANG_GAIN),
                          fmt_gain(SOUND_LEFT_GAIN,
                                   avg_gain,
                                   buf2, sizeof(buf2)));
+            } break;
+#endif
             }
             break;
+#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
         case ITEM_GAIN_L:
             snprintf(buffer, buffer_len, "%s: %s",
                      str(LANG_GAIN_LEFT),
@@ -917,47 +825,49 @@ static const char* reclist_get_name(int selected_item, void * data,
                               global_settings.rec_right_gain,
                               buf2, sizeof(buf2)));
             break;
+#endif
 #ifdef HAVE_AGC
         case ITEM_AGC_MODE:
             snprintf(buffer, buffer_len, "%s: %s",
                      str(LANG_RECORDING_AGC_PRESET),
                      agc_preset_str[agc_preset]);
             break;
-        case ITEM_AGC_MAXDB:
-            if (agc_preset == 0)
+        case ITEM_AGC_MAXDB: {
+            int bias, which;
+            switch(global_settings.rec_source) {
+            default:
+#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
+            HAVE_LINE_IN_(case AUDIO_SRC_LINEIN:)
+            HAVE_FMRADIO_IN_(case AUDIO_SRC_FMRADIO:)
+                which = SOUND_LEFT_GAIN;
+                bias = (global_settings.rec_left_gain + global_settings.rec_right_gain) / 2;
+                break;
+#endif
+#if defined(HAVE_MIC_REC)
+            case AUDIO_SRC_MIC:
+                which = SOUND_MIC_GAIN;
+                bias = global_settings.rec_mic_gain;
+                break;
+#endif /* MIC*/
+            }
+
+            if(agc_preset == 0) {
                 snprintf(buffer, buffer_len, "%s: %s",
                          str(LANG_RECORDING_AGC_MAXGAIN),
-                             fmt_gain(SOUND_LEFT_GAIN,
-                                      agc_maxgain, buf2, sizeof(buf2)));
-#ifdef HAVE_MIC_REC
-            else if (global_settings.rec_source == AUDIO_SRC_MIC)
+                         fmt_gain(which, agc_maxgain, buf2, sizeof(buf2)));
+            } else {
                 snprintf(buffer, buffer_len, "%s: %s (%s)",
                          str(LANG_RECORDING_AGC_MAXGAIN),
-                         fmt_gain(SOUND_MIC_GAIN,
-                                  agc_maxgain, buf2, sizeof(buf2)),
-                         fmt_gain(SOUND_MIC_GAIN,
-                                  agc_maxgain - global_settings.rec_mic_gain,
-                                  buf3, sizeof(buf3)));
-            else
-#endif /* MIC */
-                snprintf(buffer, buffer_len, "%s: %s (%s)",
-                         str(LANG_RECORDING_AGC_MAXGAIN),
-                         fmt_gain(SOUND_LEFT_GAIN,
-                                  agc_maxgain, buf2, sizeof(buf2)),
-                         fmt_gain(SOUND_LEFT_GAIN,
-                                  agc_maxgain -
-                                     (global_settings.rec_left_gain +
-                                      global_settings.rec_right_gain)/2,
-                                  buf3, sizeof(buf3)));
-            break;
+                         fmt_gain(which, agc_maxgain, buf2, sizeof(buf2)),
+                         fmt_gain(which, agc_maxgain - bias, buf3, sizeof(buf3)));
+            }
+        } break;
 #endif
-#if CONFIG_CODEC == SWCODEC
 #ifdef HAVE_SPDIF_REC
-        case ITEM_SAMPLERATE_D:
+        case ITEM_SAMPLERATE:
             snprintf(buffer, buffer_len, "%s: %lu",
                      str(LANG_FREQUENCY), pcm_rec_sample_rate());
             break;
-#endif
 #endif
         case ITEM_FILENAME:
         {
@@ -989,15 +899,137 @@ static const char* reclist_get_name(int selected_item, void * data,
     return buffer;
 }
 
+static void recording_step_levels(int setting_id, int steps)
+{
+    steps *= sound_steps(setting_id);
+    switch(setting_id)
+    {
+        case SOUND_VOLUME:
+            global_status.volume += steps;
+            setvol();
+            break;
+#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
+        case SOUND_LEFT_GAIN:
+            global_settings.rec_left_gain += steps;
+            break;
+        case SOUND_RIGHT_GAIN:
+            global_settings.rec_right_gain += steps;
+            break;
+#endif
+#ifdef HAVE_MIC_REC
+        case SOUND_MIC_GAIN:
+            global_settings.rec_mic_gain += steps;
+            break;
+#endif /* MIC */
+        default:
+            break;
+    }
+}
 
 bool recording_start_automatic = false;
+
+/* Use the theme's recording screen skin if it has one with a place for the
+ * list - without one, the screen draws itself as it always has */
+static bool rec_skin_usable(enum screen_type screen)
+{
+    skin_get_gwps(RECORDING_SCREEN, screen);
+    return skin_has_file(RECORDING_SCREEN, screen) &&
+           skin_get_info_vp(RECORDING_SCREEN, screen) != NULL;
+}
+
+#ifdef HAVE_BACKDROP_IMAGE
+/* skin_backdrop_show() takes none (-1) to be the main screen's */
+static void rec_backdrop_show(enum screen_type screen, int backdrop_id)
+{
+    if (backdrop_id < 0 && screen != SCREEN_MAIN)
+        screens[screen].backdrop_show(NULL);
+    else
+        skin_backdrop_show(backdrop_id);
+}
+#endif
+
+/* Set a skinned screen up for the skin, or back for the rest of the UI */
+static void rec_skin_display(enum screen_type screen, bool enter)
+{
+    static bool shown[NB_SCREENS];
+    struct gui_wps *gwps;
+
+    if (!rec_skinned[screen] || enter == shown[screen] ||
+        (enter && (int)screen >= screen_update)) /* remote LCD off */
+        return;
+    shown[screen] = enter;
+    gwps = skin_get_gwps(RECORDING_SCREEN, screen);
+
+    if (enter)
+    {
+        viewportmanager_theme_enable(screen, skin_has_sbs(gwps), NULL);
+#ifdef HAVE_BACKDROP_IMAGE
+        rec_backdrop_show(screen, gwps->data->backdrop_id);
+#endif
+        screens[screen].clear_display();
+        send_event(GUI_EVENT_ACTIONUPDATE, (void*)1);
+        skin_request_full_update(RECORDING_SCREEN);
+    }
+    else
+    {
+        screens[screen].scroll_stop();
+#ifdef HAVE_BACKDROP_IMAGE
+        rec_backdrop_show(screen, sb_get_backdrop(screen));
+#endif
+        viewportmanager_theme_undo(screen, skin_has_sbs(gwps));
+    }
+}
+
+static void rec_skin_display_all(bool enter)
+{
+    FOR_NB_SCREENS(i)
+        rec_skin_display(i, enter);
+}
+
+/* Wait a while (HZ/10) for a button, refreshing the skins' peak meters and
+ * drawing the meter on the other screens as without a skin */
+static int rec_skin_get_btn(int x[], int y[], int height[],
+                            struct viewport vps[])
+{
+    long next_refresh = current_tick;
+    long timeout = current_tick + HZ / 10;
+
+    while (TIME_BEFORE(current_tick, timeout))
+    {
+        int button = get_action(CONTEXT_RECSCREEN, TIMEOUT_NOBLOCK);
+
+        if (button != BUTTON_NONE)
+            return button;
+
+        peak_meter_peek();
+        sleep(0);
+        if (TIME_BEFORE(current_tick, next_refresh))
+            continue;
+
+        for (int i = 0; i < screen_update; i++)
+        {
+            if (rec_skinned[i])
+            {
+                skin_update(RECORDING_SCREEN, i, SKIN_REFRESH_PEAK_METER);
+                continue;
+            }
+            screens[i].set_viewport(&vps[i]);
+            peak_meter_screen(&screens[i], x[i], y[i], height[i]);
+            screens[i].update_viewport_rect(x[i], y[i],
+                                            screens[i].getwidth() - x[i],
+                                            height[i]);
+        }
+        next_refresh += HZ / PEAK_METER_FPS;
+    }
+    return BUTTON_NONE;
+}
 
 bool recording_screen(bool no_source)
 {
     int button;
     int done = -1;      /* negative to re-init, positive to quit, zero to run */
     char buf[32];       /* for preparing strings */
-    char buf2[32];      /* for preparing strings */
+    char buf2[16];      /* for preparing strings */
     int w, h;           /* character width/height */
     int update_countdown = 0;   /* refresh counter */
     unsigned int seconds;
@@ -1005,16 +1037,14 @@ bool recording_screen(bool no_source)
     int audio_stat = 0;         /* status of the audio system */
     int last_audio_stat = -1;   /* previous status so we can act on changes */
     struct viewport vp_list[NB_SCREENS], vp_top[NB_SCREENS]; /* the viewports */
+    const unsigned long split_seconds = (unsigned) global_settings.rec_timesplit * 60;
+    const unsigned long split_bytes = rec_sizesplit_bytes();
 
-#if CONFIG_CODEC == SWCODEC
     int warning_counter = 0;
     #define WARNING_PERIOD 7
-#endif
 
-#if CONFIG_CODEC == SWCODEC
 #ifdef HAVE_SPDIF_REC
     unsigned long prev_sample_rate = 0;
-#endif
 #endif
 
 #ifdef HAVE_FMRADIO_REC
@@ -1058,29 +1088,34 @@ bool recording_screen(bool no_source)
     rec_status = RCSTAT_IN_RECSCREEN;
     push_current_activity(ACTIVITY_RECORDING);
 
-#if (CONFIG_STORAGE & STORAGE_ATA) && (CONFIG_LED == LED_REAL) \
+#if CONFIG_STORAGE_HAS(ATA) && (CONFIG_LED == LED_REAL) \
    && !defined(SIMULATOR)
     ata_set_led_enabled(false);
 #endif
 
-#if CONFIG_CODEC == SWCODEC
     /* hardware samplerate gets messed up so prevent mixer playing */
     int keyclick = global_settings.keyclick;
     global_settings.keyclick = 0;
 
     /* recording_menu gets messed up: so prevent manus talking */
     talk_disable(true);
-    /* audio_init_recording stops anything playing when it takes the audio
-       buffer */
-#else
-    /* Yes, we use the D/A for monitoring */
-    peak_meter_enable(true);
-    peak_meter_playback(true);
-#endif
 
 #ifdef HAVE_AGC
     peak_meter_get_peakhold(&peak_l, &peak_r);
 #endif
+
+    /* audio_init_recording stops anything playing when it takes the audio
+       buffer - stop it now, or loading the skins makes it stutter */
+    if (audio_status() & AUDIO_STATUS_PLAY)
+        audio_stop();
+
+    /* the skins' memory comes from where the recording buffer is taken */
+    rec_any_skinned = false;
+    FOR_NB_SCREENS(i)
+    {
+        rec_skinned[i] = rec_skin_usable(i);
+        rec_any_skinned |= rec_skinned[i];
+    }
 
     pm_reset_clipcount();
     pm_activate_clipcount(false);
@@ -1097,11 +1132,11 @@ bool recording_screen(bool no_source)
 
 #ifdef HAVE_SPEAKER
     /* Disable speaker to prevent feedback */
-    audiohw_enable_speaker(false);
+    audio_enable_speaker(0);
 #endif
 
     audio_init_recording();
-    sound_set_volume(global_settings.volume);
+    sound_set_volume(global_status.volume);
 
 #if CONFIG_RTC == 0
     /* Create new filename for recording start */
@@ -1164,7 +1199,13 @@ bool recording_screen(bool no_source)
                 pm_y[i] = font_get(vp_top[i].font)->height * 2;
                 trig_ypos[i] = font_get(vp_top[i].font)->height * 3;
                 if(compact_view[i])
-                trig_ypos[i] -= (font_get(vp_top[i].font)->height)/2;
+                    trig_ypos[i] -= (font_get(vp_top[i].font)->height)/2;
+            }
+
+            FOR_NB_SCREENS(i)
+            {
+                if (rec_skinned[i])
+                    vp_list[i] = *skin_get_info_vp(RECORDING_SCREEN, i);
             }
 
             /* init the bottom list */
@@ -1208,7 +1249,7 @@ bool recording_screen(bool no_source)
                 goto rec_abort;
             }
 
-#if CONFIG_CODEC == SWCODEC && CONFIG_RTC == 0
+#if CONFIG_RTC == 0
             /* If format changed, a new number is required */
             rec_init_filename();
 #endif
@@ -1230,52 +1271,44 @@ bool recording_screen(bool no_source)
             set_gain();
             update_countdown = 0; /* Update immediately */
 
+            int listi = 0;
+
             /* populate translation table for list id -> enum */
 #ifdef HAVE_SPDIF_REC
             if(global_settings.rec_source == AUDIO_SRC_SPDIF)
             {
-                listid_to_enum[0] = ITEM_VOLUME_D;
-#if CONFIG_CODEC == SWCODEC
-                listid_to_enum[1] = ITEM_SAMPLERATE_D;
-                listid_to_enum[2] = ITEM_FILENAME_D;
-#else
-                listid_to_enum[1] = ITEM_FILENAME_D;
+#ifndef HAVE_RECORDING_WITHOUT_MONITORING
+                listid_to_enum[listi++] = ITEM_VOLUME;
 #endif
+                listid_to_enum[listi++] = ITEM_SAMPLERATE;
+                listid_to_enum[listi++] = ITEM_FILENAME;
 
-                gui_synclist_set_nb_items(&lists, ITEM_COUNT_D);   /* spdif */
+                gui_synclist_set_nb_items(&lists, listi);   /* spdif */
             }
             else
 #endif
-            if(HAVE_MIC_REC_((global_settings.rec_source == AUDIO_SRC_MIC) || )
-               (global_settings.rec_channels == 1))
             {
-                listid_to_enum[0] = ITEM_VOLUME_M;
-                listid_to_enum[1] = ITEM_GAIN_M;
-#ifdef HAVE_AGC
-                listid_to_enum[2] = ITEM_AGC_MODE_M;
-                listid_to_enum[3] = ITEM_AGC_MAXDB_M;
-                listid_to_enum[4] = ITEM_FILENAME_M;
-#else
-                listid_to_enum[2] = ITEM_FILENAME_M;
+#ifndef HAVE_RECORDING_WITHOUT_MONITORING
+                listid_to_enum[listi++] = ITEM_VOLUME;
 #endif
-                gui_synclist_set_nb_items(&lists, ITEM_COUNT_M); /* mono */
-            }
-            else
-            {
-                listid_to_enum[0] = ITEM_VOLUME;
-                listid_to_enum[1] = ITEM_GAIN;
-                listid_to_enum[2] = ITEM_GAIN_L;
-                listid_to_enum[3] = ITEM_GAIN_R;
-#ifdef HAVE_AGC
-                listid_to_enum[4] = ITEM_AGC_MODE;
-                listid_to_enum[5] = ITEM_AGC_MAXDB;
-                listid_to_enum[6] = ITEM_FILENAME;
-#else
-                listid_to_enum[4] = ITEM_FILENAME;
+                listid_to_enum[listi++] = ITEM_GAIN;
+#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
+                if(HAVE_MIC_REC_((global_settings.rec_source != AUDIO_SRC_MIC) || )
+                   (global_settings.rec_channels != 1)) {
+                    listid_to_enum[listi++] = ITEM_GAIN_L;
+                    listid_to_enum[listi++] = ITEM_GAIN_R;
+                }
 #endif
-                gui_synclist_set_nb_items(&lists, ITEM_COUNT);   /* stereo */
+#ifdef HAVE_AGC
+                listid_to_enum[listi++] = ITEM_AGC_MODE;
+                listid_to_enum[listi++] = ITEM_AGC_MAXDB;
+#endif
+                listid_to_enum[listi++] = ITEM_FILENAME;
+
+                gui_synclist_set_nb_items(&lists, listi);   /* stereo */
             }
 
+            rec_skin_display_all(true);
             gui_synclist_draw(&lists);
         } /* if(done < 0) */
 
@@ -1329,9 +1362,12 @@ bool recording_screen(bool no_source)
 #endif /* CONFIG_LED */
 
         /* Wait for a button a while (HZ/10) drawing the peak meter */
-        button = peak_meter_draw_get_btn(CONTEXT_RECSCREEN,
-                                         pm_x, pm_y, pm_h,
-                                         screen_update, vp_top);
+        if (rec_any_skinned)
+            button = rec_skin_get_btn(pm_x, pm_y, pm_h, vp_top);
+        else
+            button = peak_meter_draw_get_btn(CONTEXT_RECSCREEN,
+                                             pm_x, pm_y, pm_h,
+                                             screen_update, vp_top);
         if (last_audio_stat != audio_stat)
         {
             if (audio_stat & AUDIO_STATUS_RECORD)
@@ -1350,7 +1386,7 @@ bool recording_screen(bool no_source)
         }
 
         /* let list handle the button */
-        gui_synclist_do_button(&lists, &button, LIST_WRAP_UNLESS_HELD);
+        gui_synclist_do_button(&lists, &button);
 
 
         switch(button)
@@ -1359,36 +1395,35 @@ bool recording_screen(bool no_source)
             case ACTION_SETTINGS_INCREPEAT:
                 switch (listid_to_enum[gui_synclist_get_sel_pos(&lists)])
                 {
+#ifndef HAVE_RECORDING_WITHOUT_MONITORING
                     case ITEM_VOLUME:
-                        global_settings.volume += sound_steps(SOUND_VOLUME);
-                        setvol();
+                        recording_step_levels(SOUND_VOLUME, 1);
                         break;
+#endif
                     case ITEM_GAIN:
+                        switch(global_settings.rec_source) {
 #ifdef HAVE_MIC_REC
-                        if(global_settings.rec_source == AUDIO_SRC_MIC)
-                        {
-                            global_settings.rec_mic_gain +=
-                                sound_steps(SOUND_MIC_GAIN);
-                        }
-                        else
+                        case AUDIO_SRC_MIC:
+                            recording_step_levels(SOUND_MIC_GAIN, 1);
+                            break;
 #endif /* MIC */
-                        {
-                            global_settings.rec_left_gain +=
-                                sound_steps(SOUND_LEFT_GAIN);
-                            global_settings.rec_right_gain +=
-                                sound_steps(SOUND_RIGHT_GAIN);
+#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
+                        HAVE_LINE_REC_(case AUDIO_SRC_LINEIN:)
+                        HAVE_FMRADIO_REC_(case AUDIO_SRC_FMRADIO:)
+                            recording_step_levels(SOUND_LEFT_GAIN, 1);
+                            recording_step_levels(SOUND_RIGHT_GAIN, 1);
+                            break;
+#endif
                         }
                         break;
+#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
                     case ITEM_GAIN_L:
-                        global_settings.rec_left_gain +=
-                            sound_steps(SOUND_LEFT_GAIN);
-
+                        recording_step_levels(SOUND_LEFT_GAIN, 1);
                         break;
                     case ITEM_GAIN_R:
-                        global_settings.rec_right_gain +=
-                            sound_steps(SOUND_RIGHT_GAIN);
-
+                        recording_step_levels(SOUND_RIGHT_GAIN, 1);
                         break;
+#endif
 #ifdef HAVE_AGC
                     case ITEM_AGC_MODE:
                         agc_preset = MIN(agc_preset + 1, AGC_MODE_SIZE);
@@ -1405,19 +1440,22 @@ bool recording_screen(bool no_source)
                         }
                         break;
                     case ITEM_AGC_MAXDB:
-#ifdef HAVE_MIC_REC
-                        if (global_settings.rec_source == AUDIO_SRC_MIC)
-                        {
-                            agc_maxgain = MIN(agc_maxgain + 1,
-                                              sound_max(SOUND_MIC_GAIN));
-                            global_settings.rec_agc_maxgain_mic = agc_maxgain;
-                        }
-                        else
-#endif /* MIC */
-                        {
+                        switch(global_settings.rec_source) {
+#if defined(HAVE_LINE_IN) || defined(HAVE_FMRADIO_IN)
+                        HAVE_LINE_IN_(case AUDIO_SRC_LINEIN:)
+                        HAVE_FMRADIO_IN_(case AUDIO_SRC_FMRADIO:)
                             agc_maxgain = MIN(agc_maxgain + 1,
                                               sound_max(SOUND_LEFT_GAIN));
                             global_settings.rec_agc_maxgain_line = agc_maxgain;
+                            break;
+#endif
+#ifdef HAVE_MIC_REC
+                        case AUDIO_SRC_MIC:
+                            agc_maxgain = MIN(agc_maxgain + 1,
+                                              sound_max(SOUND_MIC_GAIN));
+                            global_settings.rec_agc_maxgain_mic = agc_maxgain;
+                            break;
+#endif /* MIC */
                         }
                         break;
 #endif /* HAVE_AGC */
@@ -1429,39 +1467,35 @@ bool recording_screen(bool no_source)
             case ACTION_SETTINGS_DECREPEAT:
                 switch (listid_to_enum[gui_synclist_get_sel_pos(&lists)])
                 {
+#ifndef HAVE_RECORDING_WITHOUT_MONITORING
                     case ITEM_VOLUME:
-                        global_settings.volume -= sound_steps(SOUND_VOLUME);
-
-                        /* check range and update */
-                        setvol();
+                        recording_step_levels(SOUND_VOLUME, -1);
                         break;
+#endif
                     case ITEM_GAIN:
+                        switch(global_settings.rec_source) {
 #ifdef HAVE_MIC_REC
-                        if(global_settings.rec_source == AUDIO_SRC_MIC)
-                        {
-                            global_settings.rec_mic_gain -=
-                                sound_steps(SOUND_MIC_GAIN);
-                        }
-                        else
+                        case AUDIO_SRC_MIC:
+                            recording_step_levels(SOUND_MIC_GAIN, -1);
+                            break;
 #endif /* MIC */
-                        {
-                            global_settings.rec_left_gain -=
-                                sound_steps(SOUND_LEFT_GAIN);
-
-                            global_settings.rec_right_gain -=
-                                sound_steps(SOUND_RIGHT_GAIN);
+#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
+                        HAVE_LINE_REC_(case AUDIO_SRC_LINEIN:)
+                        HAVE_FMRADIO_REC_(case AUDIO_SRC_FMRADIO:)
+                            recording_step_levels(SOUND_LEFT_GAIN, -1);
+                            recording_step_levels(SOUND_RIGHT_GAIN, -1);
+                            break;
+#endif
                         }
                         break;
+#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
                     case ITEM_GAIN_L:
-                        global_settings.rec_left_gain -=
-                            sound_steps(SOUND_LEFT_GAIN);
-
+                        recording_step_levels(SOUND_LEFT_GAIN, -1);
                         break;
                     case ITEM_GAIN_R:
-                        global_settings.rec_right_gain -=
-                            sound_steps(SOUND_RIGHT_GAIN);
-
+                        recording_step_levels(SOUND_RIGHT_GAIN, -1);
                         break;
+#endif
 #ifdef HAVE_AGC
                     case ITEM_AGC_MODE:
                         agc_preset = MAX(agc_preset - 1, 0);
@@ -1478,18 +1512,22 @@ bool recording_screen(bool no_source)
                         }
                         break;
                     case ITEM_AGC_MAXDB:
-#ifdef HAVE_MIC_REC
-                        if (global_settings.rec_source == AUDIO_SRC_MIC)
-                        {
-                            agc_maxgain = MAX(agc_maxgain - 1,
-                                              sound_min(SOUND_MIC_GAIN));
-                            global_settings.rec_agc_maxgain_mic = agc_maxgain;
-                        } else
-#endif /* MIC */
-                        {
+                        switch(global_settings.rec_source) {
+#if defined(HAVE_LINE_IN) || defined(HAVE_FMRADIO_IN)
+                        HAVE_LINE_IN_(case AUDIO_SRC_LINEIN:)
+                        HAVE_FMRADIO_IN_(case AUDIO_SRC_FMRADIO:)
                             agc_maxgain = MAX(agc_maxgain - 1,
                                               sound_min(SOUND_LEFT_GAIN));
                             global_settings.rec_agc_maxgain_line = agc_maxgain;
+                            break;
+#endif
+#ifdef HAVE_MIC_REC
+                        case AUDIO_SRC_MIC:
+                            agc_maxgain = MAX(agc_maxgain - 1,
+                                              sound_min(SOUND_MIC_GAIN));
+                            global_settings.rec_agc_maxgain_mic = agc_maxgain;
+                            break;
+#endif /* MIC */
                         }
                         break;
 #endif /* HAVE_AGC */
@@ -1508,10 +1546,6 @@ bool recording_screen(bool no_source)
                 }
                 else
                 {
-#if CONFIG_CODEC != SWCODEC
-                    peak_meter_playback(true);
-                    peak_meter_enable(false);
-#endif
                     done = 1;
                 }
                 update_countdown = 0; /* Update immediately */
@@ -1526,6 +1560,13 @@ bool recording_screen(bool no_source)
                 {
                     /* switch to single screen, leave message on remote */
                     screen_update = 1;
+                    if (rec_skinned[SCREEN_REMOTE])
+                    {
+                        rec_skin_display(SCREEN_REMOTE, false);
+                        screens[1].set_viewport(NULL);
+                        screens[1].clear_display();
+                        screens[1].set_viewport(&vp_top[1]);
+                    }
                     screens[1].clear_viewport();
                     screens[1].puts(0, 0, str(LANG_REMOTE_LCD_OFF));
                     screens[1].puts(0, 1, str(LANG_REMOTE_LCD_ON));
@@ -1536,6 +1577,7 @@ bool recording_screen(bool no_source)
                     /* remote switched on again */
                     update_list = true;
                     screen_update = NB_SCREENS;
+                    rec_skin_display(SCREEN_REMOTE, true);
                 }
                 remote_display_on = !remote_display_on; /* toggle */
                 update_countdown = 0; /* Update immediately */
@@ -1599,16 +1641,13 @@ bool recording_screen(bool no_source)
                 update_countdown = 0; /* Update immediately */
                 break;
             case ACTION_STD_MENU:
-#if CONFIG_CODEC == SWCODEC
                 if(!(audio_stat & AUDIO_STATUS_RECORD))
-#else
-                    if(audio_stat != AUDIO_STATUS_RECORD)
-#endif
                 {
 #if (CONFIG_LED == LED_REAL)
                     /* led is restored at begin of loop / end of function */
                     led(false);
 #endif
+                    rec_skin_display_all(false);
                     if (recording_menu(no_source))
                     {
                         done = 1;
@@ -1625,53 +1664,22 @@ bool recording_screen(bool no_source)
                 }
                 break;
 
-#if CONFIG_KEYPAD == RECORDER_PAD
-            case ACTION_REC_F2:
-                if(audio_stat != AUDIO_STATUS_RECORD)
-                {
-#if (CONFIG_LED == LED_REAL)
-                    /* led is restored at begin of loop / end of function */
-                    led(false);
-#endif
-                    if (f2_rec_screen())
-                    {
-                        rec_status |= RCSTAT_HAVE_RECORDED;
-                        done = true;
-                    }
-                    else
-                        update_countdown = 0; /* Update immediately */
-                }
+            case SYS_POWEROFF:
+            case SYS_REBOOT:
+                default_event_handler(button);
+                done = true;
                 break;
-
-            case ACTION_REC_F3:
-                if(audio_stat & AUDIO_STATUS_RECORD)
-                {
-                    rec_command(RECORDING_CMD_START_NEWFILE);
-                    last_seconds = 0;
-                }
-                else
-                {
-#if (CONFIG_LED == LED_REAL)
-                    /* led is restored at begin of loop / end of function */
-                    led(false);
-#endif
-                    if (f3_rec_screen())
-                    {
-                        rec_status |= RCSTAT_HAVE_RECORDED;
-                        done = true;
-                    }
-                    else
-                        update_countdown = 0; /* Update immediately */
-                }
-                break;
-#endif /*  CONFIG_KEYPAD == RECORDER_PAD */
 
             case SYS_USB_CONNECTED:
                 /* Only accept USB connection when not recording */
                 if(!(audio_stat & AUDIO_STATUS_RECORD))
                 {
+                    rec_skin_display_all(false);
                     FOR_NB_SCREENS(i)
                         screens[i].set_viewport(NULL);
+                    /* not monitoring the input in USB mode: this screen
+                     * only switches back to playback when it ends */
+                    rec_set_source(AUDIO_SRC_PLAYBACK, SRCF_PLAYBACK);
                     default_event_handler(SYS_USB_CONNECTED);
                     done = true;
                     rec_status |= RCSTAT_BEEN_IN_USB_MODE;
@@ -1704,17 +1712,18 @@ bool recording_screen(bool no_source)
 
             FOR_NB_SCREENS(i)
             {
+                if (rec_skinned[i])
+                    continue;
                 screens[i].set_viewport(&vp_top[i]);
                 screens[i].clear_viewport();
             }
             update_countdown = 5;
             last_seconds = seconds;
 
-            dseconds = rec_timesplit_seconds();
-            dsize = rec_sizesplit_bytes();
+            dseconds = split_seconds;
+            dsize = split_bytes;
             num_recorded_bytes = audio_num_recorded_bytes();
 
-#if CONFIG_CODEC == SWCODEC
             if ((audio_stat & AUDIO_STATUS_WARNING)
                 && (warning_counter++ % WARNING_PERIOD) < WARNING_PERIOD/2)
             {
@@ -1727,11 +1736,10 @@ bool recording_screen(bool no_source)
                          (unsigned long)pcm_rec_get_warnings());
             }
             else
-#endif /* CONFIG_CODEC == SWCODEC */
             if ((global_settings.rec_sizesplit) &&
                 (global_settings.rec_split_method))
             {
-                dmb = dsize/1024/1024;
+                dmb = dsize >> 20;
                 snprintf(buf, sizeof(buf), "%s %luMB",
                          str(LANG_SPLIT_SIZE), dmb);
             }
@@ -1744,21 +1752,16 @@ bool recording_screen(bool no_source)
                              hours, minutes, seconds%60);
             }
 
-            FOR_NB_ACTIVE_SCREENS(i)
+            FOR_NB_UNSKINNED_SCREENS(i)
                 screens[i].puts(0, 0, buf);
 
             if(audio_stat & AUDIO_STATUS_PRERECORD)
             {
-#if CONFIG_CODEC == SWCODEC
                 /* Tracks amount of prerecorded data in buffer */
                 snprintf(buf, sizeof(buf), "%s (%lu/%ds)...",
                          str(LANG_RECORD_PRERECORD),
                          audio_prerecorded_time() / HZ,
                          global_settings.rec_prerecord_time);
-#else /* !SWCODEC */
-                snprintf(buf, sizeof(buf), "%s...",
-                         str(LANG_RECORD_PRERECORD));
-#endif /* CONFIG_CODEC == SWCODEC */
             }
             else
             {
@@ -1779,13 +1782,13 @@ bool recording_screen(bool no_source)
                 {
                     output_dyn_value(buf2, sizeof buf2,
                                      num_recorded_bytes,
-                                     byte_units, true);
+                                     byte_units, 4, true);
                     snprintf(buf, sizeof(buf), "%s %s",
                              str(LANG_RECORDING_SIZE), buf2);
                 }
             }
 
-            FOR_NB_ACTIVE_SCREENS(i)
+            FOR_NB_UNSKINNED_SCREENS(i)
                 screens[i].puts(0, 1, buf);
 
             /* We will do file splitting regardless, either at the end of
@@ -1820,7 +1823,7 @@ bool recording_screen(bool no_source)
             if(global_settings.peak_meter_clipcounter)
             {
                 int clipcount = pm_get_clipcount();
-                FOR_NB_ACTIVE_SCREENS(i)
+                FOR_NB_UNSKINNED_SCREENS(i)
                 {
                     if(!compact_view[i])
                     {
@@ -1833,7 +1836,8 @@ bool recording_screen(bool no_source)
             }
 
 #ifdef HAVE_HISTOGRAM
-            if(global_settings.histogram_interval)
+            /* on the main screen only */
+            if(global_settings.histogram_interval && !rec_skinned[SCREEN_MAIN])
             {
                 histogram_draw(0,
                                screens[0].getwidth()/2,
@@ -1847,12 +1851,14 @@ bool recording_screen(bool no_source)
 #ifdef HAVE_AGC
             hist_time++;
 #endif
-            /* draw the trigger status */
-            if (peak_meter_trigger_status() != TRIG_OFF)
+            /* draw the trigger status - drawn from the main screen on, so not
+             * on a skinned one, which can show it with %Rt */
+            if (!rec_skinned[SCREEN_MAIN] &&
+                peak_meter_trigger_status() != TRIG_OFF)
             {
                 peak_meter_draw_trig(pm_x, trig_ypos, trig_width,
-                                    screen_update);
-                FOR_NB_ACTIVE_SCREENS(i)
+                                     rec_any_skinned ? 1 : screen_update);
+                FOR_NB_UNSKINNED_SCREENS(i)
                     screens[i].update_viewport_rect(pm_x[i], trig_ypos[i],
                                                 trig_width[i] + 2, TRIG_HEIGHT);
             }
@@ -1874,7 +1880,6 @@ bool recording_screen(bool no_source)
             }
 #endif /* HAVE_AGC */
 
-#if CONFIG_CODEC == SWCODEC
 #ifdef HAVE_SPDIF_REC
             if((global_settings.rec_source == AUDIO_SRC_SPDIF) &&
                (prev_sample_rate != pcm_rec_sample_rate()))
@@ -1883,7 +1888,6 @@ bool recording_screen(bool no_source)
                 prev_sample_rate = pcm_rec_sample_rate();
                 update_list = true;
             }
-#endif
 #endif
 
             if(update_list)
@@ -1894,11 +1898,16 @@ bool recording_screen(bool no_source)
             }
 
             /* draw peakmeter again (check if this can be removed) */
-            FOR_NB_ACTIVE_SCREENS(i)
+            FOR_NB_UNSKINNED_SCREENS(i)
             {
                 screens[i].set_viewport(&vp_top[i]);
                 peak_meter_screen(&screens[i], pm_x[i], pm_y[i], pm_h[i]);
                 screens[i].update();
+            }
+            for (int i = 0; i < screen_update; i++)
+            {
+                if (rec_skinned[i])
+                    skin_update(RECORDING_SCREEN, i, SKIN_REFRESH_NON_STATIC);
             }
         } /* display update every second */
 
@@ -1916,11 +1925,9 @@ bool recording_screen(bool no_source)
         FOR_NB_SCREENS(i)
             screens[i].update();
 
-#if CONFIG_CODEC == SWCODEC
         /* stop recording first and try to finish saving whatever it can */
         rec_command(RECORDING_CMD_STOP);
         audio_close_recording();
-#endif
 
         audio_error_clear();
 
@@ -1933,7 +1940,6 @@ bool recording_screen(bool no_source)
 
 rec_abort:
 
-#if CONFIG_CODEC == SWCODEC
     rec_command(RECORDING_CMD_STOP);
     audio_close_recording();
 
@@ -1953,13 +1959,10 @@ rec_abort:
 
     /* restore keyclick */
     global_settings.keyclick = keyclick;
-#else /* !SWCODEC */
-    audio_init_playback();
-#endif /* CONFIG_CODEC == SWCODEC */
 
 #ifdef HAVE_SPEAKER
     /* Re-enable speaker */
-    audiohw_enable_speaker(global_settings.speaker_enabled);
+    audio_enable_speaker(global_settings.speaker_mode);
 #endif
 
     /* make sure the trigger is really turned off */
@@ -1969,15 +1972,21 @@ rec_abort:
     rec_status &= ~RCSTAT_IN_RECSCREEN;
     sound_settings_apply();
 
+    rec_skin_display_all(false);
     FOR_NB_SCREENS(i)
+        rec_skinned[i] = false;
+    rec_any_skinned = false;
+    FOR_NB_SCREENS(i) {
+        screens[i].set_viewport(NULL);
         screens[i].setfont(FONT_UI);
+    }
 
     /* if the directory was created or recording happened, make sure the
        browser is updated */
     if (rec_status & (RCSTAT_CREATED_DIRECTORY | RCSTAT_HAVE_RECORDED))
         reload_directory();
 
-#if (CONFIG_STORAGE & STORAGE_ATA) && (CONFIG_LED == LED_REAL) \
+#if CONFIG_STORAGE_HAS(ATA) && (CONFIG_LED == LED_REAL) \
    && !defined(SIMULATOR)
     ata_set_led_enabled(true);
 #endif
@@ -1987,252 +1996,10 @@ rec_abort:
     return (rec_status & RCSTAT_BEEN_IN_USB_MODE) != 0;
 } /* recording_screen */
 
-#if CONFIG_KEYPAD == RECORDER_PAD
-static bool f2_rec_screen(void)
-{
-    static const char* const freq_str[6] =
-    {
-        "44.1kHz",
-        "48kHz",
-        "32kHz",
-        "22.05kHz",
-        "24kHz",
-        "16kHz"
-    };
-
-    bool exit = false;
-    bool used = false;
-    int w, h;
-    char buf[32];
-    int button;
-    struct audio_recording_options rec_options;
-
-    FOR_NB_SCREENS(i)
-    {
-        screens[i].set_viewport(NULL);
-        screens[i].setfont(FONT_SYSFIXED);
-        screens[i].getstringsize("A",&w,&h);
-    }
-
-    while (!exit) {
-        const char* ptr;
-
-        FOR_NB_SCREENS(i)
-        {
-            screens[i].clear_display();
-
-            /* Recording quality */
-            screens[i].putsxy(0, LCD_HEIGHT/2 - h*2,
-                str(LANG_SYSFONT_RECORDING_QUALITY));
-        }
-
-            snprintf(buf, sizeof(buf), "%d", global_settings.rec_quality);
-        FOR_NB_SCREENS(i)
-        {
-            screens[i].putsxy(0, LCD_HEIGHT/2-h, buf);
-            screens[i].mono_bitmap(bitmap_icons_7x8[Icon_FastBackward],
-                        LCD_WIDTH/2 - 16, LCD_HEIGHT/2 - 4, 7, 8);
-        }
-
-        /* Frequency */
-        snprintf(buf, sizeof buf, "%s:", str(LANG_SYSFONT_RECORDING_FREQUENCY));
-        ptr = freq_str[global_settings.rec_frequency];
-        FOR_NB_SCREENS(i)
-        {
-            screens[i].getstringsize(buf,&w,&h);
-            screens[i].putsxy((LCD_WIDTH-w)/2, LCD_HEIGHT - h*2, buf);
-            screens[i].getstringsize(ptr, &w, &h);
-            screens[i].putsxy((LCD_WIDTH-w)/2, LCD_HEIGHT - h, ptr);
-            screens[i].mono_bitmap(bitmap_icons_7x8[Icon_DownArrow],
-                            LCD_WIDTH/2 - 3, LCD_HEIGHT - h*3, 7, 8);
-        }
-
-        /* Channel mode */
-        switch ( global_settings.rec_channels ) {
-            case 0:
-                ptr = str(LANG_SYSFONT_CHANNEL_STEREO);
-                break;
-
-            case 1:
-                ptr = str(LANG_SYSFONT_CHANNEL_MONO);
-                break;
-        }
-
-        FOR_NB_SCREENS(i)
-        {
-            screens[i].getstringsize(str(LANG_SYSFONT_CHANNELS), &w, &h);
-            screens[i].putsxy(LCD_WIDTH - w, LCD_HEIGHT/2 - h*2,
-                              str(LANG_SYSFONT_CHANNELS));
-            screens[i].getstringsize(str(LANG_SYSFONT_MODE), &w, &h);
-            screens[i].putsxy(LCD_WIDTH - w, LCD_HEIGHT/2 - h,
-                              str(LANG_SYSFONT_MODE));
-            screens[i].getstringsize(ptr, &w, &h);
-            screens[i].putsxy(LCD_WIDTH - w, LCD_HEIGHT/2, ptr);
-            screens[i].mono_bitmap(bitmap_icons_7x8[Icon_FastForward],
-                        LCD_WIDTH/2 + 8, LCD_HEIGHT/2 - 4, 7, 8);
-
-            screens[i].update();
-        }
-
-        button = button_get(true);
-        switch (button) {
-            case BUTTON_LEFT:
-            case BUTTON_F2 | BUTTON_LEFT:
-                global_settings.rec_quality++;
-                if(global_settings.rec_quality > 7)
-                    global_settings.rec_quality = 0;
-                used = true;
-                break;
-
-            case BUTTON_DOWN:
-            case BUTTON_F2 | BUTTON_DOWN:
-                global_settings.rec_frequency++;
-                if(global_settings.rec_frequency > 5)
-                    global_settings.rec_frequency = 0;
-                used = true;
-                break;
-
-            case BUTTON_RIGHT:
-            case BUTTON_F2 | BUTTON_RIGHT:
-                global_settings.rec_channels++;
-                if(global_settings.rec_channels > 1)
-                    global_settings.rec_channels = 0;
-                used = true;
-                break;
-
-            case BUTTON_F2 | BUTTON_REL:
-                if ( used )
-                    exit = true;
-                used = true;
-                break;
-
-            case BUTTON_F2 | BUTTON_REPEAT:
-                used = true;
-                break;
-
-            default:
-                if(default_event_handler(button) == SYS_USB_CONNECTED)
-                    return true;
-                break;
-        }
-    }
-
-    rec_init_recording_options(&rec_options);
-    rec_set_recording_options(&rec_options);
-
-    set_gain();
-
-    settings_save();
-    FOR_NB_SCREENS(i)
-        screens[i].setfont(FONT_UI);
-
-    return false;
-}
-
-static bool f3_rec_screen(void)
-{
-    bool exit = false;
-    bool used = false;
-    int w, h;
-    int button;
-    const char *src_str[] =
-    {
-        str(LANG_SYSFONT_RECORDING_SRC_MIC),
-        str(LANG_SYSFONT_LINE_IN),
-        str(LANG_SYSFONT_RECORDING_SRC_DIGITAL)
-    };
-    struct audio_recording_options rec_options;
-
-    FOR_NB_SCREENS(i)
-    {
-        screens[i].set_viewport(NULL);
-        screens[i].setfont(FONT_SYSFIXED);
-        screens[i].getstringsize("A",&w,&h);
-    }
-
-    while (!exit) {
-        const char* ptr = src_str[global_settings.rec_source];
-        FOR_NB_SCREENS(i)
-        {
-            screens[i].clear_display();
-
-            /* Recording source */
-            screens[i].putsxy(0, LCD_HEIGHT/2 - h*2,
-                str(LANG_SYSFONT_RECORDING_SOURCE));
-
-            screens[i].getstringsize(ptr, &w, &h);
-            screens[i].putsxy(0, LCD_HEIGHT/2-h, ptr);
-            screens[i].mono_bitmap(bitmap_icons_7x8[Icon_FastBackward],
-                            LCD_WIDTH/2 - 16, LCD_HEIGHT/2 - 4, 7, 8);
-        }
-
-        /* trigger setup */
-        ptr = str(LANG_SYSFONT_RECORD_TRIGGER);
-        FOR_NB_SCREENS(i)
-        {
-            screens[i].getstringsize(ptr,&w,&h);
-            screens[i].putsxy((LCD_WIDTH-w)/2, LCD_HEIGHT - h*2, ptr);
-            screens[i].mono_bitmap(bitmap_icons_7x8[Icon_DownArrow],
-                        LCD_WIDTH/2 - 3, LCD_HEIGHT - h*3, 7, 8);
-
-            screens[i].update();
-        }
-
-        button = button_get(true);
-        switch (button) {
-            case BUTTON_DOWN:
-            case BUTTON_F3 | BUTTON_DOWN:
-#ifndef SIMULATOR
-                rectrigger();
-                settings_apply_trigger();
-#endif
-                exit = true;
-                break;
-
-            case BUTTON_LEFT:
-            case BUTTON_F3 | BUTTON_LEFT:
-                global_settings.rec_source++;
-                if(global_settings.rec_source > AUDIO_SRC_MAX)
-                    global_settings.rec_source = 0;
-                used = true;
-                break;
-
-            case BUTTON_F3 | BUTTON_REL:
-                if ( used )
-                    exit = true;
-                used = true;
-                break;
-
-            case BUTTON_F3 | BUTTON_REPEAT:
-                used = true;
-                break;
-
-            default:
-                if(default_event_handler(button) == SYS_USB_CONNECTED)
-                    return true;
-                break;
-        }
-    }
-
-    rec_init_recording_options(&rec_options);
-    rec_set_recording_options(&rec_options);
-
-    set_gain();
-
-    settings_save();
-    FOR_NB_SCREENS(i)
-        screens[i].setfont(FONT_UI);
-
-    return false;
-}
-#endif /* CONFIG_KEYPAD == RECORDER_PAD */
-
-#if CONFIG_CODEC == SWCODEC
 void audio_beep(int duration)
 {
     /* dummy */
     (void)duration;
 }
-#endif /* #ifdef CONFIG_CODEC == SWCODEC */
 
 #endif /* HAVE_RECORDING */

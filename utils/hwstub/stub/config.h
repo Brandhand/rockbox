@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2012 by Amaury Pouly
  *
@@ -23,7 +22,9 @@
 
 #include "target-config.h"
 
+#ifndef STACK_SIZE
 #define STACK_SIZE      0x1000
+#endif
 #define MAX_LOGF_SIZE   128
 
 #if defined(CPU_ARM) && defined(__ASSEMBLER__)

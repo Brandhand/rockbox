@@ -4,14 +4,13 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 
 JPEGSRCDIR := $(IMGVSRCDIR)/jpeg
 JPEGBUILDDIR := $(IMGVBUILDDIR)/jpeg
 
 JPEG_SRC := $(call preprocess, $(JPEGSRCDIR)/SOURCES)
-JPEG_OBJ := $(call c2obj, $(JPEG_SRC))
+JPEG_OBJ := $(call c2obj, $(JPEG_SRC)) $(IMGV_PLUGIN_CRT0)
 
 OTHER_SRC += $(JPEG_SRC)
 

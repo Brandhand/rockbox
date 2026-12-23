@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing
  *
@@ -21,7 +20,9 @@
 #ifndef I2C_H
 #define I2C_H
 
-extern void i2c_init(void);
+#include "config.h"
+
+extern void i2c_init(void) INIT_ATTR;
 extern void i2c_begin(void);
 extern void i2c_end(void);
 extern int i2c_write(int device, const unsigned char* buf, int count );

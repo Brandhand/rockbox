@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Zakk Roberts
  *
@@ -35,9 +34,16 @@ static const struct button_mapping *plugin_contexts[] = { pla_main_ctx };
 
 /* We use PLA */
 #define BTN_EXIT           PLA_EXIT
-#define BTN_MENU           PLA_CANCEL
 #define BTN_FIRE           PLA_SELECT
 #define BTN_FIRE_REPEAT    PLA_SELECT_REPEAT
+
+#if (CONFIG_KEYPAD == IPOD_1G2G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_3G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_4G_PAD)
+#define BTN_MENU           PLA_UP
+#else
+#define BTN_MENU           PLA_CANCEL
+#endif
 
 /* The lowdown on source terminology:
  * a ROCKET is launched from the LCD bottom.
@@ -113,35 +119,35 @@ LCD_RGBPACK(19,10,26) };
 #endif
 
 static const struct opt_items autofire_delay_settings[15] = {
-    { "Off",   -1 },
-    { "50ms",  -1 },
-    { "100ms", -1 },
-    { "200ms", -1 },
-    { "300ms", -1 },
-    { "400ms", -1 },
-    { "500ms", -1 },
-    { "600ms", -1 },
-    { "700ms", -1 },
-    { "800ms", -1 },
-    { "900ms", -1 },
-    { "1s",    -1 },
-    { "2s",    -1 },
-    { "3s",    -1 },
-    { "4s",    -1 }
+    { STR(LANG_OFF) },
+    { "50ms",  TALK_ID(50, UNIT_MS) },
+    { "100ms", TALK_ID(100, UNIT_MS) },
+    { "200ms", TALK_ID(200, UNIT_MS) },
+    { "300ms", TALK_ID(300, UNIT_MS) },
+    { "400ms", TALK_ID(400, UNIT_MS) },
+    { "500ms", TALK_ID(500, UNIT_MS) },
+    { "600ms", TALK_ID(600, UNIT_MS) },
+    { "700ms", TALK_ID(700, UNIT_MS) },
+    { "800ms", TALK_ID(800, UNIT_MS) },
+    { "900ms", TALK_ID(900, UNIT_MS) },
+    { "1s",    TALK_ID(1, UNIT_SEC) },
+    { "2s",    TALK_ID(2, UNIT_SEC) },
+    { "3s",    TALK_ID(3, UNIT_SEC) },
+    { "4s",    TALK_ID(4, UNIT_SEC) }
 };
 
 int autofire_delay_values[15] = {
     0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 200, 300, 400 };
 
 static const struct opt_items particle_settings[8] = {
-    { "5",  -1 },
-    { "10", -1 },
-    { "15", -1 },
-    { "20", -1 },
-    { "25", -1 },
-    { "30", -1 },
-    { "35", -1 },
-    { "40", -1 },
+    { "5",  TALK_ID(5, UNIT_INT) },
+    { "10", TALK_ID(10, UNIT_INT) },
+    { "15", TALK_ID(15, UNIT_INT) },
+    { "20", TALK_ID(20, UNIT_INT) },
+    { "25", TALK_ID(25, UNIT_INT) },
+    { "30", TALK_ID(30, UNIT_INT) },
+    { "35", TALK_ID(35, UNIT_INT) },
+    { "40", TALK_ID(40, UNIT_INT) },
 };
 
 int particle_values[8] = {
@@ -163,7 +169,7 @@ int particle_life_values[9] = {
     20, 30, 40, 50, 60, 70, 80, 90, 100 };
 
 static const struct opt_items gravity_settings[4] = {
-    { "Off",      -1 },
+    { STR(LANG_OFF)    },
     { "Weak",     -1 },
     { "Moderate", -1 },
     { "Strong",   -1 },
@@ -185,8 +191,8 @@ int rocket_values[4] = {
 #else
 
 static const struct opt_items rocket_settings[2] = {
-    { "No",  -1 },
-    { "Yes", -1 },
+    { STR(LANG_SET_BOOL_NO) },
+    { STR(LANG_SET_BOOL_YES) },
 };
 int rocket_values[4] = {
     1, 0 };
@@ -208,7 +214,7 @@ static const struct opt_items fps_settings[9] = {
 int fps_values[9] = {
     20, 25, 30, 35, 40, 45, 50, 55, 60 };
 
-MENUITEM_STRINGLIST(menu, "Fireworks Menu", NULL,
+MENUITEM_STRINGLIST(menu, "Fireworks", NULL,
                     "Start Demo", "Auto-Fire", "Particles Per Firework",
                     "Particle Life", "Gravity", "Show Rockets",
                     "FPS (Speed)", "Playback Control", "Quit");
@@ -233,8 +239,6 @@ static void init_explode(int x, int y, int firework, int points)
 
     for(i=0; i<points; i++)
     {
-        rb->srand(*rb->current_tick * i);
-
         firework_xpoints[firework][i] = x;
         firework_ypoints[firework][i] = y;
 
@@ -253,8 +257,6 @@ static void init_explode(int x, int y, int firework, int points)
  * prepares said rocket to start moving towards its destination. */
 static void init_rocket(int rocket)
 {
-    rb->srand(*rb->current_tick);
-
     rocket_xpos[rocket] = rb->rand() % LCD_WIDTH;
     rocket_ypos[rocket] = LCD_HEIGHT;
 
@@ -305,32 +307,32 @@ static void fireworks_menu(void)
                 break;
 
             case 1:
-                rb->set_option("Auto-Fire", &autofire_delay, INT,
+                rb->set_option("Auto-Fire", &autofire_delay, RB_INT,
                                 autofire_delay_settings, 15, NULL);
                 break;
 
             case 2:
                 rb->set_option("Particles Per Firework", &particles_per_firework,
-                                INT, particle_settings, 8, NULL);
+                                RB_INT, particle_settings, 8, NULL);
                 break;
 
             case 3:
-                rb->set_option("Particle Life", &particle_life, INT,
+                rb->set_option("Particle Life", &particle_life, RB_INT,
                                 particle_life_settings, 9, NULL);
                 break;
 
             case 4:
-                rb->set_option("Gravity", &gravity, INT,
+                rb->set_option("Gravity", &gravity, RB_INT,
                                 gravity_settings, 4, NULL);
                 break;
 
             case 5:
-                rb->set_option("Show Rockets", &show_rockets, INT,
+                rb->set_option("Show Rockets", &show_rockets, RB_INT,
                                 rocket_settings, 3, NULL);
                 break;
 
             case 6:
-                rb->set_option("FPS (Speed)", &frames_per_second, INT,
+                rb->set_option("FPS (Speed)", &frames_per_second, RB_INT,
                                 fps_settings, 9, NULL);
                 break;
 
@@ -358,7 +360,9 @@ enum plugin_status plugin_start(const void* parameter)
 
     /* set everything up.. no BL timeout, no backdrop,
        white-text-on-black-background. */
+
     backlight_ignore_timeout();
+
 #if LCD_DEPTH > 1
     rb->lcd_set_backdrop(NULL);
     rb->lcd_set_background(LCD_BLACK);
@@ -522,6 +526,7 @@ enum plugin_status plugin_start(const void* parameter)
                 break;
         }
     }
+
     /* Turn on backlight timeout (revert to settings) */
     backlight_use_settings();
 

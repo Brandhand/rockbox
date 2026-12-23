@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Miika Pekkarinen
  *
@@ -26,7 +25,7 @@
 #include "inttypes.h"
 
 #define EEPROM_SETTINGS_VERSION   0x24c01002
-#define EEPROM_SETTINGS_BL_MINVER 7
+#define EEPROM_SETTINGS_BL_MINVER 8
 
 enum boot_methods {
     BOOT_DISK = 0,

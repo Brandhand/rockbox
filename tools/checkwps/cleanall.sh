@@ -2,9 +2,10 @@
 rootdir=`dirname $0`
 outdir=$rootdir/output
 
-make clean # make clean the build dir first
-rm -f autoconf.h
-rm -f Makefile
+if [ -f Makefile ] ; then
+  make clean # make clean the build dir first
+fi
+rm -f autoconf.h Makefile
 awk -f $rootdir/parse_configure.awk $rootdir/../configure | (
     while read target model
     do

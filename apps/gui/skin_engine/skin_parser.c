@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Nicolas Pennequin, Dan Everton, Matthias Mohr
  *               2010 Jonathan Gordon
@@ -44,12 +43,17 @@
 #else
 #include "action.h"
 #include "checkwps.h"
+#include "language.h"
+#include "lang_enum.h"
 #include "audio.h"
 #define lang_is_rtl() (false)
 #define DEBUGF printf
+#define splashf(...)
 #endif /*WPSEDITOR*/
 #else
 #include "debug.h"
+#include "splash.h"
+#include "lang.h"
 #include "language.h"
 #endif /*__PCTOOL__*/
 
@@ -61,14 +65,14 @@
 #include "skin_engine.h"
 #include "settings.h"
 #include "settings_list.h"
+#include "rbpaths.h"
+#include "pathfuncs.h"
 #if CONFIG_TUNER
 #include "radio.h"
 #include "tuner.h"
 #endif
 
-#ifdef HAVE_LCD_BITMAP
 #include "bmp.h"
-#endif
 
 #ifdef HAVE_ALBUMART
 #include "playback.h"
@@ -111,8 +115,9 @@ get_param(struct skin_element *element, int param_number)
     return &params[param_number];
 }
 
-/* which screen are we parsing for? */
+/* which screen and skin are we parsing for? */
 static enum screen_type curr_screen;
+static enum skinnable_screens curr_skin;
 
 /* the current viewport */
 static struct skin_element *curr_viewport_element;
@@ -127,7 +132,6 @@ typedef int (*parse_function)(struct skin_element *element,
                               struct wps_token *token,
                               struct wps_data *wps_data);
 
-#ifdef HAVE_LCD_BITMAP
 /* add a skin_token_list item to the list chain. ALWAYS appended because some of the
  * chains require the order to be kept.
  */
@@ -147,13 +151,9 @@ static void add_to_ll_chain(OFFSETTYPE(struct skin_token_list *) *listoffset,
     }
 }
 
-#endif
-
-
 void *skin_find_item(const char *label, enum skin_find_what what,
                      struct wps_data *data)
 {
-    const char *itemlabel = NULL;
     char *databuf = get_skin_buffer(data);
     union {
         struct skin_token_list *linkedlist;
@@ -170,11 +170,9 @@ void *skin_find_item(const char *label, enum skin_find_what what,
             list.vplist = SKINOFFSETTOPTR(databuf, data->tree);
             isvplist = true;
         break;
-#ifdef HAVE_LCD_BITMAP
         case SKIN_FIND_IMAGE:
             list.linkedlist = SKINOFFSETTOPTR(databuf, data->images);
         break;
-#endif
 #ifdef HAVE_TOUCHSCREEN
         case SKIN_FIND_TOUCHREGION:
             list.linkedlist = SKINOFFSETTOPTR(databuf, data->touchregions);
@@ -190,16 +188,16 @@ void *skin_find_item(const char *label, enum skin_find_what what,
     while (list.linkedlist)
     {
         bool skip = false;
-#ifdef HAVE_LCD_BITMAP
         struct wps_token *token = NULL;
+        const char *itemlabel = NULL;
         if (!isvplist)
             token = SKINOFFSETTOPTR(databuf, list.linkedlist->token);
-#endif
         switch (what)
         {
             case SKIN_FIND_UIVP:
             case SKIN_FIND_VP:
                 ret = SKINOFFSETTOPTR(databuf, list.vplist->data);
+                if (!ret) break;
                 if (((struct skin_viewport *)ret)->label == VP_DEFAULT_LABEL)
                     itemlabel = VP_DEFAULT_LABEL_STRING;
                 else
@@ -207,25 +205,28 @@ void *skin_find_item(const char *label, enum skin_find_what what,
                 skip = !(((struct skin_viewport *)ret)->is_infovp ==
                     (what==SKIN_FIND_UIVP));
                 break;
-#ifdef HAVE_LCD_BITMAP
             case SKIN_FIND_IMAGE:
+                if (!token) break;
                 ret = SKINOFFSETTOPTR(databuf, token->value.data);
+                if (!ret) break;
                 itemlabel = SKINOFFSETTOPTR(databuf, ((struct gui_img *)ret)->label);
                 break;
-#endif
 #ifdef HAVE_TOUCHSCREEN
             case SKIN_FIND_TOUCHREGION:
+                if (!token) break;
                 ret = SKINOFFSETTOPTR(databuf, token->value.data);
+                if (!ret) break;
                 itemlabel = SKINOFFSETTOPTR(databuf, ((struct touchregion *)ret)->label);
                 break;
 #endif
 #ifdef HAVE_SKIN_VARIABLES
             case SKIN_VARIABLE:
+                if (!token) break;
                 ret = SKINOFFSETTOPTR(databuf, token->value.data);
+                if (!ret) break;
                 itemlabel = SKINOFFSETTOPTR(databuf, ((struct skin_var *)ret)->label);
                 break;
 #endif
-
         }
         if (!skip && itemlabel && !strcmp(itemlabel, label))
         {
@@ -239,8 +240,6 @@ void *skin_find_item(const char *label, enum skin_find_what what,
     }
     return NULL;
 }
-
-#ifdef HAVE_LCD_BITMAP
 
 /* create and init a new wpsll item.
  * passing NULL to token will alloc a new one.
@@ -273,7 +272,7 @@ static int parse_statusbar_tags(struct skin_element* element,
     }
     else
     {
-        struct skin_viewport *default_vp = SKINOFFSETTOPTR(skin_buffer, first_viewport->data);
+        struct skin_viewport *skin_default = SKINOFFSETTOPTR(skin_buffer, first_viewport->data);
         if (first_viewport->params_count == 0)
         {
             wps_data->wps_sb_tag = true;
@@ -281,11 +280,11 @@ static int parse_statusbar_tags(struct skin_element* element,
         }
         if (wps_data->show_sb_on_wps)
         {
-            viewport_set_defaults(&default_vp->vp, curr_screen);
+            viewport_set_defaults(&skin_default->vp, curr_screen);
         }
         else
         {
-            viewport_set_fullscreen(&default_vp->vp, curr_screen);
+            viewport_set_fullscreen(&skin_default->vp, curr_screen);
         }
 #ifdef HAVE_REMOTE_LCD
         /* This parser requires viewports which will use the settings font to
@@ -293,7 +292,7 @@ static int parse_statusbar_tags(struct skin_element* element,
          * the current real font id. So force 1 here it will be set correctly
          * at the end
          */
-        default_vp->vp.font = 1;
+        skin_default->vp.font = 1;
 #endif
     }
     return 0;
@@ -312,7 +311,7 @@ static int get_image_id(int c)
 void get_image_filename(const char *start, const char* bmpdir,
                                 char *buf, int buf_size)
 {
-    snprintf(buf, buf_size, "%s/%s", bmpdir, start);
+    path_append(buf, bmpdir, start, buf_size);
 }
 
 static int parse_image_display(struct skin_element *element,
@@ -350,11 +349,12 @@ static int parse_image_display(struct skin_element *element,
 
     if (element->params_count > 1)
     {
-        if (get_param(element, 1)->type == CODE)
+        struct skin_tag_parameter *param1 = get_param(element, 1);
+        if (param1->type == CODE)
             id->token = get_param_code(element, 1)->data;
         /* specify a number. 1 being the first subimage (i.e top) NOT 0 */
-        else if (get_param(element, 1)->type == INTEGER)
-            id->subimage = get_param(element, 1)->data.number - 1;
+        else if (param1->type == INTEGER)
+            id->subimage = param1->data.number - 1;
         if (element->params_count > 2)
             id->offset = get_param(element, 2)->data.number;
     }
@@ -371,6 +371,14 @@ static int parse_image_display(struct skin_element *element,
     }
     token->value.data = PTRTOSKINOFFSET(skin_buffer, id);
     return 0;
+}
+
+/* helper function if param type is PERCENT multiply by mult and divide by 1000 */
+static int percent_parse_param(struct skin_tag_parameter *param, int mult)
+{
+    if (param->type == PERCENT)
+        return param->data.number * mult / 1000;
+    return param->data.number;
 }
 
 static int parse_image_load(struct skin_element *element,
@@ -398,14 +406,8 @@ static int parse_image_load(struct skin_element *element,
         subimages = get_param(element, 2)->data.number;
     else if (element->params_count > 3)
     {
-        if (get_param(element, 2)->type == PERCENT)
-            x = get_param(element, 2)->data.number * curr_vp->vp.width / 1000;
-        else
-            x = get_param(element, 2)->data.number;
-        if (get_param(element, 3)->type == PERCENT)
-            y = get_param(element, 3)->data.number * curr_vp->vp.height / 1000;
-        else
-            y = get_param(element, 3)->data.number;
+        x = percent_parse_param(get_param(element, 2), curr_vp->vp.width);
+        y = percent_parse_param(get_param(element, 3), curr_vp->vp.height);
 
         if (element->params_count == 5)
             subimages = get_param(element, 4)->data.number;
@@ -430,12 +432,16 @@ static int parse_image_load(struct skin_element *element,
     img->buflib_handle = -1;
     img->is_9_segment = false;
     img->loaded = false;
-
-    /* save current viewport */
-    img->vp = PTRTOSKINOFFSET(skin_buffer, &curr_vp->vp);
+    img->dither = false;
 
     if (token->type == SKIN_TOKEN_IMAGE_DISPLAY)
+    {
         token->value.data = PTRTOSKINOFFSET(skin_buffer, img);
+#ifdef HAVE_BACKDROP_IMAGE
+        if (curr_vp)
+            img->dither = curr_vp->output_to_backdrop_buffer;
+#endif
+    }
 
     if (!strcmp(img->bm.data, "__list_icons__"))
     {
@@ -483,7 +489,7 @@ static int parse_font_load(struct skin_element *element,
 #endif
     /* make sure the filename contains .fnt,
      * we dont actually use it, but require it anyway */
-    ptr = strchr(filename, '.');
+    ptr = strrchr(filename, '.');
     if (!ptr || strncmp(ptr, ".fnt", 4))
         return WPS_ERROR_INVALID_PARAM;
     skinfonts[id-2].id = -1;
@@ -493,9 +499,6 @@ static int parse_font_load(struct skin_element *element,
     return 0;
 }
 
-
-#ifdef HAVE_LCD_BITMAP
-
 static int parse_playlistview(struct skin_element *element,
                               struct wps_token *token,
                               struct wps_data *wps_data)
@@ -504,7 +507,6 @@ static int parse_playlistview(struct skin_element *element,
     struct playlistviewer *viewer = skin_buffer_alloc(sizeof(*viewer));
     if (!viewer)
         return WPS_ERROR_INVALID_PARAM;
-    viewer->vp = PTRTOSKINOFFSET(skin_buffer, &curr_vp->vp);
     viewer->show_icons = true;
     viewer->start_offset = get_param(element, 0)->data.number;
     viewer->line = PTRTOSKINOFFSET(skin_buffer, get_param_code(element, 1));
@@ -513,7 +515,7 @@ static int parse_playlistview(struct skin_element *element,
 
     return 0;
 }
-#endif
+
 #ifdef HAVE_LCD_COLOR
 static int parse_viewport_gradient_setup(struct skin_element *element,
                                    struct wps_token *token,
@@ -570,7 +572,7 @@ static int parse_listitemviewport(struct skin_element *element,
                                   struct wps_token *token,
                                   struct wps_data *wps_data)
 {
-#ifndef __PCTOOL__
+    struct skin_tag_parameter *param;
     struct listitem_viewport_cfg *cfg = skin_buffer_alloc(sizeof(*cfg));
     if (!cfg)
         return -1;
@@ -579,15 +581,19 @@ static int parse_listitemviewport(struct skin_element *element,
     cfg->label = PTRTOSKINOFFSET(skin_buffer, get_param_text(element, 0));
     cfg->width = -1;
     cfg->height = -1;
-    if (!isdefault(get_param(element, 1)))
-        cfg->width = get_param(element, 1)->data.number;
-    if (!isdefault(get_param(element, 2)))
-        cfg->height = get_param(element, 2)->data.number;
+
+    param = get_param(element, 1);
+    if (!isdefault(param))
+        cfg->width = param->data.number;
+
+    param = get_param(element, 2);
+    if (!isdefault(param))
+        cfg->height = param->data.number;
+
     if (element->params_count > 3 &&
         !strcmp(get_param_text(element, 3), "tile"))
         cfg->tile = true;
     token->value.data = PTRTOSKINOFFSET(skin_buffer, (void*)cfg);
-#endif
     return 0;
 }
 
@@ -602,20 +608,26 @@ static int parse_viewporttextstyle(struct skin_element *element,
     *line = (struct line_desc)LINE_DESC_DEFINIT;
     unsigned colour;
 
-    if (!strcmp(mode, "invert"))
+    static const char * const vp_options[] = { "invert", "color", "colour",
+                                 "clear", "gradient", NULL};
+
+    int vp_op = string_option(mode, vp_options, false);
+
+    if (vp_op == 0) /*invert*/
     {
         line->style = STYLE_INVERT;
     }
-    else if (!strcmp(mode, "colour") || !strcmp(mode, "color"))
+    else if (vp_op == 1 || vp_op == 2) /*color/colour*/
     {
         if (element->params_count < 2 ||
             !parse_color(curr_screen, get_param_text(element, 1), &colour))
             return 1;
-        line->style = STYLE_COLORED;
+        /* STYLE_COLORED is only a modifier and can't be used on its own */
+        line->style = STYLE_COLORED | STYLE_DEFAULT;
         line->text_color = colour;
     }
 #ifdef HAVE_LCD_COLOR
-    else if (!strcmp(mode, "gradient"))
+    else if (vp_op == 4) /*gradient*/
     {
         int num_lines;
         if (element->params_count < 2)
@@ -628,7 +640,7 @@ static int parse_viewporttextstyle(struct skin_element *element,
         line->nlines = num_lines;
     }
 #endif
-    else if (!strcmp(mode, "clear"))
+    else if (vp_op == 3) /*clear*/
     {
         line->style = STYLE_DEFAULT;
     }
@@ -644,34 +656,26 @@ static int parse_drawrectangle( struct skin_element *element,
                                 struct wps_data *wps_data)
 {
     (void)wps_data;
+    struct skin_tag_parameter *param;
     struct draw_rectangle *rect = skin_buffer_alloc(sizeof(*rect));
 
     if (!rect)
         return -1;
 
-    if (get_param(element, 0)->type == PERCENT)
-        rect->x = get_param(element, 0)->data.number * curr_vp->vp.width / 1000;
-    else
-        rect->x = get_param(element, 0)->data.number;
+    rect->x = percent_parse_param(get_param(element, 0), curr_vp->vp.width);
+    rect->y = percent_parse_param(get_param(element, 1), curr_vp->vp.height);
 
-    if (get_param(element, 1)->type == PERCENT)
-        rect->y = get_param(element, 1)->data.number * curr_vp->vp.height / 1000;
-    else
-        rect->y = get_param(element, 1)->data.number;
-
-    if (isdefault(get_param(element, 2)))
+    param = get_param(element, 2);
+    if (isdefault(param))
         rect->width = curr_vp->vp.width - rect->x;
-    else if (get_param(element, 2)->type == PERCENT)
-        rect->width = get_param(element, 2)->data.number * curr_vp->vp.width / 1000;
     else
-        rect->width = get_param(element, 2)->data.number;
+        rect->width = percent_parse_param(param, curr_vp->vp.width);
 
-    if (isdefault(get_param(element, 3)))
+    param = get_param(element, 3);
+    if (isdefault(param))
         rect->height = curr_vp->vp.height - rect->y;
-    else if (get_param(element, 3)->type == PERCENT)
-        rect->height = get_param(element, 3)->data.number * curr_vp->vp.height / 1000;
     else
-        rect->height = get_param(element, 3)->data.number;
+        rect->height = percent_parse_param(param, curr_vp->vp.height);
 
     rect->start_colour = curr_vp->vp.fg_pattern;
     rect->end_colour = curr_vp->vp.fg_pattern;
@@ -705,8 +709,35 @@ static int parse_viewportcolour(struct skin_element *element,
         return -1;
     if (isdefault(param))
     {
-        colour->colour = get_viewport_default_colour(curr_screen,
-                                   token->type == SKIN_TOKEN_VIEWPORT_FGCOLOUR);
+        unsigned int fg_color;
+        unsigned int bg_color;
+
+        switch (curr_screen)
+        {
+#if defined(HAVE_REMOTE_LCD) && LCD_REMOTE_DEPTH > 1
+        case SCREEN_REMOTE:
+            fg_color = LCD_REMOTE_DEFAULT_FG;
+            bg_color = LCD_REMOTE_DEFAULT_BG;
+            break;
+#endif
+        default:
+#if defined(HAVE_LCD_COLOR)
+            fg_color = global_settings.fg_color;
+            bg_color = global_settings.bg_color;
+#elif LCD_DEPTH > 1
+            fg_color = LCD_DEFAULT_FG;
+            bg_color = LCD_DEFAULT_BG;
+#else
+            fg_color = 0;
+            bg_color = 0;
+#endif
+            break;
+        }
+
+        if (token->type == SKIN_TOKEN_VIEWPORT_FGCOLOUR)
+            colour->colour = fg_color;
+        else
+            colour->colour = bg_color;
     }
     else
     {
@@ -714,7 +745,6 @@ static int parse_viewportcolour(struct skin_element *element,
                     &colour->colour))
             return -1;
     }
-    colour->vp = PTRTOSKINOFFSET(skin_buffer, &curr_vp->vp);
     token->value.data = PTRTOSKINOFFSET(skin_buffer, colour);
     if (element->line == curr_viewport_element->line)
     {
@@ -756,8 +786,6 @@ static int parse_image_special(struct skin_element *element,
 }
 #endif
 
-#endif /* HAVE_LCD_BITMAP */
-
 static int parse_progressbar_tag(struct skin_element* element,
                                  struct wps_token *token,
                                  struct wps_data *wps_data);
@@ -766,22 +794,29 @@ static int parse_setting_and_lang(struct skin_element *element,
                                   struct wps_token *token,
                                   struct wps_data *wps_data)
 {
-    /* NOTE: both the string validations that happen in here will
-     * automatically PASS on checkwps because its too hard to get
-     * settings_list.c and english.lang built for it.
-     * If that ever changes remove the #ifndef __PCTOOL__'s here
-     */
     (void)wps_data;
     char *temp = get_param_text(element, 0);
-    int i;
 
     if (token->type == SKIN_TOKEN_TRANSLATEDSTRING)
     {
-#ifndef __PCTOOL__
-        i = lang_english_to_id(temp);
-        if (i < 0)
+        int i = lang_english_to_id(temp);
+        if (i < 0) {
+            DEBUGF("Translated String [%s] NOT FOUND\n", temp);
+            /* Due to conditionals in a theme, a missing string
+               might never be hit.  So currently we have to just treat
+               this as an advisory */
+#if 1
+            i = LANG_LAST_INDEX_IN_ARRAY;
+#else
             return WPS_ERROR_INVALID_PARAM;
 #endif
+        }
+#ifdef DEBUG_SKIN_ENGINE
+        else if (debug_wps) {
+            DEBUGF("Translated String [%s] = %d\n", temp, i);
+        }
+#endif
+        token->value.i = i;
     }
     else if (element->params_count > 1)
     {
@@ -792,13 +827,13 @@ static int parse_setting_and_lang(struct skin_element *element,
     }
     else
     {
-#ifndef __PCTOOL__
-        if (find_setting_by_cfgname(temp, &i) == NULL)
+        const struct settings_list *setting = find_setting_by_cfgname(temp);
+        if (!setting) {
+            DEBUGF("Invalid setting [%s]\n", temp);
             return WPS_ERROR_INVALID_PARAM;
-#endif
+        }
+        token->value.xdata = (void *)setting;
     }
-    /* Store the setting number */
-    token->value.i = i;
     return 0;
 }
 
@@ -823,19 +858,38 @@ static int parse_logical_if(struct skin_element *element,
     token->value.data = PTRTOSKINOFFSET(skin_buffer, lif);
     lif->token = get_param_code(element, 0)->data;
 
-    if (!strncmp(op, "=", 1))
-        lif->op = IF_EQUALS;
-    else if (!strncmp(op, "!=", 2))
-        lif->op = IF_NOTEQUALS;
-    else if (!strncmp(op, ">=", 2))
-        lif->op = IF_GREATERTHAN_EQ;
-    else if (!strncmp(op, "<=", 2))
-        lif->op = IF_LESSTHAN_EQ;
-    else if (!strncmp(op, ">", 2))
-        lif->op = IF_GREATERTHAN;
-    else if (!strncmp(op, "<", 1))
-        lif->op = IF_LESSTHAN;
+    /* one or two operator conditionals */
+    #define OPS2VAL(op1, op2) ((int)op1 << 8 | (int)op2)
+    #define CLAUSE(op1, op2, symbol) {OPS2VAL(op1, op2), symbol }
 
+    struct clause_symbol {int value;int symbol;};
+    static const struct clause_symbol get_clause_match[] =
+    {
+        CLAUSE('=', '=', IF_EQUALS),
+        CLAUSE('!', '=', IF_NOTEQUALS),
+        CLAUSE('>', '=', IF_GREATERTHAN_EQ),
+        CLAUSE('<', '=', IF_LESSTHAN_EQ),
+        /*All Single value items @ end */
+        CLAUSE('>', 0, IF_GREATERTHAN),
+        CLAUSE('<', 0, IF_LESSTHAN),
+        CLAUSE('=', 0, IF_EQUALS),
+    };
+
+    int val1 = OPS2VAL(op[0], 0);
+    int val2;
+    if (val1 != 0) /* Empty string ?*/
+    {
+        val2 = OPS2VAL(op[0], op[1]);
+        for (unsigned int i = 0; i < ARRAYLEN(get_clause_match); i++)
+        {
+            const struct clause_symbol *sym = &get_clause_match[i];
+            if(sym->value == val1 || sym->value == val2)
+            {
+                lif->op = sym->symbol;
+                break;
+            }
+        }
+    }
     memcpy(&lif->operand, get_param(element, 2), sizeof(lif->operand));
     if (element->params_count > 3)
         lif->num_options = get_param(element, 3)->data.number;
@@ -851,7 +905,8 @@ static int parse_timeout_tag(struct skin_element *element,
 {
     (void)wps_data;
     int val = 0;
-    if (element->params_count == 0)
+    int params_count = element->params_count;
+    if (params_count == 0)
     {
         switch (token->type)
         {
@@ -867,7 +922,26 @@ static int parse_timeout_tag(struct skin_element *element,
         }
     }
     else
+    {
         val = get_param(element, 0)->data.number;
+        if (token->type == SKIN_TOKEN_SUBLINE_TIMEOUT && params_count == 2)
+        {
+            struct wps_subline_timeout *st = skin_buffer_alloc(sizeof(*st));
+            if (st)
+            {
+                st->show = val;
+                st->hide = get_param(element, 1)->data.number;
+#ifndef __PCTOOL__
+                st->next_tick = current_tick; /* show immediately the first time */
+#else
+                st->next_tick = 0; /* checkwps doesn't have current_tick */
+#endif
+                token->type = SKIN_TOKEN_SUBLINE_TIMEOUT_HIDE;
+                token->value.data = PTRTOSKINOFFSET(skin_buffer, st);
+                return 0;
+            }
+        }
+    }
     token->value.i = val * TIMEOUT_UNIT;
     return 0;
 }
@@ -898,14 +972,17 @@ static int parse_progressbar_tag(struct skin_element* element,
                                  struct wps_token *token,
                                  struct wps_data *wps_data)
 {
-#ifdef HAVE_LCD_BITMAP
     struct progressbar *pb;
     struct viewport *vp = &curr_vp->vp;
     struct skin_tag_parameter *param = get_param(element, 0);
     int curr_param = 0;
+#ifndef __PCTOOL__
+    int setting_offset = 0;
+#endif
     char *image_filename = NULL;
 #ifdef HAVE_TOUCHSCREEN
     bool suppress_touchregion = false;
+    char *touchregion_label = NULL;
 #endif
 
     if (element->params_count == 0 &&
@@ -917,15 +994,18 @@ static int parse_progressbar_tag(struct skin_element* element,
 
     if (!pb)
         return WPS_ERROR_INVALID_PARAM;
-    pb->vp = PTRTOSKINOFFSET(skin_buffer, vp);
     pb->follow_lang_direction = follow_lang_direction > 0;
     pb->nofill = false;
     pb->noborder = false;
     pb->nobar = false;
+    pb->hold = false;
+    pb->hold_size = 1;
+    pb->level = pb->hold_pos = 0;
+    pb->last_tick = pb->hold_tick = 0;
     pb->image = PTRTOSKINOFFSET(skin_buffer, NULL);
     pb->slider = PTRTOSKINOFFSET(skin_buffer, NULL);
     pb->backdrop = PTRTOSKINOFFSET(skin_buffer, NULL);
-    pb->setting_id = -1;
+    pb->setting = NULL;
     pb->invert_fill_direction = false;
     pb->horizontal = true;
 
@@ -942,12 +1022,8 @@ static int parse_progressbar_tag(struct skin_element* element,
     /* (x, y, width, height, ...) */
     if (!isdefault(param))
     {
-        if (param->type == PERCENT)
-        {
-            pb->x = param->data.number *  vp->width / 1000;
-        }
-        else
-            pb->x = param->data.number;
+        pb->x = percent_parse_param(param, vp->width);
+
         if (pb->x < 0 || pb->x >= vp->width)
             return WPS_ERROR_INVALID_PARAM;
     }
@@ -957,12 +1033,8 @@ static int parse_progressbar_tag(struct skin_element* element,
 
     if (!isdefault(param))
     {
-        if (param->type == PERCENT)
-        {
-           pb->y = param->data.number *  vp->height / 1000;
-        }
-        else
-            pb->y = param->data.number;
+        pb->y = percent_parse_param(param, vp->height);
+
         if (pb->y < 0 || pb->y >= vp->height)
             return WPS_ERROR_INVALID_PARAM;
     }
@@ -972,12 +1044,8 @@ static int parse_progressbar_tag(struct skin_element* element,
 
     if (!isdefault(param))
     {
-        if (param->type == PERCENT)
-        {
-           pb->width = param->data.number *  vp->width / 1000;
-        }
-        else
-            pb->width = param->data.number;
+        pb->width = percent_parse_param(param, vp->width);
+
         if (pb->width <= 0 || (pb->x + pb->width) > vp->width)
             return WPS_ERROR_INVALID_PARAM;
     }
@@ -988,12 +1056,8 @@ static int parse_progressbar_tag(struct skin_element* element,
     if (!isdefault(param))
     {
         int max;
-        if (param->type == PERCENT)
-        {
-           pb->height = param->data.number *  vp->height / 1000;
-        }
-        else
-           pb->height = param->data.number;
+        pb->height = percent_parse_param(param, vp->height);
+
         /* include y in check only if it was non-default */
         max = (pb->y > 0) ? pb->y + pb->height : pb->height;
         if (pb->height <= 0 || max > vp->height)
@@ -1005,11 +1069,7 @@ static int parse_progressbar_tag(struct skin_element* element,
             pb->height = -1; /* calculate at display time */
         else
         {
-#ifndef __PCTOOL__
             pb->height = font_get(vp->font)->height;
-#else
-            pb->height = 8;
-#endif
         }
     }
     /* optional params, first is the image filename if it isnt recognised as a keyword */
@@ -1022,20 +1082,65 @@ static int parse_progressbar_tag(struct skin_element* element,
     }
 
     pb->horizontal = pb->width > pb->height;
+
+    enum
+    {
+        eINVERT = 0, eNOFILL, eNOBORDER, eNOBAR, eSLIDER, eIMAGE,
+        eBACKDROP, eVERTICAL, eHORIZONTAL, eNOTOUCH, eSETTING, eSETTING_OFFSET,
+        eHOLD, e_PB_TAG_COUNT
+    };
+
+    static const char *pb_options[e_PB_TAG_COUNT + 1] = {[eINVERT] = "invert",
+                 [eNOFILL] = "nofill", [eNOBORDER] = "noborder", [eNOBAR] = "nobar",
+                 [eSLIDER] = "slider", [eIMAGE] = "image", [eBACKDROP] = "backdrop",
+                 [eVERTICAL] = "vertical", [eHORIZONTAL] = "horizontal",
+                 [eNOTOUCH] = "notouch", [eSETTING] = "setting",
+                 [eSETTING_OFFSET] = "soffset", [eHOLD] = "hold",
+                 [e_PB_TAG_COUNT] = NULL};
+    int pb_op;
+
     while (curr_param < element->params_count)
     {
         char* text;
         param++;
         text = SKINOFFSETTOPTR(skin_buffer, param->data.text);
-        if (!strcmp(text, "invert"))
+
+        pb_op = string_option(text, pb_options, false);
+        if (pb_op == eINVERT)
             pb->invert_fill_direction = true;
-        else if (!strcmp(text, "nofill"))
+        else if (pb_op == eNOFILL)
             pb->nofill = true;
-        else if (!strcmp(text, "noborder"))
+        else if (pb_op == eNOBORDER)
             pb->noborder = true;
-        else if (!strcmp(text, "nobar"))
+        else if (pb_op == eNOBAR)
             pb->nobar = true;
-        else if (!strcmp(text, "slider"))
+        else if (pb_op == eHOLD)
+        {
+            pb->hold = true;
+            /* optional: the thickness of the held peak */
+            if (curr_param+1 < element->params_count)
+            {
+                struct skin_tag_parameter *next = param + 1;
+                int size = -1;
+                if (next->type == INTEGER)
+                    size = next->data.number;
+                else if (next->type == STRING)
+                {
+                    text = SKINOFFSETTOPTR(skin_buffer, next->data.text);
+                    if (isdigit(*text))
+                        size = atoi(text);
+                }
+                if (size >= 0)
+                {
+                    if (size == 0)
+                        return WPS_ERROR_INVALID_PARAM;
+                    pb->hold_size = size;
+                    curr_param++;
+                    param++;
+                }
+            }
+        }
+        else if (pb_op == eSLIDER)
         {
             if (curr_param+1 < element->params_count)
             {
@@ -1048,7 +1153,7 @@ static int parse_progressbar_tag(struct skin_element* element,
             else /* option needs the next param */
                 return -1;
         }
-        else if (!strcmp(text, "image"))
+        else if (pb_op == eIMAGE)
         {
             if (curr_param+1 < element->params_count)
             {
@@ -1059,7 +1164,7 @@ static int parse_progressbar_tag(struct skin_element* element,
             else /* option needs the next param */
                 return -1;
         }
-        else if (!strcmp(text, "backdrop"))
+        else if (pb_op == eBACKDROP)
         {
             if (curr_param+1 < element->params_count)
             {
@@ -1073,31 +1178,55 @@ static int parse_progressbar_tag(struct skin_element* element,
             else /* option needs the next param */
                 return -1;
         }
-        else if (!strcmp(text, "vertical"))
+        else if (pb_op == eVERTICAL)
         {
             pb->horizontal = false;
             if (isdefault(get_param(element, 3)))
                 pb->height = vp->height - pb->y;
         }
-        else if (!strcmp(text, "horizontal"))
+        else if (pb_op == eHORIZONTAL)
             pb->horizontal = true;
 #ifdef HAVE_TOUCHSCREEN
-        else if (!strcmp(text, "notouch"))
+        else if (pb_op == eNOTOUCH)
             suppress_touchregion = true;
+        else if (!strcmp(text, "touchlabel"))
+        {
+            if (curr_param+1 < element->params_count)
+            {
+                curr_param++;
+                param++;
+                touchregion_label = SKINOFFSETTOPTR(skin_buffer, param->data.text);
+            }
+            else /* option needs the next param */
+                return -1;
+        }
 #endif
-		else if (token->type == SKIN_TOKEN_SETTING && !strcmp(text, "setting"))
-		{
+        else if (token->type == SKIN_TOKEN_SETTING && pb_op == eSETTING_OFFSET)
+        {
+            if (curr_param+1 < element->params_count)
+            {
+                curr_param++;
+                param++;
+#ifndef __PCTOOL__
+                setting_offset = param->data.number;
+#endif
+            }
+        }
+        else if (token->type == SKIN_TOKEN_SETTING && pb_op == eSETTING)
+        {
             if (curr_param+1 < element->params_count)
             {
                 curr_param++;
                 param++;
                 text = SKINOFFSETTOPTR(skin_buffer, param->data.text);
 #ifndef __PCTOOL__
-				if (find_setting_by_cfgname(text, &pb->setting_id) == NULL)
-					return WPS_ERROR_INVALID_PARAM;
+                pb->setting = find_setting_by_cfgname(text);
+                if (!pb->setting)
+                    return WPS_ERROR_INVALID_PARAM;
+                pb->setting_offset = setting_offset;
 #endif
-			}
-		}
+            }
+        }
         else if (curr_param == 4)
             image_filename = text;
 
@@ -1127,8 +1256,9 @@ static int parse_progressbar_tag(struct skin_element* element,
             img->display = -1;
             img->using_preloaded_icons = false;
             img->buflib_handle = -1;
-            img->vp = PTRTOSKINOFFSET(skin_buffer, &curr_vp->vp);
+            img->is_9_segment = false;
             img->loaded = false;
+            img->dither = false;
             struct skin_token_list *item = new_skin_token_list_item(NULL, img);
             if (!item)
                 return WPS_ERROR_INVALID_PARAM;
@@ -1141,16 +1271,26 @@ static int parse_progressbar_tag(struct skin_element* element,
         token->type = SKIN_TOKEN_VOLUMEBAR;
     else if (token->type == SKIN_TOKEN_BATTERY_PERCENT)
         token->type = SKIN_TOKEN_BATTERY_PERCENTBAR;
+    else if (token->type == SKIN_TOKEN_PLAYLIST_ELAPSED_PERCENT)
+    {
+#ifndef __PCTOOL__
+        wps_playlist_percent_enable(); /* enable scanning track lengths */
+#endif
+        token->type = SKIN_TOKEN_PLAYLIST_PROGRESSBAR;
+    }
     else if (token->type == SKIN_TOKEN_TUNER_RSSI)
         token->type = SKIN_TOKEN_TUNER_RSSI_BAR;
     else if (token->type == SKIN_TOKEN_PEAKMETER_LEFT)
         token->type = SKIN_TOKEN_PEAKMETER_LEFTBAR;
     else if (token->type == SKIN_TOKEN_PEAKMETER_RIGHT)
         token->type = SKIN_TOKEN_PEAKMETER_RIGHTBAR;
+    else if (token->type == SKIN_TOKEN_PLAYLIST_PERCENT)
+        token->type = SKIN_TOKEN_PLAYLIST_PERCENTBAR;
     else if (token->type == SKIN_TOKEN_LIST_NEEDS_SCROLLBAR)
         token->type = SKIN_TOKEN_LIST_SCROLLBAR;
     else if (token->type == SKIN_TOKEN_SETTING)
-		token->type = SKIN_TOKEN_SETTINGBAR;
+        token->type = SKIN_TOKEN_SETTINGBAR;
+
     pb->type = token->type;
 
 #ifdef HAVE_TOUCHSCREEN
@@ -1161,7 +1301,6 @@ static int parse_progressbar_tag(struct skin_element* element,
     {
         struct touchregion *region = skin_buffer_alloc(sizeof(*region));
         struct skin_token_list *item;
-        int wpad, hpad;
 
         if (!region)
             return 0;
@@ -1176,34 +1315,35 @@ static int parse_progressbar_tag(struct skin_element* element,
         /* try to add some extra space on either end to make pressing the
          * full bar easier. ~5% on either side
          */
-        wpad = pb->width * 5 / 100;
-        if (wpad > 10)
-            wpad = 10;
-        hpad = pb->height * 5 / 100;
-        if (hpad > 10)
-            hpad = 10;
+        region->wpad = pb->width * 5 / 100;
+        if (region->wpad > 10)
+            region->wpad = 10;
+        region->hpad = pb->height * 5 / 100;
+        if (region->hpad > 10)
+            region->hpad = 10;
 
-        region->x = pb->x - wpad;
+        region->x = pb->x;
         if (region->x < 0)
             region->x = 0;
-        region->width = pb->width + 2 * wpad;
+        region->width = pb->width;
         if (region->x + region->width > curr_vp->vp.x + curr_vp->vp.width)
             region->width = curr_vp->vp.x + curr_vp->vp.width - region->x;
 
-        region->y = pb->y - hpad;
+        region->y = pb->y;
         if (region->y < 0)
             region->y = 0;
-        region->height = pb->height + 2 * hpad;
+        region->height = pb->height;
         if (region->y + region->height > curr_vp->vp.y + curr_vp->vp.height)
             region->height = curr_vp->vp.y + curr_vp->vp.height - region->y;
 
         region->wvp = PTRTOSKINOFFSET(skin_buffer, curr_vp);
         region->reverse_bar = false;
         region->allow_while_locked = false;
+        region->user_region = false;
         region->press_length = PRESS;
-        region->last_press = 0xffff;
-        region->armed = false;
+        region->last_press = -1;
         region->bar = PTRTOSKINOFFSET(skin_buffer, pb);
+        region->label = PTRTOSKINOFFSET(skin_buffer, touchregion_label);
 
         item = new_skin_token_list_item(NULL, region);
         if (!item)
@@ -1211,23 +1351,112 @@ static int parse_progressbar_tag(struct skin_element* element,
         add_to_ll_chain(&wps_data->touchregions, item);
     }
 #endif
-
     return 0;
+}
 
-#else
-    (void)element;
-    if (token->type == SKIN_TOKEN_PROGRESSBAR ||
-        token->type == SKIN_TOKEN_PLAYER_PROGRESSBAR)
+static int parse_filetext(struct skin_element *element,
+                            struct wps_token *token,
+                            struct wps_data *wps_data)
+{
+    (void)wps_data;
+    const char* filename;
+    char buf[MAX_PATH];
+    char *buf_start = buf;
+    int fd;
+    int line = 0;
+    const char *search_text = NULL;
+    int search_len = 0;
+
+    /* format: %ft(filename[,line|search text]) */
+    filename = get_param_text(element, 0);
+
+    if (element->params_count == 2)
     {
-        wps_data->full_line_progressbar =
-                        token->type == SKIN_TOKEN_PLAYER_PROGRESSBAR;
+        struct skin_tag_parameter *param1 = get_param(element, 1);
+        if (param1->type == INTEGER)
+            line = param1->data.number;
+        else if (param1->type == STRING)
+        {
+            search_text = get_param_text(element, 1);
+            line = 0x3FF; /* 1k lines is a pretty large file */
+            search_len = strlen(search_text);
+            DEBUGF("%s: found search text %s\n", __func__, search_text);
+        }
+        else
+            return WPS_ERROR_INVALID_PARAM;
     }
-    return 0;
+    else if (element->params_count != 1)
+    {
+        DEBUGF("%s(file, line): %s Error: param count %d\n",
+                  __func__, filename, element->params_count);
+        return WPS_ERROR_INVALID_PARAM;
+    }
 
-#endif
+    while(*filename == PATH_SEPCH) /* no absolute paths! */
+        filename++;
+
+    path_append(buf, ROCKBOX_DIR, filename, sizeof(buf));
+    DEBUGF("%s %s[%d]\n", __func__, buf, line);
+
+    if (line > 0x3FF || (fd = open_utf8(buf, O_RDONLY)) < 0)
+    {
+        DEBUGF("%s: Error Opening %s\n", __func__, buf);
+        goto failure;
+    }
+
+    int rd = 0;
+    while (line >= 0)
+    {
+        if ((rd = read_line(fd, buf, sizeof(buf))) <= 0)
+            break;
+        if (search_text && strncasecmp(buf, search_text, search_len) == 0)
+        {
+            buf_start += search_len;
+            rd -= search_len;
+            DEBUGF("%s: found '%s' Reading '%s'\n", __func__, search_text, buf);
+            break;
+        }
+        line--;
+    }
+
+    if (rd <= 0) /* empty line? */
+    {
+        DEBUGF("%s: Error(%d) Reading %s\n", __func__, rd, filename);
+        close(fd);
+        goto failure;
+    }
+
+    if (element->is_conditional)
+    {
+        buf_start = buf;
+        rd = 1; /* just alloc enough for the conditional to work*/
+    }
+
+    buf_start[rd] = '\0';
+
+    char * skinbuf = skin_buffer_alloc(rd+1);
+
+    if (!skinbuf)
+    {
+        DEBUGF("%s: Error No Buffer %s\n", __func__, filename);
+        close(fd);
+        return WPS_ERROR_INVALID_PARAM;
+    }
+    strcpy(skinbuf, buf_start);
+    close(fd);
+    token->value.data = PTRTOSKINOFFSET(skin_buffer, skinbuf);
+    token->type = SKIN_TOKEN_STRING;
+    return 0;
+failure:
+    element->type = COMMENT;
+    element->data = INVALID_OFFSET;
+    token->type = SKIN_TOKEN_NO_TOKEN;
+    token->value.data = INVALID_OFFSET;
+    return 0;
 }
 
 #ifdef HAVE_ALBUMART
+
 static int parse_albumart_load(struct skin_element* element,
                                struct wps_token *token,
                                struct wps_data *wps_data)
@@ -1241,29 +1470,13 @@ static int parse_albumart_load(struct skin_element* element,
         return -1;
 
     /* reset albumart info in wps */
-    aa->width = -1;
-    aa->height = -1;
     aa->xalign = WPS_ALBUMART_ALIGN_CENTER; /* default */
     aa->yalign = WPS_ALBUMART_ALIGN_CENTER; /* default */
 
-    aa->x = get_param(element, 0)->data.number;
-    aa->y = get_param(element, 1)->data.number;
-    aa->width = get_param(element, 2)->data.number;
-    aa->height = get_param(element, 3)->data.number;
-
-    if (!isdefault(get_param(element, 0)) && get_param(element, 0)->type == PERCENT)
-        aa->x = get_param(element, 0)->data.number * curr_vp->vp.width / 1000;
-
-    if (!isdefault(get_param(element, 1)) && get_param(element, 1)->type == PERCENT)
-        aa->y = get_param(element, 1)->data.number * curr_vp->vp.height / 1000;
-
-    if (!isdefault(get_param(element, 2)) && get_param(element, 2)->type == PERCENT)
-        aa->width = get_param(element, 2)->data.number * curr_vp->vp.width / 1000;
-
-    if (!isdefault(get_param(element, 3)) && get_param(element, 3)->type == PERCENT)
-        aa->height = get_param(element, 3)->data.number * curr_vp->vp.height / 1000;
-
-    aa->vp = PTRTOSKINOFFSET(skin_buffer, &curr_vp->vp);
+    aa->x = percent_parse_param(get_param(element, 0), curr_vp->vp.width);
+    aa->y =  percent_parse_param(get_param(element, 1), curr_vp->vp.height);
+    aa->width =  percent_parse_param(get_param(element, 2), curr_vp->vp.width);
+    aa->height =  percent_parse_param(get_param(element, 3), curr_vp->vp.height);
     aa->draw_handle = -1;
 
     /* if we got here, we parsed everything ok .. ! */
@@ -1289,21 +1502,18 @@ static int parse_albumart_load(struct skin_element* element,
 
     if (element->params_count > 4 && !isdefault(get_param(element, 4)))
     {
-        switch (*get_param_text(element, 4))
+        switch (tolower(*get_param_text(element, 4)))
         {
             case 'l':
-            case 'L':
                 if (swap_for_rtl)
                     aa->xalign = WPS_ALBUMART_ALIGN_RIGHT;
                 else
                     aa->xalign = WPS_ALBUMART_ALIGN_LEFT;
                 break;
             case 'c':
-            case 'C':
                 aa->xalign = WPS_ALBUMART_ALIGN_CENTER;
                 break;
             case 'r':
-            case 'R':
                 if (swap_for_rtl)
                     aa->xalign = WPS_ALBUMART_ALIGN_LEFT;
                 else
@@ -1313,18 +1523,15 @@ static int parse_albumart_load(struct skin_element* element,
     }
     if (element->params_count > 5 && !isdefault(get_param(element, 5)))
     {
-        switch (*get_param_text(element, 5))
+        switch (tolower(*get_param_text(element, 5)))
         {
             case 't':
-            case 'T':
                 aa->yalign = WPS_ALBUMART_ALIGN_TOP;
                 break;
             case 'c':
-            case 'C':
                 aa->yalign = WPS_ALBUMART_ALIGN_CENTER;
                 break;
             case 'b':
-            case 'B':
                 aa->yalign = WPS_ALBUMART_ALIGN_BOTTOM;
                 break;
         }
@@ -1368,27 +1575,32 @@ static int parse_skinvar(  struct skin_element *element,
             return 0;
         case SKIN_TOKEN_VAR_SET:
         {
+            static const char * const sv_options[] = {"touch", "set", "inc", "dec", NULL};
+
             struct skin_var_changer *data = skin_buffer_alloc(sizeof(*data));
             if (!data)
                 return WPS_ERROR_INVALID_PARAM;
             data->var = PTRTOSKINOFFSET(skin_buffer, var);
+            char *text_param1 = get_param_text(element, 1);
+            int sv_op = string_option(text_param1, sv_options, false);
+
             if (!isdefault(get_param(element, 2)))
                 data->newval = get_param(element, 2)->data.number;
-            else if (strcmp(get_param_text(element, 1), "touch"))
+            else if (sv_op != 0) /*!touch*/
                 return WPS_ERROR_INVALID_PARAM;
             data->max = 0;
-            if (!strcmp(get_param_text(element, 1), "set"))
+            if (sv_op == 1) /*set*/
                 data->direct = true;
-            else if (!strcmp(get_param_text(element, 1), "inc"))
+            else if (sv_op == 2) /*inc*/
             {
                 data->direct = false;
             }
-            else if (!strcmp(get_param_text(element, 1), "dec"))
+            else if (sv_op == 3) /*dec*/
             {
                 data->direct = false;
                 data->newval *= -1;
             }
-            else if (!strcmp(get_param_text(element, 1), "touch"))
+            else if (sv_op == 0) /*touch*/
             {
                 data->direct = false;
                 data->newval = 0;
@@ -1430,12 +1642,12 @@ static int parse_lasttouch(struct skin_element *element,
 
     for (i=0; i<element->params_count; i++)
     {
-        if (get_param(element, i)->type == STRING)
+        struct skin_tag_parameter *param = get_param(element, i);
+        if (param->type == STRING)
             region = skin_find_item(get_param_text(element, i),
                                           SKIN_FIND_TOUCHREGION, wps_data);
-        else if (get_param(element, i)->type == INTEGER ||
-                 get_param(element, i)->type == DECIMAL)
-            data->timeout = get_param(element, i)->data.number;
+        else if (param->type == INTEGER || param->type == DECIMAL)
+            data->timeout = param->data.number;
     }
 
     data->region = PTRTOSKINOFFSET(skin_buffer, region);
@@ -1485,51 +1697,50 @@ static const struct touchaction touchactions[] = {
 static int touchregion_setup_setting(struct skin_element *element, int param_no,
                                      struct touchregion *region)
 {
-#ifndef __PCTOOL__
     int p = param_no;
     char *name = get_param_text(element, p++);
-    int j;
-
-    region->setting_data.setting = find_setting_by_cfgname(name, &j);
-    if (region->setting_data.setting == NULL)
+    const struct settings_list *setting = find_setting_by_cfgname(name);
+    if (!setting)
         return WPS_ERROR_INVALID_PARAM;
+
+    region->setting_data.setting = setting;
 
     if (region->action == ACTION_SETTINGS_SET)
     {
         char* text;
         int temp;
-        struct touchsetting *setting =
+        struct touchsetting *touchsetting =
             &region->setting_data;
         if (element->params_count < p+1)
             return -1;
 
         text = get_param_text(element, p++);
-        switch (settings[j].flags&F_T_MASK)
+        switch (setting->flags & F_T_MASK)
         {
         case F_T_CUSTOM:
-            setting->value.text = PTRTOSKINOFFSET(skin_buffer, text);
+            touchsetting->value.text = PTRTOSKINOFFSET(skin_buffer, text);
             break;
         case F_T_INT:
         case F_T_UINT:
-            if (settings[j].cfg_vals == NULL)
+            if (setting_get_cfgvals(setting) == NULL)
             {
-                setting->value.number = atoi(text);
+                touchsetting->value.number = atoi(text);
             }
-            else if (cfg_string_to_int(j, &temp, text))
+            else if (cfg_string_to_int(setting, &temp, text))
             {
-                if (settings[j].flags&F_TABLE_SETTING)
-                    setting->value.number =
-                        settings[j].table_setting->values[temp];
+                if (setting->flags & F_TABLE_SETTING)
+                    touchsetting->value.number =
+                        setting->table_setting->values[temp];
                 else
-                    setting->value.number = temp;
+                    touchsetting->value.number = temp;
             }
             else
                 return -1;
             break;
         case F_T_BOOL:
-            if (cfg_string_to_int(j, &temp, text))
+            if (cfg_string_to_int(setting, &temp, text))
             {
-                setting->value.number = temp;
+                touchsetting->value.number = temp;
             }
             else
                 return -1;
@@ -1539,8 +1750,6 @@ static int touchregion_setup_setting(struct skin_element *element, int param_no,
         }
     }
     return p-param_no;
-#endif /* __PCTOOL__ */
-    return 0;
 }
 
 static int parse_touchregion(struct skin_element *element,
@@ -1566,6 +1775,10 @@ static int parse_touchregion(struct skin_element *element,
 
     /* should probably do some bounds checking here with the viewport... but later */
     region->action = ACTION_NONE;
+
+    /* padding is only for bars, user defined regions have no need of it */
+    region->wpad = 0;
+    region->hpad = 0;
 
     if (get_param(element, 0)->type == STRING)
     {
@@ -1622,13 +1835,14 @@ static int parse_touchregion(struct skin_element *element,
     p++;
 
     region->wvp = PTRTOSKINOFFSET(skin_buffer, curr_vp);
-    region->armed = false;
     region->reverse_bar = false;
     region->value = 0;
-    region->last_press = 0xffff;
+    region->last_press = -1;
     region->press_length = PRESS;
     region->allow_while_locked = false;
+    region->user_region = true;
     region->bar = PTRTOSKINOFFSET(skin_buffer, NULL);
+
     action = get_param_text(element, p++);
 
     /* figure out the action */
@@ -1663,16 +1877,21 @@ static int parse_touchregion(struct skin_element *element,
         if (region->action == ACTION_NONE)
             return WPS_ERROR_INVALID_PARAM;
     }
+    static const char * const pm_options[] = {"allow_while_locked", "reverse_bar",
+                                "repeat_press", "long_press", NULL};
+    int pm_op;
+
     while (p < element->params_count)
     {
         char* param = get_param_text(element, p++);
-        if (!strcmp(param, "allow_while_locked"))
+        pm_op = string_option(param, pm_options, false);
+        if (pm_op == 0)
             region->allow_while_locked = true;
-        else if (!strcmp(param, "reverse_bar"))
+        else if (pm_op == 1)
             region->reverse_bar = true;
-        else if (!strcmp(param, "repeat_press"))
+        else if (pm_op == 2)
             region->press_length = REPEAT;
-        else if (!strcmp(param, "long_press"))
+        else if (pm_op == 3)
             region->press_length = LONG_PRESS;
     }
     struct skin_token_list *item = new_skin_token_list_item(NULL, region);
@@ -1682,7 +1901,7 @@ static int parse_touchregion(struct skin_element *element,
 
     if (region->action == ACTION_TOUCH_MUTE)
     {
-        region->value = global_settings.volume;
+        region->value = global_status.volume;
     }
 
 
@@ -1741,41 +1960,47 @@ void skin_data_free_buflib_allocs(struct wps_data *wps_data)
 {
     if (wps_data->wps_loaded)
         skin_buffer = get_skin_buffer(wps_data);
-#ifdef HAVE_LCD_BITMAP
+
 #ifndef __PCTOOL__
+    if (!skin_buffer)
+        goto abort;
+
     struct skin_token_list *list = SKINOFFSETTOPTR(skin_buffer, wps_data->images);
-    int *font_ids = SKINOFFSETTOPTR(skin_buffer, wps_data->font_ids);
+    int16_t *font_ids = SKINOFFSETTOPTR(skin_buffer, wps_data->font_ids);
     while (list)
     {
         struct wps_token *token = SKINOFFSETTOPTR(skin_buffer, list->token);
-        struct gui_img *img = (struct gui_img*)SKINOFFSETTOPTR(skin_buffer, token->value.data);
-        if (img->buflib_handle > 0)
+        struct gui_img *img = NULL;
+        if (token)
+            img = (struct gui_img*)SKINOFFSETTOPTR(skin_buffer, token->value.data);
+        if (img && img->buflib_handle > 0)
         {
             struct skin_token_list *imglist = SKINOFFSETTOPTR(skin_buffer, list->next);
-            core_free(img->buflib_handle);
 
+            core_free(img->buflib_handle);
             while (imglist)
             {
                 struct wps_token *freetoken = SKINOFFSETTOPTR(skin_buffer, imglist->token);
-                struct gui_img *freeimg = (struct gui_img*)SKINOFFSETTOPTR(skin_buffer, freetoken->value.data);
-                if (img->buflib_handle == freeimg->buflib_handle)
+                struct gui_img *freeimg = NULL;
+                if (freetoken)
+                    freeimg = (struct gui_img*)SKINOFFSETTOPTR(skin_buffer, freetoken->value.data);
+                if (freeimg && img->buflib_handle == freeimg->buflib_handle)
                     freeimg->buflib_handle = -1;
                 imglist = SKINOFFSETTOPTR(skin_buffer, imglist->next);
             }
         }
         list = SKINOFFSETTOPTR(skin_buffer, list->next);
     }
-    wps_data->images = PTRTOSKINOFFSET(skin_buffer, NULL);
     if (font_ids != NULL)
     {
         while (wps_data->font_count > 0)
             font_unload(font_ids[--wps_data->font_count]);
     }
-    wps_data->font_ids = PTRTOSKINOFFSET(skin_buffer, NULL);
-    if (wps_data->buflib_handle > 0)
-        core_free(wps_data->buflib_handle);
-    wps_data->buflib_handle = -1;
-#endif
+
+abort:
+    wps_data->font_ids = PTRTOSKINOFFSET(skin_buffer, NULL); /* Safe if skin_buffer is NULL */
+    wps_data->images = PTRTOSKINOFFSET(skin_buffer, NULL);
+    wps_data->buflib_handle = core_free(wps_data->buflib_handle);
 #endif
 }
 
@@ -1787,9 +2012,7 @@ void skin_data_free_buflib_allocs(struct wps_data *wps_data)
 static void skin_data_reset(struct wps_data *wps_data)
 {
     skin_data_free_buflib_allocs(wps_data);
-#ifdef HAVE_LCD_BITMAP
     wps_data->images = INVALID_OFFSET;
-#endif
     wps_data->tree = INVALID_OFFSET;
 #ifdef HAVE_BACKDROP_IMAGE
     if (wps_data->backdrop_id >= 0)
@@ -1811,31 +2034,18 @@ static void skin_data_reset(struct wps_data *wps_data)
     }
 #endif
 
-#ifdef HAVE_LCD_BITMAP
     wps_data->peak_meter_enabled = false;
     wps_data->wps_sb_tag = false;
     wps_data->show_sb_on_wps = false;
-#else /* HAVE_LCD_CHARCELLS */
-    /* progress bars */
-    int i;
-    for (i = 0; i < 8; i++)
-    {
-        wps_data->wps_progress_pat[i] = 0;
-    }
-    wps_data->full_line_progressbar = false;
-#endif
     wps_data->wps_loaded = false;
 }
 
-#ifdef HAVE_LCD_BITMAP
 #ifndef __PCTOOL__
-static int currently_loading_handle = -1;
 static int buflib_move_callback(int handle, void* current, void* new)
 {
+    (void)handle;
     (void)current;
     (void)new;
-    if (handle == currently_loading_handle)
-        return BUFLIB_CB_CANNOT_MOVE;
     /* Any active skins may be scrolling - which means using viewports which
      * will be moved after this callback returns. This is a hammer to make that
      * safe. TODO: use a screwdriver instead.
@@ -1848,79 +2058,63 @@ static int buflib_move_callback(int handle, void* current, void* new)
 
     return BUFLIB_CB_OK;
 }
-static struct buflib_callbacks buflib_ops = {buflib_move_callback, NULL, NULL};
-static void lock_handle(int handle)
-{
-    currently_loading_handle = handle;
-}
-static void unlock_handle(void)
-{
-    currently_loading_handle = -1;
-}
 #endif
 
-static int load_skin_bmp(struct wps_data *wps_data, struct bitmap *bitmap, char* bmpdir)
+static int load_skin_bmp(struct wps_data *wps_data, struct gui_img *img, char* bmpdir)
 {
+
     (void)wps_data; /* only needed for remote targets */
     char img_path[MAX_PATH];
-    int fd;
-    int handle;
+    struct bitmap *bitmap = &img->bm;
+
     get_image_filename(bitmap->data, bmpdir,
                        img_path, sizeof(img_path));
 
-    /* load the image */
-    int format;
-#ifdef HAVE_REMOTE_LCD
-    if (curr_screen == SCREEN_REMOTE)
-        format = FORMAT_ANY|FORMAT_REMOTE;
-    else
-#endif
-        format = FORMAT_ANY|FORMAT_TRANSPARENT;
-
-    fd = open(img_path, O_RDONLY);
+#ifdef __PCTOOL__ /* just check if image exists */
+    int fd = open(img_path, O_RDONLY);
     if (fd < 0)
     {
         DEBUGF("Couldn't open %s\n", img_path);
         return fd;
     }
-#ifndef __PCTOOL__
-    size_t buf_size = read_bmp_fd(fd, bitmap, 0,
-                                    format|FORMAT_RETURN_SIZE, NULL);
-    handle = core_alloc_ex(bitmap->data, buf_size, &buflib_ops);
-    if (handle <= 0)
+    close(fd);
+    return 1;
+#else /* load the image */
+    static struct buflib_callbacks buflib_ops = {buflib_move_callback, NULL, NULL};
+    int handle;
+    int bmpformat;
+    ssize_t buf_reqd;
+#ifdef HAVE_REMOTE_LCD
+    if (curr_screen == SCREEN_REMOTE)
+        bmpformat = FORMAT_ANY|FORMAT_REMOTE;
+    else
+#endif
+        bmpformat = img->dither ? FORMAT_ANY|FORMAT_DITHER|FORMAT_TRANSPARENT :
+                                  FORMAT_ANY|FORMAT_TRANSPARENT;
+
+    handle = core_load_bmp(img_path, bitmap, bmpformat, &buf_reqd, &buflib_ops);
+    if (handle != CLB_ALOC_ERR)
     {
-        DEBUGF("Not enough skin buffer: need %zd more.\n",
-                buf_size - skin_buffer_freespace());
-        close(fd);
+        /* NOTE!: bitmap->data == NULL to force a crash later if the
+           caller doesnt call core_get_data() */
+        _stats->buflib_handles++;
+        _stats->images_size += buf_reqd;
         return handle;
     }
-    _stats->buflib_handles++;
-    _stats->images_size += buf_size;
-    lseek(fd, 0, SEEK_SET);
-    lock_handle(handle);
-    bitmap->data = core_get_data(handle);
-    int ret = read_bmp_fd(fd, bitmap, buf_size, format, NULL);
-    bitmap->data = NULL; /* do this to force a crash later if the
-                            caller doesnt call core_get_data() */
-    unlock_handle();
-    close(fd);
-    if (ret > 0)
+
+    if (buf_reqd == CLB_READ_ERR)
     {
-        /* free unused alpha channel, if any */
-        core_shrink(handle, core_get_data(handle), ret);
-        return handle;
+        /* Abort if we can't load an image */
+        DEBUGF("Couldn't load '%s' (%zu)\n", img_path, buf_reqd);
     }
     else
     {
-        /* Abort if we can't load an image */
-        DEBUGF("Couldn't load '%s'\n", img_path);
-        core_free(handle);
-        return -1;
+        DEBUGF("Not enough skin buffer: need %zd more.\n",
+                buf_reqd - skin_buffer_freespace());
     }
-#else /* !__PCTOOL__ */
-    close(fd);
-    return 1;
-#endif
+
+    return -1;
+#endif/* !__PCTOOL__ */
 }
 
 static bool load_skin_bitmaps(struct wps_data *wps_data, char *bmpdir)
@@ -1933,8 +2127,10 @@ static bool load_skin_bitmaps(struct wps_data *wps_data, char *bmpdir)
     while (list)
     {
         struct wps_token *token = SKINOFFSETTOPTR(skin_buffer, list->token);
+        if (!token) goto skip;
         struct gui_img *img = (struct gui_img*)SKINOFFSETTOPTR(skin_buffer, token->value.data);
-        if (!img->loaded)
+
+        if (img && !img->loaded)
         {
             if (img->using_preloaded_icons)
             {
@@ -1945,24 +2141,28 @@ static bool load_skin_bitmaps(struct wps_data *wps_data, char *bmpdir)
             {
                 char path[MAX_PATH];
                 int handle;
-                strcpy(path, img->bm.data);
-                handle = load_skin_bmp(wps_data, &img->bm, bmpdir);
+                strmemccpy(path, img->bm.data, sizeof(path));
+                handle = load_skin_bmp(wps_data, img, bmpdir);
                 img->buflib_handle = handle;
-                img->loaded = img->buflib_handle >= 0;
+                img->loaded = img->buflib_handle > 0;
+
                 if (img->loaded)
                 {
                     struct skin_token_list *imglist = SKINOFFSETTOPTR(skin_buffer, list->next);
-
                     img->subimage_height = img->bm.height / img->num_subimages;
+                    struct bitmap* loaded_bm = &img->bm;
                     while (imglist)
                     {
                         token = SKINOFFSETTOPTR(skin_buffer, imglist->token);
-                        img = (struct gui_img*)SKINOFFSETTOPTR(skin_buffer, token->value.data);
-                        if (!strcmp(path, img->bm.data))
-                        {
-                            img->loaded = true;
-                            img->buflib_handle = handle;
-                            img->subimage_height = img->bm.height / img->num_subimages;
+                        if (token) {
+                            img = (struct gui_img*)SKINOFFSETTOPTR(skin_buffer, token->value.data);
+                            if (img && img->bm.data && !strcmp(path, img->bm.data))
+                            {
+                                img->loaded = true;
+                                img->buflib_handle = handle;
+                                img->bm = *loaded_bm;
+                                img->subimage_height = img->bm.height / img->num_subimages;
+                            }
                         }
                         imglist = SKINOFFSETTOPTR(skin_buffer, imglist->next);
                     }
@@ -1971,6 +2171,7 @@ static bool load_skin_bitmaps(struct wps_data *wps_data, char *bmpdir)
                     retval = false;
             }
         }
+    skip:
         list = SKINOFFSETTOPTR(skin_buffer, list->next);
     }
 
@@ -1983,7 +2184,7 @@ static bool load_skin_bitmaps(struct wps_data *wps_data, char *bmpdir)
 static bool skin_load_fonts(struct wps_data *data)
 {
     /* don't spit out after the first failue to aid debugging */
-    int id_array[MAXUSERFONTS];
+    int16_t id_array[MAXUSERFONTS];
     int font_count = 0;
     bool success = true;
     struct skin_element *vp_list;
@@ -1995,6 +2196,7 @@ static bool skin_load_fonts(struct wps_data *data)
         /* first, find the viewports that have a non-sys/ui-font font */
         struct skin_viewport *skin_vp =
                 SKINOFFSETTOPTR(skin_buffer, vp_list->data);
+        if (!skin_vp) continue;
         struct viewport *vp = &skin_vp->vp;
 
         font_id = skin_vp->parsed_fontid;
@@ -2006,6 +2208,10 @@ static bool skin_load_fonts(struct wps_data *data)
         else if (font_id <= 0)
         {
             vp->font = FONT_SYSFIXED;
+            DEBUGF("WARNING: Do not use SYSFONT (id 0) in viewports!\n");
+#ifdef __PCTOOL__
+//            success = false;
+#endif
             continue;
         }
 
@@ -2015,6 +2221,7 @@ static bool skin_load_fonts(struct wps_data *data)
         {
             if (success)
             {
+                splashf(HZ, ID2P(LANG_FONT_LOAD_ERROR), "(no name)");
                 DEBUGF("font %d not specified\n", font_id);
             }
             success = false;
@@ -2031,7 +2238,7 @@ static bool skin_load_fonts(struct wps_data *data)
             font->id = font_load_ex(path, 0, skinfonts[font_id-2].glyphs);
 
 #else
-                font->id = font_load(path);
+            font->id = font_load(path);
 #endif
             //printf("[%d] %s -> %d\n",font_id, font->name, font->id);
             id_array[font_count++] = font->id;
@@ -2039,6 +2246,7 @@ static bool skin_load_fonts(struct wps_data *data)
 
         if (font->id < 0)
         {
+            splashf(HZ, ID2P(LANG_FONT_LOAD_ERROR), font->name);
             DEBUGF("Unable to load font %d: '%s'\n", font_id, font->name);
             font->name = NULL; /* to stop trying to load it again if we fail */
             success = false;
@@ -2050,7 +2258,7 @@ static bool skin_load_fonts(struct wps_data *data)
     }
     if (font_count)
     {
-        int *font_ids = skin_buffer_alloc(font_count * sizeof(int));
+        int16_t *font_ids = skin_buffer_alloc(font_count * sizeof(font_ids[0]));
         if (!success || font_ids == NULL)
         {
             while (font_count > 0)
@@ -2061,7 +2269,7 @@ static bool skin_load_fonts(struct wps_data *data)
             data->font_ids = PTRTOSKINOFFSET(skin_buffer, NULL);
             return false;
         }
-        memcpy(font_ids, id_array, sizeof(int)*font_count);
+        memcpy(font_ids, id_array, sizeof(font_ids[0])*font_count);
         data->font_count = font_count;
         data->font_ids = PTRTOSKINOFFSET(skin_buffer, font_ids);
     }
@@ -2073,7 +2281,6 @@ static bool skin_load_fonts(struct wps_data *data)
     return success;
 }
 
-#endif /* HAVE_LCD_BITMAP */
 static int convert_viewport(struct wps_data *data, struct skin_element* element)
 {
     struct skin_viewport *skin_vp = skin_buffer_alloc(sizeof(*skin_vp));
@@ -2103,11 +2310,10 @@ static int convert_viewport(struct wps_data *data, struct skin_element* element)
     skin_vp->start_gradient.text = global_settings.lst_color;
 #endif
 
-
     struct skin_tag_parameter *param = get_param(element, 0);
     if (element->params_count == 0) /* default viewport */
     {
-        if (data->tree < 0) /* first viewport in the skin */
+        if (data->tree == INVALID_OFFSET) /* first viewport in the skin */
             data->tree = PTRTOSKINOFFSET(skin_buffer, element);
         skin_vp->label = VP_DEFAULT_LABEL;
         return CALLBACK_OK;
@@ -2184,11 +2390,9 @@ static int convert_viewport(struct wps_data *data, struct skin_element* element)
         skin_vp->vp.height = display->lcdheight - skin_vp->vp.y;
     }
     param++;
-#ifdef HAVE_LCD_BITMAP
     /* font */
     if (!isdefault(param))
         skin_vp->parsed_fontid = param->data.number;
-#endif
     if ((unsigned) skin_vp->vp.x >= (unsigned) display->lcdwidth ||
         skin_vp->vp.width + skin_vp->vp.x > display->lcdwidth ||
         (unsigned) skin_vp->vp.y >= (unsigned) display->lcdheight ||
@@ -2252,9 +2456,11 @@ static int skin_element_callback(struct skin_element* element, void* data)
                 case SKIN_TOKEN_PROGRESSBAR:
                 case SKIN_TOKEN_VOLUME:
                 case SKIN_TOKEN_BATTERY_PERCENT:
+                case SKIN_TOKEN_PLAYLIST_ELAPSED_PERCENT:
                 case SKIN_TOKEN_PLAYER_PROGRESSBAR:
                 case SKIN_TOKEN_PEAKMETER_LEFT:
                 case SKIN_TOKEN_PEAKMETER_RIGHT:
+                case SKIN_TOKEN_PLAYLIST_PERCENT:
                 case SKIN_TOKEN_LIST_NEEDS_SCROLLBAR:
 #ifdef HAVE_RADIO_RSSI
                 case SKIN_TOKEN_TUNER_RSSI:
@@ -2267,7 +2473,6 @@ static int skin_element_callback(struct skin_element* element, void* data)
                 case SKIN_TOKEN_TRACK_ENDING:
                     function = parse_timeout_tag;
                     break;
-#ifdef HAVE_LCD_BITMAP
                 case SKIN_TOKEN_LIST_ITEM_TEXT:
                 case SKIN_TOKEN_LIST_ITEM_ICON:
                     function = parse_listitem;
@@ -2277,12 +2482,19 @@ static int skin_element_callback(struct skin_element* element, void* data)
                 case SKIN_TOKEN_DRAW_INBUILTBAR:
                     function = parse_statusbar_tags;
                     break;
+#if defined(HAVE_QUICKSCREEN) && !defined(__PCTOOL__)
+                case SKIN_TOKEN_TOP_QUICKSETTING_NAME:
+                    /* Disable built-in Quickscreen UI if skin draws its own,
+                       as suggested by the use of the %QT tag */
+                    if (curr_skin == CUSTOM_STATUSBAR)
+                        quickscreen_set_skinned(curr_screen, true);
+                    break;
+#endif
                 case SKIN_TOKEN_LIST_TITLE_TEXT:
 #ifndef __PCTOOL__
                     sb_skin_has_title(curr_screen);
 #endif
                     break;
-#endif
 #if (LCD_DEPTH > 1) || (defined(HAVE_REMOTE_LCD) && (LCD_REMOTE_DEPTH > 1))
                 case SKIN_TOKEN_DRAWRECTANGLE:
                     function = parse_drawrectangle;
@@ -2290,6 +2502,9 @@ static int skin_element_callback(struct skin_element* element, void* data)
 #endif
                 case SKIN_TOKEN_FILE_DIRECTORY:
                     token->value.i = get_param(element, 0)->data.number;
+                    break;
+                case SKIN_TOKEN_FILE_TEXT:
+                    function = parse_filetext;
                     break;
 #ifdef HAVE_BACKDROP_IMAGE
                 case SKIN_TOKEN_VIEWPORT_FGCOLOUR:
@@ -2317,7 +2532,6 @@ static int skin_element_callback(struct skin_element* element, void* data)
                 case SKIN_TOKEN_SETTING:
                     function = parse_setting_and_lang;
                     break;
-#ifdef HAVE_LCD_BITMAP
                 case SKIN_TOKEN_VIEWPORT_CUSTOMLIST:
                     function = parse_playlistview;
                     break;
@@ -2339,7 +2553,6 @@ static int skin_element_callback(struct skin_element* element, void* data)
                 case SKIN_TOKEN_LIST_ITEM_CFG:
                     function = parse_listitemviewport;
                     break;
-#endif
 #ifdef HAVE_TOUCHSCREEN
                 case SKIN_TOKEN_TOUCHREGION:
                     function = parse_touchregion;
@@ -2349,13 +2562,6 @@ static int skin_element_callback(struct skin_element* element, void* data)
                     break;
 #endif
 #ifdef HAVE_ALBUMART
-                case SKIN_TOKEN_ALBUMART_DISPLAY:
-                    if (SKINOFFSETTOPTR(skin_buffer, wps_data->albumart))
-                    {
-                        struct skin_albumart *aa = SKINOFFSETTOPTR(skin_buffer, wps_data->albumart);
-                        aa->vp = PTRTOSKINOFFSET(skin_buffer, &curr_vp->vp);
-                    }
-                    break;
                 case SKIN_TOKEN_ALBUMART_LOAD:
                     function = parse_albumart_load;
                     break;
@@ -2379,6 +2585,9 @@ static int skin_element_callback(struct skin_element* element, void* data)
             if ( *(element->tag->name) == 'I' || *(element->tag->name) == 'F' ||
                  *(element->tag->name) == 'D')
                 token->next = true;
+            else if ( token->type == SKIN_TOKEN_TRACK_LENGTH && *(element->tag->name) == 'P')
+                token->next = true;
+
             if (follow_lang_direction > 0 )
                 follow_lang_direction--;
             break;
@@ -2423,22 +2632,21 @@ static int skin_element_callback(struct skin_element* element, void* data)
     return CALLBACK_OK;
 }
 
-/* to setup up the wps-data from a format-buffer (isfile = false)
-   from a (wps-)file (isfile = true)*/
-bool skin_data_load(enum screen_type screen, struct wps_data *wps_data,
-                    const char *buf, bool isfile, struct skin_stats *stats)
+/* Set up skin data from a format buffer (isfile = false)
+                       or from skin file (isfile = true) */
+bool skin_data_load(enum skinnable_screens skin, enum screen_type screen,
+                    struct wps_data *wps_data, const char *buf, bool isfile,
+                    struct skin_stats *stats)
 {
     char *wps_buffer = NULL;
     if (!wps_data || !buf)
         return false;
-#ifdef HAVE_LCD_BITMAP
     int i;
     for (i=0;i<MAXUSERFONTS;i++)
     {
         skinfonts[i].id = -1;
         skinfonts[i].name = NULL;
     }
-#endif
 #ifdef DEBUG_SKIN_ENGINE
     if (isfile && debug_wps)
     {
@@ -2458,6 +2666,7 @@ bool skin_data_load(enum screen_type screen, struct wps_data *wps_data,
     skin_data_reset(wps_data);
     wps_data->wps_loaded = false;
     curr_screen = screen;
+    curr_skin = skin;
     curr_line = NULL;
     curr_vp = NULL;
     curr_viewport_element = NULL;
@@ -2493,8 +2702,9 @@ bool skin_data_load(enum screen_type screen, struct wps_data *wps_data,
         skin_buffer = wps_buffer;
         wps_buffer = (char*)buf;
     }
-    skin_buffer = (void *)(((unsigned long)skin_buffer + 3) & ~3);
-    buffersize -= 3;
+
+    /* align to long */
+    ALIGN_BUFFER(skin_buffer, buffersize, sizeof(long));
 #ifdef HAVE_BACKDROP_IMAGE
     backdrop_filename = "-";
     wps_data->backdrop_id = -1;
@@ -2502,6 +2712,7 @@ bool skin_data_load(enum screen_type screen, struct wps_data *wps_data,
     /* parse the skin source */
     skin_buffer_init(skin_buffer, buffersize);
     struct skin_element *tree = skin_parse(wps_buffer, skin_element_callback, wps_data);
+    wps_data->max_depth = skin_parse_max_depth();
     wps_data->tree = PTRTOSKINOFFSET(skin_buffer, tree);
     if (!SKINOFFSETTOPTR(skin_buffer, wps_data->tree)) {
 #ifdef DEBUG_SKIN_ENGINE
@@ -2511,14 +2722,26 @@ bool skin_data_load(enum screen_type screen, struct wps_data *wps_data,
         skin_data_reset(wps_data);
         return false;
     }
+#ifdef SIMULATOR
+    /* players reject this skin, see SKIN_MAX_DEPTH: tell the theme author */
+    if (skin_parse_max_depth() > SKIN_MAX_DEPTH)
+    {
+        const char *name = isfile ? strrchr(buf, '/') : NULL;
+        name = name ? name + 1 : (isfile ? buf : "skin");
+        DEBUGF("%s nests %d levels deep, players reject skins nested more"
+               " than %d levels deep\n", name, skin_parse_max_depth(),
+               SKIN_MAX_DEPTH);
+        splashf(4*HZ, "%s nests %d levels deep: players allow %d and won't"
+                " load it", name, skin_parse_max_depth(), SKIN_MAX_DEPTH);
+    }
+#endif
 
-#ifdef HAVE_LCD_BITMAP
     char bmpdir[MAX_PATH];
     if (isfile)
     {
         /* get the bitmap dir */
-        char *dot = strrchr(buf, '.');
-        strlcpy(bmpdir, buf, dot - buf + 1);
+        const char *dot = strrchr(buf, '.');
+        strmemccpy(bmpdir, buf, dot - buf + 1);
     }
     else
     {
@@ -2531,29 +2754,18 @@ bool skin_data_load(enum screen_type screen, struct wps_data *wps_data,
         skin_data_reset(wps_data);
         return false;
     }
-#endif
 #if defined(HAVE_ALBUMART) && !defined(__PCTOOL__)
-    int status = audio_status();
-    if (status & AUDIO_STATUS_PLAY)
+    /* last_albumart_{width,height} is either both 0 or valid AA dimensions */
+    struct skin_albumart *aa = SKINOFFSETTOPTR(skin_buffer, wps_data->albumart);
+    if (aa && (aa->state != WPS_ALBUMART_NONE ||
+        (((wps_data->last_albumart_height != aa->height) ||
+        (wps_data->last_albumart_width != aa->width)))))
     {
-        /* last_albumart_{width,height} is either both 0 or valid AA dimensions */
-        struct skin_albumart *aa = SKINOFFSETTOPTR(skin_buffer, wps_data->albumart);
-        if (aa && (aa->state != WPS_ALBUMART_NONE ||
-            (((wps_data->last_albumart_height != aa->height) ||
-            (wps_data->last_albumart_width != aa->width)))))
-        {
-            struct mp3entry *id3 = audio_current_track();
-            unsigned long elapsed = id3->elapsed;
-            unsigned long offset = id3->offset;
-            audio_stop();
-            if (!(status & AUDIO_STATUS_PAUSE))
-                audio_play(elapsed, offset);
-        }
+        playback_update_aa_dims();
     }
 #endif
 #ifndef __PCTOOL__
-    wps_data->buflib_handle = core_alloc(isfile ? buf : "failsafe skin",
-                                            skin_buffer_usage());
+    wps_data->buflib_handle = core_alloc(skin_buffer_usage());
     if (wps_data->buflib_handle > 0)
     {
         wps_data->wps_loaded = true;
@@ -2563,7 +2775,7 @@ bool skin_data_load(enum screen_type screen, struct wps_data *wps_data,
         stats->tree_size = skin_buffer_usage();
     }
 #else
-    wps_data->wps_loaded = wps_data->tree >= 0;
+    wps_data->wps_loaded = (wps_data->tree != INVALID_OFFSET);
 #endif
 
 #ifdef HAVE_TOUCHSCREEN
@@ -2575,10 +2787,10 @@ bool skin_data_load(enum screen_type screen, struct wps_data *wps_data,
     while (regions)
     {
         struct wps_token *token = SKINOFFSETTOPTR(skin_buffer, regions->token);
-        struct touchregion *r = SKINOFFSETTOPTR(skin_buffer, token->value.data);
-
-        if (r->action != ACTION_TOUCH_SCROLLBAR &&
-            r->action != ACTION_TOUCH_VOLUME)
+        struct touchregion *r = NULL;
+        if (token)
+            r = SKINOFFSETTOPTR(skin_buffer, token->value.data);
+        if (r && r->user_region)
         {
             user_touch_region_found = true;
             break;

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing
  *
@@ -20,6 +19,10 @@
  ****************************************************************************/
 #include "config.h"
 #include "cpu.h"
+
+#if defined(HAVE_BOOTDATA) && !defined(BOOTLOADER)
+#include "bootdata.h"
+#endif
 
     .section .init.text,"ax",%progbits
 
@@ -401,6 +404,11 @@ prefetch_abort_handler:
     sub    r0, lr, #4
     mov    r1, #1
     b      UIE
+
+#if defined(HAVE_BOOTDATA) && !defined(BOOTLOADER)
+/* boot data structure */
+put_boot_data_here
+#endif
 
 /* Align stacks to cache line boundary */
     .balign 32

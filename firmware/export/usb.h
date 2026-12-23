@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing
  *
@@ -70,8 +69,8 @@
  * mass storage mode, it will require exclusive access to the disk and ask all
  * threads to release any file handle and stop using the disks. It does so by
  * broadcasting a SYS_USB_CONNECTED message, which threads must acknowledge using
- * usb_acknowledge(SYS_USB_CONNECTED_ACK). They must not access the disk until
- * SYS_USB_DISCONNECTED is broadcast. To ease waiting, threads can call
+ * usb_acknowledge(SYS_USB_CONNECTED_ACK, ev.data). They must not access the disk
+ * until SYS_USB_DISCONNECTED is broadcast. To ease waiting, threads can call
  * usb_wait_for_disconnect() or usb_wait_for_disconnect_w_tmo() on their waiting
  * queue.
  *
@@ -107,19 +106,19 @@
 /* Messages from usb_tick and thread states */
 enum
 {
-#ifdef HAVE_LCD_BITMAP
     USB_SCREENDUMP = -1,     /* State */
-#endif
     USB_EXTRACTED = 0,       /* Event+State */
     USB_INSERTED,            /* Event+State */
     USB_POWERED,             /* State - transitional indicator if no host */
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
     USB_REENABLE,            /* Event */
 #endif
 #ifdef HAVE_USBSTACK
     USB_TRANSFER_COMPLETION, /* Event */
     USB_NOTIFY_SET_ADDR,     /* Event */
     USB_NOTIFY_SET_CONFIG,   /* Event */
+    USB_NOTIFY_BUS_RESET,    /* Event */
+    USB_NOTIFY_CLASS_DRIVER, /* Event - notify_event() of specified class driver */
 #endif
 #ifdef USB_FIREWIRE_HANDLING
     USB_REQUEST_REBOOT,      /* Event */
@@ -133,17 +132,26 @@ enum
 #endif
 };
 
+/* Supported usb modes. */
+enum
+{
+    USB_MODE_MASS_STORAGE,
+    USB_MODE_CHARGE,
+    USB_MODE_ADB
+};
+
 #ifdef HAVE_USB_POWER
-#if CONFIG_KEYPAD == RECORDER_PAD
-#define USBPOWER_BUTTON BUTTON_F1
-#define USBPOWER_BTN_IGNORE BUTTON_ON
-#elif CONFIG_KEYPAD == ONDIO_PAD
-#define USBPOWER_BUTTON BUTTON_MENU
-#define USBPOWER_BTN_IGNORE BUTTON_OFF
 /*allow people to define this in config-target.h if they need it*/
-#elif !defined(USBPOWER_BTN_IGNORE) 
+#if !defined(USBPOWER_BTN_IGNORE)
 #define USBPOWER_BTN_IGNORE 0
 #endif
+
+#if defined(BOOTLOADER)
+#define USBMODE_DEFAULT USB_MODE_MASS_STORAGE
+#else
+#define USBMODE_DEFAULT USB_MODE_MASS_STORAGE
+#endif
+
 #endif
 
 #ifdef HAVE_USBSTACK
@@ -161,30 +169,30 @@ enum {
 #ifdef USB_ENABLE_HID
     USB_DRIVER_HID,
 #endif
+#ifdef USB_ENABLE_AUDIO
+    USB_DRIVER_AUDIO,
+#endif
+#ifdef USB_ENABLE_IAP
+    USB_DRIVER_IAP,
+#endif
     USB_NUM_DRIVERS
 };
 
-struct usb_transfer_completion_event_data
-{
-    unsigned char endpoint;
-    int dir;
-    int status;
-    int length;
-    void* data;
-};
+struct usb_transfer_completion_event_data;
 #endif /* HAVE_USBSTACK */
 
 /* initialise the usb code and thread */
 void usb_init(void) INIT_ATTR;
 /* target must implement this to enable/disable the usb transceiver/core */
 void usb_enable(bool on);
+/* called after host has been detected */
 void usb_attach(void);
 /* enable usb detection monitoring; before this function is called, all usb
  * detection changes are ignored */
 void usb_start_monitoring(void) INIT_ATTR;
 void usb_close(void);
 /* acknowledge usb connection, typically with SYS_USB_CONNECTED_ACK */
-void usb_acknowledge(long id);
+void usb_acknowledge(long id, intptr_t seqnum);
 /* block the current thread until SYS_USB_DISCONNECTED has been broadcast */
 void usb_wait_for_disconnect(struct event_queue *q);
 /* same as usb_wait_for_disconnect() but with a timeout, returns 1 on timeout */
@@ -220,20 +228,39 @@ void usb_charging_maxcurrent_change(int maxcurrent);
 /* returns the maximum allowed USB current, based on USB charging mode and state */
 int usb_charging_maxcurrent(void);
 #endif /* HAVE_USB_CHARGING_ENABLE */
+void usb_set_mode(int mode);
 #endif /* HAVE_USB_POWER */
 #ifdef HAVE_USBSTACK
 /* USB driver call this function to notify that a transfer has completed */
 void usb_signal_transfer_completion(
     struct usb_transfer_completion_event_data *event_data);
+
+/* Clear all signaled transfer completion events from event queue */
+void usb_clear_pending_transfer_completion_events(void);
+
 /* notify the USB code that some important event has occurred which influences the
  * USB state (like USB_NOTIFY_SET_ADDR). USB drivers should call usb_core_notify_*
- * functions and not this function. */
+ * functions and not this function.
+ * for USB_NOTIFY_CLASS_DRIVER, use usb_signal_class_notify() instead */
 void usb_signal_notify(long id, intptr_t data);
+
+/* wrapper for usb_signal_notify(USB_NOTIFY_CLASS_DRIVER)
+ * class_num: target driver. USB_DRIVER_*
+ * data: optional data. note that its upper 8 bits will be masked */
+static inline void usb_signal_class_notify(int8_t class_num, uint32_t data) {
+    usb_signal_notify(USB_NOTIFY_CLASS_DRIVER, class_num << 24 | (data & 0x00ffffff));
+}
+
 /* returns whether a USB_DRIVER_* is enabled (like HID, mass storage, ...) */
 bool usb_driver_enabled(int driver);
 /* returns whether exclusive storage is available for USB */
 bool usb_exclusive_storage(void);
 #endif /* HAVE_USBSTACK */
+
+/* broadcast usb insertion event to enable exclusive storage */
+void usb_request_exclusive_storage(void);
+/* finish exclusive storage access if enabled and mount volumes */
+void usb_release_exclusive_storage(void);
 
 #ifdef USB_FIREWIRE_HANDLING
 bool firewire_detect(void);
@@ -243,6 +270,22 @@ void usb_firewire_connect_event(void);
 #ifdef USB_ENABLE_HID
 /* enable or disable the HID driver */
 void usb_set_hid(bool enable);
+#endif
+
+#ifdef USB_ENABLE_SERIAL
+void usb_set_serial(bool enable);
+bool usb_get_serial(void);
+#endif
+
+#if defined(USB_ENABLE_AUDIO) || defined(HAVE_HOST_USB_AUDIO)
+/* Select when the USB Audio (DAC) function is active. Values follow the
+ * usb_audio setting: 0 never, 1 always, 2 while charge-only, 3 while
+ * mass-storage. Native targets use the usbstack driver; hosted targets
+ * (HiBy) drive their configfs gadget. */
+void usb_set_audio(int value);
+
+/* true while host-PCM (USB-DAC) playback is active */
+bool usb_audio_get_active(void);
 #endif
 
 #if defined(USB_ENABLE_STORAGE) && defined(HAVE_MULTIDRIVE)

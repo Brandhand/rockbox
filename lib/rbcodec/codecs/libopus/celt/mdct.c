@@ -51,6 +51,48 @@
 #include <math.h>
 #include "os_support.h"
 #include "mathops.h"
+#ifdef OPUS_PFA
+#include "pfa.h"
+#include "pfa_tables.h"
+
+#if defined(OPUS_ARM_ASM)
+#include "arm/mdct_armv4.h"
+#include "arm/mdct_armv5e.h"
+#endif
+
+/* The pre-rotation already scatters through a table; for the prime factor
+   transform it reads this one instead of the bit-reversal, which is why the
+   gather costs nothing. */
+static const opus_int16 *pfa_gather(int n)
+{
+   switch (n)
+   {
+      case  60: return pfa_in_60;
+      case 120: return pfa_in_120;
+      case 240: return pfa_in_240;
+      default:  return pfa_in_480;
+   }
+}
+
+#ifdef OVERRIDE_MDCT_POSTROT_PFA
+/* Where the post-rotation finds X[k], as a byte offset. */
+static const opus_int16 *pfa_postmap(int n)
+{
+   switch (n)
+   {
+      case  60: return pfa_post_60;
+      case 120: return pfa_post_120;
+      case 240: return pfa_post_240;
+      default:  return pfa_post_480;
+   }
+}
+#endif
+
+/* Walk p(k) = M*(k mod 15) + (k mod M) by one step.  Both residues are
+   running counters, so the post-rotation needs no index table. */
+#define PFA_ADV_UP(p, k1, k2, M) do {    (p) += (M)+1;    if (++(k1) == 15) { (k1) = 0;     (p) -= 15*(M); }    if (++(k2) == (M)) { (k2) = 0;    (p) -= (M); } } while (0)
+#define PFA_ADV_DN(p, k1, k2, M) do {    (p) -= (M)+1;    if ((k1)-- == 0) { (k1) = 14;     (p) += 15*(M); }    if ((k2)-- == 0) { (k2) = (M)-1;  (p) += (M); } } while (0)
+#endif
 #include "stack_alloc.h"
 
 #if defined(MIPSr1_ASM)
@@ -60,7 +102,7 @@
 
 #ifdef CUSTOM_MODES
 
-int clt_mdct_init(mdct_lookup *l,int N, int maxshift)
+int clt_mdct_init(mdct_lookup *l,int N, int maxshift, int arch)
 {
    int i;
    kiss_twiddle_scalar *trig;
@@ -71,9 +113,9 @@ int clt_mdct_init(mdct_lookup *l,int N, int maxshift)
    for (i=0;i<=maxshift;i++)
    {
       if (i==0)
-         l->kfft[i] = opus_fft_alloc(N>>2>>i, 0, 0);
+         l->kfft[i] = opus_fft_alloc(N>>2>>i, 0, 0, arch);
       else
-         l->kfft[i] = opus_fft_alloc_twiddles(N>>2>>i, 0, 0, l->kfft[0]);
+         l->kfft[i] = opus_fft_alloc_twiddles(N>>2>>i, 0, 0, l->kfft[0], arch);
 #ifndef ENABLE_TI_DSPLIB55
       if (l->kfft[i]==NULL)
          return 0;
@@ -104,21 +146,20 @@ int clt_mdct_init(mdct_lookup *l,int N, int maxshift)
    return 1;
 }
 
-void clt_mdct_clear(mdct_lookup *l)
+void clt_mdct_clear(mdct_lookup *l, int arch)
 {
    int i;
    for (i=0;i<=l->maxshift;i++)
-      opus_fft_free(l->kfft[i]);
+      opus_fft_free(l->kfft[i], arch);
    opus_free((kiss_twiddle_scalar*)l->trig);
 }
 
 #endif /* CUSTOM_MODES */
 
-#if 0
 /* Forward MDCT trashes the input array */
 #ifndef OVERRIDE_clt_mdct_forward
-void clt_mdct_forward(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scalar * OPUS_RESTRICT out,
-      const opus_val16 *window, int overlap, int shift, int stride)
+void clt_mdct_forward_c(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scalar * OPUS_RESTRICT out,
+      const opus_val16 *window, int overlap, int shift, int stride, int arch)
 {
    int i;
    int N, N2, N4;
@@ -133,6 +174,7 @@ void clt_mdct_forward(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scalar
    int scale_shift = st->scale_shift-1;
 #endif
    SAVE_STACK;
+   (void)arch;
    scale = st->scale;
 
    N = l->n;
@@ -237,15 +279,21 @@ void clt_mdct_forward(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scalar
    RESTORE_STACK;
 }
 #endif /* OVERRIDE_clt_mdct_forward */
-#endif
 
 #ifndef OVERRIDE_clt_mdct_backward
-void clt_mdct_backward(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scalar * OPUS_RESTRICT out,
-      const opus_val16 * OPUS_RESTRICT window, int overlap, int shift, int stride)
+void clt_mdct_backward_c(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scalar * OPUS_RESTRICT out,
+      const opus_val16 * OPUS_RESTRICT window, int overlap, int shift, int stride, int arch)
 {
    int i;
    int N, N2, N4;
    const kiss_twiddle_scalar *trig;
+#ifdef OPUS_PFA
+   int use_pfa;
+   kiss_fft_cpx *pfa_out = NULL;
+   VARDECL(kiss_fft_cpx, pfa_tmp);
+#endif
+   SAVE_STACK;
+   (void) arch;
 
    N = l->n;
    trig = l->trig;
@@ -257,6 +305,18 @@ void clt_mdct_backward(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scala
    N2 = N>>1;
    N4 = N>>2;
 
+#ifdef OPUS_PFA
+   /* Pass 1 of the prime factor transform reads fifteen contiguous points
+      and writes them strided, so it cannot work in place.  The input buffer
+      is exactly the right size and is documented as destroyed here, so for
+      the usual stride==1 call it costs nothing; a strided call cannot reuse
+      it, but those are always the short transform, N4 == 60. */
+   use_pfa = OPUS_PFA_SIZE(N4) && (stride == 1 || N4 == 60);
+   ALLOC(pfa_tmp, (use_pfa && stride != 1) ? N4 : ALLOC_NONE, kiss_fft_cpx);
+   if (use_pfa)
+      pfa_out = (stride == 1) ? (kiss_fft_cpx *)in : pfa_tmp;
+#endif
+
    /* Pre-rotate */
    {
       /* Temp pointers to make it really clear to the compiler what we're doing */
@@ -265,13 +325,20 @@ void clt_mdct_backward(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scala
       kiss_fft_scalar * OPUS_RESTRICT yp = out+(overlap>>1);
       const kiss_twiddle_scalar * OPUS_RESTRICT t = &trig[0];
       const opus_int16 * OPUS_RESTRICT bitrev = l->kfft[shift]->bitrev;
+#ifdef OPUS_PFA
+      if (use_pfa) bitrev = pfa_gather(N4);
+#endif
+#ifdef OVERRIDE_MDCT_PREROT
+      mdct_prerot_opt(xp1, xp2, t, bitrev, yp, N4,
+                      2*stride*(int)sizeof(kiss_fft_scalar));
+#else
       for(i=0;i<N4;i++)
       {
          int rev;
          kiss_fft_scalar yr, yi;
          rev = *bitrev++;
-         yr = S_MUL(*xp2, t[i]) + S_MUL(*xp1, t[N4+i]);
-         yi = S_MUL(*xp1, t[i]) - S_MUL(*xp2, t[N4+i]);
+         yr = ADD32_ovflw(S_MUL(*xp2, t[i]), S_MUL(*xp1, t[N4+i]));
+         yi = SUB32_ovflw(S_MUL(*xp1, t[i]), S_MUL(*xp2, t[N4+i]));
          /* We swap real and imag because we use an FFT instead of an IFFT. */
          yp[2*rev+1] = yr;
          yp[2*rev] = yi;
@@ -279,8 +346,14 @@ void clt_mdct_backward(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scala
          xp1+=2*stride;
          xp2-=2*stride;
       }
+#endif
    }
 
+#ifdef OPUS_PFA
+   if (use_pfa)
+      opus_pfa_impl((const kiss_fft_cpx*)(out+(overlap>>1)), pfa_out, N4);
+   else
+#endif
    opus_fft_impl(l->kfft[shift], (kiss_fft_cpx*)(out+(overlap>>1)));
 
    /* Post-rotate and de-shuffle from both ends of the buffer at once to make
@@ -291,6 +364,54 @@ void clt_mdct_backward(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scala
       const kiss_twiddle_scalar *t = &trig[0];
       /* Loop to (N4+1)>>1 to handle odd N4. When N4 is odd, the
          middle pair will be computed twice. */
+#ifdef OPUS_PFA
+      if (use_pfa)
+      {
+         /* Same rotation, but the transform is in Good-Thomas order, so the
+            two ends are gathered through p(k) rather than read in place.
+            That is also why this writes a different buffer than it reads. */
+         const kiss_fft_scalar *S = (const kiss_fft_scalar *)pfa_out;
+         int M = N4/15;
+         int pa = 0, ka = 0, qa = 0;
+         int kd = (N4-1)%15, qd = (N4-1)&(M-1);
+         int pd = M*kd + qd;
+#ifdef OVERRIDE_MDCT_POSTROT_PFA
+         mdct_postrot_pfa_opt(S, yp0, yp1, t, pfa_postmap(N4), N4);
+         (void)pa; (void)ka; (void)qa; (void)pd; (void)kd; (void)qd; (void)M;
+#else
+         for(i=0;i<(N4+1)>>1;i++)
+         {
+            kiss_fft_scalar re, im, yr, yi;
+            kiss_twiddle_scalar t0, t1;
+            re = S[2*pa+1];
+            im = S[2*pa];
+            t0 = t[i];
+            t1 = t[N4+i];
+            yr = ADD32_ovflw(S_MUL(re,t0), S_MUL(im,t1));
+            yi = SUB32_ovflw(S_MUL(re,t1), S_MUL(im,t0));
+            re = S[2*pd+1];
+            im = S[2*pd];
+            yp0[0] = yr;
+            yp1[1] = yi;
+
+            t0 = t[(N4-i-1)];
+            t1 = t[(N2-i-1)];
+            yr = ADD32_ovflw(S_MUL(re,t0), S_MUL(im,t1));
+            yi = SUB32_ovflw(S_MUL(re,t1), S_MUL(im,t0));
+            yp1[0] = yr;
+            yp0[1] = yi;
+            yp0 += 2;
+            yp1 -= 2;
+            PFA_ADV_UP(pa, ka, qa, M);
+            PFA_ADV_DN(pd, kd, qd, M);
+         }
+#endif
+      }
+      else
+#endif
+#ifdef OVERRIDE_MDCT_POSTROT
+      mdct_postrot_opt(yp0, yp1, t, N4, (N4+1)>>1);
+#else
       for(i=0;i<(N4+1)>>1;i++)
       {
          kiss_fft_scalar re, im, yr, yi;
@@ -301,8 +422,8 @@ void clt_mdct_backward(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scala
          t0 = t[i];
          t1 = t[N4+i];
          /* We'd scale up by 2 here, but instead it's done when mixing the windows */
-         yr = S_MUL(re,t0) + S_MUL(im,t1);
-         yi = S_MUL(re,t1) - S_MUL(im,t0);
+         yr = ADD32_ovflw(S_MUL(re,t0), S_MUL(im,t1));
+         yi = SUB32_ovflw(S_MUL(re,t1), S_MUL(im,t0));
          /* We swap real and imag because we're using an FFT instead of an IFFT. */
          re = yp1[1];
          im = yp1[0];
@@ -312,13 +433,14 @@ void clt_mdct_backward(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scala
          t0 = t[(N4-i-1)];
          t1 = t[(N2-i-1)];
          /* We'd scale up by 2 here, but instead it's done when mixing the windows */
-         yr = S_MUL(re,t0) + S_MUL(im,t1);
-         yi = S_MUL(re,t1) - S_MUL(im,t0);
+         yr = ADD32_ovflw(S_MUL(re,t0), S_MUL(im,t1));
+         yi = SUB32_ovflw(S_MUL(re,t1), S_MUL(im,t0));
          yp1[0] = yr;
          yp0[1] = yi;
          yp0 += 2;
          yp1 -= 2;
       }
+#endif
    }
 
    /* Mirror on both sides for TDAC */
@@ -328,16 +450,21 @@ void clt_mdct_backward(const mdct_lookup *l, kiss_fft_scalar *in, kiss_fft_scala
       const opus_val16 * OPUS_RESTRICT wp1 = window;
       const opus_val16 * OPUS_RESTRICT wp2 = window+overlap-1;
 
+#ifdef OVERRIDE_MDCT_MIRROR
+      mdct_mirror_opt(xp1, yp1, wp1, wp2, overlap/2);
+#else
       for(i = 0; i < overlap/2; i++)
       {
          kiss_fft_scalar x1, x2;
          x1 = *xp1;
          x2 = *yp1;
-         *yp1++ = MULT16_32_Q15(*wp2, x2) - MULT16_32_Q15(*wp1, x1);
-         *xp1-- = MULT16_32_Q15(*wp1, x2) + MULT16_32_Q15(*wp2, x1);
+         *yp1++ = SUB32_ovflw(MULT16_32_Q15(*wp2, x2), MULT16_32_Q15(*wp1, x1));
+         *xp1-- = ADD32_ovflw(MULT16_32_Q15(*wp1, x2), MULT16_32_Q15(*wp2, x1));
          wp1++;
          wp2--;
       }
+#endif
    }
+   RESTORE_STACK;
 }
 #endif /* OVERRIDE_clt_mdct_backward */

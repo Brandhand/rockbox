@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Gary Czvitkovicz
  *
@@ -26,7 +25,10 @@ int atoi (const char *str)
 {
     int value = 0;
     int sign = 1;
-    
+
+    if (!str)
+        return 0;
+
     while (isspace(*str))
     {
         str++;

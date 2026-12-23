@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Thom Johansen
  * Copyright (C) 2010 Bertrik Sikken
@@ -172,7 +171,7 @@ void dsp_set_crossfeed_cross_params(long lf_gain, long hf_gain, long cutoff)
                                    dsp_get_output_frequency(dsp));
 }
 
-#if !defined(CPU_COLDFIRE) && !defined(CPU_ARM)
+#if (!defined(CPU_COLDFIRE) && !defined(CPU_ARM)) || defined(CPU_ARM_MICRO)
 /* Apply the crossfade to the buffer in place */
 void crossfeed_process(struct dsp_proc_entry *this, struct dsp_buffer **buf_p)
 {
@@ -224,7 +223,7 @@ void crossfeed_process(struct dsp_proc_entry *this, struct dsp_buffer **buf_p)
 }
 #endif /* CPU */
 
-#if !defined(CPU_COLDFIRE) && !defined(CPU_ARM)
+#if (!defined(CPU_COLDFIRE) && !defined(CPU_ARM)) || defined(CPU_ARM_MICRO)
 /**
  * Implementation of the "simple" passive crossfeed circuit by Jan Meier.
  * See also: http://www.meier-audio.homepage.t-online.de/passivefilter.htm
@@ -302,7 +301,7 @@ static intptr_t crossfeed_new_format(struct dsp_proc_entry *this,
                                      struct dsp_config *dsp,
                                      struct sample_format *format)
 {
-    DSP_PRINT_FORMAT(DSP_PROC_CROSSFEED, format);
+    DSP_PRINT_FORMAT(DSP_PROC_CROSSFEED, *format);
 
     bool was_active = dsp_proc_active(dsp, DSP_PROC_CROSSFEED);
     bool active = format->num_channels >= 2;
@@ -334,6 +333,7 @@ static intptr_t crossfeed_configure(struct dsp_proc_entry *this,
     case DSP_PROC_INIT:
         if (value == 0)
             this->data = (intptr_t)&crossfeed_state;
+        /* Fallthrough */
 
     case DSP_SET_OUT_FREQUENCY:
         update_process_fn(this, dsp);

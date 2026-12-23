@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Linus Nielsen Feltzing
  *
@@ -70,10 +69,10 @@ static void update_usb_status(bool sense)
 }
 
 /* Detect presence of USB bus - called from PMIC ISR */
-void usb_connect_event(void)
+void MC13783_EVENT_CB_USB(void)
 {
     /* Read the associated sense value */
-    update_usb_status(mc13783_event_sense(MC13783_USB_EVENT));
+    update_usb_status(mc13783_event_sense());
 }
 
 int usb_detect(void)
@@ -90,7 +89,7 @@ void usb_init_device(void)
     update_usb_status(usb_plugged());
 
     /* Enable PMIC event */
-    mc13783_enable_event(MC13783_USB_EVENT, true);
+    mc13783_enable_event(MC13783_INT_ID_USB, true);
 }
 
 void usb_enable(bool on)
@@ -147,9 +146,17 @@ void usb_drv_int_enable(bool enable)
 void usb_fix_mbr(unsigned char *mbr)
 {
     unsigned char* p = mbr + 0x1be;
-    char tmp[16];
 
-    /* The Gigabeat S factory partition table contains invalid values for the
+    /* Windows ignores the partition flags and mounts the first partition it
+       sees when the device reports itself as removable. Swap the partitions
+       so the data partition appears to be partition 0. Mark the boot
+       partition 0 as hidden and make it partition 1.
+
+       Update 2018-01-14: Windows shows it if exists, so long as it can mount
+       it. Resort to not exposing entries that we want hidden.
+     */
+
+   /* The Gigabeat S factory partition table contains invalid values for the
        "active" flag in the MBR.  This prevents at least the Linux kernel
        from accepting the partition table, so we fix it on-the-fly. */
     p[0x00] &= 0x80;
@@ -158,18 +165,12 @@ void usb_fix_mbr(unsigned char *mbr)
     p[0x30] &= 0x80;
 
     if (bootloader_install_mode)
-        return;
-
-    /* Windows ignores the partition flags and mounts the first partition it
-       sees when the device reports itself as removable. Swap the partitions
-       so the data partition appears to be partition 0. Mark the boot
-       partition 0 as hidden and make it partition 1. */
-
-    /* Mark the first partition as hidden */
-    p[0x04] |= 0x10;
-
-    /* Swap first and second partitions */
-    memcpy(tmp, &p[0x00], 16);
-    memcpy(&p[0x00], &p[0x10], 16);
-    memcpy(&p[0x10], tmp, 16);
+    {
+        memset(&p[0x10], 0x00, 0x30);      /* Hide non-boot partitions */
+    }
+    else
+    {
+        memmove(&p[0x00], &p[0x10], 0x30); /* Hide boot partition */
+        memset(&p[0x30], 0x00, 0x10);
+    }
 }

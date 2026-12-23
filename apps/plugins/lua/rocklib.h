@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 Dan Everton (safetydan)
  *
@@ -23,8 +22,33 @@
 #define _ROCKLIB_H_
 
 #define LUA_ROCKLIBNAME	"rb"
-LUALIB_API int (luaopen_rock) (lua_State *L);
-const char* get_current_path(lua_State *L, int level);
+
+#ifndef ERR_IDX_RANGE
+#define ERR_IDX_RANGE "index out of range"
+#endif
+
+#ifndef ERR_DATA_OVF
+#define ERR_DATA_OVF  "data overflow"
+#endif
+
+#define RB_CONSTANT(x)        {#x, x}
+#define RB_STRING_CONSTANT(x) {#x, x}
+
+struct lua_int_reg {
+  char const* name;
+  const int   value;
+};
+
+struct lua_str_reg {
+  char const* name;
+  char const* value;
+};
+
+LUALIB_API int (luaopen_rock) (lua_State *L) __attribute__((aligned(0x8)));
+/* in rockaux.c */
+int get_current_path(lua_State *L, int level);
+int filetol(int fd, long *num);
+int get_plugin_action(int timeout, bool with_remote);
 
 #endif /* _ROCKLIB_H_ */
 

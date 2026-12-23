@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (c) 2013 by Amaury Pouly
  *
@@ -31,6 +30,9 @@
 
 #ifdef HAVE_LCD_ENABLE
 static bool lcd_on;
+#ifdef HAVE_LCD_INVERT
+static bool lcd_inverted;
+#endif
 #endif
 
 static void lcd_write_reg(uint8_t reg, void *data, int data_len)
@@ -120,6 +122,9 @@ static void lcd_enable_seq(bool enable)
     if(enable)
     {
         lcd_write_reg(0x11, NULL, 0);
+#ifdef HAVE_LCD_INVERT
+        lcd_set_invert_display(lcd_inverted);
+#endif
         lcd_write_reg(0x29, NULL, 0);
     }
     else
@@ -143,6 +148,22 @@ void lcd_enable(bool enable)
         imx233_lcdif_enable(false);
     else
         send_event(LCD_EVENT_ACTIVATION, NULL);
+}
+#endif
+
+#ifdef HAVE_LCD_SHUTDOWN
+void lcd_shutdown(void) {
+    backlight_hw_off();
+}
+#endif
+
+#ifdef HAVE_LCD_INVERT
+void lcd_set_invert_display(bool yesno)
+{
+    lcd_write_reg(yesno ? 0x21 : 0x20, NULL, 0);
+#ifdef HAVE_LCD_ENABLE
+    lcd_inverted = yesno;
+#endif
 }
 #endif
 
@@ -189,8 +210,9 @@ void lcd_update_rect(int x, int y, int w, int h)
     }
     else
     {
+        void* (*fbaddr)(int x, int y) = FB_CURRENTVP_BUFFER->get_address_fn;
         for(int i = 0; i < h; i++)
-            memcpy((fb_data *)FRAME + i * w, FBADDR(x,y + i), w * sizeof(fb_data));
+            memcpy((fb_data *)FRAME + i * w, fbaddr(x,y + i), w * sizeof(fb_data));
     }
     /* WARNING The LCDIF has a limitation on the vertical count ! In 16-bit packed mode
      * (which we used, ie 16-bit per pixel, 2 pixels per 32-bit words), the v_count

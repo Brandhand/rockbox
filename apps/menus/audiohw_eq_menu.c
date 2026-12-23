@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Michael Sevakis
  *
@@ -41,9 +40,10 @@ static unsigned short hw_eq_setting_lang_ids[AUDIOHW_EQ_SETTING_NUM] =
 #endif
 };
 
-static char * hw_eq_get_name(int selected_item, void * data, char *buffer)
+static char * hw_eq_get_name(int selected_item, void * data,
+                             char *buffer, size_t buffer_len)
 {
-    snprintf(buffer, MAX_PATH,
+    snprintf(buffer, buffer_len,
              str(hw_eq_setting_lang_ids[HW_EQ_IDX_SETTING(data)]),
              HW_EQ_IDX_BAND(data) + 1);
     return buffer;
@@ -66,7 +66,7 @@ static int hw_eq_do_band_setting(void *param)
     struct menu_callback_with_desc cbwdesc =
     {
         .menu_callback = NULL,
-        .desc = hw_eq_get_name(0, param, desc),
+        .desc = hw_eq_get_name(0, param, desc, sizeof(desc)),
         .icon_id = Icon_NOICON
     };
     struct menu_item_ex item =
@@ -79,106 +79,106 @@ static int hw_eq_do_band_setting(void *param)
     return 0;
 }
 
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band1_gain, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND1, AUDIOHW_EQ_GAIN),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND1, AUDIOHW_EQ_GAIN),
-                          NULL, Icon_Menu_setting);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band1_gain, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND1, AUDIOHW_EQ_GAIN),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND1, AUDIOHW_EQ_GAIN),
+                                  NULL, Icon_Menu_setting);
 #ifdef AUDIOHW_HAVE_EQ_BAND1_FREQUENCY
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band1_frequency, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND1, AUDIOHW_EQ_FREQUENCY),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND1, AUDIOHW_EQ_FREQUENCY),
-                          NULL, Icon_NOICON);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band1_frequency, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND1, AUDIOHW_EQ_FREQUENCY),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND1, AUDIOHW_EQ_FREQUENCY),
+                                  NULL, Icon_NOICON);
 #endif
 #ifdef AUDIOHW_HAVE_EQ_BAND2
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band2_gain, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND2, AUDIOHW_EQ_GAIN),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND2, AUDIOHW_EQ_GAIN),
-                          NULL, Icon_Menu_setting);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band2_gain, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND2, AUDIOHW_EQ_GAIN),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND2, AUDIOHW_EQ_GAIN),
+                                  NULL, Icon_Menu_setting);
 #ifdef AUDIOHW_HAVE_EQ_BAND2_FREQUENCY
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band2_frequency, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND2, AUDIOHW_EQ_FREQUENCY),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND2, AUDIOHW_EQ_FREQUENCY),
-                          NULL, Icon_NOICON);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band2_frequency, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND2, AUDIOHW_EQ_FREQUENCY),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND2, AUDIOHW_EQ_FREQUENCY),
+                                  NULL, Icon_NOICON);
 #endif
 #ifdef AUDIOHW_HAVE_EQ_BAND2_WIDTH
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band2_width, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND2, AUDIOHW_EQ_WIDTH),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND2, AUDIOHW_EQ_WIDTH),
-                          NULL, Icon_NOICON);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band2_width, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND2, AUDIOHW_EQ_WIDTH),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND2, AUDIOHW_EQ_WIDTH),
+                                  NULL, Icon_NOICON);
 #endif
 #endif /* AUDIOHW_HAVE_EQ_BAND2 */
 #ifdef AUDIOHW_HAVE_EQ_BAND3
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band3_gain, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND3, AUDIOHW_EQ_GAIN),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND3, AUDIOHW_EQ_GAIN),
-                          NULL, Icon_Menu_setting);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band3_gain, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND3, AUDIOHW_EQ_GAIN),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND3, AUDIOHW_EQ_GAIN),
+                                  NULL, Icon_Menu_setting);
 #ifdef AUDIOHW_HAVE_EQ_BAND3_FREQUENCY
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band3_frequency, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND3, AUDIOHW_EQ_FREQUENCY),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND3, AUDIOHW_EQ_FREQUENCY),
-                          NULL, Icon_NOICON);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band3_frequency, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND3, AUDIOHW_EQ_FREQUENCY),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND3, AUDIOHW_EQ_FREQUENCY),
+                                  NULL, Icon_NOICON);
 #endif
 #ifdef AUDIOHW_HAVE_EQ_BAND3_WIDTH
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band3_width, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND3, AUDIOHW_EQ_WIDTH),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND3, AUDIOHW_EQ_WIDTH),
-                          NULL, Icon_NOICON);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band3_width, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND3, AUDIOHW_EQ_WIDTH),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND3, AUDIOHW_EQ_WIDTH),
+                                  NULL, Icon_NOICON);
 #endif
 #endif /* AUDIOHW_HAVE_EQ_BAND3 */
 #ifdef AUDIOHW_HAVE_EQ_BAND4
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band4_gain, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND4, AUDIOHW_EQ_GAIN),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND4, AUDIOHW_EQ_GAIN),
-                          NULL, Icon_Menu_setting);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band4_gain, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND4, AUDIOHW_EQ_GAIN),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND4, AUDIOHW_EQ_GAIN),
+                                  NULL, Icon_Menu_setting);
 #ifdef AUDIOHW_HAVE_EQ_BAND4_FREQUENCY
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band4_frequency, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND4, AUDIOHW_EQ_FREQUENCY),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND4, AUDIOHW_EQ_FREQUENCY),
-                          NULL, Icon_NOICON);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band4_frequency, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND4, AUDIOHW_EQ_FREQUENCY),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND4, AUDIOHW_EQ_FREQUENCY),
+                                  NULL, Icon_NOICON);
 #endif
 #ifdef AUDIOHW_HAVE_EQ_BAND4_WIDTH
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band4_width, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND4, AUDIOHW_EQ_WIDTH),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND4, AUDIOHW_EQ_WIDTH),
-                          NULL, Icon_NOICON);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band4_width, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND4, AUDIOHW_EQ_WIDTH),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND4, AUDIOHW_EQ_WIDTH),
+                                  NULL, Icon_NOICON);
 #endif
 #endif /* AUDIOHW_HAVE_EQ_BAND4 */
 #ifdef AUDIOHW_HAVE_EQ_BAND5
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band5_gain, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND5, AUDIOHW_EQ_GAIN),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND5, AUDIOHW_EQ_GAIN),
-                          NULL, Icon_Menu_setting);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band5_gain, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND5, AUDIOHW_EQ_GAIN),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND5, AUDIOHW_EQ_GAIN),
+                                  NULL, Icon_Menu_setting);
 #ifdef AUDIOHW_HAVE_EQ_BAND5_FREQUENCY
-MENUITEM_FUNCTION_DYNTEXT(hw_eq_band5_frequency, MENU_FUNC_USEPARAM,
-                          hw_eq_do_band_setting,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND5, AUDIOHW_EQ_FREQUENCY),
-                          hw_eq_get_name, hw_eq_speak_item,
-                          HW_EQ_IDX(AUDIOHW_EQ_BAND5, AUDIOHW_EQ_FREQUENCY),
-                          NULL, Icon_NOICON);
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hw_eq_band5_frequency, 0,
+                                  hw_eq_do_band_setting,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND5, AUDIOHW_EQ_FREQUENCY),
+                                  hw_eq_get_name, hw_eq_speak_item,
+                                  HW_EQ_IDX(AUDIOHW_EQ_BAND5, AUDIOHW_EQ_FREQUENCY),
+                                  NULL, Icon_NOICON);
 #endif
 #endif /* AUDIOHW_HAVE_EQ_BAND5 */
 

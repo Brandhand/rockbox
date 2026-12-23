@@ -5,8 +5,14 @@
 /* For Rolo and boot loader */
 #define MODEL_NUMBER 68
 #define MODEL_NAME   "Sandisk Sansa Fuze v2"
+/* Define if boot data from bootloader has been enabled for the target */
+#define HAVE_BOOTDATA
 
-#define HW_SAMPR_CAPS       SAMPR_CAP_ALL
+/* define boot redirect file name allows booting from external drives */
+#define BOOT_REDIR "rockbox_main.fuze2"
+#define MULTIBOOT_MIN_VOLUME 1
+
+#define HW_SAMPR_CAPS       SAMPR_CAP_ALL_96
 
 /* define this if you have recording possibility */
 #define HAVE_RECORDING
@@ -29,8 +35,8 @@
    explicitly if different */
 #define INPUT_SRC_CAPS (SRC_CAP_MIC | SRC_CAP_FMRADIO)
 
-/* define this if you have a bitmap LCD display */
-#define HAVE_LCD_BITMAP
+
+
 /* define this if you have a colour LCD */
 #define HAVE_LCD_COLOR
 
@@ -67,6 +73,7 @@
 #ifndef BOOTLOADER
 /* define this if you have a real-time clock */
 #define CONFIG_RTC RTC_AS3514
+#define HAVE_RTC_IRQ
 
 /* Define if the device can wake from an RTC alarm */
 #define HAVE_RTC_ALARM
@@ -97,8 +104,8 @@
 /* Define this to enable morse code input */
 #define HAVE_MORSE_INPUT
 
-/* Define this if you do software codec */
-#define CONFIG_CODEC SWCODEC
+
+
 
 
 /* LCD dimensions */
@@ -114,6 +121,11 @@
 #define HAVE_AS3514
 #define HAVE_AS3543
 
+#ifndef BOOTLOADER
+/* The dock switches the headphone output to line out */
+#define HAVE_LINEOUT_DETECTION
+#endif
+
 /* Define this if you have a software controlled poweroff */
 #define HAVE_SW_POWEROFF
 
@@ -121,7 +133,7 @@
 #define HAVE_FAT16SUPPORT
 
 /* The number of bytes reserved for loadable codecs */
-#define CODEC_SIZE (0x100000-0x8000)
+#define CODEC_SIZE 0x80000
 
 /* The number of bytes reserved for loadable plugins */
 #define PLUGIN_BUFFER_SIZE 0x80000
@@ -151,13 +163,27 @@
 #define HAVE_FLASH_STORAGE
 
 /* define this if the flash memory uses the SecureDigital Memory Card protocol */
-#define CONFIG_STORAGE STORAGE_SD
+#define CONFIG_STORAGE STORAGE(0, SD)
+/* sdmmc_host: the internal flash, the slot where there is one, on one
+ * controller; the original firmware in the first sectors */
+#define SDMMC_HOST_NUM_SD_CONTROLLERS NUM_DRIVES
+/* the bootloader keeps the cards 1-bit */
+#ifndef BOOTLOADER
+#define SDMMC_HOST_WIDE_BUS
+#endif
+#define SDMMC_HOST_SHARED_BUS
+#define STORAGE_NEEDS_BOUNCE_BUFFER
+#define SDMMC_HOST_WINDOW
+#ifdef BOOTLOADER
+/* the bootloader has to fit in the space the OF image frees */
+#define SDMMC_HOST_RETRIES 0
+#endif
 
 #define BATTERY_CAPACITY_DEFAULT 550    /* default battery capacity */
 #define BATTERY_CAPACITY_MIN 550        /* min. capacity selectable */
 #define BATTERY_CAPACITY_MAX 550        /* max. capacity selectable */
 #define BATTERY_CAPACITY_INC 0          /* capacity increment */
-#define BATTERY_TYPES_COUNT  1          /* only one type */
+
 
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 
@@ -173,8 +199,11 @@
 /* Define this if you want to use the AS2525 i2c interface */
 #define CONFIG_I2C I2C_AS3525
 
+/* define this if the hardware can be powered off while charging */
+#define HAVE_POWEROFF_WHILE_CHARGING
+
 /* define current usage levels (based on battery bench) */
-#define CURRENT_NORMAL     26
+#define CURRENT_NORMAL     11
 #define CURRENT_BACKLIGHT  30
 #define CURRENT_RECORD     CURRENT_NORMAL
 
@@ -182,24 +211,22 @@
 #define CURRENT_MAX_CHG   200
 
 /* Define this to the CPU frequency */
-#define CPU_FREQ      240000000
+#define CPU_FREQ      192000000
 
 /* Type of LCD */
 #define CONFIG_LCD LCD_FUZE
 
-/* Offset ( in the firmware file's header ) to the file CRC and data. These are
-   only used when loading the old format rockbox.e200 file */
-#define FIRMWARE_OFFSET_FILE_CRC    0x0
-#define FIRMWARE_OFFSET_FILE_DATA   0x8
-
-#ifndef BOOTLOADER
 #define HAVE_MULTIDRIVE
 #define NUM_DRIVES 2
+
+#ifndef BOOTLOADER
 #define HAVE_HOTSWAP
 #endif
 
 /* USB On-the-go */
-#define CONFIG_USBOTG USBOTG_S3C6400X
+#define CONFIG_USBOTG USBOTG_DESIGNWARE
+/* logf() over USB serial (http://www.rockbox.org/wiki/PortalPlayerUsb) */
+//#define USB_ENABLE_SERIAL
 
 /* enable these for the experimental usb stack */
 #define HAVE_USBSTACK
@@ -208,11 +235,13 @@
 #define HAVE_BOOTLOADER_USB_MODE
 
 /* Define this if you have adjustable CPU frequency */
-//#define HAVE_ADJUSTABLE_CPU_FREQ
+#define HAVE_ADJUSTABLE_CPU_FREQ
+
+/*define this to enable CPU voltage scaling on AMS devices*/
+#define HAVE_ADJUSTABLE_CPU_VOLTAGE
 
 #define BOOTFILE_EXT    "sansa"
 #define BOOTFILE        "rockbox." BOOTFILE_EXT
-#define BOOTDIR "/.rockbox"
 
 #define ICODE_ATTR_TREMOR_NOT_MDCT
 

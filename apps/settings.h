@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Stuart Martin
  *
@@ -30,11 +29,9 @@
 #include "statusbar.h" /* for the statusbar values */
 #include "quickscreen.h"
 #include "button.h"
-#if CONFIG_CODEC == SWCODEC
 #include "audio.h"
 #include "dsp_proc_settings.h"
-#endif
-#include "rbpaths.h"
+#include "gui/list.h"
 
 struct opt_items {
     unsigned const char* string;
@@ -44,15 +41,28 @@ struct opt_items {
 /** Setting values defines **/
 #define MAX_FILENAME 32
 #define MAX_PATHNAME 80
+#define MAX_PATHLIST (MAX_PATHNAME*2)
 
+/* The values are assigned to the enums so that they correspond to */
+/* setting values in settings_list.c                               */
 
+/* Shared by all bookmark parameters */
 enum {
     BOOKMARK_NO = 0,
-    BOOKMARK_YES,
-    BOOKMARK_ASK,
-    BOOKMARK_UNIQUE_ONLY = 2,
-    BOOKMARK_RECENT_ONLY_YES,
-    BOOKMARK_RECENT_ONLY_ASK,
+    BOOKMARK_YES = 1,
+};
+
+/* Auto create bookmark */
+enum {
+    BOOKMARK_ASK = 2,
+    BOOKMARK_RECENT_ONLY_YES = 3,
+    BOOKMARK_RECENT_ONLY_ASK = 4,
+};
+
+/* Most recent bookmark */
+enum {
+    BOOKMARK_ONE_PER_PLAYLIST = 2,
+    BOOKMARK_ONE_PER_TRACK = 3,
 };
 
 enum
@@ -67,6 +77,13 @@ enum
     TRIG_TYPE_STOP = 0,
     TRIG_TYPE_PAUSE,
     TRIG_TYPE_NEW_FILE
+};
+
+enum {
+    PLAYLIST_VIEWER_ENTRY_SHOW_FILE_NAME = 0,
+    PLAYLIST_VIEWER_ENTRY_SHOW_FULL_PATH = 1,
+    PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE_AND_ALBUM = 2,
+    PLAYLIST_VIEWER_ENTRY_SHOW_ID3_TITLE = 3
 };
 
 #ifdef HAVE_CROSSFADE
@@ -99,6 +116,41 @@ enum
     NUM_REPEAT_MODES
 };
 
+/* single mode options */
+enum {
+    SINGLE_MODE_OFF = 0,
+    SINGLE_MODE_TRACK,
+    SINGLE_MODE_ALBUM,
+    SINGLE_MODE_ALBUM_ARTIST,
+    SINGLE_MODE_ARTIST,
+    SINGLE_MODE_COMPOSER,
+    SINGLE_MODE_GROUPING,
+    SINGLE_MODE_GENRE,
+    SINGLE_MODE_PLAYLIST,
+};
+
+enum
+{
+    QUEUE_HIDE = 0,
+    QUEUE_SHOW_AT_TOPLEVEL,
+    QUEUE_SHOW_IN_SUBMENU
+};
+
+#ifdef HAVE_ALBUMART
+enum
+{
+    AA_OFF = 0,
+    AA_PREFER_EMBEDDED,
+    AA_PREFER_IMAGE_FILE
+};
+#endif
+
+enum
+{
+    TAGCACHE_RAM_OFF = 0,
+    TAGCACHE_RAM_ON = 1,
+    TAGCACHE_RAM_QUICK = 2
+};
 
 /* dir filter options */
 /* Note: Any new filter modes need to be added before NUM_FILTER_MODES.
@@ -107,11 +159,11 @@ enum
 enum { SHOW_ALL, SHOW_SUPPORTED, SHOW_MUSIC, SHOW_PLAYLIST, SHOW_ID3DB,
        NUM_FILTER_MODES,
        SHOW_WPS, SHOW_RWPS, SHOW_FMS, SHOW_RFMS, SHOW_SBS, SHOW_RSBS, SHOW_FMR, SHOW_CFG,
-       SHOW_LNG, SHOW_MOD, SHOW_FONT, SHOW_PLUGINS, SHOW_M3U};
+       SHOW_LNG, SHOW_MOD, SHOW_FONT, SHOW_PLUGINS, SHOW_M3U, SHOW_WRS, SHOW_RWRS};
 
 /* file and dir sort options */
 enum { SORT_ALPHA, SORT_DATE, SORT_DATE_REVERSED, SORT_TYPE, /* available as settings */
-       SORT_ALPHA_REVERSED, SORT_TYPE_REVERSED };            /* internal use only */
+       SORT_ALPHA_REVERSED, SORT_TYPE_REVERSED, SORT_AS_FILE }; /* internal use only */
 enum { SORT_INTERPRET_AS_DIGIT, SORT_INTERPRET_AS_NUMBER };
 
 /* recursive dir insert options */
@@ -156,18 +208,35 @@ enum {  ALARM_START_WPS = 0,
 /** virtual pointer stuff.. move to another .h maybe? **/
 /* These define "virtual pointers", which could either be a literal string,
    or a mean a string ID if the pointer is in a certain range.
-   This helps to save space for menus and options. */
+   This helps to save space for menus and options.
+
+   While using 0 as the base address is fastest/simplest,
+   it could result in a nullptr when ID==0 which C compilers try to
+   helpfully "optimize" away.
+
+   NOTE:  VIRT_PTR must point at an *invalid* address in the target
+          memory map!
+*/
 
 #define VIRT_SIZE 0xFFFF /* more than enough for our string ID range */
-#if defined(CPU_S5L870X)
-/* the S5L870X has IRAM at 0, so we use 0xffff bytes right after that */
+#if defined(CPU_S5L87XX)
+/* 256K IRAM at 0x0 */
 #define VIRT_PTR ((unsigned char*)0x40000)
-#elif CONFIG_CPU==DM320
-/* the DM320 has IRAM at 0, so we use 0xffff bytes right after that */
+#elif CONFIG_CPU==DM320 || CONFIG_CPU == RK27XX
+/* 4K of IRAM at 0x0 */
 #define VIRT_PTR ((unsigned char*)0x4000)
+#elif defined(CPU_TCC780X)
+/* 1K of IRAM at 0x0 */
+#define VIRT_PTR ((unsigned char*)0x1000)
+#elif CONFIG_CPU == S3C2440 || defined(CPU_PP) || CONFIG_CPU==IMX31L
+/* up to 64MB of DRAM at 0x0 */
+#define VIRT_PTR ((unsigned char*)0x4000000)
+#elif CONFIG_CPU == STM32H743
+/* 64k ITCM at 0x0 */
+#define VIRT_PTR ((unsigned char*)0x10000)
 #else
-/* a location where we won't store strings, 0 is the fastest */
-#define VIRT_PTR ((unsigned char*)0)
+/* offset from 0x0 slightly */
+#define VIRT_PTR ((unsigned char*)sizeof(char*))
 #endif
 
 /* form a "virtual pointer" out of a language ID */
@@ -186,16 +255,15 @@ enum {  ALARM_START_WPS = 0,
 
 
 /** function prototypes **/
-
-/* argument bits for settings_load() */
-#define SETTINGS_RTC (BIT_N(0)) /* only the settings from the RTC nonvolatile RAM */
-#define SETTINGS_HD  (BIT_N(1)) /* only the settings from the disk sector */
-#define SETTINGS_ALL (SETTINGS_RTC|SETTINGS_HD) /* both */
-void settings_load(int which) INIT_ATTR;
+void reset_runtime(void);
+void update_runtime(void);
+void zero_runtime(void);
+void settings_load(void) INIT_ATTR;
 bool settings_load_config(const char* file, bool apply);
 
-void status_save(void);
+void status_save(bool force);
 int settings_save(void);
+
 /* defines for the options paramater */
 enum {
     SETTINGS_SAVE_CHANGED = 0,
@@ -205,13 +273,13 @@ enum {
 #ifdef HAVE_RECORDING
     SETTINGS_SAVE_RECPRESETS,
 #endif
-#if CONFIG_CODEC == SWCODEC
     SETTINGS_SAVE_EQPRESET,
-#endif
+    SETTINGS_SAVE_RESUMEINFO,
 };
 bool settings_save_config(int options);
 
 struct settings_list;
+struct filename_setting;
 void reset_setting(const struct settings_list *setting, void *var);
 void settings_reset(void);
 void sound_settings_apply(void);
@@ -223,18 +291,22 @@ void settings_apply_skins(void);
 
 void settings_apply(bool read_disk);
 void settings_apply_pm_range(void);
-#ifdef HAVE_PLAY_FREQ
-void settings_apply_play_freq(int value, bool playback);
+#ifdef HAVE_COMPOSITE_VIDEO_OUT
+void settings_apply_videoout(int mode);
 #endif
 void settings_display(void);
 
-enum optiontype { INT, BOOL };
+enum optiontype { RB_INT, RB_BOOL };
 
-const struct settings_list* find_setting(const void* variable, int *id);
-const struct settings_list* find_setting_by_cfgname(const char* name, int *id);
-bool cfg_int_to_string(int setting_id, int val, char* buf, int buf_len);
-bool cfg_string_to_int(int setting_id, int* out, const char* str);
-bool cfg_to_string(int setting_id, char* buf, int buf_len);
+const struct settings_list* find_setting(const void* variable);
+const struct settings_list* find_setting_by_cfgname(const char* name);
+bool cfg_int_to_string(const struct settings_list *setting, int val, char* buf, int buf_len);
+bool cfg_string_to_int(const struct settings_list *setting, int* out, const char* str);
+void cfg_to_string(const struct settings_list *setting, char* buf, int buf_len);
+bool string_to_cfg(const char *name, char* value, bool *theme_changed);
+
+bool copy_filename_setting(char *buf, size_t buflen, const char *input,
+                           const struct filename_setting *fs);
 bool set_bool_options(const char* string, const bool* variable,
                       const char* yes_str, int yes_voice,
                       const char* no_str, int no_voice,
@@ -253,21 +325,26 @@ bool set_int_ex(const unsigned char* string, const char* unit, int voice_unit,
              const char* (*formatter)(char*, size_t, int, const char*),
              int32_t (*get_talk_id)(int, int));
 
-void set_file(const char* filename, char* setting, const int maxlen);
+void set_file(const char* filename, char* setting);
 
 bool set_option(const char* string, const void* variable, enum optiontype type,
                 const struct opt_items* options, int numoptions, void (*function)(int));
 
-
+const char* setting_get_cfgvals(const struct settings_list *setting);
 
 /** global_settings and global_status struct definitions **/
 
 struct system_status
 {
+    int volume;     /* audio output volume in decibels range depends on the dac */
     int resume_index;  /* index in playlist (-1 for no active resume) */
     uint32_t resume_crc32; /* crc32 of the name of the file */
     uint32_t resume_elapsed; /* elapsed time in last file */
     uint32_t resume_offset; /* byte offset in mp3 file */
+#ifdef HAVE_PITCHCONTROL
+    int32_t resume_pitch;
+    int32_t resume_speed;
+#endif
     int runtime;       /* current runtime since last charge */
     int topruntime;    /* top known runtime */
 #ifdef HAVE_DIRCACHE
@@ -277,36 +354,24 @@ struct system_status
     int last_frequency;  /* Last frequency for resuming, in FREQ_STEP units,
                             relative to MIN_FREQ */
 #endif
-    signed char last_screen;
+    int last_screen;
+    int last_browser;
     int  viewer_icon_count;
     int last_volume_change; /* tick the last volume change happened. skins use this */
-#ifdef HAVE_LCD_BITMAP
     int font_id[NB_SCREENS]; /* font id of the settings font for each screen */
-#endif
 
+    int resume_modified; /* playlist is modified (=> warn before erase) */
+    char browse_last_folder[MAX_PATH];/* only saved if keep_directory = true */
 };
 
 struct user_settings
 {
     /* audio settings */
-
-    int volume;     /* audio output volume in decibels range depends on the dac */
     int balance;    /* stereo balance: -100 - +100 -100=left  0=bal +100=right  */
     int bass;       /* bass boost/cut in decibels                               */
     int treble;     /* treble boost/cut in decibels                             */
     int channel_config; /* Stereo, Mono, Custom, Mono left, Mono right, Karaoke */
     int stereo_width; /* 0-255% */
-
-#if CONFIG_CODEC != SWCODEC
-    int  loudness;      /* loudness eq:          0-100 0=off   100=max         */
-    int  avc;           /* auto volume correct:  0=off, 1=20ms, 2=2s 3=4s 4=8s */
-    int  mdb_strength;  /* 0-127dB */
-    int  mdb_harmonics; /* 0-100% */
-    int  mdb_center;    /* 20-300Hz */
-    int  mdb_shape;     /* 50-300Hz */
-    bool mdb_enable;    /* true/false */
-    bool superbass;     /* true/false */
-#endif
 
 #ifdef AUDIOHW_HAVE_BASS_CUTOFF
     int bass_cutoff;
@@ -315,7 +380,6 @@ struct user_settings
     int treble_cutoff;
 #endif
 
-#if CONFIG_CODEC == SWCODEC
 #ifdef HAVE_CROSSFADE
     /* Crossfade */
     int crossfade;     /* Enable crossfade (0=off, 1=shuffle, 2=trackskip,
@@ -350,10 +414,8 @@ struct user_settings
 #ifdef HAVE_PITCHCONTROL
     bool timestretch_enabled;
 #endif
-#endif /* CONFIG_CODEC == SWCODEC */
 
 #ifdef HAVE_RECORDING
-#if CONFIG_CODEC == SWCODEC
     int rec_format;    /* record format index */
     int rec_mono_mode; /* how to create mono: L, R, L+R */
 
@@ -367,9 +429,6 @@ struct user_settings
 #endif
     /* Encoder Settings End */
 
-#else
-    int rec_quality;   /* 0-7 */
-#endif  /* CONFIG_CODEC == SWCODEC */
     int rec_source;    /* 0=mic, 1=line, 2=S/PDIF, 2 or 3=FM Radio */
     int rec_frequency; /* 0 = 44.1kHz (depends on target)
                           1 = 48kHz
@@ -386,11 +445,7 @@ struct user_settings
     bool rec_editable; /* true means that the bit reservoir is off */
 
     /* note: timesplit setting is not saved */
-    int rec_timesplit; /* 0 = off,
-                          1 = 00:05, 2 = 00:10, 3 = 00:15, 4 = 00:30
-                          5 = 01:00, 6 = 02:00, 7 = 04:00, 8 = 06:00
-                          9 = 08:00, 10= 10:00, 11= 12:00, 12= 18:00,
-                          13= 24:00 */
+    int rec_timesplit;  /* IN MINUTES 0 = off */
     int rec_sizesplit; /* 0 = off,
                           1 = 5MB, 2 = 10MB, 3 = 15MB, 4 = 32MB
                           5 = 64MB, 6 = 75MB, 7 = 100MB, 8 = 128MB
@@ -449,6 +504,9 @@ struct user_settings
     unsigned char rfms_file[MAX_FILENAME+1];  /* last remote-fms */
 #endif
 #endif /* CONFIG_TUNER */
+#if defined(HAVE_RDS_CAP) && defined(CONFIG_RTC)
+    bool sync_rds_time; /* use RDS time to set the clock */
+#endif
 
     /* misc options */
 #ifndef HAVE_WHEEL_ACCELERATION
@@ -465,18 +523,16 @@ struct user_settings
 #endif
 
     int  pause_rewind; /* time in s to rewind when pausing */
-#ifdef HAVE_HEADPHONE_DETECTION
+#if defined(HAVE_HEADPHONE_DETECTION) || defined(HAVE_LINEOUT_DETECTION)
     int  unplug_mode; /* pause on headphone unplug */
     bool unplug_autoresume; /* disable auto-resume if no phones */
 #endif
 
 #ifdef HAVE_QUICKSCREEN
-    int qs_items[QUICKSCREEN_ITEM_COUNT];
+    const struct settings_list *qs_items[QUICKSCREEN_ITEM_COUNT];
 #endif
 
-#if CONFIG_RTC
     int timeformat;    /* time format: 0=24 hour clock, 1=12 hour clock */
-#endif
 
 #ifdef HAVE_DISK_STORAGE
     int disk_spindown; /* time until disk spindown, in seconds (0=off) */
@@ -490,10 +546,11 @@ struct user_settings
     int default_codepage;   /* set default codepage for tag conversion */
     bool hold_lr_for_scroll_in_list; /* hold L/R scrolls the list left/right */
     bool play_selected; /* Plays selected file even in shuffle mode */
+    int single_mode;    /* single mode - stop after every track, album, album artist,
+                           artist, composer, work, or genre */
     bool party_mode;    /* party mode - unstoppable music */
-    bool audioscrobbler; /* Audioscrobbler logging  */
-    bool cuesheet;
     bool car_adapter_mode; /* 0=off 1=on */
+    int car_adapter_mode_delay; /* delay before resume,  in seconds*/
     int start_in_screen;
 #if defined(HAVE_RTC_ALARM) && \
     (defined(HAVE_RECORDING) || CONFIG_TUNER)
@@ -510,9 +567,7 @@ struct user_settings
     int peak_meter_max; /* range maximum */
 
     unsigned char wps_file[MAX_FILENAME+1];  /* last wps */
-#ifdef HAVE_LCD_BITMAP
     unsigned char sbs_file[MAX_FILENAME+1];  /* last statusbar skin */
-#endif
 #ifdef HAVE_REMOTE_LCD
     unsigned char rwps_file[MAX_FILENAME+1];  /* last remote-wps */
     unsigned char rsbs_file[MAX_FILENAME+1];  /* last remote statusbar skin */
@@ -528,13 +583,8 @@ struct user_settings
     int statusbar;    /* STATUSBAR_* enum values */
 #ifdef HAVE_REMOTE_LCD
     int remote_statusbar;
-#endif        
-
-#if CONFIG_KEYPAD == RECORDER_PAD
-    bool buttonbar;    /* 0=hide, 1=show */
 #endif
 
-#ifdef HAVE_LCD_BITMAP
     int scrollbar;    /* SCROLLBAR_* enum values */
     int scrollbar_width;
 
@@ -545,11 +595,12 @@ struct user_settings
     int list_separator_height; /* -1=auto (== 1 currently), 0=disabled, X=height in pixels */
     int list_separator_color;
 #endif
-#endif
     /* goto current song when exiting WPS */
     bool browse_current; /* 1=goto current song,
                             0=goto previous location */
     bool scroll_paginated; /* 0=dont 1=do */
+    bool list_wraparound;  /* wrap around to opposite end of list when scrolling */
+    int  list_order;       /* order for numeric lists (ascending or descending) */
     int  scroll_speed;     /* long texts scrolling speed: 1-30 */
     int  bidir_limit;      /* bidir scroll length limit */
     int  scroll_delay;     /* delay (in 1/10s) before starting scroll */
@@ -559,22 +610,24 @@ struct user_settings
     int autoloadbookmark;   /* auto load option: 0=off, 1=ask, 2=on */
     int autocreatebookmark; /* auto create option: 0=off, 1=ask, 2=on */
     bool autoupdatebookmark;/* auto update option */
-    int usemrb;             /* use MRB list: 0=No, 1=Yes, 2=One per playlist */
+    int usemrb;             /* use MRB list: 0=No, 1=Yes, 2=One per playlist,
+                                             3=One per playlist and track */
 
 #ifdef HAVE_DIRCACHE
     bool dircache;          /* enable directory cache */
 #endif
 #ifdef HAVE_TAGCACHE
 #ifdef HAVE_TC_RAMCACHE
-    bool tagcache_ram;        /* load tagcache to ram? */
+    int tagcache_ram;        /* load tagcache to ram: 1=on, 2=quick (ignore dircache) */
 #endif
     bool tagcache_autoupdate; /* automatically keep tagcache in sync? */
     bool autoresume_enable;   /* enable auto-resume feature? */
     int autoresume_automatic; /* resume next track? 0=never, 1=always,
                                  2=custom */
-    unsigned char autoresume_paths[MAX_PATHNAME+1]; /* colon-separated list */
+    unsigned char autoresume_paths[MAX_PATHLIST+1]; /* colon-separated list */
     bool runtimedb;           /* runtime database active? */
-    unsigned char tagcache_scan_paths[MAX_PATHNAME+1];
+    unsigned char tagcache_scan_paths[MAX_PATHLIST+1];
+    unsigned char tagcache_db_path[MAX_PATHNAME+1];
 #endif /* HAVE_TAGCACHE */
 
 #if LCD_DEPTH > 1
@@ -599,6 +652,13 @@ struct user_settings
     bool fade_on_stop; /* fade on pause/unpause/stop */
     bool playlist_shuffle;
     bool warnon_erase_dynplaylist; /* warn when erasing dynamic playlist */
+    bool keep_current_track_on_replace_playlist;
+    bool show_shuffled_adding_options; /* whether to display options for adding shuffled tracks to dynamic playlist */
+    int show_queue_options; /* how and whether to display options to queue tracks */
+#ifdef HAVE_ALBUMART
+    int album_art; /* switch off album art display or choose preferred source */
+#endif
+    bool rewind_across_tracks;
 
     /* playlist viewer settings */
     bool playlist_viewer_icons; /* display icons on viewer */
@@ -613,21 +673,19 @@ struct user_settings
     bool talk_file_clip; /* use file .talk clips */
     bool talk_filetype; /* say file type */
     bool talk_battery_level;
+    int  talk_mixer_amp; /* Relative volume of voices, MIX_AMP_MPUTE->MIX_AMP_UNITY */
 
     /* file browser sorting */
     bool sort_case; /* dir sort order: 0=case insensitive, 1=sensitive */
     int sort_dir;   /* 0=alpha, 1=date (old first), 2=date (new first) */
     int sort_file;  /* 0=alpha, 1=date, 2=date (new first), 3=type */
+    int sort_playlists; /* in playlist catalog 0=alpha, 1=date, 2=date (new first) */
     int interpret_numbers; /* true=strnatcmp, false=strcmp */
 
     /* power settings */
     int poweroff;   /* idle power off timer */
-#if BATTERY_CAPACITY_DEFAULT > 0
+#if BATTERY_CAPACITY_INC > 0
     int battery_capacity; /* in mAh */
-#endif
-
-#if BATTERY_TYPES_COUNT > 1
-    int battery_type;  /* for units which can take multiple types (Ondio). */
 #endif
 #ifdef HAVE_SPDIF_POWER
     bool spdif_enable; /* S/PDIF power on/off */
@@ -635,13 +693,11 @@ struct user_settings
 #ifdef HAVE_USB_CHARGING_ENABLE
     int usb_charging;
 #endif
-
     /* device settings */
 #ifdef HAVE_LCD_CONTRAST
     int contrast;   /* lcd contrast */
 #endif
 
-#ifdef HAVE_LCD_BITMAP
 #ifdef HAVE_LCD_INVERT
     bool invert;    /* invert display */
 #endif
@@ -652,6 +708,7 @@ struct user_settings
     int  screen_scroll_step;
     int  show_path_in_browser; /* 0=off, 1=current directory, 2=full path */
     bool offset_out_of_view;
+    bool disable_mainmenu_scrolling;
     unsigned char icon_file[MAX_FILENAME+1];
     unsigned char viewers_icon_file[MAX_FILENAME+1];
     unsigned char font_file[MAX_FILENAME+1]; /* last font */
@@ -660,25 +717,29 @@ struct user_settings
     unsigned char remote_font_file[MAX_FILENAME+1]; /* last font */
 #endif
     unsigned char kbd_file[MAX_FILENAME+1];  /* last keyboard */
-#endif /* HAVE_LCD_BITMAP */
-    int  backlight_timeout;  /* backlight off timeout:  0-18 0=never,
-                               1=always,
-                               then according to timeout_values[] */
+    int  backlight_timeout;  /* backlight off timeout:  -1=never,
+                                0=always, or time in seconds */
     bool caption_backlight; /* turn on backlight at end and start of track */
     bool bl_filter_first_keypress;   /* filter first keypress when dark? */
 #if CONFIG_CHARGING
     int backlight_timeout_plugged;
 #endif
+#ifndef HAS_BUTTON_HOLD
+    bool bt_selective_softlock_actions;
+    int bt_selective_softlock_actions_mask;
+#endif
 #ifdef HAVE_BACKLIGHT
-#ifdef HAS_BUTTON_HOLD
+    bool bl_selective_actions; /* backlight disable on some actions */
+    int  bl_selective_actions_mask;/* mask of actions that will not enable backlight */
     int backlight_on_button_hold; /* what to do with backlight when hold
                                      switch is on */
-#endif
 #ifdef HAVE_LCD_SLEEP_SETTING
     int lcd_sleep_after_backlight_off; /* when to put lcd to sleep after backlight
-                                          has turned off */
+                                          has turned off:  -1=never, 0=always,
+                                          or time in seconds */
 #endif
-#endif
+#endif /* HAVE_BACKLIGHT */
+
 #if defined(HAVE_BACKLIGHT_FADING_INT_SETTING)
     int backlight_fade_in;  /* backlight fade in timing: 0..3 */
     int backlight_fade_out; /* backlight fade in timing: 0..7 */
@@ -686,15 +747,18 @@ struct user_settings
     bool backlight_fade_in;
     bool backlight_fade_out;
 #endif
-#ifdef HAVE_BACKLIGHT_BRIGHTNESS 
+#ifdef HAVE_BACKLIGHT_BRIGHTNESS
     int brightness;
+#endif
+#ifdef HAVE_COMPOSITE_VIDEO_OUT
+    int composite_video_output;
 #endif
 
 #ifdef HAVE_REMOTE_LCD
     /* remote lcd */
     int  remote_contrast;          /* lcd contrast:       0-63 0=low 63=high */
-    int  remote_backlight_timeout; /* backlight off timeout:  0-18 0=never,
-                                   1=always, then according to timeout_values[] */
+    int  remote_backlight_timeout; /* backlight off timeout:  -1=never,
+                                      0=always, or time in seconds */
     int  remote_backlight_timeout_plugged;
     int  remote_scroll_speed;      /* long texts scrolling speed: 1-30 */
     int  remote_scroll_delay;      /* delay (in 1/10s) before starting scroll */
@@ -716,10 +780,6 @@ struct user_settings
 #endif
 #endif /* HAVE_REMOTE_LCD */
 
-#if CONFIG_CODEC == MAS3507D
-    bool line_in;       /* false=off, true=active */
-#endif
-
 #ifdef HAVE_BUTTON_LIGHT
     int buttonlight_timeout;
 #endif
@@ -738,21 +798,24 @@ struct user_settings
 #endif
 
 #ifdef HAVE_SPEAKER
-    bool speaker_enabled;
-#endif
+    int speaker_mode; /* 0: off, 1: on, 2: auto (only if headphone detection) */
+#endif /* HAVE_SPEAKER */
     bool prevent_skip;
 
 #ifdef HAVE_TOUCHSCREEN
     int touch_mode;
+    bool touch_enable_flick_shortcuts;
     struct touchscreen_parameter ts_calibration_data;
+    struct list_kinetic_scroll_settings kinetic_scroll_accel;
+    struct list_kinetic_scroll_settings kinetic_scroll_brake;
+    struct list_kinetic_scroll_settings kinetic_scroll_decel;
+    struct list_kinetic_scroll_settings kinetic_scroll_press;
 #endif
 
 #ifdef HAVE_PITCHCONTROL
     /* pitch screen settings */
     bool pitch_mode_semitone;
-#if CONFIG_CODEC == SWCODEC
     bool pitch_mode_timestretch;
-#endif
 #endif
     /* If values are just added to the end, no need to bump plugin API
        version. */
@@ -763,24 +826,27 @@ struct user_settings
     int usb_keypad_mode;
 #endif
 
+#if defined(USB_ENABLE_AUDIO) || defined(HAVE_HOST_USB_AUDIO)
+    int usb_audio;
+#endif
+
 #if defined(USB_ENABLE_STORAGE) && defined(HAVE_MULTIDRIVE)
     bool usb_skip_first_drive;
 #endif
 
-#ifdef HAVE_LCD_BITMAP
     unsigned char ui_vp_config[64]; /* viewport string for the lists */
 #ifdef HAVE_REMOTE_LCD
     unsigned char remote_ui_vp_config[64]; /* viewport string for the remote lists */
 #endif
-#endif
 
-#if CONFIG_CODEC == SWCODEC
     struct compressor_settings compressor_settings;
-#endif
 
     int sleeptimer_duration; /* In minutes; 0=off */
     bool sleeptimer_on_startup;
     bool keypress_restarts_sleeptimer;
+
+    bool show_shutdown_message; /* toggle whether display lights up and displays message
+                                when shutting down */
 
 #ifdef HAVE_MORSE_INPUT
     bool morse_input; /* text input method setting */
@@ -789,14 +855,13 @@ struct user_settings
 #ifdef HAVE_HOTKEY
     /* hotkey assignments - acceptable values are in
        hotkey_action enum in onplay.h */
-    int hotkey_wps;
     int hotkey_tree;
 #endif
-
-#if CONFIG_CODEC == SWCODEC
+    /* WPS context assignments - acceptable values are in
+       hotkey_action enum in onplay.h */
+    int context_wps;
     /* When resuming playback (after a stop), rewind this number of seconds */
     int resume_rewind;
-#endif
 
 #ifdef AUDIOHW_HAVE_DEPTH_3D
     int depth_3d;
@@ -804,6 +869,10 @@ struct user_settings
 
 #ifdef AUDIOHW_HAVE_FILTER_ROLL_OFF
     int roll_off;
+#endif
+
+#ifdef AUDIOHW_HAVE_POWER_MODE
+    int power_mode;
 #endif
 
 #ifdef AUDIOHW_HAVE_EQ
@@ -822,13 +891,12 @@ struct user_settings
 #endif /* AUDIOHW_HAVE_EQ */
 
 #ifdef HAVE_HARDWARE_CLICK
-#if CONFIG_CODEC == SWCODEC
     bool keyclick_hardware; /* hardware piezo keyclick */
-#endif
 #endif
 
     char start_directory[MAX_PATHNAME+1];
     /* Has the root been customized from the .cfg file? false = no, true = loaded from cfg */
+    bool keep_directory;  /* this saves the last path visited in the file browser */
     bool root_menu_customized;
 #ifdef HAVE_QUICKSCREEN
     bool shortcuts_replaces_qs;
@@ -838,6 +906,11 @@ struct user_settings
     int play_frequency; /* core audio output frequency selection */
 #endif
     int volume_limit; /* maximum volume limit */
+
+#ifdef HAVE_PERCEPTUAL_VOLUME
+    int volume_adjust_mode;
+    int volume_adjust_norm_steps;
+#endif
 
     int surround_enabled;
     int surround_balance;
@@ -853,12 +926,35 @@ struct user_settings
 
 #if defined(DX50) || defined(DX90)
     int governor;
+#endif
+#if !defined(SIMULATOR) && !defined(USB_NONE) && (defined(HAVE_USB_ADB) || defined(HAVE_USB_POWER))
     int usb_mode;
+#endif
+#if defined(BUTTON_REC) || \
+    (CONFIG_KEYPAD == GIGABEAT_PAD) || \
+    (CONFIG_KEYPAD == IPOD_4G_PAD) || \
+    (CONFIG_KEYPAD == IRIVER_H10_PAD)
+    bool clear_settings_on_hold;
+#endif
+#if defined(HAVE_EROS_QN_CODEC)
+    int hp_lo_select; /* indicates automatic, headphone-only, or lineout-only operation */
+#endif
+    bool audioscrobbler; /* log tracks in Last.fm scrobbler format */
+    bool playback_log; /* ROCKBOX_DIR/playback.log for tracks played */
+#if defined(HAVE_GENERAL_PURPOSE_LED)
+    bool use_led_indicators;
+#endif
+#ifdef HAVE_RECORDING
+    /* last wrs, "-" for none: without one, or without the file for this
+     * screen size, the recording screen draws itself. At the end, not with
+     * the other skins, to keep the layout plugins see. */
+    unsigned char wrs_file[MAX_FILENAME+1];
+#ifdef HAVE_REMOTE_LCD
+    unsigned char rwrs_file[MAX_FILENAME+1];  /* last remote-wrs */
+#endif
 #endif
 };
 
-/** global variables **/
-extern long lasttime;
 /* global settings */
 extern struct user_settings global_settings;
 /* global status */

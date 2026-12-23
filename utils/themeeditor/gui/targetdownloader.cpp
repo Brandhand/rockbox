@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Robert Bieber
  *
@@ -49,8 +48,9 @@ TargetDownloader::TargetDownloader(QWidget *parent, QString path) :
         ui->label->setText(tr("Downloading targetdb"));
 
         QNetworkRequest request;
-        request.setUrl(QUrl("http://svn.rockbox.org/viewvc.cgi/trunk/utils/"
-                            "themeeditor/resources/targetdb"));
+        request.setUrl(
+                QUrl("https://git.rockbox.org/cgit/rockbox.git/plain/"
+                     "utils/themeeditor/resources/targetdb"));
         request.setRawHeader("User-Agent", "Rockbox Theme Editor");
 
         reply = manager->get(request);
@@ -129,6 +129,7 @@ void TargetDownloader::finished()
 void TargetDownloader::netError(QNetworkReply::NetworkError code)
 {
     ui->label->setText(tr("Network error: ") + reply->errorString());
+    (void)code;
 }
 
 void TargetDownloader::closeEvent(QCloseEvent *event)

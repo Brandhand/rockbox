@@ -9,13 +9,10 @@
 #define MODEL_NUMBER 1
 
 /* define this if you use an ATA controller */
-#define CONFIG_STORAGE STORAGE_ATA
+#define CONFIG_STORAGE STORAGE(0, ATA)
 
 /*define this if the ATA controller and method of USB access support LBA48 */
 #define HAVE_LBA48
-
-/* define this if you have a bitmap LCD display */
-#define HAVE_LCD_BITMAP
 
 /* define this if you want album art for this target */
 #define HAVE_ALBUMART
@@ -73,9 +70,6 @@
 /* Define this to enable morse code input */
 #define HAVE_MORSE_INPUT
 
-/* Define this if you do software codec */
-#define CONFIG_CODEC SWCODEC
-
 /* Define this if you have an remote lcd */
 #define HAVE_REMOTE_LCD
 
@@ -98,7 +92,7 @@
 #define HAVE_SW_POWEROFF
 
 /* The number of bytes reserved for loadable codecs */
-#define CODEC_SIZE 0x100000
+#define CODEC_SIZE 0x80000
 
 /* The number of bytes reserved for loadable plugins */
 #define PLUGIN_BUFFER_SIZE 0x80000
@@ -114,7 +108,7 @@
 #define HAVE_RECORDING
 
 /* define hardware samples rate caps mask */
-#define HW_SAMPR_CAPS   (SAMPR_CAP_88 | SAMPR_CAP_44 | SAMPR_CAP_22 | SAMPR_CAP_11)
+#define HW_SAMPR_CAPS   (/*SAMPR_CAP_88 |*/ SAMPR_CAP_44 | SAMPR_CAP_22 | SAMPR_CAP_11)
 
 /* define the bitmask of recording sample rates */
 #define REC_SAMPR_CAPS  (SAMPR_CAP_44 | SAMPR_CAP_22 | SAMPR_CAP_11)
@@ -127,7 +121,7 @@
 #define BATTERY_CAPACITY_MIN 1300 /* min. capacity selectable */
 #define BATTERY_CAPACITY_MAX 3200 /* max. capacity selectable */
 #define BATTERY_CAPACITY_INC 50   /* capacity increment */
-#define BATTERY_TYPES_COUNT  1    /* only one type */
+
 
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 
@@ -136,7 +130,7 @@
 
 /* define current usage levels */
 #define CURRENT_NORMAL     80  /* 16h playback on 1300mAh battery */
-#define CURRENT_BACKLIGHT  23  /* from IriverBattery twiki page */
+#define CURRENT_BACKLIGHT  23  /* from IriverBattery wiki page */
 #define CURRENT_SPDIF_OUT  10  /* optical SPDIF output on */
 #define CURRENT_RECORD    105  /* additional current while recording */
 #define CURRENT_REMOTE      8  /* additional current when remote connected */
@@ -146,10 +140,6 @@
 
 /* Define this if you want to use coldfire's i2c interface */
 #define CONFIG_I2C I2C_COLDFIRE
-
-/* Define this if you can run rockbox from flash memory */
-/* In theory we can, but somebody needs to verify there are no issues. */
-#define HAVE_FLASHED_ROCKBOX
 
 /* define this if the hardware can be powered off while charging */
 #define HAVE_POWEROFF_WHILE_CHARGING
@@ -163,12 +153,6 @@
 /* Define this if you have ATA power-off control */
 #define HAVE_ATA_POWER_OFF
 
-/* Offset ( in the firmware file's header ) to the file CRC */
-#define FIRMWARE_OFFSET_FILE_CRC 0
-
-/* Offset ( in the firmware file's header ) to the real data */
-#define FIRMWARE_OFFSET_FILE_DATA 8
-
 #define HAVE_ATA_LED_CTRL
 
 /* Define this if you have adjustable CPU frequency */
@@ -176,8 +160,8 @@
 
 #define BOOTFILE_EXT "iriver"
 #define BOOTFILE "rockbox." BOOTFILE_EXT
-#define BOOTDIR "/.rockbox"
 
+#define FLASH_BASE             0x00000000
 #define BOOTLOADER_ENTRYPOINT  0x001F0000
 #define FLASH_RAMIMAGE_ENTRY   0x00001000
 #define FLASH_ROMIMAGE_ENTRY   0x00100000

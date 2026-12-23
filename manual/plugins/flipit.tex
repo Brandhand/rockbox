@@ -1,4 +1,3 @@
-% $Id$ %
 \subsection{Flipit}
 \screenshot{plugins/images/ss-flipit}{Flipit}{img:flipit}
 Flipping the colour of the token under the cursor also flips the tokens
@@ -6,33 +5,32 @@ above, below, left and right of the cursor.  The aim is to end up with
 a screen containing tokens of only one colour.
 
 \begin{btnmap}
-\opt{PLAYER_PAD}{\ButtonOn{} / \ButtonMenu{} / \ButtonLeft{} / \ButtonRight}
-\opt{RECORDER_PAD,ONDIO_PAD,IRIVER_H100_PAD,IRIVER_H300_PAD,IAUDIO_X5_PAD%
+\opt{IRIVER_H100_PAD,IRIVER_H300_PAD,IAUDIO_X5_PAD%
     ,SANSA_E200_PAD,SANSA_FUZE_PAD,SANSA_C200_PAD,SANSA_CLIP_PAD,GIGABEAT_PAD,GIGABEAT_S_PAD%
-    ,MROBE100_PAD,PBELL_VIBE500_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}
+    ,MROBE100_PAD,PBELL_VIBE500_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD%
+    ,RG_NANO_PAD}
     {\ButtonUp{} / \ButtonDown{} / \ButtonLeft{} / \ButtonRight}
 \opt{IPOD_4G_PAD,IPOD_3G_PAD}{\ButtonMenu{} / \ButtonPlay{} / \ButtonLeft{} / \ButtonRight}
 \opt{IRIVER_H10_PAD}{\ButtonScrollUp{} / \ButtonScrollDown{} / \ButtonLeft{} / \ButtonRight}
 \opt{MPIO_HD300_PAD}{\ButtonScrollUp / \ButtonScrollDown / \ButtonRew / \ButtonFF}
-       \opt{HAVEREMOTEKEYMAP}{& }
 \opt{COWON_D2_PAD}{\TouchTopMiddle{} / \TouchBottomMiddle{} / \TouchMidLeft{} / \TouchMidRight}
+\opt{XDUOO_X3_PAD}{\ButtonPrev{} / \ButtonNext{} / \ButtonHome{} / \ButtonOption}
+       \opt{HAVEREMOTEKEYMAP}{& }
     & Move the cursor \\
-\opt{PLAYER_PAD,RECORDER_PAD}{\ButtonPlay}
-\opt{ONDIO_PAD}{\ButtonMenu}
+\opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonPlay}
 \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,IPOD_4G_PAD,IPOD_3G_PAD,IAUDIO_X5_PAD%
     ,SANSA_E200_PAD,SANSA_FUZE_PAD,SANSA_C200_PAD,GIGABEAT_PAD,GIGABEAT_S_PAD%
     ,MROBE100_PAD,SANSA_FUZEPLUS_PAD}
     {\ButtonSelect}
-\opt{IRIVER_H10_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonRew}
+\opt{IRIVER_H10_PAD}{\ButtonRew}
 \opt{COWON_D2_PAD}{\TouchCenter}
 \opt{PBELL_VIBE500_PAD}{\ButtonOK}
 \opt{MPIO_HD300_PAD}{\ButtonEnter}
 \opt{SANSA_CLIP_PAD}{\ButtonHome}
+\opt{XDUOO_X3_PAD}{\ButtonPlay}
+\opt{RG_NANO_PAD}{\ButtonA}
        \opt{HAVEREMOTEKEYMAP}{& }
     & Flip \\
-\opt{PLAYER_PAD}{\ButtonOn+\ButtonLeft}
-\opt{RECORDER_PAD}{\ButtonFOne}
-\opt{ONDIO_PAD}{\ButtonMenu+\ButtonLeft}
 \opt{IRIVER_H100_PAD,IRIVER_H300_PAD}{\ButtonMode}
 \opt{IPOD_4G_PAD,IPOD_3G_PAD}{\ButtonSelect+\ButtonLeft}
 \opt{IAUDIO_X5_PAD,IRIVER_H10_PAD}{\ButtonPlay+\ButtonLeft}
@@ -41,13 +39,12 @@ a screen containing tokens of only one colour.
 \opt{SANSA_FUZE_PAD}{\ButtonSelect+\ButtonLeft}
 \opt{GIGABEAT_PAD,GIGABEAT_S_PAD,MROBE100_PAD}{\ButtonMenu}
 \opt{COWON_D2_PAD}{\TouchTopRight}
-\opt{PBELL_VIBE500_PAD,MPIO_HD300_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}%
-    {\ButtonPlay}
+\opt{PBELL_VIBE500_PAD,MPIO_HD300_PAD,SANSA_FUZEPLUS_PAD}{\ButtonPlay}
+\opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonRew}
+\opt{XDUOO_X3_PAD}{\ButtonHome{} + \ButtonPrev{}}
+\opt{RG_NANO_PAD}{\ButtonB}
        \opt{HAVEREMOTEKEYMAP}{& }
     & Shuffle \\
-\opt{PLAYER_PAD}{\ButtonOn+\ButtonRight}
-\opt{RECORDER_PAD}{\ButtonFTwo}
-\opt{ONDIO_PAD}{\ButtonMenu+\ButtonUp}
 \opt{IRIVER_H100_PAD,IRIVER_H300_PAD}{\ButtonOn}
 \opt{IPOD_4G_PAD,IPOD_3G_PAD}{\ButtonSelect+\ButtonPlay}
 \opt{IAUDIO_X5_PAD,IRIVER_H10_PAD}{\ButtonPlay+\ButtonRight}
@@ -59,12 +56,11 @@ a screen containing tokens of only one colour.
 \opt{COWON_D2_PAD}{\TouchBottomLeft}
 \opt{PBELL_VIBE500_PAD,MPIO_HD300_PAD}{\ButtonMenu}
 \opt{SANSA_FUZEPLUS_PAD}{\ButtonBack}
-\opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonFF}
+\opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{Long \ButtonFF}
+\opt{XDUOO_X3_PAD}{\ButtonHome{} + \ButtonNext{}}
+\opt{RG_NANO_PAD}{\ButtonX}
        \opt{HAVEREMOTEKEYMAP}{& }
     & Solve \\
-\opt{PLAYER_PAD}{\ButtonOn+\ButtonPlay}
-\opt{RECORDER_PAD}{\ButtonFThree}
-\opt{ONDIO_PAD}{\ButtonMenu+\ButtonRight}
 \opt{IRIVER_H100_PAD,IRIVER_H300_PAD}{\ButtonRec}
 \opt{IPOD_4G_PAD,IPOD_3G_PAD}{\ButtonSelect+\ButtonRight}
 \opt{IAUDIO_X5_PAD}{\ButtonPlay+\ButtonUp}
@@ -78,19 +74,23 @@ a screen containing tokens of only one colour.
 \opt{PBELL_VIBE500_PAD}{\ButtonCancel}
 \opt{MPIO_HD300_PAD}{\ButtonRec}
 \opt{SANSA_FUZEPLUS_PAD}{\ButtonBottomLeft}
-\opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonFF+\ButtonUp}
+\opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonFF}
+\opt{XDUOO_X3_PAD}{\ButtonHome{} + \ButtonPlay{}}
+\opt{RG_NANO_PAD}{\ButtonY}
        \opt{HAVEREMOTEKEYMAP}{& }
     & Solve step by step \\
-\opt{PLAYER_PAD}{\ButtonStop}
-\opt{RECORDER_PAD,ONDIO_PAD,IRIVER_H100_PAD,IRIVER_H300_PAD}{\ButtonOff}
-\opt{IPOD_4G_PAD,IPOD_3G_PAD}{\ButtonSelect+\ButtonMenu}
+\opt{IRIVER_H100_PAD,IRIVER_H300_PAD}{\ButtonOff}
+\opt{IPOD_4G_PAD,IPOD_3G_PAD}{Long \ButtonSelect}
 \opt{IAUDIO_X5_PAD,IRIVER_H10_PAD,SANSA_E200_PAD,GIGABEAT_PAD,MROBE100_PAD%
     ,SANSA_C200_PAD,SANSA_CLIP_PAD,COWON_D2_PAD,SANSA_FUZEPLUS_PAD}{\ButtonPower}
 \opt{SANSA_FUZE_PAD}{Long \ButtonHome}
 \opt{GIGABEAT_S_PAD}{\ButtonBack}
-\opt{PBELL_VIBE500_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonRec}
+\opt{PBELL_VIBE500_PAD}{\ButtonRec}
+\opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{Long \ButtonRew}
 \opt{MPIO_HD300_PAD}{Long \ButtonMenu}
-       \opt{HAVEREMOTEKEYMAP}{& 
+\opt{XDUOO_X3_PAD}{\ButtonPower}
+\opt{RG_NANO_PAD}{\ButtonStart}
+       \opt{HAVEREMOTEKEYMAP}{&
           \opt{IRIVER_RC_H100_PAD}{\ButtonRCStop}
         }
     & Quit the game \\

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 by Marcin Bukat
  *
@@ -32,6 +31,18 @@ int usb_status = USB_EXTRACTED;
 
 void usb_init_device(void)
 {
+    EN_INT = EN_SUSP_INTR   |  /* Enable Suspend Interrupt */
+             EN_RESUME_INTR |  /* Enable Resume Interrupt */
+             EN_USBRST_INTR |  /* Enable USB Reset Interrupt */
+             EN_OUT0_INTR   |  /* Enable OUT Token receive Interrupt EP0 */
+             EN_IN0_INTR    |  /* Enable IN Token transmits Interrupt EP0 */
+             EN_SETUP_INTR;    /* Enable SETUP Packet Receive Interrupt */
+
+    /* configure INTCON */
+    INTCON = UDC_INTHIGH_ACT |  /* interrupt high active */
+             UDC_INTEN;         /* enable EP0 interrupts */
+
+    usb_drv_startup();
 }
 
 void usb_attach(void)
@@ -39,10 +50,16 @@ void usb_attach(void)
     usb_enable(true);
 }
 
+void usb_drv_connect(void);   /* usb-drv-rk27xx.c */
+
 void usb_enable(bool on)
 {
     if(on)
+    {
         usb_core_init();
+        /* attach only once the core is fully set up - see usb_drv_connect() */
+        usb_drv_connect();
+    }
     else
         usb_core_exit();
 }

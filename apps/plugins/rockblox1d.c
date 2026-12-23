@@ -5,7 +5,6 @@
  *   Jukebox    |    |   ( (__) )  \___|    ( | \_\ ( (__) )    (
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 - 2008 Alexander Papst
  * Idea from http://www.tetris1d.org
@@ -28,7 +27,14 @@ static const struct button_mapping *plugin_contexts[] = { pla_main_ctx };
 #define ONEDROCKBLOX_DOWN              PLA_DOWN
 #define ONEDROCKBLOX_DOWN_REPEAT       PLA_DOWN_REPEAT
 #define ONEDROCKBLOX_QUIT              PLA_EXIT
+
+#if (CONFIG_KEYPAD == IPOD_1G2G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_3G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_4G_PAD)
+#define ONEDROCKBLOX_QUIT2             PLA_UP
+#else
 #define ONEDROCKBLOX_QUIT2             PLA_CANCEL
+#endif
 
 #define mrand(max) (short)(rb->rand()%max)
 
@@ -160,7 +166,7 @@ enum plugin_status plugin_start(const void* parameter)
     /***********
     ** GAMELOOP
     */
-    rb->srand( *rb->current_tick );
+
     
     type_cur_brick = 2 + mrand(3);
     type_next_brick = 2 + mrand(3);

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Daniel Stenberg
  *
@@ -38,6 +37,9 @@
 #include "logf.h"
 #include "mp3data.h"
 #include "platform.h"
+
+#include "metadata.h"
+#include "metadata/metadata_parsers.h"
 
 //#define DEBUG_VERBOSE
 
@@ -112,11 +114,6 @@ static bool is_mp3frameheader(unsigned long head)
         return false;
     if (!(head & LAYER_MASK)) /* no layer? */
         return false;
-#if CONFIG_CODEC != SWCODEC
-    /* The MAS can't decode layer 1, so treat layer 1 data as invalid */
-    if ((head & LAYER_MASK) == LAYER_MASK)
-        return false;
-#endif
     if ((head & BITRATE_MASK) == BITRATE_MASK) /* bad bitrate? */
         return false;
     if (!(head & BITRATE_MASK)) /* no bitrate? */
@@ -217,10 +214,11 @@ static bool headers_have_same_type(unsigned long header1,
 /* Helper function to read 4-byte in big endian format. */
 static void read_uint32be_mp3data(int fd, unsigned long *data)
 {
-#ifdef ROCKBOX_BIG_ENDIAN
-    (void)read(fd, (char*)data, 4);
-#else
-    (void)read(fd, (char*)data, 4);
+    *data = 0;
+    unsigned long ret;
+    if (read(fd, (char*)&ret, sizeof(ret)) == sizeof(ret))
+        *data = ret;
+#ifndef ROCKBOX_BIG_ENDIAN
     *data = betoh32(*data);
 #endif
 }
@@ -262,26 +260,29 @@ static unsigned long __find_next_frame(int fd, long *offset, long max_offset,
                  * seek to this byte position and check if there is another
                  * valid MPEG frame header of the same type. */
                 struct mp3info info;
-                
+
                 /* Gather frame size from given header and seek to next
                  * frame header. */
-                mp3headerinfo(&info, header);
+                if (!mp3headerinfo(&info, header)) continue;
                 lseek(fd, info.frame_size-4, SEEK_CUR);
-                
+
                 /* Read possible next frame header and seek back to last frame
                  * headers byte position. */
                 reference_header = 0;
                 read_uint32be_mp3data(fd, &reference_header);
-                //
-                lseek(fd, -info.frame_size, SEEK_CUR);
-                
-                /* If the current header is of the same type as the previous 
-                 * header we are finished. */
-                if (headers_have_same_type(header, reference_header))
+
+                /* If the current header is of the same type as the previous
+                 * header we are finished.  Rewind to frame data start. */
+                if (headers_have_same_type(header, reference_header)) {
+                    lseek(fd, -info.frame_size, SEEK_CUR);
                     break;
+                }
+                /* Otherwise keep going. Rewind to to start of "next" frame. */
+                lseek(fd, -4, SEEK_CUR);
+                pos += info.frame_size - 4;
             }
         }
-  
+
     } while (true);
 
     *offset = pos - 4;
@@ -340,7 +341,7 @@ static int buf_getbyte(int fd, unsigned char *c)
 static int buf_seek(int fd, int len)
 {
     fnf_read_index += len;
-    if(fnf_read_index > fnf_buf_len)
+    if(fnf_read_index >= fnf_buf_len)
     {
         len = fnf_read_index - fnf_buf_len;
         
@@ -348,23 +349,22 @@ static int buf_seek(int fd, int len)
         if(fnf_buf_len < 0)
             return -1;
 
-        fnf_read_index = 0;
-        fnf_read_index += len;
+        fnf_read_index = len;
     }
     
-    if(fnf_read_index > fnf_buf_len)
+    if(fnf_read_index >= fnf_buf_len)
     {
         return -1;
     }
-    else
-        return 0;
+
+    return 0;
 }
 
 static void buf_init(unsigned char* buf, size_t buflen)
 {
     fnf_buf = buf;
     fnf_buf_len = buflen;
-    fnf_read_index = 0;
+    fnf_read_index = buflen;
 }
 
 static unsigned long buf_find_next_frame(int fd, long *offset, long max_offset)
@@ -452,7 +452,6 @@ static void get_xing_info(struct mp3info *info, unsigned char *buf)
         /* We don't care about this, but need to skip it */
         i += 4;
     }
-#if CONFIG_CODEC==SWCODEC
     i += 21;
     info->enc_delay   = ((int)buf[i  ] << 4) | (buf[i+1] >> 4);
     info->enc_padding = ((int)(buf[i+1]&0xF) << 8) |  buf[i+2];
@@ -465,7 +464,6 @@ static void get_xing_info(struct mp3info *info, unsigned char *buf)
        info->enc_delay   = -1;
        info->enc_padding = -1;
     }
-#endif
 }
 
 /* Extract information from a 'VBRI' header. */
@@ -516,8 +514,8 @@ static int get_next_header_info(int fd, long *bytecount, struct mp3info *info,
 {
     long tmp;
     unsigned long header = 0;
-    
-    header = __find_next_frame(fd, &tmp, 0x20000, 0, fileread, single_header);
+
+    header = __find_next_frame(fd, &tmp, 0x100000, 0, fileread, single_header);
     if(header == 0)
         return -1;
 
@@ -539,18 +537,16 @@ int get_mp3file_info(int fd, struct mp3info *info)
     /* Initialize info and frame */
     memset(info,  0, sizeof(struct mp3info));
     memset(frame, 0, sizeof(frame));
-    
-#if CONFIG_CODEC==SWCODEC
+
     /* These two are needed for proper LAME gapless MP3 playback */
     info->enc_delay   = -1;
     info->enc_padding = -1;
-#endif
 
     /* Get the very first single MPEG frame. */
     result = get_next_header_info(fd, &bytecount, info, true);
     if(result)
         return result;
-    
+
     /* Read the amount of frame data to the buffer that is required for the 
      * vbr tag parsing. Skip the rest. */
     buf_size = MIN(info->frame_size-4, (int)sizeof(frame));
@@ -601,14 +597,18 @@ int get_mp3file_info(int fd, struct mp3info *info)
     }
     else
     {
+        long offset;
+
         VDEBUGF("-- No VBR header --\n");
         
         /* There was no VBR header found. So, we seek back to beginning and
          * search for the first MPEG frame header of the mp3 stream. */
-        lseek(fd, -info->frame_size, SEEK_CUR);
+        offset = lseek(fd, -info->frame_size, SEEK_CUR);
         result = get_next_header_info(fd, &bytecount, info, false);
         if(result)
             return result;
+
+        info->byte_count = ffilesize(fd) - getid3v1len(fd) - offset - bytecount;
     }
 
     return bytecount;
@@ -647,7 +647,7 @@ int count_mp3_frames(int fd,  int startpos,  int filesize,
     num_frames = 0;
     cnt = 0;
     
-    while((header = buf_find_next_frame(fd, &bytes, header_template))) {
+    while((header = buf_find_next_frame(fd, &bytes, startpos + filesize))) {
         mp3headerinfo(&info, header);
 
         if(!header_template)
@@ -723,7 +723,7 @@ int create_xing_header(int fd, long startpos, long filesize,
             /* Advance from the last seek point to this one */
             for(j = 0;j < pos - last_pos;j++)
             {
-                header = buf_find_next_frame(fd, &bytes, header_template);
+                header = buf_find_next_frame(fd, &bytes, startpos + filesize);
                 filepos += bytes;
                 mp3headerinfo(&info, header);
                 buf_seek(fd, info.frame_size-4);
@@ -770,7 +770,11 @@ int create_xing_header(int fd, long startpos, long filesize,
             last_pos = pos;
         }
     }
-    
+    else
+    {
+        memset(toc, 0, sizeof(toc));
+    }
+
     /* Use the template header and create a new one.
        We ignore the Protection bit even if the rest of the stream is
        protected. */

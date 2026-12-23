@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Will Robertson
  *
@@ -417,13 +416,13 @@ void ata_dma_set_mode(unsigned char mode)
     else if (dmamode == 0x40 && modeidx <= ATA_MAX_UDMA)
     {
         /* Using Ultra DMA */
-        ata_set_udma_timings(dmamode);
+        ata_set_udma_timings(modeidx);
         ata_dma_selected = ATA_DMA_UDMA;
     }
     else if (dmamode == 0x20 && modeidx <= ATA_MAX_MWDMA)
     {
         /* Using Multiword DMA */
-        ata_set_mdma_timings(dmamode);
+        ata_set_mdma_timings(modeidx);
         ata_dma_selected = ATA_DMA_MWDMA;
     }
     else
@@ -650,9 +649,17 @@ bool ata_dma_finish(void)
 
 static int ata_wait_status(unsigned status, unsigned mask, int timeout)
 {
-    long busy_timeout = usec_timer() + 2;
+    long busy_timeout;
     long end_tick = current_tick + timeout;
-    
+
+    /* A drive may take up to 400 ns after a command to set BSY.  At 528
+       MHz the status was read sooner: after each wake-up from standby,
+       IDENTIFY found neither BSY nor DRQ set and was taken to have
+       failed.  Wait at least a microsecond by the timer, whatever the
+       core's clock. */
+    udelay(2);
+    busy_timeout = usec_timer() + 2;
+
     while (1)
     {
         if ((ATA_DRIVE_STATUS & mask) == status)

@@ -4,6 +4,8 @@ OUTPUT_FORMAT("elf32-littlemips")
 OUTPUT_ARCH(MIPS)
 ENTRY(_start)
 STARTUP(target/mips/ingenic_jz47xx/crt0.o)
+INPUT(target/mips/exception-mips.o)
+INPUT(target/mips/system-mips.o)
 
 #define DRAMSIZE ((MEMORYSIZE-4) * 0x100000)
 
@@ -21,11 +23,17 @@ SECTIONS
 {
     . = DRAMORIG;
 
+    .startup :
+    {
+        loadaddress = .;
+        _loadaddress = .;
+        *(.startup.text);
+    } > DRAM
+
     .text :
     {
-        _loadaddress = .;
-        *(.init.text);
         *(.text*);
+        *(.init*);
     } > DRAM
 
     . = ALIGN(4);
@@ -58,7 +66,7 @@ SECTIONS
         KEEP(*(.vectors.4));
         KEEP(*(.vectors));
 
-        *(.icode);
+        *(.icode*);
         *(.irodata);
         *(.idata);
         KEEP(*(.vectors*))
@@ -85,7 +93,17 @@ SECTIONS
     {
          *(.stack)
          stackbegin = .;
-         . += 0x2000;
+         . += 0x1d00;
          stackend = .;
+         _irqstackbegin = .;
+         . += 0x400;
+         _irqstackend = .;
     } > IRAM
+
+    /DISCARD/ :
+    {
+        *(.MIPS.abiflags);
+        *(.eh_frame);
+        *(.rel.dyn);
+    }
 }

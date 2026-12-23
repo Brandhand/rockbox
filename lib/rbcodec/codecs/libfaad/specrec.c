@@ -22,7 +22,6 @@
 ** Commercial non-GPL licensing of this software is possible.
 ** For more info contact Ahead Software through Mpeg4AAClicense@nero.com.
 **
-** $Id$
 **/
 
 /*
@@ -613,15 +612,23 @@ static uint8_t quant_to_spec(NeAACDecHandle hDecoder,
                     
                     if (exp>=0)
                     {
-                        spec_data[wb+0] = MUL_C((iquant(quant_data[k+0], tab, &error)<< exp), scf);
-                        spec_data[wb+1] = MUL_C((iquant(quant_data[k+1], tab, &error)<< exp), scf);
-                        spec_data[wb+2] = MUL_C((iquant(quant_data[k+2], tab, &error)<< exp), scf);
-                        spec_data[wb+3] = MUL_C((iquant(quant_data[k+3], tab, &error)<< exp), scf);
+                        spec_data[wb+0] = MUL_C_RS(scf,
+                            iquant(quant_data[k+0], tab, &error)<< exp);
+                        spec_data[wb+1] = MUL_C_RS(scf,
+                            iquant(quant_data[k+1], tab, &error)<< exp);
+                        spec_data[wb+2] = MUL_C_RS(scf,
+                            iquant(quant_data[k+2], tab, &error)<< exp);
+                        spec_data[wb+3] = MUL_C_RS(scf,
+                            iquant(quant_data[k+3], tab, &error)<< exp);
                     } else {
-                        spec_data[wb+0] = MUL_C((iquant(quant_data[k+0], tab, &error)>>-exp), scf);
-                        spec_data[wb+1] = MUL_C((iquant(quant_data[k+1], tab, &error)>>-exp), scf);
-                        spec_data[wb+2] = MUL_C((iquant(quant_data[k+2], tab, &error)>>-exp), scf);
-                        spec_data[wb+3] = MUL_C((iquant(quant_data[k+3], tab, &error)>>-exp), scf);
+                        spec_data[wb+0] = MUL_C_RS(scf,
+                            iquant(quant_data[k+0], tab, &error)>>-exp);
+                        spec_data[wb+1] = MUL_C_RS(scf,
+                            iquant(quant_data[k+1], tab, &error)>>-exp);
+                        spec_data[wb+2] = MUL_C_RS(scf,
+                            iquant(quant_data[k+2], tab, &error)>>-exp);
+                        spec_data[wb+3] = MUL_C_RS(scf,
+                            iquant(quant_data[k+3], tab, &error)>>-exp);
                     }
 //#define SCFS_PRINT
 #ifdef SCFS_PRINT
@@ -850,9 +857,13 @@ uint8_t reconstruct_single_channel(NeAACDecHandle hDecoder, ic_stream *ics,
 #if (defined(PS_DEC) || defined(DRM_PS))
     if ((hDecoder->ps_used[hDecoder->fr_ch_ele] == 0))
     {
-        uint8_t ele = hDecoder->fr_ch_ele;
         uint8_t ch = sce->channel;
-        uint16_t frame_size = (hDecoder->sbr_alloced[ele]) ? 2 : 1;
+        uint16_t frame_size =
+#ifdef SBR_DEC
+                (hDecoder->sbr_alloced[hDecoder->fr_ch_ele]) ? 2 : 1;
+#else
+                1;
+#endif
         frame_size *= hDecoder->frameLength*sizeof(real_t);
 
         memcpy(hDecoder->time_out[ch+1], hDecoder->time_out[ch], frame_size);

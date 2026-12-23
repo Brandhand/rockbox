@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * JPEG image viewer
 * (This is a real mess if it has to be coded in one single C file)
@@ -26,7 +25,7 @@
 * KIND, either express or implied.
 *
 ****************************************************************************/
-
+#include "metadata_common.h"
 #include "plugin.h"
 #include "debug.h"
 #include "jpeg_load.h"
@@ -43,6 +42,11 @@
 #define JDEBUGF(...)
 #endif
 
+#if (__GNUC__ >= 6)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wshift-negative-value"
+#endif
+
 /**************** begin JPEG code ********************/
 
 #ifdef HAVE_LCD_COLOR
@@ -52,6 +56,74 @@ typedef uint8_t jpeg_pix_t;
 #endif
 #define JPEG_IDCT_TRANSPOSE
 #define JPEG_PIX_SZ (sizeof(jpeg_pix_t))
+/* Progressive JPEG: only the DC coefficients are decoded, which gives the
+   image at 1/8 scale for the resizer. PROG_STREAM: the first scan holds the
+   DC of every component needed, and is decoded as a baseline image is.
+   PROG_PLANES: the DC arrives in several scans, so each needed component's
+   DC is kept in a plane (one byte per block) until all have arrived.
+   PROG_COEFS: images up to JPEG_PROG_COEF_MAX on each side are decoded
+   at 1/4 or 1/2 scale instead, when the resizer can use it and memory
+   allows. The lowest coefficients of each block are kept from every scan to
+   the end of the image, then decoded as a baseline image is: 2x2 (1/4) or
+   4x4 (1/2) for luma and RGB, and for chroma only those that give one
+   sample per 8x8 pixels (the DC for 4:4:4, 2x1 for 4:2:2, 2x2 for 4:2:0),
+   or at 1/2 per 4x4 pixels if that fits. Every YCbCr layout so takes 12
+   bytes per 64 pixels at 1/4, and 36 or 48 at 1/2, which the buffer sized
+   for 1/4 holds up to about 330x330 or 290x290. AC refinement scans are
+   skipped, as they can only be read with a record of every coefficient in
+   their band. */
+#define PROG_NONE    0
+#define PROG_STREAM  1
+#define PROG_PLANES  2
+#define PROG_COEFS   3
+/* JPEG_PROG_COEF_MAX: the largest image, on each side, decoded at 1/4 or
+   1/2 (PROG_COEFS); 0 decodes every progressive image at 1/8.
+   JPEG_DECODE_OVERHEAD is sized to hold it at 1/4. 1/2 takes 3 to 4 times
+   the memory per pixel, but is only wanted for images about half as wide
+   (where 1/4 would still be scaled up), so it shares that buffer, which
+   holds it up to about half this size.
+   The buffer is only needed while album art is decoded, but must be free
+   in the audio buffer then, and up to that much is left unfilled when
+   buffering stops, so it follows the RAM size: 1/4 and 1/2 are needed for
+   larger images with the larger album art of players with more RAM. 2 MB
+   players keep the 38 KB of before: 432 is the largest size whose
+   coefficients at 1/4 fit in it.
+
+     RAM        buffer   1/4 up to   1/2 up to
+     2 MB        38 KB      432         240
+     < 16 MB    190 KB     1000         560
+     < 32 MB    270 KB     1200         680
+     32 MB+     480 KB     1600         910
+     unknown     70 KB      600         340
+
+   1/2 is for square 4:2:0 images; 4:2:2 and 4:4:4 reach a little further.
+   RGB takes twice the memory of YCbCr, so it falls back sooner. */
+#ifndef JPEG_PROG_COEF_MAX
+#if !defined(MEMORYSIZE)
+#define JPEG_PROG_COEF_MAX 600
+#elif MEMORYSIZE <= 2
+#define JPEG_PROG_COEF_MAX 432
+#elif MEMORYSIZE < 16
+#define JPEG_PROG_COEF_MAX 1000
+#elif MEMORYSIZE < 32
+#define JPEG_PROG_COEF_MAX 1200
+#else
+#define JPEG_PROG_COEF_MAX 1600
+#endif
+#endif
+#define PROG_COEFS_OK(p_jpeg) (JPEG_PROG_COEF_MAX \
+    && (p_jpeg)->x_size <= JPEG_PROG_COEF_MAX \
+    && (p_jpeg)->y_size <= JPEG_PROG_COEF_MAX)
+/* coefficients kept per block of component c */
+#define COEF_N(p_jpeg, c) ((p_jpeg)->coef_w[c] * (p_jpeg)->coef_h[c])
+#define EOI_SEEN 0x0100 /* process_markers: End of Image (progressive) */
+/* index into the per-scale arrays: luma or chroma in colour builds; a
+   greyscale build only decodes chroma for RGB, which is at the luma scale */
+#ifdef HAVE_LCD_COLOR
+#define SCALE_IDX(ci) (!!(ci))
+#else
+#define SCALE_IDX(ci) 0
+#endif
 #ifdef HAVE_LCD_COLOR
 #define COLOR_EXTRA_IDCT_WS 64
 #else
@@ -79,6 +151,10 @@ struct jpeg
     int fd;
     int buf_left;
     int buf_index;
+
+    int (*read_buf)(struct jpeg* p_jpeg, size_t count);
+    bool (*skip_bytes_seek)(struct jpeg* p_jpeg);
+    void* custom_param;
 #endif
     unsigned long len;
     unsigned long int bitbuf;
@@ -98,14 +174,26 @@ struct jpeg
     int cur_row; /* current row relative to top of image */
     int set_rows;
     int store_pos[4]; /* for Y block ordering */
-#ifdef HAVE_LCD_COLOR
+    bool jfif; /* saw a JFIF APP0 marker */
+    unsigned char adobe; /* Adobe APP14 transform flag + 1, 0 if none */
+    bool rgb; /* the components are R, G, B rather than Y, Cb, Cr */
+    unsigned char ncomp; /* components in the frame */
+    unsigned char progressive; /* PROG_NONE, PROG_STREAM, ... */
+    bool marker_pending; /* the bit reader stopped at a marker, FF read */
+    unsigned char scan_ns; /* components in the current scan */
+    unsigned char scan_ci[3]; /* their component indices */
+    unsigned char scan_ss, scan_se, scan_ah, scan_al; /* spectral, approx. */
+    unsigned char *dc_plane[3]; /* progressive: DC of each block, as pixels */
+    int16_t *coef[3]; /* PROG_COEFS: kept coefficients of each block */
+    unsigned char coef_w[3], coef_h[3]; /* their region: 1, 2 or 4 across */
+    int eobrun; /* progressive AC scan: blocks left in an end-of-band run */
     int last_dc_val[3];
+#ifdef HAVE_LCD_COLOR
     int h_scale[2]; /* horizontal scalefactor = (2**N) / 8 */
     int v_scale[2]; /* same as above, for vertical direction */
     int k_need[2]; /* per component zig-zag index of last needed coefficient */
     int zero_need[2]; /* per compenent number of coefficients to zero */
 #else
-    int last_dc_val;
     int h_scale[1]; /* horizontal scalefactor = (2**N) / 8 */
     int v_scale[1]; /* same as above, for vertical direction */
     int k_need[1]; /* per component zig-zag index of last needed coefficient */
@@ -120,12 +208,10 @@ struct jpeg
     struct derived_tbl ac_derived_tbls[2];
 
     struct frame_component frameheader[3]; /* Component descriptor */
-    struct scan_component scanheader[3]; /* currently not used */
+    struct scan_component scanheader[3]; /* Huffman tables per component */
 
-    int mcu_membership[6]; /* info per block */
-    int tab_membership[6];
-    int subsample_x[3]; /* info per component */
-    int subsample_y[3];
+    int mcu_membership[6]; /* component of each block */
+    unsigned char mcu_pos[6]; /* position of each block in its component */
     bool resize;
     unsigned char buf[JPEG_READ_BUF_SIZE];
     struct img_part part;
@@ -137,21 +223,7 @@ static struct jpeg jpeg;
 
 INLINE unsigned range_limit(int value)
 {
-#if CONFIG_CPU == SH7034
-    unsigned tmp;
-    asm (  /* Note: Uses knowledge that only low byte of result is used */
-        "extu.b  %[v],%[t]   \n"
-        "cmp/eq  %[v],%[t]   \n"  /* low byte == whole number ? */
-        "bt      1f          \n"  /* yes: no overflow */
-        "cmp/pz  %[v]        \n"  /* overflow: positive? */
-        "subc    %[v],%[v]   \n"  /* %[r] now either 0 or 0xffffffff */
-    "1:                      \n"
-        : /* outputs */
-        [v]"+r"(value),
-        [t]"=&r"(tmp)
-    );
-    return value;
-#elif defined(CPU_COLDFIRE)
+#if defined(CPU_COLDFIRE)
     /* Note: Uses knowledge that only the low byte of the result is used */
     asm (
         "cmp.l   #255,%[v]   \n"  /* overflow? */
@@ -232,7 +304,7 @@ INLINE unsigned scale_output(int value)
 */
 #define MULTIPLY(var1, var2) ((var1) * (var2))
 
-#if defined(CPU_SH) || defined(CPU_COLDFIRE) || \
+#if defined(CPU_COLDFIRE) || \
     (defined(CPU_ARM) && ARM_ARCH > 4)
 #define MULTIPLY16(var,const)  (((short) (var)) * ((short) (const)))
 #else
@@ -886,15 +958,57 @@ INLINE void jpeg_putc(struct jpeg* p_jpeg)
     p_jpeg->data--;
 }
 #else
+
+static int read_buf(struct jpeg* p_jpeg, size_t count)
+{
+    return read(p_jpeg->fd, p_jpeg->buf, count);
+}
+
 INLINE void fill_buf(struct jpeg* p_jpeg)
 {
-        p_jpeg->buf_left = read(p_jpeg->fd, p_jpeg->buf,
-                                (p_jpeg->len >= JPEG_READ_BUF_SIZE)?
-                                     JPEG_READ_BUF_SIZE : p_jpeg->len);
-        p_jpeg->buf_index = 0;
-        if (p_jpeg->buf_left > 0)
-            p_jpeg->len -= p_jpeg->buf_left;
+    p_jpeg->buf_left = p_jpeg->read_buf(p_jpeg, MIN(JPEG_READ_BUF_SIZE, p_jpeg->len));
+    p_jpeg->buf_index = 0;
+    if (p_jpeg->buf_left > 0)
+        p_jpeg->len -= p_jpeg->buf_left;
 }
+
+#ifdef HAVE_ALBUMART
+static int read_buf_id3_unsync(struct jpeg* p_jpeg, size_t count)
+{
+    count = read(p_jpeg->fd, p_jpeg->buf, count);
+    return id3_unsynchronize(p_jpeg->buf, count, (bool*) &p_jpeg->custom_param);
+}
+
+static int read_buf_vorbis_base64(struct jpeg* p_jpeg, size_t count)
+{
+    struct ogg_file* ogg = p_jpeg->custom_param;
+    unsigned char* buf = p_jpeg->buf;
+    count = ogg_file_read(ogg, buf, count);
+    if (count == (size_t) -1)
+        return 0;
+
+    return base64_decode(buf, count, buf);
+}
+
+/* when pjpeg->read_buf involves additional data processing (like base64 decoding)
+ * we can't use lseek and have to call pjpeg->read_buf for proper seek */
+static bool skip_bytes_read_buf(struct jpeg* p_jpeg)
+{
+    do
+    {
+        int count = -p_jpeg->buf_left;
+        fill_buf(p_jpeg);
+        /* nothing read is the end of the data, as in jpeg_getc(); asking
+           again would take the same turn forever */
+        if (p_jpeg->buf_left <= 0)
+            return false;
+        p_jpeg->buf_left -= count;
+        p_jpeg->buf_index += count;
+    } while (p_jpeg->buf_left < 0);
+    return true;
+}
+
+#endif /* HAVE_ALBUMART */
 
 static unsigned char *jpeg_getc(struct jpeg* p_jpeg)
 {
@@ -906,7 +1020,7 @@ static unsigned char *jpeg_getc(struct jpeg* p_jpeg)
     return (p_jpeg->buf_index++) + p_jpeg->buf;
 }
 
-INLINE bool skip_bytes_seek(struct jpeg* p_jpeg)
+static bool skip_bytes_seek(struct jpeg* p_jpeg)
 {
     if (UNLIKELY(lseek(p_jpeg->fd, -p_jpeg->buf_left, SEEK_CUR) < 0))
         return false;
@@ -918,7 +1032,7 @@ static bool skip_bytes(struct jpeg* p_jpeg, int count)
 {
     p_jpeg->buf_left -= count;
     p_jpeg->buf_index += count;
-    return p_jpeg->buf_left >= 0 || skip_bytes_seek(p_jpeg);
+    return p_jpeg->buf_left >= 0 || p_jpeg->skip_bytes_seek(p_jpeg);
 }
 
 static void jpeg_putc(struct jpeg* p_jpeg)
@@ -928,9 +1042,11 @@ static void jpeg_putc(struct jpeg* p_jpeg)
 }
 #endif
 
+/* A segment shorter than what was read of it leaves a negative count,
+ * which would move the read position back before the buffer. */
 #define e_skip_bytes(jpeg, count) \
 do {\
-    if (UNLIKELY(!skip_bytes((jpeg),(count)))) \
+    if (UNLIKELY((count) < 0 || !skip_bytes((jpeg),(count)))) \
         return -1; \
 } while (0)
 
@@ -949,6 +1065,35 @@ do {\
     c; \
 })
 
+/* Does this table of code counts describe a prefix code, or does it claim
+ * more codes of some length than that length has room for?
+ *
+ * fix_huff_tbl() generates the codes by the canonical rule, and an
+ * over-subscribed table runs that generator past the end of its length:
+ * huffcode[p] grows beyond 2^l, and the lookahead fill shifts it left into
+ * look_nbits[], which has 256 entries. 162 codes of length one -- which the
+ * AC length check permits -- puts the write about 80 KB past the end of it.
+ * The same overflow leaves mincode[] above any code that can be read, so the
+ * slow decode path would index pub[] from a negative offset as well.
+ *
+ * Every length doubles the codes available and spends what the table asks
+ * for; going negative means it asked for more than exist. An incomplete
+ * table (some left over) decodes, and is accepted.
+ */
+static bool huff_counts_ok(const int *counts)
+{
+    int l, left = 1;
+
+    for (l = 0; l < 16; l++)
+    {
+        left <<= 1;
+        left -= counts[l];
+        if (left < 0)
+            return false;
+    }
+    return true;
+}
+
 /* Preprocess the JPEG JFIF file */
 static int process_markers(struct jpeg* p_jpeg)
 {
@@ -956,30 +1101,40 @@ static int process_markers(struct jpeg* p_jpeg)
     int marker_size; /* variable length of marker segment */
     int i, j, n;
     int ret = 0; /* returned flags */
+    bool done = false;
 
-    while ((c = e_getc(p_jpeg, -1)))
+    while (!done)
     {
+        if (p_jpeg->marker_pending)
+        {   /* the bit reader read this FF and put the marker code back */
+            p_jpeg->marker_pending = false;
+            c = 0xFF;
+        }
+        else
+            c = e_getc(p_jpeg, -1);
         if (c != 0xFF) /* no marker? */
         {
             JDEBUGF("Non-marker data\n");
-            jpeg_putc(p_jpeg);
-            break; /* exit marker processing */
+            continue; /* discard */
         }
 
         c = e_getc(p_jpeg, -1);
         JDEBUGF("marker value %X\n",c);
         switch (c)
         {
-        case 0xFF: /* Fill byte */
-            ret |= FILL_FF;
-        case 0x00: /* Zero stuffed byte - entropy data */
-            jpeg_putc(p_jpeg);
+        case 0xFF: /* Previous FF was fill byte */
+            jpeg_putc(p_jpeg); /* This FF could be start of a marker */
             continue;
+        case 0x00: /* Zero stuffed byte */
+            break; /* discard */
 
         case 0xC0: /* SOF Huff  - Baseline DCT */
+        case 0xC1: /* SOF Huff  - Extended sequential DCT (8 bit samples) */
+        case 0xC2: /* SOF Huff  - Progressive DCT, DC only: see below */
             {
                 JDEBUGF("SOF marker ");
                 ret |= SOF0;
+                p_jpeg->progressive = c == 0xC2 ? PROG_STREAM : PROG_NONE;
                 marker_size = e_getc(p_jpeg, -1) << 8; /* Highbyte */
                 marker_size |= e_getc(p_jpeg, -1); /* Lowbyte */
                 JDEBUGF("len: %d\n", marker_size);
@@ -1009,16 +1164,39 @@ static int process_markers(struct jpeg* p_jpeg)
                     p_jpeg->frameheader[i].vertical_sampling = c & 0x0F;
                     p_jpeg->frameheader[i].quanttable_select =
                         e_getc(p_jpeg, -1);
+                    if (p_jpeg->frameheader[i].quanttable_select > 3)
+                        return -8; /* Unsupported quantization table */
                     if (p_jpeg->frameheader[i].horizontal_sampling > 2
-                     || p_jpeg->frameheader[i].vertical_sampling > 2)
+                     || p_jpeg->frameheader[i].vertical_sampling > 2
+                     || p_jpeg->frameheader[i].horizontal_sampling < 1
+                     || p_jpeg->frameheader[i].vertical_sampling < 1)
                     return -3; /* Unsupported SOF0 subsampling */
                 }
-                p_jpeg->blocks = n;
+                p_jpeg->blocks = p_jpeg->ncomp = n;
+                for (i=1; i<n; i++)
+                {   /* chroma must be one block per MCU, or sampled like
+                       luma when that is 1x2 or 2x1 (2x2 on all components
+                       would exceed 10 blocks per MCU) */
+                    int h = p_jpeg->frameheader[i].horizontal_sampling;
+                    int v = p_jpeg->frameheader[i].vertical_sampling;
+                    if ((h != 1 || v != 1)
+                     && (h != p_jpeg->frameheader[0].horizontal_sampling
+                      || v != p_jpeg->frameheader[0].vertical_sampling
+                      || h == v))
+                        return -3; /* Unsupported SOF0 subsampling */
+                }
+                if (p_jpeg->x_size == 0 || p_jpeg->y_size == 0)
+                    return -12; /* Height defined by DNL not supported */
+                /* A single-component scan is non-interleaved: the MCU is one
+                   8x8 block regardless of the sampling factors (T.81 A.2.2) */
+                if (n == 1)
+                {
+                    p_jpeg->frameheader[0].horizontal_sampling = 1;
+                    p_jpeg->frameheader[0].vertical_sampling = 1;
+                }
             }
             break;
 
-        case 0xC1: /* SOF Huff  - Extended sequential DCT*/
-        case 0xC2: /* SOF Huff  - Progressive DCT*/
         case 0xC3: /* SOF Huff  - Spatial (sequential) lossless*/
         case 0xC5: /* SOF Huff  - Differential sequential DCT*/
         case 0xC6: /* SOF Huff  - Differential progressive DCT*/
@@ -1047,7 +1225,15 @@ static int process_markers(struct jpeg* p_jpeg)
                     marker_size--;
                     int sum = 0;
                     i = c & 0x0F; /* table index */
-                    if (i > 1)
+                    if (p_jpeg->progressive && (c & 0xF0)
+                     && (i > 1 || !PROG_COEFS_OK(p_jpeg)))
+                    {   /* AC table: not decoded at 1/8 scale, skip it */
+                        for (j=0; j<16; j++)
+                            sum += e_getc(p_jpeg, -1);
+                        e_skip_bytes(p_jpeg, sum);
+                        marker_size -= 16 + sum;
+                    }
+                    else if (i > 1)
                     {
                         return (-5); /* Huffman table index out of range */
                     } else {
@@ -1062,6 +1248,9 @@ static int process_markers(struct jpeg* p_jpeg)
                             }
                             if(16 + sum > AC_LEN)
                                 return -10; /* longer than allowed */
+                            if(!huff_counts_ok(
+                                   p_jpeg->hufftable[i].huffmancodes_ac))
+                                return -13; /* not a prefix code */
 
                             for (; j < 16 + sum; j++)
                             {
@@ -1081,6 +1270,9 @@ static int process_markers(struct jpeg* p_jpeg)
                             }
                             if(16 + sum > DC_LEN)
                                 return -11; /* longer than allowed */
+                            if(!huff_counts_ok(
+                                   p_jpeg->hufftable[i].huffmancodes_dc))
+                                return -14; /* not a prefix code */
 
                             for (; j < 16 + sum; j++)
                             {
@@ -1103,7 +1295,17 @@ static int process_markers(struct jpeg* p_jpeg)
             break;
         case 0xD9: /* End of Image */
             JDEBUGF("EOI\n");
+            if (p_jpeg->progressive)
+                return ret | EOI_SEEN; /* no more scans */
             break;
+        case 0xD0: /* RSTm: met while skipping entropy data */
+        case 0xD1:
+        case 0xD2:
+        case 0xD3:
+        case 0xD4:
+        case 0xD5:
+        case 0xD6:
+        case 0xD7:
         case 0x01: /* for temp private use arith code */
             JDEBUGF("private\n");
             break; /* skip parameterless marker */
@@ -1117,21 +1319,62 @@ static int process_markers(struct jpeg* p_jpeg)
                 marker_size -= 2;
 
                 n = (marker_size-1-3)/2;
-                if (e_getc(p_jpeg, -1) != n || (n != 1 && n != 3))
+                if (e_getc(p_jpeg, -1) != n || n < 1 || n > p_jpeg->ncomp
+                    /* baseline: one scan with all components; multi-scan
+                       files and SOS before SOF are not supported */
+                    || (!p_jpeg->progressive && n != p_jpeg->ncomp))
                 {
                     return (-7); /* Unsupported SOS component specification */
                 }
                 marker_size--;
+                j = -1; /* previous component: scans keep frame order */
                 for (i=0; i<n; i++)
                 {
-                    p_jpeg->scanheader[i].ID = e_getc(p_jpeg, -1);
-                    p_jpeg->scanheader[i].DC_select = (c = e_getc(p_jpeg, -1))
+                    int id = e_getc(p_jpeg, -1);
+                    int ci = j + 1;
+                    while (ci < p_jpeg->ncomp
+                        && p_jpeg->frameheader[ci].ID != id)
+                        ci++;
+                    if (ci >= p_jpeg->ncomp
+                     || (!p_jpeg->progressive && ci != i))
+                    {
+                        return (-7); /* components out of frame order */
+                    }
+                    j = ci;
+                    p_jpeg->scan_ci[i] = ci;
+                    p_jpeg->scanheader[ci].ID = id;
+                    p_jpeg->scanheader[ci].DC_select = (c = e_getc(p_jpeg, -1))
                         >> 4;
-                    p_jpeg->scanheader[i].AC_select = c & 0x0F;
+                    p_jpeg->scanheader[ci].AC_select = c & 0x0F;
                     marker_size -= 2;
+                    if (p_jpeg->scanheader[ci].DC_select > 1
+                     || (!p_jpeg->progressive
+                      && p_jpeg->scanheader[ci].AC_select > 1))
+                    {
+                        return (-5); /* Huffman table index out of range */
+                    }
                 }
-                /* skip spectral information */
+                p_jpeg->scan_ns = n;
+                p_jpeg->scan_ss = e_getc(p_jpeg, -1);
+                p_jpeg->scan_se = e_getc(p_jpeg, -1);
+                c = e_getc(p_jpeg, -1);
+                p_jpeg->scan_ah = c >> 4;
+                p_jpeg->scan_al = c & 0x0F;
+                marker_size -= 3;
+                p_jpeg->rgb = p_jpeg->ncomp == 3
+                    && jpeg_is_rgb(p_jpeg->jfif, p_jpeg->adobe,
+                    p_jpeg->frameheader[0].ID, p_jpeg->frameheader[1].ID,
+                    p_jpeg->frameheader[2].ID);
+#ifndef HAVE_LCD_COLOR
+                /* greyscale RGB is combined per block, so all components
+                   must be one block per MCU (chroma is then 1x1 too) */
+                if (p_jpeg->rgb
+                 && (p_jpeg->frameheader[0].horizontal_sampling != 1
+                  || p_jpeg->frameheader[0].vertical_sampling != 1))
+                    return -3; /* Unsupported SOF0 subsampling */
+#endif
                 e_skip_bytes(p_jpeg, marker_size);
+                done = true;
             }
             break;
 
@@ -1142,20 +1385,25 @@ static int process_markers(struct jpeg* p_jpeg)
                 marker_size |= e_getc(p_jpeg, -1); /* Lowbyte */
                 marker_size -= 2;
 
-                n = (marker_size)/(QUANT_TABLE_LENGTH+1); /* # of tables */
-                for (i=0; i<n; i++)
+                while (marker_size > QUANT_TABLE_LENGTH) /* another table */
                 {
-                    int id = e_getc(p_jpeg, -1); /* ID */
-                    marker_size--;
-                    if (id >= 4)
+                    int id = e_getc(p_jpeg, -1); /* Pq: precision, Tq: ID */
+                    int pq = id >> 4;
+                    id &= 0x0F;
+                    marker_size -= 1 + QUANT_TABLE_LENGTH * (pq + 1);
+                    if (id >= 4 || pq > 1 || marker_size < 0)
                     {
                         return (-8); /* Unsupported quantization table */
                     }
                     /* Read Quantisation table: */
                     for (j=0; j<QUANT_TABLE_LENGTH; j++)
                     {
-                        p_jpeg->quanttable[id][j] = e_getc(p_jpeg, -1);
-                        marker_size--;
+                        int q = e_getc(p_jpeg, -1);
+                        if (pq) /* 16 bit entries (SOF1) */
+                            q = q << 8 | e_getc(p_jpeg, -1);
+                        if (q > 8191)
+                            return (-8); /* too big once scaled for the IDCT */
+                        p_jpeg->quanttable[id][j] = q;
                     }
                 }
                 e_skip_bytes(p_jpeg, marker_size);
@@ -1195,11 +1443,22 @@ static int process_markers(struct jpeg* p_jpeg)
         case 0xEF: /* Application Field 15*/
         case 0xFE: /* Comment */
             {
+                unsigned char id[12];
+                int marker = c;
                 marker_size = e_getc(p_jpeg, -1) << 8; /* Highbyte */
                 marker_size |= e_getc(p_jpeg, -1); /* Lowbyte */
                 marker_size -= 2;
+                n = 0;
+                if (marker == 0xE0 || marker == 0xEE)
+                {   /* JFIF or Adobe: may say which colour space is used */
+                    n = MIN(marker_size, (int)sizeof(id));
+                    for (i = 0; i < n; i++)
+                        id[i] = e_getc(p_jpeg, -1);
+                    jpeg_app_colorspace(marker, id, n, &p_jpeg->jfif,
+                                        &p_jpeg->adobe);
+                }
                 JDEBUGF("unhandled marker len %d\n", marker_size);
-                e_skip_bytes(p_jpeg, marker_size); /* skip segment */
+                e_skip_bytes(p_jpeg, marker_size - n); /* skip segment */
             }
             break;
 
@@ -1411,113 +1670,39 @@ static const unsigned char zig[] =
 /* Reformat some image header data so that the decoder can use it properly. */
 INLINE void fix_headers(struct jpeg* p_jpeg)
 {
-    int i;
+    int h = p_jpeg->frameheader[0].horizontal_sampling;
+    int v = p_jpeg->frameheader[0].vertical_sampling;
+    int ncomp = p_jpeg->blocks; /* still the component count here */
+    int i, c, b;
 
     for (i=0; i<4; i++)
         p_jpeg->store_pos[i] = i; /* default ordering */
-
-    /* assignments for the decoding of blocks */
-    if (p_jpeg->frameheader[0].horizontal_sampling == 2
-        && p_jpeg->frameheader[0].vertical_sampling == 1)
-    {   /* 4:2:2 */
-        p_jpeg->blocks = 4;
-        p_jpeg->x_mbl = (p_jpeg->x_size+15) / 16;
-        p_jpeg->x_phys = p_jpeg->x_mbl * 16;
-        p_jpeg->y_mbl = (p_jpeg->y_size+7) / 8;
-        p_jpeg->y_phys = p_jpeg->y_mbl * 8;
-        p_jpeg->mcu_membership[0] = 0; /* Y1=Y2=0, U=1, V=2 */
-        p_jpeg->mcu_membership[1] = 0;
-        p_jpeg->mcu_membership[2] = 1;
-        p_jpeg->mcu_membership[3] = 2;
-        p_jpeg->tab_membership[0] = 0; /* DC, DC, AC, AC */
-        p_jpeg->tab_membership[1] = 0;
-        p_jpeg->tab_membership[2] = 1;
-        p_jpeg->tab_membership[3] = 1;
-        p_jpeg->subsample_x[0] = 1;
-        p_jpeg->subsample_x[1] = 2;
-        p_jpeg->subsample_x[2] = 2;
-        p_jpeg->subsample_y[0] = 1;
-        p_jpeg->subsample_y[1] = 1;
-        p_jpeg->subsample_y[2] = 1;
-    }
-    if (p_jpeg->frameheader[0].horizontal_sampling == 1
-        && p_jpeg->frameheader[0].vertical_sampling == 2)
-    {   /* 4:2:2 vertically subsampled */
-        p_jpeg->store_pos[1] = 2; /* block positions are mirrored */
+    if (h == 1 && v == 2)
+    {   /* the second block of a component goes below the first */
+        p_jpeg->store_pos[1] = 2;
         p_jpeg->store_pos[2] = 1;
-        p_jpeg->blocks = 4;
-        p_jpeg->x_mbl = (p_jpeg->x_size+7) / 8;
-        p_jpeg->x_phys = p_jpeg->x_mbl * 8;
-        p_jpeg->y_mbl = (p_jpeg->y_size+15) / 16;
-        p_jpeg->y_phys = p_jpeg->y_mbl * 16;
-        p_jpeg->mcu_membership[0] = 0; /* Y1=Y2=0, U=1, V=2 */
-        p_jpeg->mcu_membership[1] = 0;
-        p_jpeg->mcu_membership[2] = 1;
-        p_jpeg->mcu_membership[3] = 2;
-        p_jpeg->tab_membership[0] = 0; /* DC, DC, AC, AC */
-        p_jpeg->tab_membership[1] = 0;
-        p_jpeg->tab_membership[2] = 1;
-        p_jpeg->tab_membership[3] = 1;
-        p_jpeg->subsample_x[0] = 1;
-        p_jpeg->subsample_x[1] = 1;
-        p_jpeg->subsample_x[2] = 1;
-        p_jpeg->subsample_y[0] = 1;
-        p_jpeg->subsample_y[1] = 2;
-        p_jpeg->subsample_y[2] = 2;
-    }
-    else if (p_jpeg->frameheader[0].horizontal_sampling == 2
-        && p_jpeg->frameheader[0].vertical_sampling == 2)
-    {   /* 4:2:0 */
-        p_jpeg->blocks = 6;
-        p_jpeg->x_mbl = (p_jpeg->x_size+15) / 16;
-        p_jpeg->x_phys = p_jpeg->x_mbl * 16;
-        p_jpeg->y_mbl = (p_jpeg->y_size+15) / 16;
-        p_jpeg->y_phys = p_jpeg->y_mbl * 16;
-        p_jpeg->mcu_membership[0] = 0;
-        p_jpeg->mcu_membership[1] = 0;
-        p_jpeg->mcu_membership[2] = 0;
-        p_jpeg->mcu_membership[3] = 0;
-        p_jpeg->mcu_membership[4] = 1;
-        p_jpeg->mcu_membership[5] = 2;
-        p_jpeg->tab_membership[0] = 0;
-        p_jpeg->tab_membership[1] = 0;
-        p_jpeg->tab_membership[2] = 0;
-        p_jpeg->tab_membership[3] = 0;
-        p_jpeg->tab_membership[4] = 1;
-        p_jpeg->tab_membership[5] = 1;
-        p_jpeg->subsample_x[0] = 1;
-        p_jpeg->subsample_x[1] = 2;
-        p_jpeg->subsample_x[2] = 2;
-        p_jpeg->subsample_y[0] = 1;
-        p_jpeg->subsample_y[1] = 2;
-        p_jpeg->subsample_y[2] = 2;
-    }
-    else if (p_jpeg->frameheader[0].horizontal_sampling == 1
-        && p_jpeg->frameheader[0].vertical_sampling == 1)
-    {   /* 4:4:4 */
-        /* don't overwrite p_jpeg->blocks */
-        p_jpeg->x_mbl = (p_jpeg->x_size+7) / 8;
-        p_jpeg->x_phys = p_jpeg->x_mbl * 8;
-        p_jpeg->y_mbl = (p_jpeg->y_size+7) / 8;
-        p_jpeg->y_phys = p_jpeg->y_mbl * 8;
-        p_jpeg->mcu_membership[0] = 0;
-        p_jpeg->mcu_membership[1] = 1;
-        p_jpeg->mcu_membership[2] = 2;
-        p_jpeg->tab_membership[0] = 0;
-        p_jpeg->tab_membership[1] = 1;
-        p_jpeg->tab_membership[2] = 1;
-        p_jpeg->subsample_x[0] = 1;
-        p_jpeg->subsample_x[1] = 1;
-        p_jpeg->subsample_x[2] = 1;
-        p_jpeg->subsample_y[0] = 1;
-        p_jpeg->subsample_y[1] = 1;
-        p_jpeg->subsample_y[2] = 1;
-    }
-    else
-    {
-        /* error */
     }
 
+    p_jpeg->x_mbl = (p_jpeg->x_size + 8*h - 1) / (8*h);
+    p_jpeg->x_phys = p_jpeg->x_mbl * 8*h;
+    p_jpeg->y_mbl = (p_jpeg->y_size + 8*v - 1) / (8*v);
+    p_jpeg->y_phys = p_jpeg->y_mbl * 8*v;
+
+    /* Blocks in MCU order: each component's blocks in turn, H x V of them.
+       Chroma is either 1x1 or sampled like luma (checked in SOF), so an MCU
+       holds at most 6 blocks. */
+    b = 0;
+    for (c = 0; c < ncomp; c++)
+    {
+        int n = p_jpeg->frameheader[c].horizontal_sampling
+              * p_jpeg->frameheader[c].vertical_sampling;
+        for (i = 0; i < n; i++, b++)
+        {
+            p_jpeg->mcu_membership[b] = c;
+            p_jpeg->mcu_pos[b] = i;
+        }
+    }
+    p_jpeg->blocks = b;
 }
 
 INLINE void fix_huff_tables(struct jpeg *p_jpeg)
@@ -1537,16 +1722,61 @@ INLINE void fix_huff_tables(struct jpeg *p_jpeg)
  * quantization table when one of these IDCT routines is used, rather than
  * have the IDCT shift each value it processes.
  */
+/* Pre-scale the quantization tables for the IDCT. Luma and chroma can use
+ * different IDCT scales, so a table that both select is copied to a slot no
+ * component selects before scaling; each component's quanttable_select is
+ * rewritten to the slot it should use. There are 4 slots and at most 3
+ * components, so when a table is shared a free slot always exists. */
 INLINE void fix_quant_tables(struct jpeg *p_jpeg)
 {
-    int shift, i, j;
-    for (i = 0; i < 2; i++)
+    int want[4] = { -1, -1, -1, -1 }; /* scale shift wanted for each slot */
+    int orig[4] = { 0, 1, 2, 3 }; /* table each slot holds */
+    int c, c2, f, j;
+
+#ifdef HAVE_LCD_COLOR
+    const int nc = p_jpeg->blocks > 1 ? 3 : 1;
+#else
+    /* chroma is not decoded; RGB is, at the luma scale */
+    const int nc = p_jpeg->rgb ? 3 : 1;
+#endif
+
+    for (c = 0; c < nc; c++)
     {
-        shift = idct_tbl[p_jpeg->v_scale[i]].scale;
-        if (shift)
+        int t = p_jpeg->frameheader[c].quanttable_select;
+        int shift = idct_tbl[p_jpeg->v_scale[SCALE_IDX(c)]].scale;
+
+        for (f = 0; f < 4; f++) /* a slot already holding t at this scale? */
+            if (orig[f] == t && want[f] == shift)
+                break;
+        if (f == 4 && want[t] < 0)
+            f = t; /* first use of t */
+        if (f == 4)
+        {   /* t is in use at another scale: copy it to a free slot that no
+               later component still needs */
+            for (f = 0; f < 4; f++)
+            {
+                if (want[f] >= 0)
+                    continue;
+                for (c2 = c + 1; c2 < nc; c2++)
+                    if (p_jpeg->frameheader[c2].quanttable_select == f)
+                        break;
+                if (c2 == nc)
+                    break;
+            }
+            MEMCPY(p_jpeg->quanttable[f], p_jpeg->quanttable[t],
+                sizeof(p_jpeg->quanttable[f]));
+            orig[f] = t;
+        }
+        want[f] = shift;
+        p_jpeg->frameheader[c].quanttable_select = f;
+    }
+
+    for (f = 0; f < 4; f++)
+    {
+        if (want[f] > 0)
         {
             for (j = 0; j < 64; j++)
-                p_jpeg->quanttable[i][j] <<= shift;
+                p_jpeg->quanttable[f][j] <<= want[f];
         }
     }
 }
@@ -1567,35 +1797,41 @@ INLINE void fix_quant_tables(struct jpeg *p_jpeg)
 * is evaluated multiple times.
 */
 
+/* Add one byte of entropy data to the bit buffer. RSTm is noted for
+   search_restart; any other marker ends the scan: its code is put back for
+   process_markers, and zeros are read from then on. */
+INLINE void fill_bit_byte(struct jpeg* p_jpeg, int marker_ind)
+{
+    unsigned char byte = 0, marker;
+
+    if (LIKELY(!p_jpeg->marker_pending))
+    {
+        byte = d_getc(p_jpeg, 0);
+        if (UNLIKELY(byte == 0xFF)) /* byte stuffing or a marker */
+        {
+            marker = d_getc(p_jpeg, 0);
+            if ((marker & ~7) == 0xD0)
+            {
+                p_jpeg->marker_val = marker;
+                p_jpeg->marker_ind = marker_ind;
+            }
+            else if (marker)
+            {
+                jpeg_putc(p_jpeg);
+                p_jpeg->marker_pending = true;
+                byte = 0;
+            }
+        }
+    }
+    p_jpeg->bitbuf = (p_jpeg->bitbuf << 8) | byte;
+}
+
 static void fill_bit_buffer(struct jpeg* p_jpeg)
 {
-    unsigned char byte, marker;
-
     if (p_jpeg->marker_val)
         p_jpeg->marker_ind += 16;
-    byte = d_getc(p_jpeg, 0);
-    if (UNLIKELY(byte == 0xFF)) /* legal marker can be byte stuffing or RSTm */
-    {   /* simplification: just skip the (one-byte) marker code */
-        marker = d_getc(p_jpeg, 0);
-        if ((marker & ~7) == 0xD0)
-        {
-            p_jpeg->marker_val = marker;
-            p_jpeg->marker_ind = 8;
-        }
-    }
-    p_jpeg->bitbuf = (p_jpeg->bitbuf << 8) | byte;
-
-    byte = d_getc(p_jpeg, 0);
-    if (UNLIKELY(byte == 0xFF)) /* legal marker can be byte stuffing or RSTm */
-    {   /* simplification: just skip the (one-byte) marker code */
-        marker = d_getc(p_jpeg, 0);
-        if ((marker & ~7) == 0xD0)
-        {
-            p_jpeg->marker_val = marker;
-            p_jpeg->marker_ind = 0;
-        }
-    }
-    p_jpeg->bitbuf = (p_jpeg->bitbuf << 8) | byte;
+    fill_bit_byte(p_jpeg, 8);
+    fill_bit_byte(p_jpeg, 0);
     p_jpeg->bitbuf_bits += 16;
 #ifdef JPEG_BS_DEBUG
     DEBUGF("read in: %04X\n", p_jpeg->bitbuf & 0xFFFF);
@@ -1679,24 +1915,6 @@ static void search_restart(struct jpeg *p_jpeg)
 }
 
 /* Figure F.12: extend sign bit. */
-#if CONFIG_CPU == SH7034
-/* SH1 lacks a variable-shift instruction */
-#define HUFF_EXTEND(x,s)  ((x) < extend_test[s] ? (x) + extend_offset[s] : (x))
-
-static const int extend_test[16] =   /* entry n is 2**(n-1) */
-{
-    0, 0x0001, 0x0002, 0x0004, 0x0008, 0x0010, 0x0020, 0x0040, 0x0080,
-    0x0100, 0x0200, 0x0400, 0x0800, 0x1000, 0x2000, 0x4000
-};
-
-static const int extend_offset[16] = /* entry n is (-1 << n) + 1 */
-{
-    0, ((-1)<<1) + 1, ((-1)<<2) + 1, ((-1)<<3) + 1, ((-1)<<4) + 1,
-    ((-1)<<5) + 1, ((-1)<<6) + 1, ((-1)<<7) + 1, ((-1)<<8) + 1,
-    ((-1)<<9) + 1, ((-1)<<10) + 1, ((-1)<<11) + 1, ((-1)<<12) + 1,
-    ((-1)<<13) + 1, ((-1)<<14) + 1, ((-1)<<15) + 1
-};
-#else
 /* This saves some code and data size, benchmarks about the same on RAM */
 #define HUFF_EXTEND(x,s) \
 ({ \
@@ -1704,7 +1922,6 @@ static const int extend_offset[16] = /* entry n is (-1 << n) + 1 */
     int s__ = s; \
     x__ & BIT_N(s__- 1) ? x__ : x__ + (-1 << s__) + 1; \
 })
-#endif
 
 /* Decode a single value */
 #define huff_decode_dc(p_jpeg, tbl, s, r) \
@@ -1732,7 +1949,7 @@ static const int extend_offset[16] = /* entry n is (-1 << n) + 1 */
             code |= get_bits((p_jpeg), 1); \
             nb++; \
         } \
-        if (nb > 16) /* error in Huffman */ \
+        if (nb > 16 || code < (tbl)->mincode[nb]) /* error in Huffman */ \
         { \
             r = 0; s = 0; /* fake a zero, this is most safe */ \
         } else { \
@@ -1767,7 +1984,7 @@ static const int extend_offset[16] = /* entry n is (-1 << n) + 1 */
             code |= get_bits((p_jpeg), 1); \
             nb++; \
         } \
-        if (nb > 16) /* error in Huffman */ \
+        if (nb > 16 || code < (tbl)->mincode[nb]) /* error in Huffman */ \
         { \
             s = 0; /* fake a zero, this is most safe */ \
         } else { \
@@ -1777,18 +1994,41 @@ static const int extend_offset[16] = /* entry n is (-1 << n) + 1 */
     } /* end slow decode */ \
 }
 
+/* Section F.2.2.1: decode a DC coefficient difference */
+static int decode_dc_diff(struct jpeg *p_jpeg, struct derived_tbl *tbl)
+{
+    int s, r;
+    huff_decode_dc(p_jpeg, tbl, s, r);
+    return HUFF_EXTEND(r, s);
+}
+
+/* PROG_COEFS: where zig-zag coefficient k is kept in a block of component
+   c, row by row in its region, -1 if it is not */
+static int coef_slot(struct jpeg *p_jpeg, int c, int k)
+{
+#ifdef JPEG_IDCT_TRANSPOSE
+    int n = zag[k + 64]; /* natural order */
+#else
+    int n = zag[k];
+#endif
+    int w = p_jpeg->coef_w[c];
+    if ((n & 7) >= w || (n >> 3) >= p_jpeg->coef_h[c])
+        return -1;
+    return (n >> 3) * w + (n & 7);
+}
+
+/* PROG_COEFS: the last zig-zag coefficient kept for component c, that of
+   the far corner of its region */
+#define COEF_LAST(p_jpeg, c) \
+    zig[((p_jpeg)->coef_h[c] - 1) * 8 + (p_jpeg)->coef_w[c] - 1]
+
 static struct img_part *store_row_jpeg(void *jpeg_args)
 {
     struct jpeg *p_jpeg = (struct jpeg*) jpeg_args;
-#ifdef HAVE_LCD_COLOR
-    int mcu_hscale = p_jpeg->h_scale[1];
-    int mcu_vscale = p_jpeg->v_scale[1];
-#else
     int mcu_hscale = (p_jpeg->h_scale[0] +
         p_jpeg->frameheader[0].horizontal_sampling - 1);
     int mcu_vscale = (p_jpeg->v_scale[0] +
         p_jpeg->frameheader[0].vertical_sampling - 1);
-#endif
     unsigned int width = p_jpeg->x_mbl << mcu_hscale;
     unsigned int b_width = width * JPEG_PIX_SZ;
     int height = BIT_N(mcu_vscale);
@@ -1808,42 +2048,69 @@ static struct img_part *store_row_jpeg(void *jpeg_args)
         store_offs[p_jpeg->store_pos[3]] = store_offs[1] + store_offs[2];
         /* decoded DCT coefficients */
         int16_t block[IDCT_WS_SIZE] __attribute__((aligned(8)));
+#ifndef HAVE_LCD_COLOR
+        unsigned char rgb_tmp[2][64]; /* R and G of a greyscale RGB MCU */
+#endif
         for (x = 0; x < p_jpeg->x_mbl; x++)
         {
             int blkn;
             for (blkn = 0; blkn < p_jpeg->blocks; blkn++)
             {
                 int ci = p_jpeg->mcu_membership[blkn]; /* component index */
-                int ti = p_jpeg->tab_membership[blkn]; /* table index */
 #ifdef JPEG_IDCT_TRANSPOSE
-                bool transpose = p_jpeg->v_scale[!!ci] > 2;
+                bool transpose = p_jpeg->v_scale[SCALE_IDX(ci)] > 2;
 #endif
                 int k = 1; /* coefficient index */
                 int s, r; /* huffman values */
-                struct derived_tbl* dctbl = &p_jpeg->dc_derived_tbls[ti];
-                struct derived_tbl* actbl = &p_jpeg->ac_derived_tbls[ti];
+                struct derived_tbl* dctbl =
+                    &p_jpeg->dc_derived_tbls[p_jpeg->scanheader[ci].DC_select];
+                struct derived_tbl* actbl =
+                    &p_jpeg->ac_derived_tbls[p_jpeg->scanheader[ci].AC_select];
+                const int16_t *qt = p_jpeg->quanttable[
+                    p_jpeg->frameheader[ci].quanttable_select];
 
-                /* Section F.2.2.1: decode the DC coefficient difference */
-                huff_decode_dc(p_jpeg, dctbl, s, r);
+                if (p_jpeg->progressive == PROG_COEFS)
+                {   /* the coefficients kept from the scans */
+                    const int16_t *cf = p_jpeg->coef[ci];
+                    if (!cf)
+                        continue; /* greyscale: chroma is not needed */
+                    int last = COEF_LAST(p_jpeg, ci);
+                    int hc = p_jpeg->frameheader[ci].horizontal_sampling;
+                    int i = p_jpeg->mcu_pos[blkn];
+                    cf += COEF_N(p_jpeg, ci) * (((p_jpeg->cur_row
+                                 * p_jpeg->frameheader[ci].vertical_sampling
+                                 + i / hc) * p_jpeg->x_mbl + x) * hc + i % hc);
+                    MEMSET(block+1, 0,
+                           p_jpeg->zero_need[SCALE_IDX(ci)] * sizeof(int));
+                    block[0] = MULTIPLY16(cf[0], qt[0]);
+                    for (k = 1; k <= last; k++)
+                    {
+                        i = coef_slot(p_jpeg, ci, k);
+                        if (i > 0)
+#ifdef JPEG_IDCT_TRANSPOSE
+                            block[zag[transpose ? k : k + 64]] =
+#else
+                            block[zag[k]] =
+#endif
+                                MULTIPLY16(cf[i], qt[k]);
+                    }
+                    goto block_end;
+                }
+                s = decode_dc_diff(p_jpeg, dctbl);
 
 #ifndef HAVE_LCD_COLOR
-                if (!ci)
+                if (!ci || p_jpeg->rgb)
 #endif
                 {
-                    s = HUFF_EXTEND(r, s);
-#ifdef HAVE_LCD_COLOR
                     p_jpeg->last_dc_val[ci] += s;
                     /* output it (assumes zag[0] = 0) */
-                    block[0] = MULTIPLY16(p_jpeg->last_dc_val[ci],
-                        p_jpeg->quanttable[!!ci][0]);
-#else
-                    p_jpeg->last_dc_val += s;
-                    /* output it (assumes zag[0] = 0) */
-                    block[0] = MULTIPLY16(p_jpeg->last_dc_val,
-                        p_jpeg->quanttable[0][0]);
-#endif
+                    block[0] = MULTIPLY16(p_jpeg->last_dc_val[ci]
+                                          << p_jpeg->scan_al, qt[0]);
                     /* coefficient buffer must be cleared */
-                    MEMSET(block+1, 0, p_jpeg->zero_need[!!ci] * sizeof(int));
+                    MEMSET(block+1, 0,
+                           p_jpeg->zero_need[SCALE_IDX(ci)] * sizeof(int));
+                    if (p_jpeg->progressive)
+                        goto block_end; /* a DC scan has no AC data */
                     /* Section F.2.2.2: decode the AC coefficients */
                     while(true)
                     {
@@ -1854,11 +2121,11 @@ static struct img_part *store_row_jpeg(void *jpeg_args)
                         if (s)
                         {
                             check_bit_buffer(p_jpeg, s);
-                            if (k >= p_jpeg->k_need[!!ci])
+                            if (k >= p_jpeg->k_need[SCALE_IDX(ci)])
                                 goto skip_rest;
                             r = get_bits(p_jpeg, s);
                             r = HUFF_EXTEND(r, s);
-                            r = MULTIPLY16(r, p_jpeg->quanttable[!!ci][k]);
+                            r = MULTIPLY16(r, qt[k]);
 #ifdef JPEG_IDCT_TRANSPOSE
                             block[zag[transpose ? k : k + 64]] = r ;
 #else
@@ -1874,6 +2141,10 @@ static struct img_part *store_row_jpeg(void *jpeg_args)
                             goto block_end;
                     }  /* for k */
                 }
+#ifndef HAVE_LCD_COLOR
+                if (p_jpeg->progressive)
+                    goto block_end; /* a DC scan has no AC data */
+#endif
                 for (; k < 64; k++)
                 {
                     huff_decode_ac(p_jpeg, actbl, s);
@@ -1896,25 +2167,52 @@ skip_rest:
                 }  /* for k */
 block_end:
 #ifndef HAVE_LCD_COLOR
-                if (!ci)
+                if (!ci || p_jpeg->rgb)
 #endif
                 {
-                    int idct_cols = BIT_N(MIN(p_jpeg->h_scale[!!ci], 3));
-                    int idct_rows = BIT_N(p_jpeg->v_scale[!!ci]);
-                    unsigned char *b_out = out + (ci ? ci : store_offs[blkn]);
-                    if (idct_tbl[p_jpeg->v_scale[!!ci]].v_idct)
+                    int sc = SCALE_IDX(ci);
+                    int idct_cols = BIT_N(MIN(p_jpeg->h_scale[sc], 3));
+                    int idct_rows = BIT_N(p_jpeg->v_scale[sc]);
+                    int rowstep = b_width;
+#ifdef HAVE_LCD_COLOR
+                    /* Y, Cb, Cr go to bytes 0-2 for the YUV conversion;
+                       R, G, B to their places in struct uint8_rgb */
+                    unsigned char *b_out = out + (p_jpeg->rgb ? 2 - ci : ci)
+                        + store_offs[p_jpeg->mcu_pos[blkn]];
+#else
+                    unsigned char *b_out = out
+                        + store_offs[p_jpeg->mcu_pos[blkn]];
+                    if (ci < 2 && p_jpeg->rgb)
+                    {   /* keep R and G until B is decoded */
+                        b_out = rgb_tmp[ci];
+                        rowstep = 8;
+                    }
+#endif
+                    if (idct_tbl[p_jpeg->v_scale[sc]].v_idct)
 #ifdef JPEG_IDCT_TRANSPOSE
-                        idct_tbl[p_jpeg->v_scale[!!ci]].v_idct(block,
+                        idct_tbl[p_jpeg->v_scale[sc]].v_idct(block,
                             transpose ? block + 8 * idct_cols
                                       : block + idct_cols);
                     uint16_t * h_block = transpose ? block + 64 : block;
-                    idct_tbl[p_jpeg->h_scale[!!ci]].h_idct(h_block, b_out,
-                        h_block + idct_rows * 8, b_width);
+                    idct_tbl[p_jpeg->h_scale[sc]].h_idct(h_block, b_out,
+                        h_block + idct_rows * 8, rowstep);
 #else
-                        idct_tbl[p_jpeg->v_scale[!!ci]].v_idct(block,
+                        idct_tbl[p_jpeg->v_scale[sc]].v_idct(block,
                             block + idct_cols);
-                    idct_tbl[p_jpeg->h_scale[!!ci]].h_idct(block, b_out,
-                        block + idct_rows * 8, b_width);
+                    idct_tbl[p_jpeg->h_scale[sc]].h_idct(block, b_out,
+                        block + idct_rows * 8, rowstep);
+#endif
+#ifndef HAVE_LCD_COLOR
+                    if (ci == 2)
+                    {   /* luma from R, G and B (JFIF weights) */
+                        int w = BIT_N(p_jpeg->h_scale[0]);
+                        int xi, yi;
+                        for (yi = 0; yi < idct_rows; yi++, b_out += b_width)
+                            for (xi = 0; xi < w; xi++)
+                                b_out[xi] = (77 * rgb_tmp[0][yi * 8 + xi]
+                                    + 150 * rgb_tmp[1][yi * 8 + xi]
+                                    + 29 * b_out[xi] + 128) >> 8;
+                    }
 #endif
                 }
             } /* for blkn */
@@ -1941,20 +2239,226 @@ block_end:
             {   /* if a restart marker is due: */
                 p_jpeg->restart = p_jpeg->restart_interval; /* count again */
                 search_restart(p_jpeg); /* align the bitstream */
-#ifdef HAVE_LCD_COLOR
                 p_jpeg->last_dc_val[0] = p_jpeg->last_dc_val[1] =
                                  p_jpeg->last_dc_val[2] = 0; /* reset decoder */
-#else
-                p_jpeg->last_dc_val = 0;
-#endif
             }
         }
+        p_jpeg->cur_row++; /* PROG_COEFS: next row of MCUs */
     } /* if !p_jpeg->mcu_row */
     p_jpeg->mcu_row = (p_jpeg->mcu_row + 1) & (height - 1);
     p_jpeg->part.len = width;
     p_jpeg->part.buf = (jpeg_pix_t *)p_jpeg->out_ptr;
     p_jpeg->out_ptr += b_width;
     return &(p_jpeg->part);
+}
+
+/* PROG_COEFS: decode the first pass of a block's AC band (T.81 G.1.2.2),
+   keeping those of component c in cf (if not NULL) */
+static void decode_ac_first(struct jpeg *p_jpeg, int16_t *cf, int c,
+                            struct derived_tbl *tbl)
+{
+    int k, s, r;
+
+    if (p_jpeg->eobrun)
+    {
+        p_jpeg->eobrun--;
+        return;
+    }
+    for (k = p_jpeg->scan_ss; k <= p_jpeg->scan_se; k++)
+    {
+        huff_decode_ac(p_jpeg, tbl, s);
+        r = s >> 4;
+        s &= 15;
+        if (s)
+        {
+            k += r;
+            check_bit_buffer(p_jpeg, s);
+            r = get_bits(p_jpeg, s);
+            int slot = k <= 63 ? coef_slot(p_jpeg, c, k) : -1;
+            if (cf && slot >= 0)
+                cf[slot] = HUFF_EXTEND(r, s) * BIT_N(p_jpeg->scan_al);
+        }
+        else if (r == 15)
+            k += 15; /* run of 16 zeros */
+        else
+        {   /* end of band in this block and the next EOBRUN - 1 */
+            p_jpeg->eobrun = BIT_N(r) - 1;
+            if (r)
+            {
+                check_bit_buffer(p_jpeg, r);
+                p_jpeg->eobrun += get_bits(p_jpeg, r);
+            }
+            break;
+        }
+    }
+}
+
+/* Decode a progressive scan into the planes (PROG_PLANES: DC first pass
+   only) or the coefficients (PROG_COEFS: DC first pass and refinement, AC
+   first pass) of its components. At 1/8 scale the DC coefficient alone is
+   the pixel: the 1x1 IDCT is DC * q / 8 + 128 (as libjpeg's jpeg_idct_1x1).
+   */
+static void decode_scan(struct jpeg *p_jpeg)
+{
+    int h0 = p_jpeg->frameheader[0].horizontal_sampling;
+    int v0 = p_jpeg->frameheader[0].vertical_sampling;
+    int ns = p_jpeg->scan_ns;
+    int mcus_x = p_jpeg->x_mbl, mcus_y = p_jpeg->y_mbl;
+    int restart = p_jpeg->restart_interval;
+    int i, mx, my, bx, by;
+
+    if (ns == 1)
+    {   /* non-interleaved: one block per MCU, over the component's own
+           blocks rather than whole MCUs (T.81 A.2.2) */
+        struct frame_component *fc = &p_jpeg->frameheader[p_jpeg->scan_ci[0]];
+        mcus_x = ((p_jpeg->x_size * fc->horizontal_sampling + h0 - 1) / h0
+                  + 7) / 8;
+        mcus_y = ((p_jpeg->y_size * fc->vertical_sampling + v0 - 1) / v0
+                  + 7) / 8;
+    }
+    p_jpeg->bitbuf_bits = 0;
+    p_jpeg->marker_val = p_jpeg->marker_ind = 0;
+    p_jpeg->last_dc_val[0] = p_jpeg->last_dc_val[1] =
+        p_jpeg->last_dc_val[2] = 0;
+    p_jpeg->eobrun = 0;
+
+    for (my = 0; my < mcus_y; my++)
+    {
+        for (mx = 0; mx < mcus_x; mx++)
+        {
+            if (p_jpeg->restart_interval)
+            {   /* before the MCU, so the scan's end is not searched */
+                if (restart == 0)
+                {
+                    restart = p_jpeg->restart_interval;
+                    search_restart(p_jpeg);
+                    p_jpeg->last_dc_val[0] = p_jpeg->last_dc_val[1] =
+                        p_jpeg->last_dc_val[2] = 0;
+                    p_jpeg->eobrun = 0;
+                }
+                restart--;
+            }
+            for (i = 0; i < ns; i++)
+            {
+                int c = p_jpeg->scan_ci[i];
+                struct frame_component *fc = &p_jpeg->frameheader[c];
+                int hc = ns == 1 ? 1 : fc->horizontal_sampling;
+                int vc = ns == 1 ? 1 : fc->vertical_sampling;
+                int stride = p_jpeg->x_mbl * fc->horizontal_sampling;
+                int q = p_jpeg->quanttable[fc->quanttable_select][0];
+                struct derived_tbl *dctbl =
+                    &p_jpeg->dc_derived_tbls[p_jpeg->scanheader[c].DC_select];
+                unsigned char *plane = p_jpeg->dc_plane[c];
+
+                for (by = 0; by < vc; by++)
+                    for (bx = 0; bx < hc; bx++)
+                    {
+                        int idx = (my * vc + by) * stride + mx * hc + bx;
+                        int16_t *cf = p_jpeg->coef[c] ? p_jpeg->coef[c]
+                            + COEF_N(p_jpeg, c) * idx : NULL;
+                        if (p_jpeg->scan_ss)
+                            decode_ac_first(p_jpeg, cf, c,
+                                &p_jpeg->ac_derived_tbls[
+                                    p_jpeg->scanheader[c].AC_select]);
+                        else if (p_jpeg->scan_ah)
+                        {   /* DC refinement: the next bit */
+                            check_bit_buffer(p_jpeg, 1);
+                            if (get_bits(p_jpeg, 1) && cf)
+                                cf[0] |= BIT_N(p_jpeg->scan_al);
+                        }
+                        else
+                        {
+                            p_jpeg->last_dc_val[c] += decode_dc_diff(p_jpeg,
+                                                                     dctbl);
+                            if (plane)
+                                plane[idx] = range_limit((((p_jpeg->
+                                    last_dc_val[c] << p_jpeg->scan_al) * q
+                                    + 4) >> 3) + 128);
+                            else if (cf)
+                                cf[0] = p_jpeg->last_dc_val[c]
+                                        * BIT_N(p_jpeg->scan_al);
+                        }
+                    }
+            }
+        }
+        yield();
+    }
+}
+
+/* Decode the scans of the components in need (a bit mask), skipping the
+   others. PROG_PLANES: until the DC of each has arrived. PROG_COEFS: to
+   the end of the image, or of the file if the DC of each has arrived. */
+static int decode_prog_scans(struct jpeg *p_jpeg, int need)
+{
+    bool quarter = p_jpeg->progressive == PROG_COEFS;
+    int done = 0; /* components whose DC first pass is decoded */
+    while (true)
+    {
+        int i, have = 0, status;
+        for (i = 0; i < p_jpeg->scan_ns; i++)
+            have |= BIT_N(p_jpeg->scan_ci[i]);
+        if (p_jpeg->scan_ss == 0)
+        {
+            if (p_jpeg->scan_ah == 0 ? (have & ~done) != 0
+                                     : quarter && (have & done) == have)
+                decode_scan(p_jpeg);
+            if (p_jpeg->scan_ah == 0)
+                done |= have;
+        }
+        else if (quarter && p_jpeg->scan_ah == 0 && (have & need & done)
+              && p_jpeg->scan_ss <= COEF_LAST(p_jpeg, p_jpeg->scan_ci[0])
+              && p_jpeg->scanheader[p_jpeg->scan_ci[0]].AC_select <= 1)
+            decode_scan(p_jpeg); /* AC first pass, one component */
+        if (!quarter && (done & need) == need)
+            return 0;
+        status = process_markers(p_jpeg); /* skips to the next scan */
+        if (status < 0 || (status & EOI_SEEN))
+            return quarter && (done & need) == need ? 0
+                 : status < 0 ? status : -7;
+        if (status & DHT) /* a table may have been redefined */
+            fix_huff_tables(p_jpeg);
+    }
+}
+
+/* PROG_PLANES: output one row at 1/8 scale from the DC planes, replicating
+   subsampled chroma, in the layout store_row_jpeg uses. */
+static struct img_part *store_row_planes(void *jpeg_args)
+{
+    struct jpeg *p_jpeg = (struct jpeg*) jpeg_args;
+    int h0 = p_jpeg->frameheader[0].horizontal_sampling;
+    int width = p_jpeg->x_mbl * h0;
+    int row = p_jpeg->cur_row++;
+    unsigned char *out = (unsigned char *)p_jpeg->img_buf;
+    int x;
+#ifdef HAVE_LCD_COLOR
+    int c;
+    for (c = 0; c < 3; c++)
+    {
+        struct frame_component *fc = &p_jpeg->frameheader[c];
+        int hs = h0 - fc->horizontal_sampling; /* 1 when subsampled */
+        int vs = p_jpeg->frameheader[0].vertical_sampling
+               - fc->vertical_sampling;
+        const unsigned char *src = p_jpeg->dc_plane[c]
+            + (row >> vs) * p_jpeg->x_mbl * fc->horizontal_sampling;
+        unsigned char *o = out + (p_jpeg->rgb ? 2 - c : c);
+        for (x = 0; x < width; x++, o += JPEG_PIX_SZ)
+            *o = src[x >> hs];
+    }
+#else
+    const unsigned char *src = p_jpeg->dc_plane[0] + row * width;
+    if (p_jpeg->rgb)
+    {   /* luma from R, G and B (JFIF weights); all are 1x1 */
+        const unsigned char *g = p_jpeg->dc_plane[1] + row * width;
+        const unsigned char *b = p_jpeg->dc_plane[2] + row * width;
+        for (x = 0; x < width; x++)
+            out[x] = (77 * src[x] + 150 * g[x] + 29 * b[x] + 128) >> 8;
+    }
+    else
+        MEMCPY(out, src, width);
+#endif
+    p_jpeg->part.len = width;
+    p_jpeg->part.buf = p_jpeg->img_buf;
+    return &p_jpeg->part;
 }
 
 /******************************************************************************
@@ -1982,7 +2486,7 @@ int clip_jpeg_file(const char* filename,
         return fd * 10 - 1;
     }
     lseek(fd, offset, SEEK_SET);
-    ret = clip_jpeg_fd(fd, jpeg_size, bm, maxsize, format, cformat);
+    ret = clip_jpeg_fd(fd, 0, jpeg_size, bm, maxsize, format, cformat);
     close(fd);
     return ret;
 }
@@ -2031,7 +2535,7 @@ int get_jpeg_dim_mem(unsigned char *data, unsigned long len,
 
 int decode_jpeg_mem(unsigned char *data,
 #else
-int clip_jpeg_fd(int fd,
+int clip_jpeg_fd(int fd, int flags,
 #endif
                  unsigned long len,
                  struct bitmap *bm,
@@ -2049,7 +2553,7 @@ int clip_jpeg_fd(int fd,
 #else
     struct jpeg *p_jpeg = (struct jpeg*)bm->data;
     int tmp_size = maxsize;
-    ALIGN_BUFFER(p_jpeg, tmp_size, sizeof(int));
+    ALIGN_BUFFER(p_jpeg, tmp_size, sizeof(long));
     /* not enough memory for our struct jpeg */
     if ((size_t)tmp_size < sizeof(struct jpeg))
         return -1;
@@ -2061,7 +2565,45 @@ int clip_jpeg_fd(int fd,
 #else
     p_jpeg->fd = fd;
     if (p_jpeg->len == 0)
-        p_jpeg->len = filesize(p_jpeg->fd);
+        p_jpeg->len = ffilesize(p_jpeg->fd);
+
+    p_jpeg->read_buf = read_buf;
+    p_jpeg->skip_bytes_seek = skip_bytes_seek;
+
+#ifdef HAVE_ALBUMART
+    if (flags & AA_FLAG_ID3_UNSYNC)
+    {
+        p_jpeg->read_buf = read_buf_id3_unsync;
+        p_jpeg->custom_param = false;
+    }
+    else if (flags & AA_FLAG_VORBIS_BASE64)
+    {
+        struct ogg_file* ogg = alloca(sizeof(*ogg));
+        off_t pic_pos = lseek(fd, 0, SEEK_CUR);
+
+        // we need 92 bytes for format probing, reuse some available space
+        unsigned char* buf_format = (unsigned char*) p_jpeg->quanttable;
+        int type = get_ogg_format_and_move_to_comments(fd, buf_format);
+
+        ogg_file_init(ogg, fd, type, 0);
+        bool packet_found;
+        do
+        {
+            int seek_from_cur_pos = pic_pos - lseek(fd, 0, SEEK_CUR);
+            packet_found = seek_from_cur_pos <= ogg->packet_remaining;
+            if (ogg_file_read(ogg, NULL, packet_found ? seek_from_cur_pos : ogg->packet_remaining) < 0)
+                return -1;
+        }
+        while (!packet_found);
+
+        p_jpeg->read_buf = read_buf_vorbis_base64;
+        p_jpeg->skip_bytes_seek = skip_bytes_read_buf;
+        p_jpeg->custom_param = ogg;
+    }
+#else
+    (void)flags;
+#endif /* HAVE_ALBUMART */
+
 #endif
     status = process_markers(p_jpeg);
 #ifndef JPEG_FROM_MEM
@@ -2072,9 +2614,18 @@ int clip_jpeg_fd(int fd,
         return status;
     if ((status & (DQT | SOF0)) != (DQT | SOF0))
         return -(status * 16);
+    if (status & EOI_SEEN)
+        return -7; /* progressive image without a scan */
     if (!(status & DHT)) /* if no Huffman table present: */
         default_huff_tbl(p_jpeg); /* use default */
-    fix_headers(p_jpeg); /* derive Huffman and other lookup-tables */
+    /*the dim array in rockbox is limited to 2^15-1 pixels, so we cannot resize
+      images larger than this without overflowing */
+    if(p_jpeg->x_size > 32767 || p_jpeg->y_size > 32767)
+    {
+        JDEBUGF("Aborting resize of image > 32767 pixels\n");
+        return -1;
+    }
+
     src_dim.width = p_jpeg->x_size;
     src_dim.height = p_jpeg->y_size;
     if (format & FORMAT_RESIZE)
@@ -2097,18 +2648,112 @@ int clip_jpeg_fd(int fd,
         bm->width = p_jpeg->x_size;
         bm->height = p_jpeg->y_size;
     }
+
+    if (cformat)
+        bm_size = cformat->get_size(bm);
+    else
+        bm_size = BM_SIZE(bm->width,bm->height,FORMAT_NATIVE,false);
+
+    int c, dc_need = 0; /* PROG_PLANES, PROG_COEFS: components kept */
+    int coef_scale = 0; /* PROG_COEFS: IDCT scale, 1/4 (1) or 1/2 (2) */
+    int resize_size = /* resize_on_load: buffer for 1 line + 2 spare lines */
+#ifdef HAVE_LCD_COLOR
+        sizeof(struct uint32_argb)
+#else
+        sizeof(uint32_t)
+#endif
+        * 3 * bm->width;
+    if (p_jpeg->progressive)
+    {   /* only of use to the resizer: the image is decoded at 1/8 scale,
+           or 1/4. The first scan must be DC (T.81 G.1.1.1.1: DC precedes
+           AC). */
+        if (!(format & FORMAT_RESIZE) || p_jpeg->scan_ss || p_jpeg->scan_ah)
+            return -4;
+#ifdef HAVE_LCD_COLOR
+        dc_need = BIT_N(p_jpeg->ncomp) - 1;
+#else
+        dc_need = p_jpeg->rgb ? 7 : 1; /* luma, unless it is RGB */
+#endif
+        /* if 1/8 would be scaled up: the first of 1/2 with chroma at 1/4,
+           1/2 with chroma at 1/8, and 1/4 (as far as 1/8 would be scaled
+           up), for which the coefficients, the row of MCUs and the
+           resizer's lines fit */
+        int want = PROG_COEFS_OK(p_jpeg)
+            ? MAX(calc_scale(p_jpeg->x_size, bm->width),
+                  calc_scale(p_jpeg->y_size, bm->height)) : 0;
+        int opt;
+        for (opt = want > 1 ? 0 : 2; want && opt < 3; opt++)
+        {
+            int cshift = opt == 0; /* chroma at twice 1/8 */
+            coef_scale = opt < 2 ? 2 : 1;
+            int h0 = p_jpeg->frameheader[0].horizontal_sampling;
+            int v0 = p_jpeg->frameheader[0].vertical_sampling;
+            int mx = (p_jpeg->x_size + 8 * h0 - 1) / (8 * h0);
+            int my = (p_jpeg->y_size + 8 * v0 - 1) / (8 * v0);
+            int size = (mx << (2 * coef_scale + h0 + v0 - 2)) * JPEG_PIX_SZ
+                       + resize_size;
+            for (c = 0; c < 3; c++)
+                if (dc_need & BIT_N(c))
+                {
+                    struct frame_component *fc = &p_jpeg->frameheader[c];
+                    /* chroma: one sample per 8x8 pixels, or per 4x4 */
+                    bool chroma = c && !p_jpeg->rgb;
+                    p_jpeg->coef_w[c] = chroma
+                        ? (h0 / fc->horizontal_sampling) << cshift
+                        : 1 << coef_scale;
+                    p_jpeg->coef_h[c] = chroma
+                        ? (v0 / fc->vertical_sampling) << cshift
+                        : 1 << coef_scale;
+                    size += mx * my * 2 * COEF_N(p_jpeg, c)
+                        * fc->horizontal_sampling * fc->vertical_sampling;
+                }
+#ifndef JPEG_FROM_MEM
+            size += sizeof(struct jpeg); /* moved after the bitmap */
+#endif
+            if (size <= maxsize - bm_size - (int)sizeof(long))
+            {
+                p_jpeg->progressive = PROG_COEFS;
+                break;
+            }
+        }
+        if (p_jpeg->progressive != PROG_COEFS)
+            coef_scale = 0;
+        if (p_jpeg->progressive == PROG_COEFS)
+            ; /* every scan is decoded into the coefficients */
+        else if (p_jpeg->scan_ns == p_jpeg->ncomp)
+            dc_need = 0; /* PROG_STREAM: all in the first scan */
+        else if (dc_need == 1 && p_jpeg->scan_ns == 1 && !p_jpeg->scan_ci[0])
+        {   /* greyscale from a luma DC scan: one block per MCU */
+            p_jpeg->blocks = 1;
+            p_jpeg->frameheader[0].horizontal_sampling = 1;
+            p_jpeg->frameheader[0].vertical_sampling = 1;
+            dc_need = 0;
+        }
+        else
+            p_jpeg->progressive = PROG_PLANES;
+    }
+    fix_headers(p_jpeg); /* derive Huffman and other lookup-tables */
+
     p_jpeg->h_scale[0] = calc_scale(p_jpeg->x_size, bm->width);
     p_jpeg->v_scale[0] = calc_scale(p_jpeg->y_size, bm->height);
+    if (p_jpeg->progressive) /* 1/8, or as chosen above */
+        p_jpeg->h_scale[0] = p_jpeg->v_scale[0] = coef_scale;
     JDEBUGF("luma IDCT size: %dx%d\n", BIT_N(p_jpeg->h_scale[0]),
         BIT_N(p_jpeg->v_scale[0]));
     if ((p_jpeg->x_size << p_jpeg->h_scale[0]) >> 3 == bm->width &&
         (p_jpeg->y_size << p_jpeg->v_scale[0]) >> 3 == bm->height)
         resize = false;
 #ifdef HAVE_LCD_COLOR
-    p_jpeg->h_scale[1] = p_jpeg->h_scale[0] +
-        p_jpeg->frameheader[0].horizontal_sampling - 1;
-    p_jpeg->v_scale[1] = p_jpeg->v_scale[0] +
-        p_jpeg->frameheader[0].vertical_sampling - 1;
+    {   /* chroma blocks are scaled up by the luma:chroma sampling ratio */
+        struct frame_component *chroma =
+            &p_jpeg->frameheader[p_jpeg->blocks > 1 ? 1 : 0];
+        p_jpeg->h_scale[1] = p_jpeg->h_scale[0] +
+            p_jpeg->frameheader[0].horizontal_sampling -
+            chroma->horizontal_sampling;
+        p_jpeg->v_scale[1] = p_jpeg->v_scale[0] +
+            p_jpeg->frameheader[0].vertical_sampling -
+            chroma->vertical_sampling;
+    }
     JDEBUGF("chroma IDCT size: %dx%d\n", BIT_N(p_jpeg->h_scale[1]),
         BIT_N(p_jpeg->v_scale[1]));
 #endif
@@ -2116,11 +2761,14 @@ int clip_jpeg_fd(int fd,
         (p_jpeg->x_size << p_jpeg->h_scale[0]) >> 3,
         (p_jpeg->y_size << p_jpeg->v_scale[0]) >> 3,
         bm->width, bm->height);
-    fix_quant_tables(p_jpeg);
+    if (p_jpeg->progressive != PROG_PLANES) /* planes use the raw DC q */
+        fix_quant_tables(p_jpeg);
     int decode_w = BIT_N(p_jpeg->h_scale[0]) - 1;
     int decode_h = BIT_N(p_jpeg->v_scale[0]) - 1;
     src_dim.width = (p_jpeg->x_size << p_jpeg->h_scale[0]) >> 3;
     src_dim.height = (p_jpeg->y_size << p_jpeg->v_scale[0]) >> 3;
+    if (!src_dim.width || !src_dim.height)
+        return -4; /* progressive (1/8 scale) under 8 pixels */
 #ifdef JPEG_IDCT_TRANSPOSE
     if (p_jpeg->v_scale[0] > 2)
         p_jpeg->zero_need[0] = (decode_w << 3) + decode_h;
@@ -2139,53 +2787,91 @@ int clip_jpeg_fd(int fd,
     p_jpeg->k_need[1] = zig[(decode_h << 3) + decode_w];
     JDEBUGF("need chroma components to %d\n", p_jpeg->k_need[1]);
 #endif
-    if (cformat)
-        bm_size = cformat->get_size(bm);
-    else
-        bm_size = BM_SIZE(bm->width,bm->height,FORMAT_NATIVE,false);
-    if (bm_size > maxsize)
-        return -1;
     char *buf_start = (char *)bm->data + bm_size;
     char *buf_end = (char *)bm->data + maxsize;
-    maxsize = buf_end - buf_start;
+    bool return_size = format & FORMAT_RETURN_SIZE;
+    ALIGN_BUFFER(buf_start, maxsize, sizeof(long)); /* struct jpeg, coef */
 #ifndef JPEG_FROM_MEM
-    ALIGN_BUFFER(buf_start, maxsize, sizeof(uint32_t));
-    if (maxsize < (int)sizeof(struct jpeg))
-        return -1;
-    memmove(buf_start, p_jpeg, sizeof(struct jpeg));
-    p_jpeg = (struct jpeg *)buf_start;
+    if (!return_size)
+    {
+        if (maxsize < (int)sizeof(struct jpeg))
+            return -1;
+        memmove(buf_start, p_jpeg, sizeof(struct jpeg));
+        p_jpeg = (struct jpeg *)buf_start;
+    }
     buf_start += sizeof(struct jpeg);
-    maxsize = buf_end - buf_start;
 #endif
-    fix_huff_tables(p_jpeg);
-#ifdef HAVE_LCD_COLOR
-    int decode_buf_size = (p_jpeg->x_mbl << p_jpeg->h_scale[1])
-        << p_jpeg->v_scale[1];
-#else
+    maxsize = buf_end - buf_start;
     int decode_buf_size = (p_jpeg->x_mbl << p_jpeg->h_scale[0])
         << p_jpeg->v_scale[0];
     decode_buf_size <<= p_jpeg->frameheader[0].horizontal_sampling +
         p_jpeg->frameheader[0].vertical_sampling - 2;
-#endif
     decode_buf_size *= JPEG_PIX_SZ;
     JDEBUGF("decode buffer size: %d\n", decode_buf_size);
-    p_jpeg->img_buf = (jpeg_pix_t *)buf_start;
+    /* bytes per block: the DC as a pixel, or the kept coefficients */
+#define PLANE_BYTES(c) (p_jpeg->progressive == PROG_COEFS \
+                        ? 2 * COEF_N(p_jpeg, c) : 1)
+    int plane_size = 0;
+    for (c = 0; c < 3; c++)
+        if (dc_need & BIT_N(c))
+            plane_size += p_jpeg->x_mbl * p_jpeg->y_mbl * PLANE_BYTES(c)
+                * p_jpeg->frameheader[c].horizontal_sampling
+                * p_jpeg->frameheader[c].vertical_sampling;
+    if (!resize)
+        resize_size = 0;
+    if (return_size)
+    {
+        return (buf_start - (char *) bm->data) + decode_buf_size
+               + plane_size + resize_size;
+    }
+
     if (buf_end - buf_start < decode_buf_size)
         return -1;
+    if (plane_size
+     && buf_end - buf_start < decode_buf_size + plane_size + resize_size)
+        return -13; /* progressive: no room to keep the DC of each block */
+
+    fix_huff_tables(p_jpeg);
+
+    /* planes first: buf_start is aligned for the coefficients */
+    memset(buf_start, 0, plane_size);
+    for (c = 0; c < 3; c++)
+        if (dc_need & BIT_N(c))
+        {
+            if (p_jpeg->progressive == PROG_COEFS)
+                p_jpeg->coef[c] = (int16_t *)buf_start;
+            else
+                p_jpeg->dc_plane[c] = (unsigned char *)buf_start;
+            buf_start += p_jpeg->x_mbl * p_jpeg->y_mbl * PLANE_BYTES(c)
+                * p_jpeg->frameheader[c].horizontal_sampling
+                * p_jpeg->frameheader[c].vertical_sampling;
+        }
+    p_jpeg->img_buf = (jpeg_pix_t *)buf_start;
     buf_start += decode_buf_size;
-    maxsize = buf_end - buf_start;
     memset(p_jpeg->img_buf, 0, decode_buf_size);
+    maxsize = buf_end - buf_start;
     p_jpeg->mcu_row = 0;
     p_jpeg->restart = p_jpeg->restart_interval;
     rset.rowstart = 0;
     rset.rowstop = bm->height;
     rset.rowstep = 1;
     p_jpeg->resize = resize;
+    struct img_part *(*store_row)(void *) = store_row_jpeg;
+    if (dc_need)
+    {
+        status = decode_prog_scans(p_jpeg, dc_need);
+        if (status < 0)
+            return status;
+        if (p_jpeg->progressive == PROG_COEFS)
+            p_jpeg->restart_interval = 0; /* the scans are all read */
+        else
+            store_row = store_row_planes;
+    }
     if (resize)
     {
         if (resize_on_load(bm, dither, &src_dim, &rset, buf_start, maxsize,
-            cformat, IF_PIX_FMT(p_jpeg->blocks == 1 ? 0 : 1,) store_row_jpeg,
-            p_jpeg))
+            cformat, IF_PIX_FMT(p_jpeg->blocks == 1 || p_jpeg->rgb ? 0 : 1,)
+            store_row, p_jpeg))
             return bm_size;
     } else {
         int row;
@@ -2206,9 +2892,9 @@ int clip_jpeg_fd(int fd,
         struct img_part *part;
         for (row = 0; row < bm->height; row++)
         {
-            part = store_row_jpeg(p_jpeg);
+            part = store_row(p_jpeg);
 #ifdef HAVE_LCD_COLOR
-            if (p_jpeg->blocks > 1)
+            if (p_jpeg->blocks > 1 && !p_jpeg->rgb)
             {
                 struct uint8_rgb *qp = part->buf;
                 struct uint8_rgb *end = qp + bm->width;
@@ -2240,8 +2926,37 @@ int read_jpeg_fd(int fd,
                  int format,
                  const struct custom_format *cformat)
 {
-    return clip_jpeg_fd(fd, 0, bm, maxsize, format, cformat);
+    return clip_jpeg_fd(fd, 0, 0, bm, maxsize, format, cformat);
 }
 #endif
+
+/* PROG_COEFS at 1/4 and JPEG_PROG_COEF_MAX for YCbCr: 12 bytes per luma
+   block of B x B, allowing for MCU padding, plus the row of MCUs at 1/4
+   scale (at most 8 pixels per luma block column, for 4:2:0 and 4:4:0) and
+   alignment. 1/2 is used where it fits in that. RGB takes twice the memory
+   of YCbCr at 1/4, so it falls back to 1/8 sooner. */
+#define PROG_COEF_B ((JPEG_PROG_COEF_MAX + 7) / 8 + 1)
+#define PROG_COEF_BYTES (12 * PROG_COEF_B * PROG_COEF_B \
+                         + 8 * JPEG_PIX_SZ * PROG_COEF_B + sizeof(long))
+
+const size_t JPEG_DECODE_OVERHEAD =
+    /* Reserve an arbitrary amount for the decode buffer
+     * FIXME: Somebody who knows what they're doing should look at this */
+    MAX(38 * 1024, JPEG_PROG_COEF_MAX ? PROG_COEF_BYTES : 0)
+#ifndef JPEG_FROM_MEM
+    /* Unless the struct jpeg is defined statically, we need to allocate
+     * it in the bitmap buffer as well */
+    + sizeof(struct jpeg)
+#endif
+    ;
+
+/* The least that album art is given when the buffer is small (the overhead
+   of before progressive 1/4 and 1/2): every baseline image and progressive
+   at 1/8 up to about 1000x1000 4:2:0 decodes in it */
+const size_t JPEG_DECODE_MIN_OVERHEAD = 38 * 1024
+#ifndef JPEG_FROM_MEM
+    + sizeof(struct jpeg)
+#endif
+    ;
 
 /**************** end JPEG code ********************/

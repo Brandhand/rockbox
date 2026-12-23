@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2013 by Michael Sevakis
  *
@@ -26,6 +25,16 @@
 #include "fixedpoint.h"
 #include "pcm_sw_volume.h"
 
+/*
+ * NOTE: With the addition of 32-bit software scaling to this
+ * file, sometimes the "size" variable gets a little confusing.
+ *
+ * The source buffer (as of right now) is always 16-bit, and the
+ * destination buffer can potentially be 32-bit. I've tried to
+ * make it consistent: when passed in a function call, try to use
+ * the source buffer (16-bit) size.
+ */
+
 /* volume factors set by pcm_set_master_volume */
 static uint32_t vol_factor_l = 0, vol_factor_r = 0;
 
@@ -39,6 +48,31 @@ static uint32_t pcm_new_factor_l = 0, pcm_new_factor_r = 0;
 static uint32_t pcm_factor_l = 0, pcm_factor_r = 0;
 static typeof (memcpy) *pcm_scaling_fn = NULL;
 
+/* take care of some defines for 32-bit software vol */
+#ifdef WANT_SWVOL_32 /* >16-bit */
+# define HAVE_SWVOL_32
+# define PCM_VOL_SAMPLE_SIZE    (2 * sizeof (int32_t))
+# define PCM_DBL_BUF_SIZE_T     int32_t
+#else /* 16-BIT */
+# define PCM_VOL_SAMPLE_SIZE    (2 * sizeof (int16_t))
+# define PCM_DBL_BUF_SIZE_T     int16_t
+#endif /* 16-BIT */
+
+#if !defined(PCM_DC_OFFSET_VALUE)
+/* PCM_DC_OFFSET_VALUE is only needed due to hardware quirk on Eros Q */
+# define PCM_DC_OFFSET_VALUE 0
+#endif
+
+/*
+ * 16-bit samples are scaled up to an effective bit depth
+ * of (16+fracbits) bits and must be shifted to produce a
+ * native bit depth sample. Positive values correspond to
+ * right shifts (throwing away bits of the scaled result)
+ * while negative values correspond to left shifts (where
+ * the scaled result completely fits in the native sample).
+ */
+#define PCM_SCALE_SHIFT (16 + PCM_SW_VOLUME_FRACBITS - PCM_NATIVE_BITDEPTH)
+
 /***
  ** Volume scaling routines
  ** If unbuffered, called externally by pcm driver
@@ -51,53 +85,56 @@ static typeof (memcpy) *pcm_scaling_fn = NULL;
 #define PCM_F_T int64_t /* Requires large integer math */
 #endif /* PCM_SW_VOLUME_FRACBITS */
 
-/* Scale and round sample by PCM factor */
+/* Scale sample by PCM factor */
 static inline int32_t pcm_scale_sample(PCM_F_T f, int32_t s)
 {
-    return (f * s + (PCM_F_T)PCM_FACTOR_UNITY/2) >> PCM_SW_VOLUME_FRACBITS;
+#if PCM_SCALE_SHIFT > 0
+    return (f * s + PCM_DC_OFFSET_VALUE) >> PCM_SCALE_SHIFT;
+#else
+    return (f * s + PCM_DC_OFFSET_VALUE) << (-PCM_SCALE_SHIFT);
+#endif
 }
 
-/* Both UNITY, use direct copy */
-/* static void * memcpy(void *dst, const void *src, size_t size); */
-
 /* Either cut (both <= UNITY), no clipping needed */
-static void * pcm_scale_buffer_cut(void *dst, const void *src, size_t size)
+static void * pcm_scale_buffer_cut(void *dst, const void *src, size_t src_size)
 {
-    int16_t *d = dst;
+    PCM_DBL_BUF_SIZE_T *d = dst;
     const int16_t *s = src;
     uint32_t factor_l = pcm_factor_l, factor_r = pcm_factor_r;
 
-    while (size)
+    while (src_size)
     {
         *d++ = pcm_scale_sample(factor_l, *s++);
         *d++ = pcm_scale_sample(factor_r, *s++);
-        size -= PCM_SAMPLE_SIZE;
+        src_size -= PCM_SAMPLE_SIZE;
     }
 
     return dst;
 }
 
+#if !defined(HAVE_SWVOL_32) /* NOTE: 32-bit scaling is hardcoded to the cut function! */
 /* Either boost (any > UNITY) requires clipping */
-static void * pcm_scale_buffer_boost(void *dst, const void *src, size_t size)
+static void * pcm_scale_buffer_boost(void *dst, const void *src, size_t src_size)
 {
     int16_t *d = dst;
     const int16_t *s = src;
     uint32_t factor_l = pcm_factor_l, factor_r = pcm_factor_r;
 
-    while (size)
+    while (src_size)
     {
         *d++ = clip_sample_16(pcm_scale_sample(factor_l, *s++));
         *d++ = clip_sample_16(pcm_scale_sample(factor_r, *s++));
-        size -= PCM_SAMPLE_SIZE;
+        src_size -= PCM_SAMPLE_SIZE;
     }
 
     return dst;
 }
+#endif
 
 /* Transition the volume change smoothly across a frame */
-static void * pcm_scale_buffer_trans(void *dst, const void *src, size_t size)
+static void * pcm_scale_buffer_trans(void *dst, const void *src, size_t src_size)
 {
-    int16_t *d = dst;
+    PCM_DBL_BUF_SIZE_T *d = dst;
     const int16_t *s = src;
     uint32_t factor_l = pcm_factor_l, factor_r = pcm_factor_r;
 
@@ -110,13 +147,19 @@ static void * pcm_scale_buffer_trans(void *dst, const void *src, size_t size)
     int32_t diff_l = (int32_t)new_factor_l - (int32_t)factor_l;
     int32_t diff_r = (int32_t)new_factor_r - (int32_t)factor_r;
 
-    for (size_t done = 0; done < size; done += PCM_SAMPLE_SIZE)
+    for (size_t done = 0; done < src_size; done += PCM_SAMPLE_SIZE)
     {
-        int32_t sweep = (1 << 14) - fp14_cos(180*done / size); /* 0.0..2.0 */
+        int32_t sweep = (1 << 14) - fp14_cos(180*done / src_size); /* 0.0..2.0 */
         uint32_t f_l = fp_mul(sweep, diff_l, 15) + factor_l;
         uint32_t f_r = fp_mul(sweep, diff_r, 15) + factor_r;
+#if defined(HAVE_SWVOL_32)
+        /* do not clip to 16 bits */
+        *d++ = pcm_scale_sample(f_l, *s++);
+        *d++ = pcm_scale_sample(f_r, *s++);
+#else
         *d++ = clip_sample_16(pcm_scale_sample(f_l, *s++));
         *d++ = clip_sample_16(pcm_scale_sample(f_r, *s++));
+#endif
     }
 
     /* Select steady-state operation */
@@ -129,9 +172,9 @@ static void * pcm_scale_buffer_trans(void *dst, const void *src, size_t size)
 #ifndef PCM_SW_VOLUME_UNBUFFERED
 static inline
 #endif
-void pcm_sw_volume_copy_buffer(void *dst, const void *src, size_t size)
+void pcm_sw_volume_copy_buffer(void *dst, const void *src, size_t src_size)
 {
-    pcm_scaling_fn(dst, src, size);
+    pcm_scaling_fn(dst, src, src_size);
 }
 
 /* Assign the new scaling function for normal steady-state operation */
@@ -142,6 +185,13 @@ void pcm_sync_pcm_factors(void)
 
     pcm_factor_l = new_factor_l;
     pcm_factor_r = new_factor_r;
+
+/* NOTE: 32-bit scaling is limited to 0 db <--> -74 db, we will hardcode to cut.
+ *       MEMCPY CANNOT BE USED, because we do need to at minimum multiply each
+ *       sample up to 32-bit size. */
+#if defined(HAVE_SWVOL_32)
+    pcm_scaling_fn = pcm_scale_buffer_cut;
+#else
 
     if (new_factor_l == PCM_FACTOR_UNITY &&
         new_factor_r == PCM_FACTOR_UNITY)
@@ -157,17 +207,18 @@ void pcm_sync_pcm_factors(void)
     {
         pcm_scaling_fn = pcm_scale_buffer_boost;
     }
+#endif
 }
 
-#ifndef PCM_SW_VOLUME_UNBUFFERED
+#ifdef WANT_SWVOL
 /* source buffer from client */
 static const void * volatile src_buf_addr = NULL;
 static size_t volatile src_buf_rem = 0;
 
-#define PCM_PLAY_DBL_BUF_SIZE (PCM_PLAY_DBL_BUF_SAMPLE*PCM_SAMPLE_SIZE)
+#define PCM_PLAY_DBL_BUF_SIZE (PCM_PLAY_DBL_BUF_SAMPLE*PCM_VOL_SAMPLE_SIZE)
 
 /* double buffer and frame length control */
-static int16_t pcm_dbl_buf[2][PCM_PLAY_DBL_BUF_SAMPLES*2]
+static PCM_DBL_BUF_SIZE_T pcm_dbl_buf[2][PCM_PLAY_DBL_BUF_SAMPLES*2]
         PCM_DBL_BUF_BSS MEM_ALIGN_ATTR;
 static size_t pcm_dbl_buf_size[2];
 static int pcm_dbl_buf_num = 0;
@@ -176,7 +227,7 @@ static unsigned int frame_count, frame_err, frame_frac;
 
 /** Overrides of certain functions in pcm.c and pcm-internal.h **/
 
-bool pcm_play_dma_complete_callback(enum pcm_dma_status status,
+bool pcm_play_dma_complete_callback_swvol(enum pcm_dma_status status,
                                     const void **addr, size_t *size)
 {
     /* Check status callback first if error */
@@ -205,23 +256,25 @@ bool pcm_play_dma_complete_callback(enum pcm_dma_status status,
    in one chunk */
 static void update_frame_params(size_t size)
 {
-    int count    = size / PCM_SAMPLE_SIZE;
+    /* multiply by 2 for 32 bit, optimize away to 1 for 16 bit */
+    int count    = (size * (sizeof(PCM_DBL_BUF_SIZE_T)/sizeof(int16_t))) / PCM_VOL_SAMPLE_SIZE;
     frame_count  = (count + PCM_PLAY_DBL_BUF_SAMPLES - 1) /
                    PCM_PLAY_DBL_BUF_SAMPLES;
     int perframe = count / frame_count;
-    frame_size   = perframe * PCM_SAMPLE_SIZE;
+    frame_size   = perframe * PCM_VOL_SAMPLE_SIZE;
     frame_frac   = count - perframe * frame_count;
     frame_err    = 0;
 }
 
 /* Obtain the next buffer and prepare it for pcm driver playback */
 enum pcm_dma_status
-pcm_play_dma_status_callback_int(enum pcm_dma_status status)
+pcm_play_dma_status_callback_int_swvol(enum pcm_dma_status status)
 {
     if (status != PCM_DMAST_STARTED)
         return status;
 
-    size_t size = pcm_dbl_buf_size[pcm_dbl_buf_num];
+    /* divide by 2 for 32 bit, optimize away to 1 for 16 bit */
+    size_t size = pcm_dbl_buf_size[pcm_dbl_buf_num] / (sizeof(PCM_DBL_BUF_SIZE_T)/sizeof(int16_t));
     const void *addr = src_buf_addr + size;
 
     size = src_buf_rem - size;
@@ -237,7 +290,8 @@ pcm_play_dma_status_callback_int(enum pcm_dma_status status)
 
     if (size != 0)
     {
-        size = frame_size;
+        /* multiply by 2 for 32 bit, optimize away to 1 for 16 bit */
+        size = frame_size / (sizeof(PCM_DBL_BUF_SIZE_T)/sizeof(int16_t));
 
         if ((frame_err += frame_frac) >= frame_count)
         {
@@ -247,7 +301,8 @@ pcm_play_dma_status_callback_int(enum pcm_dma_status status)
     }
 
     pcm_dbl_buf_num ^= 1;
-    pcm_dbl_buf_size[pcm_dbl_buf_num] = size;
+    /* multiply by 2 for 32 bit, optimize away to 1 for 16 bit */
+    pcm_dbl_buf_size[pcm_dbl_buf_num] = size * (sizeof(PCM_DBL_BUF_SIZE_T)/sizeof(int16_t));
     pcm_sw_volume_copy_buffer(pcm_dbl_buf[pcm_dbl_buf_num], addr, size);
 
     return PCM_DMAST_OK;
@@ -265,54 +320,29 @@ static void start_pcm(bool reframe)
     if (reframe)
         update_frame_params(src_buf_rem);
 
+
     pcm_play_dma_status_callback(PCM_DMAST_STARTED);
     pcm_play_dma_status_callback(PCM_DMAST_STARTED);
 
-    pcm_play_dma_start(pcm_dbl_buf[1], pcm_dbl_buf_size[1]);
+    pcm_get_current_sink()->ops.play(pcm_dbl_buf[1], pcm_dbl_buf_size[1]);
 }
 
-void pcm_play_dma_start_int(const void *addr, size_t size)
+void pcm_play_dma_start_int_swvol(const void *addr, size_t size)
 {
     src_buf_addr = addr;
-    src_buf_rem = size;
+    /* divide by 2 for 32 bit, optimize away to 1 for 16 bit */
+    src_buf_rem = size / (sizeof(PCM_DBL_BUF_SIZE_T)/sizeof(int16_t));
     start_pcm(true);
 }
 
-void pcm_play_dma_pause_int(bool pause)
+void pcm_play_dma_stop_int_swvol(void)
 {
-    if (pause)
-        pcm_play_dma_pause(true);
-    else if (src_buf_rem)
-        start_pcm(false);    /* Reprocess in case volume level changed */
-    else
-        pcm_play_stop_int(); /* Playing frame was last frame */
-}
-
-void pcm_play_dma_stop_int(void)
-{
-    pcm_play_dma_stop();
+    pcm_get_current_sink()->ops.stop();
     src_buf_addr = NULL;
     src_buf_rem = 0;
 }
 
-/* Return playing buffer from the source buffer */
-const void * pcm_play_dma_get_peak_buffer_int(int *count)
-{
-    const void *addr = src_buf_addr;
-    size_t size = src_buf_rem;
-    const void *addr2 = src_buf_addr;
-
-    if (addr == addr2 && size)
-    {
-        *count = size / PCM_SAMPLE_SIZE;
-        return addr;
-    }
-
-    *count = 0;
-    return NULL;
-}
-
-#endif /* PCM_SW_VOLUME_UNBUFFERED */
+#endif /* WANT_SWVOL */
 
 
 /** Internal **/
@@ -327,6 +357,7 @@ static uint32_t pcm_centibels_to_factor(int volume)
     return (uint32_t)fp_factor(fp_div(volume, 10, PCM_SW_VOLUME_FRACBITS),
                                PCM_SW_VOLUME_FRACBITS);
 }
+
 
 
 /** Public functions **/

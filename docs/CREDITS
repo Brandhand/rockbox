@@ -60,7 +60,7 @@ Jim Hagani
 Ludovic Lange
 Mike Holden
 Simon Elén
-Matthew P. OReilly
+Matthew P. O'Reilly
 Christian Schönberger
 Henrik Backe
 Craig Sather
@@ -376,7 +376,7 @@ Jerry Lange
 Yohann Misquitta
 Keith Perri
 Mark Fawcus
-Ivan Pesic
+Ivan Pešić
 Marcel Barbulescu
 Phil Light
 Rob Purchase
@@ -462,7 +462,7 @@ Dustin Skoracki
 Torne Wuff
 Wookey
 Nick Sant
-Michael Carr
+Joni Carr
 Eric Clayton
 Marko Pahlke
 Vytenis Sabelka
@@ -645,6 +645,134 @@ Ilia Sergachev
 Nial Shui
 Mihail Zenkov
 Thomas Orgis
+Semyon Zhukovsky
+Kostadin Kolev
+Jordi Prenafeta
+Tiago Medeiros
+Udo Schläpfer
+Åka Sikrom
+Thomas White
+Karl Huber
+Adam Sampson
+William Wilgus
+Igor Skochinsky
+Sebastiano Pistore
+Stefan Schneider-Kennedy
+Johannes Rauh
+Constantine Mountantonakis
+Jonatan Nyberg
+Alessandro Stoppani
+Alexander Yurenin
+Roman Stolyarov
+Solomon Peachy
+Igor Poretsky
+Adam Rak
+Rémi Oudin
+Malik Enes Şafak
+Roman Levkin-Taymenev
+Nathan Follens
+Gergely Békési
+Stephane Doyon
+Alex Wallis
+Moshe Piekarski
+Christian Soffke
+Juan Gonzalez
+Yangyong Wu
+Andy Potter
+Stefan Waigand
+Guo Zhong Kai
+Martin Buck
+Stefan Ott
+David Chionne
+Wilfried Winkler
+Johannes König
+Alexander Drammen
+Kei Miyamoto
+James D. Smith
+Howard Richardson
+Sylvain Saubier
+Adrián Tinoco
+Boris Kovačević
+Stéphane Moutard-Martin
+Rune Pade
+Michael Rey
+Yuxuan Shui
+James Buren
+Issa Beganović
+Georg Gadinger
+Wolfram Sang
+Aidan MacDonald
+Caleb Connolly
+Spencer Brennessel
+Dana Conrad
+Albert Song
+Marc Aarts
+Fabrice Bellard
+Selami Dinçer
+Matej Golian
+James Le Cuirot
+Michael Landherr
+Roman Artiukhin
+Richard Goedeken
+Mihaly 'Hermit' Horvath
+Uwe Kleine-König
+JJ Style
+Jerry Chapman
+Leander Lismond
+Eren Akpolat
+Pierluigi Vicinanza
+Matteo Italia
+Evan Kenny
+Medu Hedan
+Uwe Schächterle
+Hoseok Seo
+Paul Sauro
+Dmitry Prozorov
+Mustafa YILDIZ
+Lianela Sky
+Nick Feldmann
+Emi Foster
+CHAPUIS Adhemar
+Renalds Belaks
+Luyara Muniz
+Fedor Pomazkov
+Guillermo Garcia Rojas
+Mihai Alexandru Vasiliu
+Wilton Millfjord
+Pavlo Rudy
+Yannic Schmidt
+Hairo R. Carela
+Sergio Delgado
+Cameron John Peck
+Chu Khánh Hanh
+Hoàng Manh Phú
+Gyúróczki Norbert
+Ivan Romaniuk-Mikhailovsky
+Matthieu BACHELIER
+Petr Mikhalitsyn
+Melissa Autumn
+Sho Tanimoto
+Nyx Guan
+Arin Kim
+Ingmar Steen
+Lourenço Soares
+Yegor Chernyshov
+Javier Gutiérrez Gertrúdix
+Sergey Puskov
+Eivind Ødegård
+Teun van Dalen
+Adam N. Burke
+Lê Khánh Bình
+Michael McAllister
+Hemant Kumar
+Jerry Shen
+Olivier Senn
+David Cormier
+Andrew Rice
+John Harvey
+Nux Li
+Ciro Iriarte
+Robin Tschirschnitz
 
 The libmad team
 The wavpack team
@@ -672,6 +800,22 @@ The libpng team
 The Pure Data team (Miller Puckette and others)
 The MikMod team
 Michael McTernan (The ARM unwinder author)
-Albert Song
 The New RAW team (Piotr Padkowski and others)
 The Fabother World team (Fabien Sanglard and others)
+The sgt-puzzles team (Simon Tatham and others)
+The SDL team
+The Chocolate Duke Nukem 3D team
+The Wolfenstein 3D team
+The MAME team
+The Quake team
+The Pocket Quake team (Dan East and others)
+The bzip2 team
+The bsdiff team
+The libtomcrypt team
+The microtar team (rxi and others)
+The UnifontEX and GNU Unifont teams
+The xrick team
+The Terminus Font team
+Attila Tarpai (The RAINBOW image decoder lib author)
+The WenQangYi team
+The utf8proc team

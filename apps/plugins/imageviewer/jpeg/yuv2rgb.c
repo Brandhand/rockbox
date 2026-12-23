@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * JPEG image viewer
 * (This is a real mess if it has to be coded in one single C file)
@@ -114,10 +113,16 @@ static fb_data pixel_to_lcd_gray(void)
 {
     int r, g, b;
 
-    g = clamp_component(pixel->g);
+    g = pixel->g;
+
     r = component_to_lcd(g, LCD_RED_BITS, NODITHER_DELTA);
+    r = clamp_component_bits(r, LCD_RED_BITS);
+
     b = component_to_lcd(g, LCD_BLUE_BITS, NODITHER_DELTA);
+    b  = clamp_component_bits(b, LCD_BLUE_BITS);
+
     g = component_to_lcd(g, LCD_GREEN_BITS, NODITHER_DELTA);
+    g = clamp_component_bits(g, LCD_GREEN_BITS);
 
     return FB_RGBPACK_LCD(r, g, b);
 }
@@ -238,13 +243,13 @@ static fb_data (* const pixel_funcs[COLOUR_NUM_MODES][DITHER_NUM_MODES])(void) =
 };
 
 /* These defines are used fornormal horizontal strides and vertical strides. */
-#if   defined(LCD_STRIDEFORMAT) && LCD_STRIDEFORMAT == VERTICAL_STRIDE
-#define LCDADDR(x, y)   (rb->lcd_framebuffer + LCD_HEIGHT*(x) + (y))
+#if LCD_STRIDEFORMAT == VERTICAL_STRIDE
+#define LCDADDR(x, y)   (lcd_fb + LCD_HEIGHT*(x) + (y))
 #define ROWENDOFFSET    (width*LCD_HEIGHT)
 #define ROWOFFSET       (1)
 #define COLOFFSET       (LCD_HEIGHT)
 #else
-#define LCDADDR(x, y) (rb->lcd_framebuffer + LCD_WIDTH*(y) + (x))
+#define LCDADDR(x, y) (lcd_fb + LCD_WIDTH*(y) + (x))
 #define ROWENDOFFSET    (width)
 #define ROWOFFSET       (LCD_WIDTH)
 #define COLOFFSET       (1)
@@ -261,6 +266,8 @@ void yuv_bitmap_part(unsigned char *src[3], int csub_x, int csub_y,
                      int x, int y, int width, int height,
                      int colour_mode, int dither_mode)
 {
+    struct viewport *vp_main = *(rb->screens[SCREEN_MAIN]->current_viewport);
+    fb_data *lcd_fb = vp_main->buffer->fb_ptr;
     fb_data *dst, *dst_end;
     fb_data (*pixel_func)(void);
     struct rgb_pixel px;

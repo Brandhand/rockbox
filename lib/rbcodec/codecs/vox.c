@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Yoshihisa Uchida
  *
@@ -30,7 +29,7 @@ CODEC_HEADER
 
 static int32_t samples[PCM_SAMPLE_SIZE] IBSS_ATTR;
 
-static struct pcm_format format;
+static struct libpcm_pcm_format format;
 static uint32_t bytesdone;
 
 static uint8_t *read_buffer(size_t *realsize)
@@ -78,7 +77,7 @@ enum codec_status codec_run(void)
     bytesdone = ci->id3->offset;
     ci->seek_buffer(0);
 
-    ci->memset(&format, 0, sizeof(struct pcm_format));
+    ci->memset(&format, 0, sizeof(struct libpcm_pcm_format));
 
     /* set format */
     format.channels      = 1;
@@ -159,7 +158,7 @@ enum codec_status codec_run(void)
     endofstream = 0;
 
     while (!endofstream) {
-        enum codec_command_action action = ci->get_command(&param);
+        long action = ci->get_command(&param);
 
         if (action == CODEC_ACTION_HALT)
             break;

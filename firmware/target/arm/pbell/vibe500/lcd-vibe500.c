@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id:$
  *
  * Copyright (C) 2009 by Szymon Dziok
  * Based on the Iriver H10 code by Barry Wardell
@@ -257,6 +256,11 @@ static void lcd_power_off(void)
 
     /** Power OFF sequence **/
     /* The method is unknown */
+}
+
+void lcd_awake(void)
+{
+    /* Nothing to do */
 }
 
 void lcd_sleep(void)

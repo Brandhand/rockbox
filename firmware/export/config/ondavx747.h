@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Maurus Cuelenaere
  *
@@ -40,8 +39,8 @@
 /* ChinaChip NAND FTL */
 #define CONFIG_NAND NAND_CC
 
-/* define this if you have a bitmap LCD display */
-#define HAVE_LCD_BITMAP
+
+
 
 /* define this if you have a colour LCD */
 #define HAVE_LCD_COLOR
@@ -87,11 +86,11 @@
 #define HAVE_TOUCHSCREEN
 #define HAVE_BUTTON_DATA
 
-/* Define this if you do software codec */
-#define CONFIG_CODEC SWCODEC
+
+
 
 /* define this if you have a real-time clock */
-#define CONFIG_RTC RTC_JZ47XX
+#define CONFIG_RTC RTC_JZ4740
 
 /* Tuner config */
 #define CONFIG_TUNER TEA5767
@@ -145,7 +144,7 @@
 #define BATTERY_CAPACITY_MIN 500      /* min. capacity selectable */
 #define BATTERY_CAPACITY_MAX 2500     /* max. capacity selectable */
 #define BATTERY_CAPACITY_INC 100      /* capacity increment */
-#define BATTERY_TYPES_COUNT  1        /* only one type */
+
 
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 
@@ -160,12 +159,12 @@
 /*
 No access to the NAND yet..
 
-#define CONFIG_STORAGE (STORAGE_NAND | STORAGE_SD)
+#define CONFIG_STORAGE (STORAGE(0, SD) | STORAGE(1, NAND))
+#define HAVE_MULTIDRIVE
 #define NUM_DRIVES 2
 */
-#define CONFIG_STORAGE (STORAGE_SD)
-#define HAVE_MULTIDRIVE
-#define NUM_DRIVES 1
+#define CONFIG_STORAGE STORAGE(0, SD)
+#define HAVE_MULTIVOLUME
 #define HAVE_HOTSWAP_STORAGE_AS_MAIN
 #define INCLUDE_TIMEOUT_API
 
@@ -187,12 +186,6 @@ No access to the NAND yet..
 /* define this if you have a flash memory storage */
 #define HAVE_FLASH_STORAGE
 
-/* Offset ( in the firmware file's header ) to the file CRC */
-#define FIRMWARE_OFFSET_FILE_CRC  0
-
-/* Offset ( in the firmware file's header ) to the real data */
-#define FIRMWARE_OFFSET_FILE_DATA 8
-
 /* Define this if you have adjustable CPU frequency */
 #define HAVE_ADJUSTABLE_CPU_FREQ
 
@@ -203,10 +196,10 @@ No access to the NAND yet..
 #endif
 
 #define BOOTFILE     "rockbox." BOOTFILE_EXT
-#define BOOTDIR      "/.rockbox"
 
 #define CONFIG_USBOTG     USBOTG_JZ4740
 #define HAVE_USBSTACK
+#define HAVE_BOOTLOADER_USB_MODE
 /* Connect by events, not by tick polling */
 #define USB_STATUS_BY_EVENT
 

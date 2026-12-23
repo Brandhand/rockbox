@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 by Karl Kurbjun
  *
@@ -90,10 +89,12 @@ _start:
      * of the "ARM Architecture Reference Manual".
      */
     msr     cpsr, #0xd3
-    
+
+
     /* Disable all the fancy stuff */
     mov     r0, #0
     mcr     p15, 0, r0, c1, c0, 0
+
 
     /* Disable data and instruction cache, high vectors (at 0xffff0000 instead
      * of 0x00000000)
@@ -121,9 +122,11 @@ _start:
     ldr     r2, =_vectorsend
     bl      _copy_section
 
+#if !defined(SANSA_CONNECT)
     /* Add some delay time to make sure JTAG can be accessed cleanly */
     mov     r0, #0x100000
     bl      _delay_cycles
+#endif
 
 #if defined(BOOTLOADER)
     /* Copy the DRAM */
@@ -199,14 +202,14 @@ _start:
     mov     r3, #CACHE_NONE
     bl      map_section
 
-    /* Enable caching for FLASH */
+    /* Enable write-through caching for FLASH */
     ldr     r0, =_flash_start
     ldr     r1, =_flash_start
     ldr     r2, =_flash_sizem
-    mov     r3, #CACHE_ALL
+    mov     r3, #(CACHE_ALL & ~BUFFERED)
     bl      map_section
 
-    /* Enable caching for RAM */
+    /* Enable write-back caching for RAM */
     ldr     r0, =_sdram_start
     ldr     r1, =_sdram_start
     ldr     r2, =_sdram_sizem

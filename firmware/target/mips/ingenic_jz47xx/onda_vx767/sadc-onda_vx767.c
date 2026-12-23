@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 by Maurus Cuelenaere
  *
@@ -37,27 +36,18 @@
 static volatile unsigned short bat_val;
 static struct mutex battery_mtx;
 
-const unsigned short battery_level_dangerous[BATTERY_TYPES_COUNT] =
-{
-    /* TODO */
-    1000
-};
+unsigned short battery_level_disksafe = 1000; /* TODO */
 
-const unsigned short battery_level_shutoff[BATTERY_TYPES_COUNT] =
-{
-    /* TODO */
-    900
-};
+unsigned short battery_level_shutoff = 900; /* TODO */
 
 /* voltages (millivolt) of 0%, 10%, ... 100% when charging disabled */
-const unsigned short percent_to_volt_discharge[BATTERY_TYPES_COUNT][11] =
+unsigned short percent_to_volt_discharge[11] =
 {
-    /* TODO */
-    { 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000 },
+	/* TODO */
+    1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000
 };
-
 /* voltages (millivolt) of 0%, 10%, ... 100% when charging enabled */
-const unsigned short percent_to_volt_charge[11] =
+unsigned short percent_to_volt_charge[11] =
 {
     /* TODO */
     1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000
@@ -75,7 +65,8 @@ int _battery_voltage(void)
     
     dummy = REG_SADC_BATDAT;
     dummy = REG_SADC_BATDAT;
-    
+    (void)dummy;
+
     REG_SADC_ENA |= SADC_ENA_PBATEN;
     bat_val = 0;
     

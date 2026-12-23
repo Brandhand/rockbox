@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Robert Bieber
  *
@@ -242,15 +241,18 @@ bool ParseTreeModel::setData(const QModelIndex &index, const QVariant &value,
                 free(param->data.text);
 
             param->type = skin_tag_parameter::STRING;
-            param->data.text = strdup(value.toString().trimmed().toAscii());
+            param->data.text = strdup(value.toString().trimmed().toLatin1());
         }
         else if(tolower(param->type_code) == 'i')
         {
-            if(!value.canConvert(QVariant::Int))
+            bool ok = false;
+            int number = value.toInt(&ok);
+
+            if (!ok)
                 return false;
 
             param->type = skin_tag_parameter::INTEGER;
-            param->data.number = value.toInt();
+            param->data.number = number;
         }
         else
         {
@@ -265,7 +267,7 @@ bool ParseTreeModel::setData(const QModelIndex &index, const QVariant &value,
             return false;
 
         free(element->data);
-        element->data = strdup(value.toString().trimmed().toAscii());
+        element->data = strdup(value.toString().trimmed().toLatin1());
     }
 
     emit dataChanged(index, index);
@@ -330,7 +332,7 @@ RBScene* ParseTreeModel::render(ProjectModel* project,
 
             if(sbsModel)
                 sbsModel->deleteLater();
-            sbsModel = new ParseTreeModel(QString(sbs.readAll()).toAscii());
+            sbsModel = new ParseTreeModel(QString(sbs.readAll()).toLatin1());
 
             if(sbsModel->root != 0)
             {
@@ -391,7 +393,7 @@ void ParseTreeModel::setChildrenUnselectable(QGraphicsItem *root)
     root->setFlag(QGraphicsItem::ItemIsSelectable, false);
     root->setFlag(QGraphicsItem::ItemIsMovable, false);
 
-    QList<QGraphicsItem*> children = root->children();
+    QList<QGraphicsItem*> children = root->childItems();
     for(QList<QGraphicsItem*>::iterator i = children.begin()
         ; i != children.end(); i++)
         setChildrenUnselectable(*i);

@@ -24,8 +24,8 @@
    explicitly if different */
 #define INPUT_SRC_CAPS (SRC_CAP_MIC | SRC_CAP_LINEIN | SRC_CAP_FMRADIO)
 
-/* define this if you have a bitmap LCD display */
-#define HAVE_LCD_BITMAP
+
+
 
 /* define this if you have a colour LCD */
 #define HAVE_LCD_COLOR
@@ -58,10 +58,11 @@
 /* define this if you have a flash memory storage */
 #define HAVE_FLASH_STORAGE
 
-#define CONFIG_STORAGE (STORAGE_NAND | STORAGE_SD)
-#define HAVE_MULTIDRIVE
+/* NAND is broken. */
+//#define CONFIG_STORAGE (STORAGE(0, SD) | STORAGE(1, NAND))
+#define CONFIG_STORAGE STORAGE(0, SD)
+#define HAVE_MULTIVOLUME
 #define HAVE_HOTSWAP
-#define NUM_DRIVES 2
 
 #define CONFIG_NAND NAND_TCC
 
@@ -88,9 +89,6 @@
 /* The D2 has either a PCF50606 or PCF50635, RTC_D2 handles both */
 #define CONFIG_RTC RTC_D2
 
-/* define this if you have RTC RAM available for settings */
-//#define HAVE_RTC_RAM
-
 /* Define this if you have a software controlled poweroff */
 #define HAVE_SW_POWEROFF
 
@@ -98,15 +96,15 @@
 #define ICODE_ATTR_TREMOR_NOT_MDCT
 
 /* The number of bytes reserved for loadable codecs */
-#define CODEC_SIZE 0x100000
+#define CODEC_SIZE 0x80000
 
 /* The number of bytes reserved for loadable plugins */
 #define PLUGIN_BUFFER_SIZE 0x80000
 
 #define AB_REPEAT_ENABLE
 
-/* Define this if you do software codec */
-#define CONFIG_CODEC SWCODEC
+
+
 
 /* The D2 uses a WM8985 codec */
 #define HAVE_WM8985
@@ -132,7 +130,7 @@
 #define BATTERY_CAPACITY_MIN 1500 /* min. capacity selectable */
 #define BATTERY_CAPACITY_MAX 3200 /* max. capacity selectable */
 #define BATTERY_CAPACITY_INC 50   /* capacity increment */
-#define BATTERY_TYPES_COUNT  1    /* only one type */
+
 
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 
@@ -158,17 +156,10 @@
 
 #define INCLUDE_TIMEOUT_API
 
-/* Offset ( in the firmware file's header ) to the file CRC */
-#define FIRMWARE_OFFSET_FILE_CRC 0
-
-/* Offset ( in the firmware file's header ) to the real data */
-#define FIRMWARE_OFFSET_FILE_DATA 8
-
 #define CONFIG_LCD LCD_COWOND2
 
 #define BOOTFILE_EXT "d2"
 #define BOOTFILE "rockbox." BOOTFILE_EXT
-#define BOOTDIR "/.rockbox"
 
 /* Define this if a programmable hotkey is mapped */
 #define HAVE_HOTKEY

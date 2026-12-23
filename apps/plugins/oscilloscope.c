@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Oscilloscope, with many different modes of operation.
 *
@@ -30,42 +29,7 @@
 #include "lib/osd.h"
 
 /* variable button definitions */
-#if CONFIG_KEYPAD == RECORDER_PAD
-#define OSCILLOSCOPE_QUIT            BUTTON_OFF
-#define OSCILLOSCOPE_DRAWMODE        BUTTON_F1
-#define OSCILLOSCOPE_ADVMODE         BUTTON_F2
-#define OSCILLOSCOPE_ORIENTATION     BUTTON_F3
-#define OSCILLOSCOPE_PAUSE           BUTTON_PLAY
-#define OSCILLOSCOPE_SPEED_UP        BUTTON_RIGHT
-#define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
-#define OSCILLOSCOPE_VOL_UP          BUTTON_UP
-#define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
-
-#elif CONFIG_KEYPAD == ARCHOS_AV300_PAD
-#define OSCILLOSCOPE_QUIT            BUTTON_OFF
-#define OSCILLOSCOPE_DRAWMODE        BUTTON_F1
-#define OSCILLOSCOPE_ADVMODE         BUTTON_F2
-#define OSCILLOSCOPE_ORIENTATION     BUTTON_F3
-#define OSCILLOSCOPE_PAUSE           BUTTON_SELECT
-#define OSCILLOSCOPE_SPEED_UP        BUTTON_RIGHT
-#define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
-#define OSCILLOSCOPE_VOL_UP          BUTTON_UP
-#define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
-
-#elif CONFIG_KEYPAD == ONDIO_PAD
-#define OSCILLOSCOPE_QUIT            BUTTON_OFF
-#define OSCILLOSCOPE_DRAWMODE_PRE    BUTTON_MENU
-#define OSCILLOSCOPE_DRAWMODE        (BUTTON_MENU | BUTTON_REL)
-#define OSCILLOSCOPE_ADVMODE         (BUTTON_MENU | BUTTON_RIGHT)
-#define OSCILLOSCOPE_ORIENTATION     (BUTTON_MENU | BUTTON_LEFT)
-#define OSCILLOSCOPE_PAUSE           (BUTTON_MENU | BUTTON_OFF)
-#define OSCILLOSCOPE_SPEED_UP        BUTTON_RIGHT
-#define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
-#define OSCILLOSCOPE_VOL_UP          BUTTON_UP
-#define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
-#define NEED_LASTBUTTON
-
-#elif (CONFIG_KEYPAD == IRIVER_H100_PAD) || (CONFIG_KEYPAD == IRIVER_H300_PAD)
+#if (CONFIG_KEYPAD == IRIVER_H100_PAD) || (CONFIG_KEYPAD == IRIVER_H300_PAD)
 #define OSCILLOSCOPE_QUIT            BUTTON_OFF
 #define OSCILLOSCOPE_DRAWMODE        BUTTON_SELECT
 #define OSCILLOSCOPE_ADVMODE         BUTTON_MODE
@@ -79,16 +43,17 @@
 #define OSCILLOSCOPE_VOL_UP          BUTTON_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
 #define OSCILLOSCOPE_RC_QUIT         BUTTON_RC_STOP
-#define NEED_LASTBUTTON
 
 #elif (CONFIG_KEYPAD == IPOD_4G_PAD) || (CONFIG_KEYPAD == IPOD_3G_PAD) || \
       (CONFIG_KEYPAD == IPOD_1G2G_PAD)
-#define OSCILLOSCOPE_QUIT            (BUTTON_SELECT | BUTTON_MENU)
-#define OSCILLOSCOPE_DRAWMODE        (BUTTON_SELECT | BUTTON_PLAY)
+#define OSCILLOSCOPE_QUIT            BUTTON_MENU
+#define OSCILLOSCOPE_GRAPHMODE_PRE   BUTTON_SELECT
+#define OSCILLOSCOPE_GRAPHMODE       (BUTTON_SELECT | BUTTON_REL)
+#define OSCILLOSCOPE_DRAWMODE_PRE    BUTTON_SELECT
+#define OSCILLOSCOPE_DRAWMODE        (BUTTON_SELECT | BUTTON_REPEAT)
 #define OSCILLOSCOPE_ADVMODE         (BUTTON_SELECT | BUTTON_RIGHT)
 #define OSCILLOSCOPE_ORIENTATION     (BUTTON_SELECT | BUTTON_LEFT)
-#define OSCILLOSCOPE_GRAPHMODE       BUTTON_MENU
-#define OSCILLOSCOPE_PAUSE           BUTTON_PLAY
+#define OSCILLOSCOPE_PAUSE           BUTTON_PLAY | BUTTON_REL
 #define OSCILLOSCOPE_SPEED_UP        BUTTON_RIGHT
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
 #define OSCILLOSCOPE_VOL_UP          BUTTON_SCROLL_FWD
@@ -122,7 +87,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
 #define OSCILLOSCOPE_VOL_UP          BUTTON_SCROLL_FWD
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_SCROLL_BACK
-#define NEED_LASTBUTTON
 
 #elif (CONFIG_KEYPAD == SANSA_FUZE_PAD)
 #define OSCILLOSCOPE_QUIT            (BUTTON_HOME|BUTTON_REPEAT)
@@ -139,7 +103,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
 #define OSCILLOSCOPE_VOL_UP          BUTTON_SCROLL_FWD
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_SCROLL_BACK
-#define NEED_LASTBUTTON
 
 #elif (CONFIG_KEYPAD == SANSA_C200_PAD)
 #define OSCILLOSCOPE_QUIT            BUTTON_POWER
@@ -166,7 +129,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
 #define OSCILLOSCOPE_VOL_UP          BUTTON_VOL_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_VOL_DOWN
-#define NEED_LASTBUTTON
 /* Not enough plugin RAM for waveform view */
 
 #elif (CONFIG_KEYPAD == SANSA_M200_PAD)
@@ -196,7 +158,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
 #define OSCILLOSCOPE_VOL_UP          BUTTON_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
-#define NEED_LASTBUTTON
 
 #elif CONFIG_KEYPAD == IRIVER_H10_PAD
 #define OSCILLOSCOPE_QUIT            BUTTON_POWER
@@ -213,7 +174,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
 #define OSCILLOSCOPE_VOL_UP          BUTTON_SCROLL_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_SCROLL_DOWN
-#define NEED_LASTBUTTON
 
 #elif CONFIG_KEYPAD == GIGABEAT_S_PAD
 #define OSCILLOSCOPE_QUIT            BUTTON_BACK
@@ -240,7 +200,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
 #define OSCILLOSCOPE_VOL_UP          BUTTON_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
-#define NEED_LASTBUTTON
 
 #elif CONFIG_KEYPAD == IAUDIO_M3_PAD
 #define OSCILLOSCOPE_QUIT            BUTTON_RC_REC
@@ -257,7 +216,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_RC_REW
 #define OSCILLOSCOPE_VOL_UP          BUTTON_RC_VOL_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_RC_VOL_DOWN
-#define NEED_LASTBUTTON
 
 #elif CONFIG_KEYPAD == COWON_D2_PAD
 #define OSCILLOSCOPE_QUIT            BUTTON_POWER
@@ -277,7 +235,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
 #define OSCILLOSCOPE_VOL_UP          BUTTON_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
-#define NEED_LASTBUTTON
 
 #elif CONFIG_KEYPAD == CREATIVE_ZENXFI3_PAD
 #define OSCILLOSCOPE_QUIT            BUTTON_POWER
@@ -291,7 +248,6 @@
 #define OSCILLOSCOPE_PAUSE           (BUTTON_PLAY | BUTTON_REL)
 #define OSCILLOSCOPE_VOL_UP          BUTTON_VOL_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_VOL_DOWN
-#define NEED_LASTBUTTON
 
 #elif CONFIG_KEYPAD == PHILIPS_HDD1630_PAD
 #define OSCILLOSCOPE_QUIT            BUTTON_POWER
@@ -306,7 +262,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
 #define OSCILLOSCOPE_VOL_UP          BUTTON_VOL_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_VOL_DOWN
-#define NEED_LASTBUTTON
 
 #elif CONFIG_KEYPAD == PHILIPS_HDD6330_PAD
 #define OSCILLOSCOPE_QUIT            BUTTON_POWER
@@ -321,7 +276,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_PREV
 #define OSCILLOSCOPE_VOL_UP          BUTTON_VOL_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_VOL_DOWN
-#define NEED_LASTBUTTON
 
 #elif CONFIG_KEYPAD == PHILIPS_SA9200_PAD
 #define OSCILLOSCOPE_QUIT            BUTTON_POWER
@@ -336,7 +290,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_PREV
 #define OSCILLOSCOPE_VOL_UP          BUTTON_VOL_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_VOL_DOWN
-#define NEED_LASTBUTTON
 
 #elif CONFIG_KEYPAD == ONDAVX747_PAD
 #define OSCILLOSCOPE_QUIT            BUTTON_POWER
@@ -349,18 +302,30 @@
 #elif CONFIG_KEYPAD == MROBE500_PAD
 #define OSCILLOSCOPE_QUIT            BUTTON_POWER
 
-#elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
-#define OSCILLOSCOPE_QUIT            BUTTON_REC
-#define OSCILLOSCOPE_DRAWMODE        (BUTTON_PLAY|BUTTON_LEFT)
+#elif CONFIG_KEYPAD == SAMSUNG_YH92X_PAD
+#define OSCILLOSCOPE_QUIT            BUTTON_REW
+#define OSCILLOSCOPE_DRAWMODE        BUTTON_FFWD
 #define OSCILLOSCOPE_ADVMODE         (BUTTON_PLAY|BUTTON_RIGHT)
 #define OSCILLOSCOPE_ORIENTATION     (BUTTON_PLAY|BUTTON_UP)
-#define OSCILLOSCOPE_PAUSE           (BUTTON_PLAY|BUTTON_DOWN)
+#define OSCILLOSCOPE_GRAPHMODE       (BUTTON_PLAY|BUTTON_LEFT)
+#define OSCILLOSCOPE_PAUSE_PRE       BUTTON_PLAY
+#define OSCILLOSCOPE_PAUSE           (BUTTON_PLAY|BUTTON_REL)
 #define OSCILLOSCOPE_SPEED_UP        BUTTON_RIGHT
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
 #define OSCILLOSCOPE_VOL_UP          BUTTON_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
-/* Need GRAPHMODE */
+
+#elif CONFIG_KEYPAD == SAMSUNG_YH820_PAD
+#define OSCILLOSCOPE_QUIT            BUTTON_REW
+#define OSCILLOSCOPE_DRAWMODE        BUTTON_FFWD
+#define OSCILLOSCOPE_ADVMODE         (BUTTON_REC|BUTTON_RIGHT)
+#define OSCILLOSCOPE_ORIENTATION     (BUTTON_REC|BUTTON_UP)
+#define OSCILLOSCOPE_GRAPHMODE       (BUTTON_REC|BUTTON_LEFT)
+#define OSCILLOSCOPE_PAUSE           BUTTON_PLAY
+#define OSCILLOSCOPE_SPEED_UP        BUTTON_RIGHT
+#define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
+#define OSCILLOSCOPE_VOL_UP          BUTTON_UP
+#define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
 
 #elif CONFIG_KEYPAD == PBELL_VIBE500_PAD
 #define OSCILLOSCOPE_QUIT            BUTTON_REC
@@ -375,7 +340,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_NEXT
 #define OSCILLOSCOPE_VOL_UP          BUTTON_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
-#define NEED_LASTBUTTON
 
 #elif CONFIG_KEYPAD == MPIO_HD200_PAD
 #define OSCILLOSCOPE_QUIT            (BUTTON_REC | BUTTON_PLAY)
@@ -426,7 +390,6 @@
 #define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
 #define OSCILLOSCOPE_VOL_UP          BUTTON_VOL_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_VOL_DOWN
-#define NEED_LASTBUTTON
 
 #elif (CONFIG_KEYPAD == SAMSUNG_YPR0_PAD)
 #define OSCILLOSCOPE_QUIT            BUTTON_BACK
@@ -476,9 +439,12 @@
 #define OSCILLOSCOPE_VOL_DOWN       BUTTON_DOWN
 
 #elif CONFIG_KEYPAD == CREATIVE_ZEN_PAD
-#define OSCILLOSCOPE_QUIT           BUTTON_BACK
+#define OSCILLOSCOPE_QUIT           BUTTON_POWER
 #define OSCILLOSCOPE_DRAWMODE       BUTTON_SELECT
-#define OSCILLOSCOPE_ADVMODE        BUTTON_MENU
+#define OSCILLOSCOPE_ADVMODE        BUTTON_BACK
+#ifndef CREATIVE_ZENMOZAIC  // plugin buffer too small for graphmode to be enabled
+#define OSCILLOSCOPE_GRAPHMODE      BUTTON_MENU
+#endif
 #define OSCILLOSCOPE_ORIENTATION    BUTTON_SHORTCUT
 #define OSCILLOSCOPE_PAUSE          BUTTON_PLAYPAUSE
 #define OSCILLOSCOPE_SPEED_UP       BUTTON_RIGHT
@@ -490,6 +456,149 @@
 #define OSCILLOSCOPE_QUIT            (BUTTON_POWER|BUTTON_REL)
 #define OSCILLOSCOPE_VOL_UP          BUTTON_VOL_UP
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_VOL_DOWN
+
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+#define OSCILLOSCOPE_QUIT           BUTTON_POWER
+#define OSCILLOSCOPE_PAUSE          BUTTON_MENU
+#define OSCILLOSCOPE_ORIENTATION    BUTTON_TOPLEFT
+#define OSCILLOSCOPE_GRAPHMODE      BUTTON_BOTTOMLEFT
+
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+#define OSCILLOSCOPE_QUIT           BUTTON_POWER
+#define OSCILLOSCOPE_DRAWMODE       (BUTTON_SELECT|BUTTON_UP)
+#define OSCILLOSCOPE_ADVMODE        BUTTON_DOWN
+#define OSCILLOSCOPE_ORIENTATION    BUTTON_UP
+#define OSCILLOSCOPE_PAUSE          BUTTON_SELECT
+#define OSCILLOSCOPE_SPEED_UP       BUTTON_RIGHT
+#define OSCILLOSCOPE_SPEED_DOWN     BUTTON_LEFT
+#define OSCILLOSCOPE_VOL_UP         BUTTON_VOLUP
+#define OSCILLOSCOPE_VOL_DOWN       BUTTON_VOLDOWN
+
+#elif (CONFIG_KEYPAD == XDUOO_X3_PAD)
+#define OSCILLOSCOPE_QUIT            BUTTON_POWER
+#define OSCILLOSCOPE_DRAWMODE_PRE    BUTTON_PLAY
+#define OSCILLOSCOPE_DRAWMODE        (BUTTON_PLAY | BUTTON_REL)
+#define OSCILLOSCOPE_ORIENTATION_PRE BUTTON_PLAY
+#define OSCILLOSCOPE_ORIENTATION     (BUTTON_PLAY | BUTTON_REPEAT)
+#define OSCILLOSCOPE_ADVMODE         BUTTON_HOME
+#define OSCILLOSCOPE_PAUSE           BUTTON_OPTION
+#define OSCILLOSCOPE_SPEED_UP        BUTTON_NEXT
+#define OSCILLOSCOPE_SPEED_DOWN      BUTTON_PREV
+#define OSCILLOSCOPE_VOL_UP          BUTTON_VOL_UP
+#define OSCILLOSCOPE_VOL_DOWN        BUTTON_VOL_DOWN
+#define NEED_LASTBUTTON
+
+#elif (CONFIG_KEYPAD == XDUOO_X3II_PAD) || (CONFIG_KEYPAD == XDUOO_X20_PAD)
+#define OSCILLOSCOPE_QUIT            BUTTON_POWER
+#define OSCILLOSCOPE_DRAWMODE_PRE    BUTTON_PLAY
+#define OSCILLOSCOPE_DRAWMODE        (BUTTON_PLAY | BUTTON_REL)
+#define OSCILLOSCOPE_ORIENTATION_PRE BUTTON_PLAY
+#define OSCILLOSCOPE_ORIENTATION     (BUTTON_PLAY | BUTTON_REPEAT)
+#define OSCILLOSCOPE_ADVMODE         BUTTON_HOME
+#define OSCILLOSCOPE_PAUSE           BUTTON_OPTION
+#define OSCILLOSCOPE_SPEED_UP        BUTTON_NEXT
+#define OSCILLOSCOPE_SPEED_DOWN      BUTTON_PREV
+#define OSCILLOSCOPE_VOL_UP          BUTTON_VOL_UP
+#define OSCILLOSCOPE_VOL_DOWN        BUTTON_VOL_DOWN
+#define NEED_LASTBUTTON
+
+#elif (CONFIG_KEYPAD == IHIFI_770_PAD) || (CONFIG_KEYPAD == IHIFI_800_PAD)
+#define OSCILLOSCOPE_QUIT            BUTTON_POWER
+#define OSCILLOSCOPE_DRAWMODE_PRE    BUTTON_PLAY
+#define OSCILLOSCOPE_DRAWMODE        (BUTTON_PLAY | BUTTON_REL)
+#define OSCILLOSCOPE_ORIENTATION_PRE BUTTON_PLAY
+#define OSCILLOSCOPE_ORIENTATION     (BUTTON_PLAY | BUTTON_REPEAT)
+#define OSCILLOSCOPE_ADVMODE         BUTTON_HOME
+#define OSCILLOSCOPE_PAUSE           (BUTTON_HOME | BUTTON_REPEAT)
+#define OSCILLOSCOPE_SPEED_UP        BUTTON_NEXT
+#define OSCILLOSCOPE_SPEED_DOWN      BUTTON_PREV
+#define OSCILLOSCOPE_VOL_UP          BUTTON_VOL_UP
+#define OSCILLOSCOPE_VOL_DOWN        BUTTON_VOL_DOWN
+#define NEED_LASTBUTTON
+
+#elif CONFIG_KEYPAD == EROSQ_PAD
+#define OSCILLOSCOPE_QUIT           BUTTON_POWER
+#define OSCILLOSCOPE_DRAWMODE       BUTTON_PREV
+#define OSCILLOSCOPE_ADVMODE        BUTTON_NEXT
+#define OSCILLOSCOPE_ORIENTATION    BUTTON_BACK
+#define OSCILLOSCOPE_PAUSE          BUTTON_PLAY
+#define OSCILLOSCOPE_SPEED_UP       BUTTON_SCROLL_FWD
+#define OSCILLOSCOPE_SPEED_DOWN     BUTTON_SCROLL_BACK
+#define OSCILLOSCOPE_VOL_UP         BUTTON_VOL_UP
+#define OSCILLOSCOPE_VOL_DOWN       BUTTON_VOL_DOWN
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+#define OSCILLOSCOPE_QUIT           BUTTON_POWER
+#define OSCILLOSCOPE_DRAWMODE       BUTTON_MENU
+#define OSCILLOSCOPE_GRAPHMODE_PRE  BUTTON_BACK
+#define OSCILLOSCOPE_GRAPHMODE      (BUTTON_BACK | BUTTON_REPEAT)
+#define OSCILLOSCOPE_ADVMODE        BUTTON_PLAY
+#define OSCILLOSCOPE_ORIENTATION_PRE BUTTON_BACK
+#define OSCILLOSCOPE_ORIENTATION    (BUTTON_BACK | BUTTON_REL)
+#define OSCILLOSCOPE_PAUSE          BUTTON_SELECT
+#define OSCILLOSCOPE_SPEED_UP       BUTTON_SCROLL_BACK
+#define OSCILLOSCOPE_SPEED_DOWN     BUTTON_SCROLL_FWD
+#define OSCILLOSCOPE_VOL_UP         BUTTON_VOL_UP
+#define OSCILLOSCOPE_VOL_DOWN       BUTTON_VOL_DOWN
+
+#elif CONFIG_KEYPAD == MA_PAD
+#define OSCILLOSCOPE_QUIT           (BUTTON_BACK|BUTTON_REPEAT)
+#define OSCILLOSCOPE_DRAWMODE       BUTTON_MENU
+#define OSCILLOSCOPE_ADVMODE        (BUTTON_MENU|BUTTON_REPEAT)
+#define OSCILLOSCOPE_ORIENTATION    BUTTON_BACK
+#define OSCILLOSCOPE_PAUSE          BUTTON_PLAY
+#define OSCILLOSCOPE_SPEED_UP       BUTTON_RIGHT
+#define OSCILLOSCOPE_SPEED_DOWN     BUTTON_LEFT
+#define OSCILLOSCOPE_VOL_UP         BUTTON_UP
+#define OSCILLOSCOPE_VOL_DOWN       BUTTON_DOWN
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+/* use touchscreen */
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+#define OSCILLOSCOPE_QUIT            BUTTON_START
+#define OSCILLOSCOPE_DRAWMODE        BUTTON_X
+#define OSCILLOSCOPE_ADVMODE         BUTTON_Y
+#define OSCILLOSCOPE_ORIENTATION     BUTTON_R
+#define OSCILLOSCOPE_GRAPHMODE       BUTTON_B
+#define OSCILLOSCOPE_PAUSE           BUTTON_A
+#define OSCILLOSCOPE_SPEED_UP        BUTTON_RIGHT
+#define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
+#define OSCILLOSCOPE_VOL_UP          BUTTON_UP
+#define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
+
+#elif CONFIG_KEYPAD == N3DS_PAD
+#define OSCILLOSCOPE_QUIT            BUTTON_BACK
+#define OSCILLOSCOPE_DRAWMODE        BUTTON_USER
+#define OSCILLOSCOPE_ADVMODE         BUTTON_MENU
+#define OSCILLOSCOPE_ORIENTATION     BUTTON_POWER
+#define OSCILLOSCOPE_PAUSE           BUTTON_SELECT
+#define OSCILLOSCOPE_SPEED_UP        BUTTON_RIGHT
+#define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
+#define OSCILLOSCOPE_VOL_UP          BUTTON_UP
+#define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
+
+#elif CONFIG_KEYPAD == ECHO_R1_PAD
+#define OSCILLOSCOPE_QUIT            BUTTON_POWER
+#define OSCILLOSCOPE_DRAWMODE        BUTTON_SELECT
+#define OSCILLOSCOPE_ADVMODE         BUTTON_START
+#define OSCILLOSCOPE_ORIENTATION     BUTTON_B
+#define OSCILLOSCOPE_PAUSE           BUTTON_A
+#define OSCILLOSCOPE_SPEED_UP        BUTTON_RIGHT
+#define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
+#define OSCILLOSCOPE_VOL_UP          BUTTON_UP
+#define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
+
+#elif CONFIG_KEYPAD == PSP_PAD
+#define OSCILLOSCOPE_QUIT            BUTTON_BACK
+#define OSCILLOSCOPE_DRAWMODE        BUTTON_USER
+#define OSCILLOSCOPE_ADVMODE         BUTTON_MENU
+#define OSCILLOSCOPE_ORIENTATION     BUTTON_POWER
+#define OSCILLOSCOPE_PAUSE           BUTTON_SELECT
+#define OSCILLOSCOPE_SPEED_UP        BUTTON_RIGHT
+#define OSCILLOSCOPE_SPEED_DOWN      BUTTON_LEFT
+#define OSCILLOSCOPE_VOL_UP          BUTTON_UP
+#define OSCILLOSCOPE_VOL_DOWN        BUTTON_DOWN
 
 #else
 #error No keymap defined!
@@ -528,8 +637,12 @@
 #ifndef OSCILLOSCOPE_VOL_DOWN
 #define OSCILLOSCOPE_VOL_DOWN        BUTTON_BOTTOMRIGHT
 #endif
-#define NEED_LASTBUTTON
 #endif /* HAVE_TOUCHSCREEN */
+
+#if defined(OSCILLOSCOPE_DRAWMODE_PRE) || defined(OSCILLOSCOPE_ORIENTATION_PRE) \
+    || defined(OSCILLOSCOPE_GRAPHMODE_PRE) || defined(OSCILLOSCOPE_PAUSE_PRE)
+#define NEED_LASTBUTTON
+#endif
 
 /* colours */
 #if LCD_DEPTH > 1
@@ -674,6 +787,8 @@ static bool one_frame_paused = false; /* Allow one frame to be drawn when paused
 static long osc_delay;       /* delay in 100ths of a tick */
 static long osc_delay_error; /* delay fraction error accumulator */
 
+static enum pcm_mixer_channel channel;
+
 /* implementation */
 
 
@@ -788,10 +903,10 @@ static void osc_osd_show_message(int id, int val)
     int width, height;
     int maxwidth, maxheight;
 
-    rb->lcd_set_viewport(osd_get_viewport());
+    struct viewport *last_vp = rb->lcd_set_viewport(osd_get_viewport());
     osd_get_max_dims(&maxwidth, &maxheight);
     rb->lcd_getstringsize(osc_osd_message, &width, &height);
-    rb->lcd_set_viewport(NULL); /* to regular viewport */
+    rb->lcd_set_viewport(last_vp); /* to regular viewport */
 
     width += 2 + 2*OSC_OSD_MARGIN_SIZE;
     if (width > maxwidth)
@@ -814,7 +929,7 @@ static void anim_draw_cursor_h(int x)
 {
 #if LCD_DEPTH > 1
     rb->lcd_set_foreground(CURSOR_COLOR);
-    rb->lcd_vline(x, 0, LCD_HEIGHT-1); 
+    rb->lcd_vline(x, 0, LCD_HEIGHT-1);
     rb->lcd_set_foreground(GRAPH_COLOR);
 #else
     rb->lcd_set_drawmode(DRMODE_COMPLEMENT);
@@ -828,7 +943,7 @@ static void anim_draw_cursor_v(int y)
 {
 #if LCD_DEPTH > 1               /* cursor bar */
     rb->lcd_set_foreground(CURSOR_COLOR);
-    rb->lcd_hline(0, LCD_WIDTH-1, y); 
+    rb->lcd_hline(0, LCD_WIDTH-1, y);
     rb->lcd_set_foreground(GRAPH_COLOR);
 #else
     rb->lcd_set_drawmode(DRMODE_COMPLEMENT);
@@ -848,22 +963,11 @@ static int  last_right;
 
 static void get_peaks(int *left, int *right)
 {
-#if CONFIG_CODEC == SWCODEC
     static struct pcm_peaks peaks;
-    rb->mixer_channel_calculate_peaks(PCM_MIXER_CHAN_PLAYBACK,
+    rb->mixer_channel_calculate_peaks(channel,
                                       &peaks);
     *left = peaks.left;
     *right = peaks.right;
-#elif defined (SIMULATOR)
-    *left = rand() % 0x8000;
-    *right = rand() % 0x8000;
-#elif (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-    *left = rb->mas_codec_readreg(0xC);
-    *right = rb->mas_codec_readreg(0xD);
-#else
-    *left = 0;
-    *right = 0;
-#endif
 }
 
 static long get_next_delay(void)
@@ -984,9 +1088,9 @@ static long anim_peaks_horizontal(void)
             }
             else
             {
-                left  = last_left 
+                left  = last_left
                       + (LCD_WIDTH - last_pos) * (last_left - cur_left) / d;
-                right = last_right 
+                right = last_right
                       + (LCD_WIDTH - last_pos) * (last_right - cur_right) / d;
 
                 rb->lcd_drawline(
@@ -1010,7 +1114,7 @@ static long anim_peaks_horizontal(void)
                 }
             }
             break;
-            
+
         case DRAW_PIXEL:
             left = last_left;
             right = last_right;
@@ -1034,14 +1138,14 @@ static long anim_peaks_horizontal(void)
 
     last_left  = cur_left;
     last_right = cur_right;
-    
+
     if (full_update)
     {
         osd_lcd_update();
     }
     else
     {
-        anim_draw_cursor_h(cur_x + 1); /* cursor bar */    
+        anim_draw_cursor_h(cur_x + 1); /* cursor bar */
 
         if (cur_x > last_pos)
         {
@@ -1108,7 +1212,7 @@ static long anim_peaks_vertical(void)
             cur_y -= shift;
             last_pos -= shift;
         }
-        else 
+        else
         {
             cur_y -= LCD_HEIGHT;
         }
@@ -1163,7 +1267,7 @@ static long anim_peaks_vertical(void)
             }
             else
             {
-                left  = last_left 
+                left  = last_left
                       + (LCD_HEIGHT - last_pos) * (last_left - cur_left) / d;
                 right = last_right
                       + (LCD_HEIGHT - last_pos) * (last_right - cur_right) / d;
@@ -1189,7 +1293,7 @@ static long anim_peaks_vertical(void)
                 }
             }
             break;
-            
+
         case DRAW_PIXEL:
             left = last_left;
             right = last_right;
@@ -1213,7 +1317,7 @@ static long anim_peaks_vertical(void)
 
     last_left  = cur_left;
     last_right = cur_right;
-    
+
     if (full_update)
     {
         osd_lcd_update();
@@ -1302,7 +1406,7 @@ static void waveform_buffer_done(void)
 
     waveform_buffer_have = have;
 }
-    
+
 /* where the samples are obtained and buffered */
 static void waveform_buffer_callback(const void *start, size_t size)
 {
@@ -1360,6 +1464,10 @@ static void waveform_buffer_callback(const void *start, size_t size)
 
     waveform_buffer_have = have + copy;
 }
+
+static const struct mixer_buffer_cbs buf_cbs = {
+    .next_buffer = waveform_buffer_callback,
+};
 
 static void waveform_buffer_reset(void)
 {
@@ -1423,7 +1531,7 @@ static long anim_waveform_horizontal(void)
 
     long cur_tick = *rb->current_tick;
 
-    if (rb->mixer_channel_status(PCM_MIXER_CHAN_PLAYBACK) != CHANNEL_PLAYING)
+    if (rb->mixer_channel_status(channel) != CHANNEL_PLAYING)
     {
         osd_lcd_update_prepare();
         rb->lcd_hline(0, LCD_WIDTH-1, 1*LCD_HEIGHT/4);
@@ -1617,7 +1725,7 @@ static long anim_waveform_vertical(void)
 
     long cur_tick = *rb->current_tick;
 
-    if (rb->mixer_channel_status(PCM_MIXER_CHAN_PLAYBACK) != CHANNEL_PLAYING)
+    if (rb->mixer_channel_status(channel) != CHANNEL_PLAYING)
     {
         osd_lcd_update_prepare();
         rb->lcd_vline(1*LCD_WIDTH/4, 0, LCD_HEIGHT-1);
@@ -1760,7 +1868,7 @@ static long anim_waveform_vertical(void)
 static void anim_waveform_exit(void)
 {
     /* Remove any buffer hook */
-    rb->mixer_channel_set_buffer_hook(PCM_MIXER_CHAN_PLAYBACK, NULL);
+    rb->mixer_channel_set_buffer_hook(channel, NULL);
 #ifdef HAVE_SCHEDULER_BOOSTCTRL
     /* Remove our boost */
     rb->cancel_cpu_boost();
@@ -1828,15 +1936,15 @@ static void graphmode_setup(void)
 #ifdef OSCILLOSCOPE_GRAPHMODE
     if (osc.graphmode == GRAPH_WAVEFORM)
     {
-        rb->mixer_channel_set_buffer_hook(PCM_MIXER_CHAN_PLAYBACK,
-                                          waveform_buffer_callback);
+        rb->mixer_channel_set_buffer_hook(channel,
+                                          &buf_cbs);
 #ifdef HAVE_SCHEDULER_BOOSTCTRL
         rb->trigger_cpu_boost(); /* Just looks better */
 #endif
     }
     else
     {
-        rb->mixer_channel_set_buffer_hook(PCM_MIXER_CHAN_PLAYBACK,
+        rb->mixer_channel_set_buffer_hook(channel,
                                           NULL);
 #ifdef HAVE_SCHEDULER_BOOSTCTRL
         rb->cancel_cpu_boost();
@@ -1886,9 +1994,9 @@ static void osc_cleanup(void)
     rb->lcd_set_foreground(LCD_DEFAULT_FG);
     rb->lcd_set_background(LCD_DEFAULT_BG);
 #endif
+
     /* Turn on backlight timeout (revert to settings) */
     backlight_use_settings();
-
 
     /* save settings if changed */
     if (rb->memcmp(&osc, &osc_disk, sizeof(osc)))
@@ -1917,14 +2025,26 @@ static void osc_setup(void)
     osd_lcd_update();
 #endif
 
-#ifdef OSCILLOSCOPE_GRAPHMODE
-    mixer_sampr = rb->mixer_get_frequency();
-#endif
-
     /* Turn off backlight timeout */
     backlight_ignore_timeout();
+
     graphmode_setup();
 }
+
+#ifdef USB_ENABLE_AUDIO
+void switch_channel(enum pcm_mixer_channel new_channel)
+{
+    /* Remove any buffer hook */
+    rb->mixer_channel_set_buffer_hook(channel, NULL);
+
+    channel = new_channel;
+
+#ifdef OSCILLOSCOPE_GRAPHMODE
+    if (osc.graphmode == GRAPH_WAVEFORM)
+        rb->mixer_channel_set_buffer_hook(channel, &buf_cbs);
+#endif
+}
+#endif /* USB_ENABLE_AUDIO */
 
 enum plugin_status plugin_start(const void* parameter)
 {
@@ -1933,10 +2053,29 @@ enum plugin_status plugin_start(const void* parameter)
     int lastbutton = BUTTON_NONE;
 #endif
 
+    channel = PCM_MIXER_CHAN_PLAYBACK;
+
     osc_setup();
 
     while (!exit)
     {
+#ifdef OSCILLOSCOPE_GRAPHMODE
+        if (osc.graphmode == GRAPH_WAVEFORM)
+            mixer_sampr = rb->mixer_get_frequency();
+#endif
+#ifdef USB_ENABLE_AUDIO
+        if (rb->usb_audio_get_playing())
+        {
+            if (channel != PCM_MIXER_CHAN_USBAUDIO)
+                switch_channel(PCM_MIXER_CHAN_USBAUDIO);
+        }
+        else
+        {
+            if (channel != PCM_MIXER_CHAN_PLAYBACK)
+                switch_channel(PCM_MIXER_CHAN_PLAYBACK);
+        }
+#endif /* USB_ENABLE_AUDIO */
+
         long delay = oscilloscope_draw();
 
         if (delay <= 0)
@@ -1994,7 +2133,7 @@ enum plugin_status plugin_start(const void* parameter)
                 osc_popupmsg(OSC_MSG_GRAPHMODE, osc.graphmode);
                 break;
 #endif /* OSCILLOSCOPE_GRAPHMODE */
-                
+
             case OSCILLOSCOPE_ORIENTATION:
 #ifdef OSCILLOSCOPE_ORIENTATION_PRE
                 if (lastbutton != OSCILLOSCOPE_ORIENTATION_PRE)
@@ -2016,7 +2155,7 @@ enum plugin_status plugin_start(const void* parameter)
                 graphmode_pause_unpause(paused);
                 osc_popupmsg(OSC_MSG_PAUSED, paused ? 1 : 0);
                 break;
-                
+
             case OSCILLOSCOPE_SPEED_UP:
             case OSCILLOSCOPE_SPEED_UP | BUTTON_REPEAT:
             {
@@ -2029,7 +2168,7 @@ enum plugin_status plugin_start(const void* parameter)
                 osc_popupmsg(OSC_MSG_SPEED, *val);
                 break;
             }
-                
+
             case OSCILLOSCOPE_SPEED_DOWN:
             case OSCILLOSCOPE_SPEED_DOWN | BUTTON_REPEAT:
             {
@@ -2046,13 +2185,12 @@ enum plugin_status plugin_start(const void* parameter)
             case OSCILLOSCOPE_VOL_UP:
             case OSCILLOSCOPE_VOL_UP | BUTTON_REPEAT:
             {
-                int vol = rb->global_settings->volume;
+                int vol = rb->global_status->volume;
 
                 if (vol < rb->sound_max(SOUND_VOLUME))
                 {
                     vol++;
                     rb->sound_set(SOUND_VOLUME, vol);
-                    rb->global_settings->volume = vol;
                 }
 
                 osc_popupmsg(OSC_MSG_VOLUME, vol);
@@ -2062,13 +2200,12 @@ enum plugin_status plugin_start(const void* parameter)
             case OSCILLOSCOPE_VOL_DOWN:
             case OSCILLOSCOPE_VOL_DOWN | BUTTON_REPEAT:
             {
-                int vol = rb->global_settings->volume;
+                int vol = rb->global_status->volume;
 
                 if (vol > rb->sound_min(SOUND_VOLUME))
                 {
                     vol--;
                     rb->sound_set(SOUND_VOLUME, vol);
-                    rb->global_settings->volume = vol;
                 }
 
                 osc_popupmsg(OSC_MSG_VOLUME, vol);

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Daniel Stenberg
  *
@@ -22,6 +21,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include "string-extra.h"
+#include "panic.h"
 
 #include "applimits.h"
 #include "dir.h"
@@ -70,28 +70,22 @@
 /* gui api */
 #include "list.h"
 #include "splash.h"
-#include "buttonbar.h"
 #include "quickscreen.h"
+#include "shortcuts.h"
 #include "appevents.h"
 
 #include "root_menu.h"
 
-static const struct filetype *filetypes;
-static int filetypes_count;
-
-struct gui_synclist tree_lists;
+static struct gui_synclist tree_lists;
 
 /* I put it here because other files doesn't use it yet,
  * but should be elsewhere since it will be used mostly everywhere */
-#ifdef HAVE_BUTTONBAR
-static struct gui_buttonbar tree_buttonbar;
-#endif
 static struct tree_context tc;
 
 char lastfile[MAX_PATH];
 static char lastdir[MAX_PATH];
 #ifdef HAVE_TAGCACHE
-static int lasttable, lastextra, lastfirstpos;
+static int lasttable, lastextra;
 #endif
 
 static bool reload_dir = false;
@@ -101,7 +95,7 @@ static int curr_context = false;/* id3db or tree*/
 
 static int dirbrowse(void);
 static int ft_play_dirname(char* name);
-static void ft_play_filename(char *dir, char *file);
+static int ft_play_filename(char *dir, char *file, int attr);
 static void say_filetype(int attr);
 
 struct entry* tree_get_entries(struct tree_context *t)
@@ -111,10 +105,46 @@ struct entry* tree_get_entries(struct tree_context *t)
 
 struct entry* tree_get_entry_at(struct tree_context *t, int index)
 {
+    if(index < 0 || index >= t->cache.max_entries)
+        return NULL; /* no entry */
     struct entry* entries = tree_get_entries(t);
     return &entries[index];
 }
 
+static struct entry *get_valid_entry(const char* funcname,
+                                     struct tree_context *t, int index)
+{
+    struct entry *entry = tree_get_entry_at(t, index);
+    if (!entry)
+        panicf("Invalid tree entry %s", funcname);
+    /*DEBUGF("%s tc: %x idx: %d\n", funcname, t, index);*/
+    return entry;
+}
+
+static bool ext_stripit(bool isdir, int attr, int dirfilter)
+{
+    if((dirfilter != SHOW_ID3DB) && !isdir)
+    {
+        switch(global_settings.show_filename_ext)
+        {
+            case 0:
+                /* show file extension: off */
+                return true;
+                break;
+            case 1:
+                /* show file extension: on */
+                break;
+            case 2:
+                /* show file extension: only unknown types */
+                return filetype_supported(attr);
+            case 3:
+            default:
+                /* show file extension: only when viewing all */
+                return (dirfilter != SHOW_ALL);
+        }
+    }
+    return false;
+}
 
 static const char* tree_get_filename(int selected_item, void *data,
                                      char *buffer, size_t buffer_len)
@@ -122,7 +152,6 @@ static const char* tree_get_filename(int selected_item, void *data,
     struct tree_context * local_tc=(struct tree_context *)data;
     char *name;
     int attr=0;
-    bool stripit = false;
 #ifdef HAVE_TAGCACHE
     bool id3db = *(local_tc->dirfilter) == SHOW_ID3DB;
 
@@ -130,39 +159,15 @@ static const char* tree_get_filename(int selected_item, void *data,
     {
         return tagtree_get_entry_name(&tc, selected_item, buffer, buffer_len);
     }
-    else 
+    else
 #endif
     {
-        struct entry* e = tree_get_entry_at(local_tc, selected_item);
-        name = e->name;
-        attr = e->attr;
-    }
-    
-    if(!(attr & ATTR_DIRECTORY))
-    {
-        switch(global_settings.show_filename_ext)
-        {
-            case 0:
-                /* show file extension: off */
-                stripit = true;
-                break;
-            case 1:
-                /* show file extension: on */
-                break;
-            case 2:
-                /* show file extension: only unknown types */
-                stripit = filetype_supported(attr);
-                break;
-            case 3:
-            default:
-                /* show file extension: only when viewing all */
-                stripit = (*(local_tc->dirfilter) != SHOW_ID3DB) &&
-                          (*(local_tc->dirfilter) != SHOW_ALL);
-                break;
-        }
+        struct entry *entry = get_valid_entry(__func__, local_tc, selected_item);
+        name = entry->name;
+        attr = entry->attr;
     }
 
-    if(stripit)
+    if(ext_stripit((attr & ATTR_DIRECTORY), attr, *(local_tc->dirfilter)))
     {
         return(strip_extension(buffer, buffer_len, name));
     }
@@ -175,8 +180,9 @@ static int tree_get_filecolor(int selected_item, void * data)
     if (*tc.dirfilter == SHOW_ID3DB)
         return -1;
     struct tree_context * local_tc=(struct tree_context *)data;
-    struct entry* e = tree_get_entry_at(local_tc, selected_item);
-    return filetype_get_color(e->name, e->attr);
+    struct entry *entry = get_valid_entry(__func__, local_tc, selected_item);
+
+    return filetype_get_color(entry->name, entry->attr);
 }
 #endif
 
@@ -191,16 +197,18 @@ static enum themable_icons tree_get_fileicon(int selected_item, void * data)
     else
 #endif
     {
-        struct entry* e = tree_get_entry_at(local_tc, selected_item);
-        return filetype_get_icon(e->attr);
+        struct entry *entry = get_valid_entry(__func__, local_tc, selected_item);
+
+        return filetype_get_icon(entry->attr);
     }
 }
 
 static int tree_voice_cb(int selected_item, void * data)
 {
     struct tree_context * local_tc=(struct tree_context *)data;
-    char *name;
+    unsigned char *name;
     int attr=0;
+    int customaction = ONPLAY_NO_CUSTOMACTION;
 #ifdef HAVE_TAGCACHE
     bool id3db = *(local_tc->dirfilter) == SHOW_ID3DB;
     char buf[AVERAGE_FILENAME_LENGTH*2];
@@ -209,13 +217,41 @@ static int tree_voice_cb(int selected_item, void * data)
     {
         attr = tagtree_get_attr(local_tc);
         name = tagtree_get_entry_name(local_tc, selected_item, buf, sizeof(buf));
+        customaction = tagtree_get_custom_action(local_tc);
+
+        /* See if name is an encoded ID, if it is, then speak it normally */
+        int lang_id = P2ID(name);
+        /*debugf("%s Found name %s id %d\n", __func__, P2STR(name), lang_id);*/
+        if (lang_id >= 0) {
+            if (global_settings.talk_menu)
+                talk_id(lang_id, true);
+            return 0;
+        }
+
+        /* Otherwise, it is either a custom "header" or a database entry,
+           so try to look up a talk clip for it. */
+
+        // XXX this needs further work, so disable it for now
+        // -- need to distinguish between "headers" and entries
+        // each entry type ("artist", "album", etc) should be delineated
+        // so we can split the clips into subdirs.
+#if 0
+        if (global_settings.talk_file_clip) {
+            if (talk_file(LANG_DIR"/database/", NULL,
+                          P2STR(name), file_thumbnail_ext, NULL, true) > 0)
+                return 0;
+
+            // XXX fall back to spelling it out?
+            return 0;
+        }
+#endif
     }
     else
 #endif
     {
-        struct entry* e = tree_get_entry_at(local_tc, selected_item);
-        name = e->name;
-        attr = e->attr;
+        struct entry *entry = get_valid_entry(__func__, local_tc, selected_item);
+        name = entry->name;
+        attr = entry->attr;
     }
     bool is_dir = (attr & ATTR_DIRECTORY);
     bool did_clip = false;
@@ -225,7 +261,7 @@ static int tree_voice_cb(int selected_item, void * data)
         if(global_settings.talk_dir_clip)
         {
             did_clip = true;
-            if(ft_play_dirname(name) <0)
+            if (ft_play_dirname(name) <= 0)
                 /* failed, not existing */
                 did_clip = false;
         }
@@ -233,9 +269,12 @@ static int tree_voice_cb(int selected_item, void * data)
         if (global_settings.talk_file_clip && (attr & FILE_ATTR_THUMBNAIL))
         {
             did_clip = true;
-            ft_play_filename(local_tc->currdir, name);
+            if (ft_play_filename(local_tc->currdir, name, attr) <= 0)
+                /* failed, not existing */
+                did_clip = false;
         }
     }
+    bool spell_name = (customaction == ONPLAY_CUSTOMACTION_FIRSTLETTER);
     if(!did_clip)
     {
         /* say the number or spell if required or as a fallback */
@@ -245,9 +284,6 @@ static int tree_voice_cb(int selected_item, void * data)
             talk_id(is_dir ? VOICE_DIR : VOICE_FILE, false);
             talk_number(selected_item+1        - (is_dir ? 0 : local_tc->dirsindir),
                         true);
-            if(global_settings.talk_filetype
-               && !is_dir && *local_tc->dirfilter < NUM_FILTER_MODES)
-                say_filetype(attr);
             break;
         case 2: /* spelled */
             talk_shutup();
@@ -255,13 +291,37 @@ static int tree_voice_cb(int selected_item, void * data)
             {
                 if(is_dir)
                     talk_id(VOICE_DIR, true);
-                else if(*local_tc->dirfilter < NUM_FILTER_MODES)
-                    say_filetype(attr);
             }
-            talk_spell(name, true);
+            spell_name = true;
             break;
         }
     }
+
+    if(global_settings.talk_filetype && !is_dir
+       && *local_tc->dirfilter < NUM_FILTER_MODES)
+    {
+        say_filetype(attr);
+    }
+
+    /* spell name AFTER voicing filetype */
+    if (spell_name) {
+            bool stripit = ext_stripit(is_dir, attr, *(local_tc->dirfilter));
+            char *ext = NULL;
+
+            /* Don't spell the extension if it's not displayed */
+
+            if (stripit) {
+                ext = strrchr(name, '.');
+                if (ext)
+                    *ext = 0;
+            }
+
+        talk_spell(name, true);
+
+        if (stripit && ext)
+            *ext = '.';
+    }
+
     return 0;
 }
 
@@ -282,34 +342,27 @@ bool check_rockboxdir(void)
 }
 
 /* do this really late in the init sequence */
-void tree_gui_init(void)
+void tree_init(void)
 {
     check_rockboxdir();
-
     strcpy(tc.currdir, "/");
-
-#ifdef HAVE_LCD_CHARCELLS
-    FOR_NB_SCREENS(i)
-        screens[i].double_height(false);
-#endif
-#ifdef HAVE_BUTTONBAR
-    gui_buttonbar_init(&tree_buttonbar);
-    /* since archos only have one screen, no need to create more than that */
-    gui_buttonbar_set_display(&tree_buttonbar, &(screens[SCREEN_MAIN]) );
-#endif
-    gui_synclist_init(&tree_lists, &tree_get_filename, &tc, false, 1, NULL);
-    gui_synclist_set_voice_callback(&tree_lists, tree_voice_cb);
-    gui_synclist_set_icon_callback(&tree_lists,
-                                    global_settings.show_icons?&tree_get_fileicon:NULL);
-#ifdef HAVE_LCD_COLOR
-    gui_synclist_set_color_callback(&tree_lists, &tree_get_filecolor);
-#endif
 }
-
 
 struct tree_context* tree_get_context(void)
 {
     return &tc;
+}
+
+void tree_lock_cache(struct tree_context *t)
+{
+    core_pin(t->cache.name_buffer_handle);
+    core_pin(t->cache.entries_handle);
+}
+
+void tree_unlock_cache(struct tree_context *t)
+{
+    core_unpin(t->cache.name_buffer_handle);
+    core_unpin(t->cache.entries_handle);
 }
 
 /*
@@ -318,17 +371,26 @@ struct tree_context* tree_get_context(void)
  */
 static int tree_get_file_position(char * filename)
 {
-    int i;
-    struct entry* e;
+    int i, ret = -1;/* no file match, return undefined */
+
+    tree_lock_cache(&tc);
+    struct entry *entries = tree_get_entries(&tc);
 
     /* use lastfile to determine the selected item (default=0) */
     for (i=0; i < tc.filesindir; i++)
     {
-        e = tree_get_entry_at(&tc, i);
-        if (!strcasecmp(e->name, filename))
-            return(i);
+#if ((CONFIG_PLATFORM & PLATFORM_NATIVE) || defined(__APPLE__) || defined(_WIN32) || defined(__CYGWIN__))
+        if (!strcasecmp(entries[i].name, filename))
+#else
+        if (!strcmp(entries[i].name, filename))
+#endif
+        {
+            ret = i;
+            break;
+        }
     }
-    return(-1);/* no file can match, returns undefined */
+    tree_unlock_cache(&tc);
+    return(ret);
 }
 
 /*
@@ -337,14 +399,27 @@ static int tree_get_file_position(char * filename)
  */
 static int update_dir(void)
 {
+    struct gui_synclist * const list = &tree_lists;
+    int show_path_in_browser = global_settings.show_path_in_browser;
     bool changed = false;
+
+    const char* title = NULL;/* Must clear the title as the list is reused */
+    int icon = Icon_NOICON;
+
 #ifdef HAVE_TAGCACHE
     bool id3db = *tc.dirfilter == SHOW_ID3DB;
+#else
+    const bool id3db = false;
+#endif
+
+    /* Ensure that list is initialized before update_dir returns */
+    gui_synclist_init(list, &tree_get_filename, &tc, false, 1, NULL);
+
+#ifdef HAVE_TAGCACHE
     /* Checks for changes */
     if (id3db) {
         if (tc.currtable != lasttable ||
             tc.currextra != lastextra ||
-            tc.firstpos  != lastfirstpos ||
             reload_dir)
         {
             if (tagtree_load(&tc) < 0)
@@ -352,27 +427,28 @@ static int update_dir(void)
 
             lasttable = tc.currtable;
             lastextra = tc.currextra;
-            lastfirstpos = tc.firstpos;
             changed = true;
         }
     }
-    else 
+    else
 #endif
     {
+        tc.sort_dir = global_settings.sort_dir;
         /* if the tc.currdir has been changed, reload it ...*/
-        if (strncmp(tc.currdir, lastdir, sizeof(lastdir)) || reload_dir)
+        if (reload_dir || strncmp(tc.currdir, lastdir, sizeof(lastdir)))
         {
             if (ft_load(&tc, NULL) < 0)
                 return -1;
-            strcpy(lastdir, tc.currdir);
+            strmemccpy(lastdir, tc.currdir, MAX_PATH);
             changed = true;
         }
     }
     /* if selected item is undefined */
     if (tc.selected_item == -1)
     {
-        /* use lastfile to determine the selected item */
-        tc.selected_item = tree_get_file_position(lastfile);
+        if (!id3db)
+            /* use lastfile to determine the selected item */
+            tc.selected_item = tree_get_file_position(lastfile);
 
         /* If the file doesn't exists, select the first one (default) */
         if(tc.selected_item < 0)
@@ -381,89 +457,85 @@ static int update_dir(void)
     }
     if (changed)
     {
-        if(
-#ifdef HAVE_TAGCACHE
-        !id3db && 
-#endif
-        tc.dirfull )
+        if( !id3db && tc.dirfull )
         {
             splash(HZ, ID2P(LANG_SHOWDIR_BUFFER_FULL));
         }
     }
+
 #ifdef HAVE_TAGCACHE
-    if (id3db) 
+    if (id3db)
     {
-#ifdef HAVE_LCD_BITMAP
-        if (global_settings.show_path_in_browser == SHOW_PATH_FULL
-            || global_settings.show_path_in_browser == SHOW_PATH_CURRENT)
+        if (show_path_in_browser == SHOW_PATH_FULL
+            || show_path_in_browser == SHOW_PATH_CURRENT)
         {
-            gui_synclist_set_title(&tree_lists, tagtree_get_title(&tc),
-                filetype_get_icon(ATTR_DIRECTORY));
+            title = tagtree_get_title(&tc);
+            icon = filetype_get_icon(ATTR_DIRECTORY);
         }
-        else
-        {
-            /* Must clear the title as the list is reused */
-            gui_synclist_set_title(&tree_lists, NULL, NOICON);
-        } 
-#endif
     }
     else
 #endif
     {
-#ifdef HAVE_LCD_BITMAP
         if (tc.browse && tc.browse->title)
         {
-            int icon = tc.browse->icon;
-            if (icon == NOICON)
+            title = tc.browse->title;
+            icon = tc.browse->icon;
+            if (icon == Icon_NOICON)
                 icon = filetype_get_icon(ATTR_DIRECTORY);
-            gui_synclist_set_title(&tree_lists, tc.browse->title, icon);
-        }
-        else if (global_settings.show_path_in_browser == SHOW_PATH_FULL)
-        {
-            gui_synclist_set_title(&tree_lists, tc.currdir,
-                filetype_get_icon(ATTR_DIRECTORY));
-        }
-        else if (global_settings.show_path_in_browser == SHOW_PATH_CURRENT)
-        {
-            char *title = strrchr(tc.currdir, '/') + 1;
-            if (*title == '\0')
+            /* display sub directories in the title of plugin browser */
+            if (tc.dirlevel > 0 && *tc.dirfilter == SHOW_PLUGINS)
             {
-                /* Display "Files" for the root dir */
-                gui_synclist_set_title(&tree_lists, str(LANG_DIR_BROWSER),
-                    filetype_get_icon(ATTR_DIRECTORY));
+                char *subdir = strrchr(tc.currdir, '/');
+                if (subdir != NULL)
+                    title = subdir + 1; /* step past the separator */
             }
-            else
-                gui_synclist_set_title(&tree_lists, title,
-                    filetype_get_icon(ATTR_DIRECTORY));
         }
         else
         {
-            /* Must clear the title as the list is reused */
-            gui_synclist_set_title(&tree_lists, NULL, NOICON);
-        } 
-#endif
+            if (show_path_in_browser == SHOW_PATH_FULL)
+            {
+                title = tc.currdir;
+                icon = filetype_get_icon(ATTR_DIRECTORY);
+            }
+            else if (show_path_in_browser == SHOW_PATH_CURRENT)
+            {
+                title = strrchr(tc.currdir, '/');
+                if (title != NULL)
+                {
+                    title++; /* step past the separator */
+                    if (*title == '\0')
+                    {
+                        /* Display "Files" for the root dir */
+                        title = ID2P(LANG_DIR_BROWSER);
+                    }
+                    icon = filetype_get_icon(ATTR_DIRECTORY);
+                }
+            }
+        }
     }
-    
-    gui_synclist_set_nb_items(&tree_lists, tc.filesindir);
-    gui_synclist_set_icon_callback(&tree_lists,
-                                   global_settings.show_icons?tree_get_fileicon:NULL);
+
+    /* set title and icon, if nothing is set, clear the title
+     * with NULL and icon as Icon_NOICON as the list is reused */
+    gui_synclist_set_title(list, P2STR((unsigned char*)title), icon);
+
+    gui_synclist_set_nb_items(list, tc.filesindir);
+    gui_synclist_set_icon_callback(list,
+                            global_settings.show_icons?tree_get_fileicon:NULL);
+#ifdef HAVE_TAGCACHE
+    if(!id3db || global_settings.talk_menu)
+#endif
+    {
+        gui_synclist_set_voice_callback(list, &tree_voice_cb);
+    }
+#ifdef HAVE_LCD_COLOR
+    gui_synclist_set_color_callback(list, &tree_get_filecolor);
+#endif
     if( tc.selected_item >= tc.filesindir)
         tc.selected_item=tc.filesindir-1;
 
-    gui_synclist_select_item(&tree_lists, tc.selected_item);
-#ifdef HAVE_BUTTONBAR
-    if (global_settings.buttonbar) {
-        if (*tc.dirfilter < NUM_FILTER_MODES)
-            gui_buttonbar_set(&tree_buttonbar, str(LANG_SYSFONT_DIRBROWSE_F1),
-                          str(LANG_SYSFONT_DIRBROWSE_F2),
-                          str(LANG_SYSFONT_DIRBROWSE_F3));
-        else
-            gui_buttonbar_set(&tree_buttonbar, "<<<", "", "");
-        gui_buttonbar_draw(&tree_buttonbar);
-    }
-#endif
-    gui_synclist_draw(&tree_lists);
-    gui_synclist_speak_item(&tree_lists);
+    gui_synclist_select_item(list, tc.selected_item);
+    gui_synclist_draw(list);
+    gui_synclist_speak_item(list);
     return tc.filesindir;
 }
 
@@ -474,14 +546,14 @@ void resume_directory(const char *dir)
     int ret;
 #ifdef HAVE_TAGCACHE
     bool id3db = *tc.dirfilter == SHOW_ID3DB;
+#else
+    const bool id3db = false;
 #endif
     /* make sure the dirfilter is sane. The only time it should be possible
      * thats its not is when resume playlist is called from a plugin
      */
-#ifdef HAVE_TAGCACHE
     if (!id3db)
-#endif
-        *tc.dirfilter = global_settings.dirfilter;          
+        *tc.dirfilter = global_settings.dirfilter;
     ret = ft_load(&tc, dir);
     *tc.dirfilter = dirfilter;
     if (ret < 0)
@@ -498,16 +570,20 @@ void resume_directory(const char *dir)
 
 /* Returns the current working directory and also writes cwd to buf if
    non-NULL.  In case of error, returns NULL. */
+#if defined(N3DS) || defined(SONY_PSP)
+char *__wrap_getcwd(char *buf, getcwd_size_t size)
+#else
 char *getcwd(char *buf, getcwd_size_t size)
+#endif
 {
     if (!buf)
         return tc.currdir;
     else if (size)
     {
-        if ((getcwd_size_t)strlcpy(buf, tc.currdir, size) < size)
+        if (strmemccpy(buf, tc.currdir, size) != NULL)
             return buf;
     }
-    /* size == 0, or truncation in strlcpy */
+    /* size == 0, or truncation in strmemccpy */
     return NULL;
 }
 
@@ -526,32 +602,40 @@ char* get_current_file(char* buffer, size_t buffer_len)
         return NULL;
 #endif
 
-    struct entry* e = tree_get_entry_at(&tc, tc.selected_item);
-    if (getcwd(buffer, buffer_len))
+    struct entry *entry = tree_get_entry_at(&tc, tc.selected_item);
+    if (entry && getcwd(buffer, buffer_len))
     {
-        if (tc.dirlength)
+        if (!tc.dirlength)
+            return buffer;
+
+        size_t usedlen = strlen(buffer);
+
+        if (usedlen + 2 < buffer_len) /* ensure enough room for '/' + '\0' */
         {
-            if (buffer[strlen(buffer)-1] != '/')
-                strlcat(buffer, "/", buffer_len);
-            if (strlcat(buffer, e->name, buffer_len) >= buffer_len)
-                return NULL;
+            if (buffer[usedlen-1] != '/')
+            {
+                buffer[usedlen] = '/';
+                /* strmemccpy will zero terminate if we run out of space after */
+                usedlen++;
+            }
+            buffer_len -= usedlen;
+            if (strmemccpy(buffer + usedlen, entry->name, buffer_len) != NULL)
+                return buffer;
         }
-        return buffer;
     }
     return NULL;
 }
 
-/* Allow apps to change our dirfilter directly (required for sub browsers) 
+/* Allow apps to change our dirfilter directly (required for sub browsers)
    if they're suddenly going to become a file browser for example */
 void set_dirfilter(int l_dirfilter)
 {
     *tc.dirfilter = l_dirfilter;
 }
 
-/* Selects a file and update tree context properly */
-void set_current_file(const char *path)
+/* Selects a path + file and update tree context properly */
+static void set_current_file_ex(const char *path, const char *filename)
 {
-    const char *name;
     int i;
 
 #ifdef HAVE_TAGCACHE
@@ -561,21 +645,37 @@ void set_current_file(const char *path)
         return;
 #endif
 
-    /* separate directory from filename */
-    /* gets the directory's name and put it into tc.currdir */
-    name = strrchr(path+1,'/');
-    if (name)
+    if (!filename) /* path and filename supplied combined */
     {
-        strlcpy(tc.currdir, path, name - path + 1);
-        name++;
+        /* separate directory from filename */
+        /* gets the directory's name and put it into tc.currdir */
+        filename = strrchr(path+1,'/');
+        size_t endpos = filename - path;
+        if (filename && endpos < MAX_PATH - 1)
+        {
+            strmemccpy(tc.currdir, path, endpos + 1);
+            filename++;
+        }
+        else
+        {
+            strcpy(tc.currdir, "/");
+            filename = path+1;
+        }
     }
-    else
+    else /* path and filename came in separate ensure an ending '/' */
     {
-        strcpy(tc.currdir, "/");
-        name = path+1;
+        char *end_p = strmemccpy(tc.currdir, path, MAX_PATH);
+        size_t endpos = end_p - tc.currdir;
+        if (endpos < MAX_PATH)
+        {
+            if (tc.currdir[endpos - 2] != '/')
+            {
+                tc.currdir[endpos - 1] = '/';
+                tc.currdir[endpos] = '\0';
+            }
+        }
     }
-
-    strcpy(lastfile, name);
+    strmemccpy(lastfile, filename, MAX_PATH);
 
 
     /* If we changed dir we must recalculate the dirlevel
@@ -598,9 +698,27 @@ void set_current_file(const char *path)
     if (ft_load(&tc, NULL) >= 0)
     {
         tc.selected_item = tree_get_file_position(lastfile);
+        if (!tc.is_browsing && tc.out_of_tree == 0)
+        {
+            /* the browser is closed */
+            /* don't allow the previous items to overwrite what we just loaded */
+            tc.out_of_tree = tc.selected_item + 1;
+        }
     }
 }
 
+/* Selects a file and update tree context properly */
+void set_current_file(const char *path)
+{
+    set_current_file_ex(path, NULL);
+}
+
+
+static int exit_to_new_screen(int screen)
+{
+    gui_synclist_scroll_stop(&tree_lists);
+    return screen;
+}
 
 /* main loop, handles key events */
 static int dirbrowse(void)
@@ -608,9 +726,7 @@ static int dirbrowse(void)
     int numentries=0;
     char buf[MAX_PATH];
     int button;
-#ifdef HAVE_LCD_BITMAP
     int oldbutton;
-#endif
     bool reload_root = false;
     int lastfilter = *tc.dirfilter;
     bool lastsortcase = global_settings.sort_case;
@@ -628,75 +744,89 @@ static int dirbrowse(void)
     if (tc.selected_item < 0)
         tc.selected_item = 0;
 #ifdef HAVE_TAGCACHE
-    tc.firstpos = 0;
     lasttable = -1;
     lastextra = -1;
-    lastfirstpos = 0;
 #endif
 
     start_wps = false;
     numentries = update_dir();
     reload_dir = false;
     if (numentries == -1)
-        return GO_TO_PREVIOUS;  /* currdir is not a directory */
+        return exit_to_new_screen(GO_TO_PREVIOUS);  /* currdir is not a directory */
 
     if (*tc.dirfilter > NUM_FILTER_MODES && numentries==0)
     {
-        splash(HZ*2, ID2P(LANG_NO_FILES));
-        return GO_TO_PREVIOUS;  /* No files found for rockbox_browse() */
+        splash(HZ*2, *tc.dirfilter == SHOW_M3U ?
+                     ID2P(LANG_CATALOG_NO_PLAYLISTS) : ID2P(LANG_NO_FILES));
+        return exit_to_new_screen(GO_TO_PREVIOUS);  /* No files found for rockbox_browse() */
     }
-    
-    gui_synclist_draw(&tree_lists);
-    while(1) {
+
+    while(tc.browse && tc.is_browsing) {
         bool restore = false;
         if (tc.dirlevel < 0)
             tc.dirlevel = 0; /* shouldnt be needed.. this code needs work! */
 
-#if CONFIG_CODEC == SWCODEC
         keyclick_set_callback(gui_synclist_keyclick_callback, &tree_lists);
-#endif
-        button = get_action(CONTEXT_TREE,
+        button = get_action(CONTEXT_TREE|ALLOW_SOFTLOCK,
                             list_do_action_timeout(&tree_lists, HZ/2));
-#ifdef HAVE_LCD_BITMAP
         oldbutton = button;
-#endif
-        gui_synclist_do_button(&tree_lists, &button,LIST_WRAP_UNLESS_HELD);
+        gui_synclist_do_button(&tree_lists, &button);
         tc.selected_item = gui_synclist_get_sel_pos(&tree_lists);
+        int customaction = ONPLAY_NO_CUSTOMACTION;
+        bool do_restore_display = true;
+        #ifdef HAVE_TAGCACHE
+            if (id3db && (button == ACTION_STD_OK || button == ACTION_STD_CONTEXT))
+            {
+                customaction = tagtree_get_custom_action(&tc);
+                if (customaction == ONPLAY_CUSTOMACTION_SHUFFLE_SONGS)
+                {
+                    /* The code to insert shuffled is on the context branch of the switch so we always go here */
+                    button = ACTION_STD_CONTEXT;
+                    do_restore_display = false;
+                }
+            }
+        #endif
         switch ( button ) {
             case ACTION_STD_OK:
                 /* nothing to do if no files to display */
                 if ( numentries == 0 )
                     break;
-
-                short attr = tree_get_entry_at(&tc, tc.selected_item)->attr;
-                if ((tc.browse->flags & BROWSE_SELECTONLY) &&
-                    !(attr & ATTR_DIRECTORY))
+                if (tc.browse->flags & BROWSE_SELECTONLY)
                 {
-                    tc.browse->flags |= BROWSE_SELECTED;
-                    get_current_file(tc.browse->buf, tc.browse->bufsize);
-                    return GO_TO_PREVIOUS;
+                    struct entry *entry =
+                                get_valid_entry(__func__, &tc, tc.selected_item);
+                    short attr = entry->attr;
+                    if(!(attr & ATTR_DIRECTORY))
+                    {
+                        tc.browse->flags |= BROWSE_SELECTED;
+                        get_current_file(tc.browse->buf, tc.browse->bufsize);
+                        return exit_to_new_screen(GO_TO_PREVIOUS);
+                    }
                 }
-
 #ifdef HAVE_TAGCACHE
-                switch (id3db?tagtree_enter(&tc):ft_enter(&tc))
+                switch (id3db ? tagtree_enter(&tc, true) : ft_enter(&tc))
 #else
                 switch (ft_enter(&tc))
 #endif
                 {
                     case GO_TO_FILEBROWSER: reload_dir = true; break;
+                    case GO_TO_PLUGIN:
+                        return exit_to_new_screen(GO_TO_PLUGIN);
                     case GO_TO_WPS:
-                        return GO_TO_WPS;
+                        return exit_to_new_screen(GO_TO_WPS);
 #if CONFIG_TUNER
                     case GO_TO_FM:
-                        return GO_TO_FM;
+                        return exit_to_new_screen(GO_TO_FM);
 #endif
                     case GO_TO_ROOT: exit_func = true; break;
-                    default: break;
+                    default:
+                        break;
                 }
-                restore = true;
+                restore = do_restore_display;
                 break;
 
             case ACTION_STD_CANCEL:
+                exit_to_new_screen(0);
                 if (*tc.dirfilter > NUM_FILTER_MODES && tc.dirlevel < 1) {
                     exit_func = true;
                     break;
@@ -704,63 +834,70 @@ static int dirbrowse(void)
                 if ((*tc.dirfilter == SHOW_ID3DB && tc.dirlevel == 0) ||
                     ((*tc.dirfilter != SHOW_ID3DB && !strcmp(currdir,"/"))))
                 {
-#ifdef HAVE_LCD_BITMAP /* charcell doesnt have ACTION_TREE_PGLEFT so this isnt needed */
                     if (oldbutton == ACTION_TREE_PGLEFT)
                         break;
                     else
-#endif
-                        return GO_TO_ROOT;
+                        return exit_to_new_screen(GO_TO_ROOT);
                 }
-                
+
 #ifdef HAVE_TAGCACHE
                 if (id3db)
-                    tagtree_exit(&tc);
+                    tagtree_exit(&tc, true);
                 else
 #endif
                     if (ft_exit(&tc) == 3)
                         exit_func = true;
-                
-                restore = true;
+
+                restore = do_restore_display;
                 break;
 
             case ACTION_TREE_STOP:
                 if (list_stop_handler())
-                    restore = true;
+                    restore = do_restore_display;
                 break;
 
             case ACTION_STD_MENU:
-                return GO_TO_ROOT;
+                return exit_to_new_screen(GO_TO_ROOT);
                 break;
 
 #ifdef HAVE_RECORDING
             case ACTION_STD_REC:
-                return GO_TO_RECSCREEN;
+                return exit_to_new_screen(GO_TO_RECSCREEN);
 #endif
 
             case ACTION_TREE_WPS:
-                return GO_TO_PREVIOUS_MUSIC;
+                return exit_to_new_screen(GO_TO_PREVIOUS_MUSIC);
                 break;
 #ifdef HAVE_QUICKSCREEN
             case ACTION_STD_QUICKSCREEN:
-                /* don't enter f2 from plugin browser */
-                if (*tc.dirfilter < NUM_FILTER_MODES)
+            {
+                /* Shortcuts Menu currently disabled in browse filter modes */
+                bool enter_shortcuts_menu = global_settings.shortcuts_replaces_qs;
+                if (enter_shortcuts_menu && *tc.dirfilter >= NUM_FILTER_MODES)
+                    break;
+                else if (!enter_shortcuts_menu)
                 {
-                    if (quick_screen_quick(button))
+                    int ret = quickscreen_show(button);
+                    if (ret == QUICKSCREEN_IN_USB)
                         reload_dir = true;
-                    restore = true;
+                    else if (ret == QUICKSCREEN_GOTO_SHORTCUTS_MENU)
+                        enter_shortcuts_menu = true;
                 }
-                break;
-#endif
-#ifdef BUTTON_F3
-            case ACTION_F3:
-                /* don't enter f3 from plugin browser */
-                if (*tc.dirfilter < NUM_FILTER_MODES)
+
+                if (enter_shortcuts_menu && *tc.dirfilter < NUM_FILTER_MODES)
                 {
-                    if (quick_screen_f3(ACTION_F3))
-                        reload_dir = true;
-                    restore = true;
+                    int last_screen = global_status.last_screen;
+                    global_status.last_screen = GO_TO_SHORTCUTMENU;
+                    int shortcut_ret = do_shortcut_menu(NULL);
+                    if (shortcut_ret == GO_TO_PREVIOUS)
+                        global_status.last_screen = last_screen;
+                    else
+                        return exit_to_new_screen(shortcut_ret);
                 }
+
+                restore = do_restore_display;
                 break;
+            }
 #endif
 
 #ifdef HAVE_HOTKEY
@@ -779,7 +916,7 @@ static int dirbrowse(void)
                     break;
 
                 if(!numentries)
-                    onplay_result = onplay(NULL, 0, curr_context, hotkey);
+                    onplay_result = onplay(NULL, 0, curr_context, hotkey, customaction);
                 else {
 #ifdef HAVE_TAGCACHE
                     if (id3db)
@@ -787,32 +924,62 @@ static int dirbrowse(void)
                         if (tagtree_get_attr(&tc) == FILE_ATTR_AUDIO)
                         {
                             attr = FILE_ATTR_AUDIO;
-                            tagtree_get_filename(&tc, buf, sizeof(buf));
+
+                            /* Look up the filename only once it is needed, so we
+                               don't have to wait for the disk to wake up here. */
+                            buf[0] = '\0';
                         }
                         else
+                        {
                             attr = ATTR_DIRECTORY;
+                            int title_len = 0;
+
+                            /* In case of "special entries", add table title as
+                               prefix, e.g. "The Beatles [All Tracks]", instead
+                               of just "[All Tracks]", to improve the suggested
+                               playlist filename.
+                            */
+                            if (tc.selected_item < tc.special_entry_count)
+                            {
+                                title_len = snprintf(buf, sizeof(buf), "%s ",
+                                                     tagtree_get_title(&tc));
+                                if (title_len < 0)
+                                    title_len = 0;
+                            }
+
+                            if (title_len < (int) sizeof(buf))
+                                tagtree_get_entry_name(&tc, tc.selected_item,
+                                                       buf + title_len,
+                                                       sizeof(buf) - title_len);
+
+                            fix_path_part(buf, 0, sizeof(buf) - 1);
+                        }
                     }
                     else
 #endif
                     {
-                        struct entry *entry = tree_get_entry_at(&tc, tc.selected_item);
+                        struct entry *entry =
+                               get_valid_entry(__func__, &tc, tc.selected_item);
+
                         attr = entry->attr;
 
-                        if (currdir[1]) /* Not in / */
-                            snprintf(buf, sizeof buf, "%s/%s",
-                                     currdir, entry->name);
-                        else /* In / */
-                            snprintf(buf, sizeof buf, "/%s", entry->name);
+                        ft_assemble_path(buf, sizeof(buf), currdir, entry->name);
+
                     }
-                    onplay_result = onplay(buf, attr, curr_context, hotkey);
+                    onplay_result = onplay(buf, attr, curr_context, hotkey, customaction);
                 }
                 switch (onplay_result)
                 {
                     case ONPLAY_MAINMENU:
-                        return GO_TO_ROOT;
+                        return exit_to_new_screen(GO_TO_ROOT);
+                        break;
+
+                    case ONPLAY_REVEAL_FILE:
+                        return exit_to_new_screen(GO_TO_FILEBROWSER);
+                        break;
 
                     case ONPLAY_OK:
-                        restore = true;
+                        restore = do_restore_display;
                         break;
 
                     case ONPLAY_RELOAD_DIR:
@@ -820,7 +987,11 @@ static int dirbrowse(void)
                         break;
 
                     case ONPLAY_START_PLAY:
-                        return GO_TO_WPS;
+                        return exit_to_new_screen(GO_TO_WPS);
+                        break;
+
+                    case ONPLAY_PLUGIN:
+                        return exit_to_new_screen(GO_TO_PLUGIN);
                         break;
                 }
                 break;
@@ -850,7 +1021,7 @@ static int dirbrowse(void)
                 break;
         }
         if (start_wps)
-            return GO_TO_WPS;
+            return exit_to_new_screen(GO_TO_WPS);
         if (button && !IS_SYSEVENT(button))
         {
             storage_spin();
@@ -885,13 +1056,15 @@ static int dirbrowse(void)
 
             lastfilter = *tc.dirfilter;
             lastsortcase = global_settings.sort_case;
-            restore = true;
+            restore = do_restore_display;
         }
 
         if (exit_func)
-            return GO_TO_PREVIOUS;
+            return exit_to_new_screen(GO_TO_PREVIOUS);
 
         if (restore || reload_dir) {
+            FOR_NB_SCREENS(i)
+                screens[i].scroll_stop();
             /* restore display */
             numentries = update_dir();
             reload_dir = false;
@@ -902,45 +1075,17 @@ static int dirbrowse(void)
             }
         }
     }
-    return true;
+    return exit_to_new_screen(GO_TO_ROOT);
 }
 
-bool create_playlist(void)
+int create_playlist(void)
 {
-    char filename[MAX_PATH];
-
-    if (tc.currdir[1])
-        snprintf(filename, sizeof filename, "%s.m3u8", tc.currdir);
-    else
-        snprintf(filename, sizeof filename, "%s/all.m3u8",
-                catalog_get_directory());
-        
-    
-    if (kbd_input(filename, MAX_PATH))
-        return false;
-    splashf(0, "%s %s", str(LANG_CREATING), filename);
-
+    bool ret;
     trigger_cpu_boost();
-    catalog_add_to_a_playlist(tc.currdir, ATTR_DIRECTORY, true, filename);
+    ret = catalog_add_to_a_playlist(PATH_ROOTSTR, ATTR_DIRECTORY, true, NULL, NULL);
     cancel_cpu_boost();
 
-    return true;
-}
-
-void browse_context_init(struct browse_context *browse,
-                         int dirfilter, unsigned flags,
-                         char *title, enum themable_icons icon,
-                         const char *root, const char *selected)
-{
-    browse->dirfilter = dirfilter;
-    browse->flags = flags;
-    browse->callback_show_item = NULL;
-    browse->title = title;
-    browse->icon = icon;
-    browse->root = root;
-    browse->selected = selected;
-    browse->buf = NULL;
-    browse->bufsize = 0;
+    return (ret) ? 1 : 0;
 }
 
 #define NUM_TC_BACKUP   3
@@ -949,68 +1094,91 @@ static struct tree_context backups[NUM_TC_BACKUP];
 static int backup_count = -1;
 int rockbox_browse(struct browse_context *browse)
 {
-    static char current[MAX_PATH];
+    tc.is_browsing = (browse != NULL);
     int ret_val = 0;
-    int dirfilter = browse->dirfilter;
-
+    int dirfilter = SHOW_ALL;
+    if (tc.is_browsing)
+        dirfilter = browse->dirfilter;
+    else
+    {
+        DEBUGF("%s browse is [NULL] \n", __func__);
+        browse = tc.browse;
+    }
     if (backup_count >= NUM_TC_BACKUP)
         return GO_TO_PREVIOUS;
     if (backup_count >= 0)
         backups[backup_count] = tc;
     backup_count++;
-
+    int *prev_dirfilter = tc.dirfilter;
     tc.dirfilter = &dirfilter;
     tc.sort_dir = global_settings.sort_dir;
 
     reload_dir = true;
-    if (*tc.dirfilter >= NUM_FILTER_MODES)
+
+    if (tc.out_of_tree > 0)
     {
-        int last_context;
-
-        tc.browse = browse;
-        tc.selected_item = 0;
-        tc.dirlevel = 0;
-        strlcpy(tc.currdir, browse->root, sizeof(tc.currdir));
-        start_wps = false;
-        last_context = curr_context;
-
-        if (browse->selected)
-        {
-            snprintf(current, sizeof(current), "%s/%s",
-                browse->root, browse->selected);
-            set_current_file(current);
-            /* set_current_file changes dirlevel, change it back */
-            tc.dirlevel = 0; 
-        }
-
-        ret_val = dirbrowse();
-        curr_context = last_context;
+        /* an item has already been loaded out_of_tree holds the selected index
+         * what happens with the item is dependent on the browse context */
+        tc.selected_item = tc.out_of_tree - 1;
+        tc.out_of_tree = 0;
+        ret_val = ft_enter(&tc);
     }
     else
     {
-        if (dirfilter != SHOW_ID3DB)
-            tc.dirfilter = &global_settings.dirfilter;
-        tc.browse = browse;
-        strcpy(current, browse->root);
-        set_current_file(current);
-        if (browse->flags&BROWSE_RUNFILE)
-            ret_val = ft_enter(&tc);
-        else
+        if (*tc.dirfilter >= NUM_FILTER_MODES)
+        {
+            int last_context;
+            /* don't reset if its the same browse already loaded */
+            if (tc.browse != browse ||
+                !(tc.currdir[1] && strstr(tc.currdir, browse->root) != NULL))
+            {
+                tc.browse = browse;
+                tc.selected_item = 0;
+                tc.dirlevel = 0;
+
+                strmemccpy(tc.currdir, browse->root, sizeof(tc.currdir));
+            }
+
+            start_wps = false;
+            last_context = curr_context;
+
+            if (browse->selected)
+            {
+                set_current_file_ex(browse->root, browse->selected);
+                /* set_current_file changes dirlevel, change it back */
+                tc.dirlevel = 0;
+            }
+
             ret_val = dirbrowse();
+            curr_context = last_context;
+        }
+        else
+        {
+            if (dirfilter != SHOW_ID3DB && (browse->flags & BROWSE_DIRFILTER) == 0)
+                tc.dirfilter = &global_settings.dirfilter;
+            tc.browse = browse;
+            set_current_file(browse->root);
+            if (browse->flags&BROWSE_RUNFILE)
+                ret_val = ft_enter(&tc);
+            else
+                ret_val = dirbrowse();
+        }
     }
+
+    tc.is_browsing = false;
+    tc.dirfilter = prev_dirfilter; /* Bugfix restore dirfilter*/
+
     backup_count--;
     if (backup_count >= 0)
         tc = backups[backup_count];
+
     return ret_val;
 }
 
 static int move_callback(int handle, void* current, void* new)
 {
     struct tree_cache* cache = &tc.cache;
-    if (cache->lock_count > 0)
-        return BUFLIB_CB_CANNOT_MOVE;
-
-    size_t diff = new - current;
+    ptrdiff_t diff = new - current;
     /* FIX_PTR makes sure to not accidentally update static allocations */
 #define FIX_PTR(x) \
     { if ((void*)x >= current && (void*)x < (current+cache->name_buffer_size)) x+= diff; }
@@ -1041,15 +1209,11 @@ void tree_mem_init(void)
 
     cache->name_buffer_size = AVERAGE_FILENAME_LENGTH *
         global_settings.max_files_in_dir;
-    cache->name_buffer_handle = core_alloc_ex("tree names",
-                                    cache->name_buffer_size,
-                                    &ops);
+    cache->name_buffer_handle = core_alloc_ex(cache->name_buffer_size, &ops);
 
     cache->max_entries = global_settings.max_files_in_dir;
-    cache->entries_handle = core_alloc_ex("tree entries",
-                                    cache->max_entries*(sizeof(struct entry)),
-                                    &ops);
-    tree_get_filetypes(&filetypes, &filetypes_count);
+    cache->entries_handle =
+            core_alloc_ex(cache->max_entries*(sizeof(struct entry)), &ops);
 }
 
 bool bookmark_play(char *resume_file, int index, unsigned long elapsed,
@@ -1059,13 +1223,12 @@ bool bookmark_play(char *resume_file, int index, unsigned long elapsed,
     char* suffix = strrchr(resume_file, '.');
     bool started = false;
 
-    if (suffix != NULL &&
-        (!strcasecmp(suffix, ".m3u") || !strcasecmp(suffix, ".m3u8")))
+    if (suffix != NULL && !strncasecmp(suffix, ".m3u", sizeof(".m3u") - 1)) /* gets m3u8 too */
     {
         /* Playlist playback */
         char* slash;
         /* check that the file exists */
-        if(!file_exists(resume_file))
+        if (!file_exists(resume_file))
             return false;
 
         slash = strrchr(resume_file,'/');
@@ -1082,7 +1245,6 @@ bool bookmark_play(char *resume_file, int index, unsigned long elapsed,
             {
                 if (global_settings.playlist_shuffle)
                     playlist_shuffle(seed, -1);
-                playlist_start(index, elapsed, offset);
                 started = true;
             }
             *slash='/';
@@ -1102,100 +1264,77 @@ bool bookmark_play(char *resume_file, int index, unsigned long elapsed,
 
             /* Check if the file is at the same spot in the directory,
                else search for it */
-            peek_filename = playlist_peek(index, filename_buf,
-                sizeof(filename_buf));
-            
-            if (peek_filename == NULL)
+            int amt = playlist_amount();
+            for ( i=0; i < amt; i++ )
             {
-                /* playlist has shrunk, search from the top */
-                index = 0;
-                peek_filename = playlist_peek(index, filename_buf,
+                int modidx = (i + index) % amt;
+                peek_filename = playlist_peek(modidx, filename_buf,
                     sizeof(filename_buf));
+
                 if (peek_filename == NULL)
-                    return false;
-            }
-                
-            if (strcmp(strrchr(peek_filename, '/') + 1, filename))
-            {
-                for ( i=0; i < playlist_amount(); i++ )
                 {
-                    peek_filename = playlist_peek(i, filename_buf,
-                        sizeof(filename_buf));
-
-                    if (peek_filename == NULL)
+                    if (index == 0) /* searched every entry didn't find a match */
                         return false;
-
-                    if (!strcmp(strrchr(peek_filename, '/') + 1, filename))
-                        break;
+                    /* playlist has shrunk, search from the top */
+                    i = 0;
+                    amt = index;
+                    index = 0;
                 }
-                if (i < playlist_amount())
-                    index = i;
-                else
-                    return false;
+                else if (!strcmp(strrchr(peek_filename, '/') + 1, filename))
+                {
+                    started = true;
+                    index = modidx;
+                    break;
+                }
             }
-            playlist_start(index, elapsed, offset);
-            started = true;
         }
     }
 
     if (started)
+    {
+        playlist_start(index, elapsed, offset);
         start_wps = true;
+    }
     return started;
 }
 
 static void say_filetype(int attr)
 {
-    /* try to find a voice ID for the extension, if known */
-    int j;
-    attr &= FILE_ATTR_MASK; /* file type */
-    for (j=0; j<filetypes_count; j++)
-        if (attr == filetypes[j].tree_attr)
-        {
-            talk_id(filetypes[j].voiceclip, true);
-            return;
-        }
+    talk_id(tree_get_filetype_voiceclip(attr), true);
 }
 
 static int ft_play_dirname(char* name)
 {
-#if CONFIG_CODEC != SWCODEC
-    if (audio_status() & AUDIO_STATUS_PLAY)
-        return 0;
+#ifdef HAVE_MULTIVOLUME
+    int vol = path_get_volume_id(name);
+    if (talk_volume_id(vol))
+        return 1;
 #endif
 
-    if(talk_file(tc.currdir, name, dir_thumbnail_name, NULL,
-                 NULL, false))
-    {
-        if(global_settings.talk_filetype)
-            talk_id(VOICE_DIR, true);
-        return 1;
-    }
-    else
-        return -1;
+    return talk_file(tc.currdir, name, dir_thumbnail_name, NULL,
+                     global_settings.talk_filetype ?
+                     TALK_IDARRAY(VOICE_DIR) : NULL,
+                     false);
 }
 
-static void ft_play_filename(char *dir, char *file)
+static int ft_play_filename(char *dir, char *file, int attr)
 {
-#if CONFIG_CODEC != SWCODEC
-    if (audio_status() & AUDIO_STATUS_PLAY)
-        return;
-#endif
-
     if (strlen(file) >= strlen(file_thumbnail_ext)
         && strcasecmp(&file[strlen(file) - strlen(file_thumbnail_ext)],
                       file_thumbnail_ext))
         /* file has no .talk extension */
-        talk_file(dir, NULL, file, file_thumbnail_ext,
-                  NULL, false);
-    else
-        /* it already is a .talk file, play this directly, but prefix it. */
-        talk_file(dir, NULL, file, NULL,
-                  TALK_IDARRAY(LANG_VOICE_DIR_HOVER), false);
+        return talk_file(dir, NULL, file, file_thumbnail_ext,
+                         TALK_IDARRAY(tree_get_filetype_voiceclip(attr)), false);
+
+    /* it already is a .talk file, play this directly, but prefix it. */
+    return talk_file(dir, NULL, file, NULL,
+                     TALK_IDARRAY(LANG_VOICE_DIR_HOVER), false);
 }
 
 /* These two functions are called by the USB and shutdown handlers */
 void tree_flush(void)
 {
+     tc.is_browsing = false;/* clear browse to prevent reentry to a possibly missing file */
 #ifdef HAVE_TAGCACHE
     tagcache_shutdown();
 #endif
@@ -1220,7 +1359,7 @@ void tree_flush(void)
         global_status.dircache_size = info.last_size;
     #ifdef HAVE_EEPROM_SETTINGS
         savecache = firmware_settings.initialized;
-    #endif            
+    #endif
     }
     else
     {
@@ -1228,7 +1367,7 @@ void tree_flush(void)
     }
 
     if (old_val != global_status.dircache_size)
-        status_save();
+        status_save(true);
 
     #ifdef HAVE_EEPROM_SETTINGS
         if (savecache)
@@ -1242,11 +1381,11 @@ void tree_restore(void)
 #ifdef HAVE_EEPROM_SETTINGS
     firmware_settings.disk_clean = false;
 #endif
-    
+
 #ifdef HAVE_TC_RAMCACHE
-    remove(TAGCACHE_STATEFILE);
+    tagcache_remove_statefile();
 #endif
-    
+
 #ifdef HAVE_DIRCACHE
     if (global_settings.dircache && dircache_resume() > 0)
     {

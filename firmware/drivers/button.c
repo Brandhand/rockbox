@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Daniel Stenberg
  *
@@ -33,116 +32,177 @@
 #include "serial.h"
 #include "power.h"
 #include "powermgmt.h"
-#ifdef HAVE_SDL
+#if defined(HAVE_SDL)
+#include <SDL.h>
+#if (SDL_MAJOR_VERSION > 1)
 #include "button-sdl.h"
 #else
 #include "button-target.h"
 #endif
+#endif /* HAVE_SDL */
 #ifdef HAVE_REMOTE_LCD
 #include "lcd-remote.h"
 #endif
+#if defined(HAVE_TRANSFLECTIVE_LCD) && defined(HAVE_LCD_SLEEP)
+#include "lcd.h"       /* lcd_active() prototype */
+#endif
 
-struct event_queue button_queue SHAREDBSS_ATTR;
+#if defined(IPOD_ACCESSORY_PROTOCOL) && (defined(IPOD_COLOR) || defined(IPOD_4G) || defined(IPOD_MINI) || defined(IPOD_MINI2G))
+#include "iap.h"
+#endif
 
 static long lastbtn;   /* Last valid button status */
 static long last_read; /* Last button status, for debouncing/filtering */
-static intptr_t button_data; /* data value from last message dequeued */
-#ifdef HAVE_LCD_BITMAP
 static bool flipped;  /* buttons can be flipped to match the LCD flip */
-#endif
-#ifdef HAVE_BACKLIGHT
-static bool filter_first_keypress;
+
+#ifdef HAVE_BACKLIGHT /* Filter first keypress function pointer */
+static bool (*keypress_filter_fn)(int, int);
 #ifdef HAVE_REMOTE_LCD
-static bool remote_filter_first_keypress;
+static bool (*remote_keypress_filter_fn)(int, int);
 #endif
 #endif /* HAVE_BACKLIGHT */
-#ifdef HAVE_HEADPHONE_DETECTION
-static bool phones_present = false;
+
+#ifdef HAVE_SW_POWEROFF
+static bool enable_sw_poweroff = true;
 #endif
 
 /* how long until repeat kicks in, in centiseconds */
 #define REPEAT_START      (30*HZ/100)
 
-#ifndef HAVE_TOUCHSCREEN
-/* the next two make repeat "accelerate", which is nice for lists
+/* The next two make repeat "accelerate", which is nice for lists
  * which begin to scroll a bit faster when holding until the
- * real list accerelation kicks in (this smoothes acceleration)
+ * real list acceleration kicks in (this smooths acceleration).
+ *
+ * Note that touchscreen pointing events are not subject to this
+ * acceleration and always use REPEAT_INTERVAL_TOUCH. That value
+ * essentially determines the touchscreen polling rate.
  */
 
 /* the speed repeat starts at, in centiseconds */
 #define REPEAT_INTERVAL_START   (16*HZ/100)
 /* speed repeat finishes at, in centiseconds */
 #define REPEAT_INTERVAL_FINISH  (5*HZ/100)
-#else
-/*
- * on touchscreen it's different, scrolling is done by swiping over the
- * screen (potentially very quickly) and is completely different from button
- * targets
- * So, on touchscreen we don't want to artifically slow down early repeats,
- * it'd have the contrary effect of making rockbox appear lagging
- */
-#define REPEAT_INTERVAL_START   (5*HZ/100)
-#define REPEAT_INTERVAL_FINISH  (5*HZ/100)
-#endif
+/* repeat interval for touch events */
+#define REPEAT_INTERVAL_TOUCH   (4*HZ/100)
 
-#ifdef HAVE_BUTTON_DATA
-static int button_read(int *data);
 static int lastdata = 0;
-#else
-static int button_read(void);
-#endif
+static int button_read(int *data);
 
 #ifdef HAVE_TOUCHSCREEN
-static int last_touchscreen_touch;
-#endif    
+static long last_touchscreen_touch;
+#endif
+
+static void button_remote_post(void)
+{
+#if defined(HAS_SERIAL_REMOTE) && !defined(SIMULATOR)
+    /* Post events for the remote control */
+    int btn = remote_control_rx();
+    if(btn)
+        button_queue_try_post(btn, 0);
+#endif
+}
+
 #if defined(HAVE_HEADPHONE_DETECTION)
-static struct timeout hp_detect_timeout; /* Debouncer for headphone plug/unplug */
-/* This callback can be used for many different functions if needed -
-   just check to which object tmo points */
-static int btn_detect_callback(struct timeout *tmo)
+static int hp_detect_callback(struct timeout *tmo)
 {
     /* Try to post only transistions */
     const long id = tmo->data ? SYS_PHONE_PLUGGED : SYS_PHONE_UNPLUGGED;
-    queue_remove_from_head(&button_queue, id);
-    queue_post(&button_queue, id, 0);
+    button_queue_post_remove_head(id, 0);
+
+#if defined(IPOD_ACCESSORY_PROTOCOL) && (defined(IPOD_COLOR) || defined(IPOD_4G) || defined(IPOD_MINI) || defined(IPOD_MINI2G))
+    if (id == SYS_PHONE_UNPLUGGED)
+        iap_reset_state(IF_IAP_MP(1));
+#endif
+
     return 0;
+    /*misc.c:hp_unplug_change*/
 }
 #endif
 
-static bool button_try_post(int button, int data)
+#if defined(HAVE_LINEOUT_DETECTION)
+static int lo_detect_callback(struct timeout *tmo)
 {
-#ifdef HAVE_TOUCHSCREEN
-    /* one can swipe over the scren very quickly,
-     * for this to work we want to forget about old presses and
-     * only respect the very latest ones */
-    const bool force_post = true;
-#else
-    /* Only post events if the queue is empty,
-     * to avoid afterscroll effects.
-     * i.e. don't post new buttons if previous ones haven't been
-     * processed yet - but always post releases */
-    const bool force_post = button & BUTTON_REL;
+    /* Try to post only transistions */
+    const long id = tmo->data ? SYS_LINEOUT_PLUGGED : SYS_LINEOUT_UNPLUGGED;
+    button_queue_post_remove_head(id, 0);
+
+    return 0;
+    /*misc.c:lo_unplug_change*/
+}
 #endif
 
-    bool ret = queue_empty(&button_queue);
-    if (!ret && force_post)
+static void check_audio_peripheral_state(void)
+{
+#if defined(HAVE_HEADPHONE_DETECTION)
+    static struct timeout hp_detect_timeout; /* Debouncer for headphone plug/unplug */
+    static bool phones_present = false;
+
+    if (headphones_inserted() != phones_present)
     {
-        queue_remove_from_head(&button_queue, button);
-        ret = true;
+        /* Use the autoresetting oneshot to debounce the detection signal */
+        phones_present = !phones_present;
+        timeout_register(&hp_detect_timeout, hp_detect_callback,
+                         HZ/2, phones_present);
     }
+#endif
+#if defined(HAVE_LINEOUT_DETECTION)
+    static struct timeout lo_detect_timeout; /* Debouncer for lineout plug/unplug */
+    static bool lineout_present = false;
 
-    if (ret)
-        queue_post(&button_queue, button, data);
-
-    /* on touchscreen we posted unconditionally */
-    return ret;
+    if (lineout_inserted() != lineout_present)
+    {
+        /* Use the autoresetting oneshot to debounce the detection signal */
+        lineout_present = !lineout_present;
+        timeout_register(&lo_detect_timeout, lo_detect_callback,
+                         HZ/2, lineout_present);
+    }
+#endif
 }
+
+#ifdef HAVE_BACKLIGHT
+/* disabled function is shared between Main & Remote LCDs */
+static bool filter_first_keypress_disabled(int button, int data)
+{
+    button_queue_try_post(button, data);
+    return false;
+}
+
+static bool filter_first_keypress_enabled(int button, int data)
+{
+#if defined(HAVE_TRANSFLECTIVE_LCD) && defined(HAVE_LCD_SLEEP)
+    if (is_backlight_on(false) && lcd_active())
+#else
+    if (is_backlight_on(false))
+#endif
+    {
+        return filter_first_keypress_disabled(button, data);
+    }
+    return true;
+}
+
+#ifdef HAVE_REMOTE_LCD
+static bool filter_first_remote_keypress_enabled(int button, int data)
+{
+    if (is_remote_backlight_on(false)
+#if defined(IRIVER_H100_SERIES) || defined(IRIVER_H300_SERIES)
+        || (remote_type()==REMOTETYPE_H300_NONLCD)
+#endif
+    )
+    {
+        return filter_first_keypress_disabled(button, data);
+    }
+    return true;
+}
+#endif /* def HAVE_REMOTE_LCD */
+#endif /* def HAVE_BACKLIGHT */
 
 static void button_tick(void)
 {
     static int count = 0;
     static int repeat_speed = REPEAT_INTERVAL_START;
+#ifdef HAVE_SW_POWEROFF
     static int repeat_count = 0;
+#endif
     static bool repeat = false;
     static bool post = false;
 #ifdef HAVE_BACKLIGHT
@@ -153,33 +213,13 @@ static void button_tick(void)
 #endif
     int diff;
     int btn;
-#ifdef HAVE_BUTTON_DATA
     int data = 0;
-#else
-    const int data = 0;
-#endif
 
-#if defined(HAS_SERIAL_REMOTE) && !defined(SIMULATOR)
-    /* Post events for the remote control */
-    btn = remote_control_rx();
-    if(btn)
-        button_try_post(btn, 0);
-#endif
+    button_remote_post();
 
-#ifdef HAVE_BUTTON_DATA
     btn = button_read(&data);
-#else
-    btn = button_read();
-#endif
-#if defined(HAVE_HEADPHONE_DETECTION)
-    if (headphones_inserted() != phones_present)
-    {
-        /* Use the autoresetting oneshot to debounce the detection signal */
-        phones_present = !phones_present;
-        timeout_register(&hp_detect_timeout, btn_detect_callback,
-                         HZ/2, phones_present);
-    }
-#endif
+
+    check_audio_peripheral_state();
 
     /* Find out if a key has been released */
     diff = btn ^ lastbtn;
@@ -189,17 +229,17 @@ static void button_tick(void)
 #ifdef HAVE_REMOTE_LCD
         if(diff & BUTTON_REMOTE)
             if(!skip_remote_release)
-                button_try_post(BUTTON_REL | diff, data);
+                button_queue_try_post(BUTTON_REL | diff, data);
             else
                 skip_remote_release = false;
         else
 #endif
             if(!skip_release)
-                button_try_post(BUTTON_REL | diff, data);
+                button_queue_try_post(BUTTON_REL | diff, data);
             else
                 skip_release = false;
 #else
-        button_try_post(BUTTON_REL | diff, data);
+        button_queue_try_post(BUTTON_REL | diff, data);
 #endif
     }
     else
@@ -245,15 +285,21 @@ static void button_tick(void)
                         /* yes we have repeat */
                         if (repeat_speed > REPEAT_INTERVAL_FINISH)
                             repeat_speed--;
+#ifdef HAVE_TOUCHSCREEN
+                        if(btn & BUTTON_TOUCHSCREEN)
+                            repeat_speed = REPEAT_INTERVAL_TOUCH;
+#endif
+
                         count = repeat_speed;
 
+#ifdef HAVE_SW_POWEROFF
                         repeat_count++;
-
                         /* Send a SYS_POWEROFF event if we have a device
                            which doesn't shut down easily with the OFF
                            key */
-#ifdef HAVE_SW_POWEROFF
-                        if ((btn & POWEROFF_BUTTON
+
+                        if (enable_sw_poweroff &&
+                            (btn & POWEROFF_BUTTON
 #ifdef RC_POWEROFF_BUTTON
                                     || btn == RC_POWEROFF_BUTTON
 #endif
@@ -279,21 +325,31 @@ static void button_tick(void)
                 }
                 else
                 {
-                    if (count++ > REPEAT_START)
+                    ++count;
+                    if (count > REPEAT_START
+#ifdef HAVE_TOUCHSCREEN
+                        /* For touch events we want to repost quickly since
+                         * the coordinates can change */
+                        || ((btn & BUTTON_TOUCHSCREEN) &&
+                            count > REPEAT_INTERVAL_TOUCH)
+#endif
+                        )
                     {
                         post = true;
                         repeat = true;
+#ifdef HAVE_SW_POWEROFF
                         repeat_count = 0;
-                        /* initial repeat */
-                        count = REPEAT_INTERVAL_START;
-                    }
-#ifdef HAVE_TOUCHSCREEN
-                    else if (lastdata != data && btn == lastbtn)
-                    {   /* only coordinates changed, post anyway */
-                        if (touchscreen_get_mode() == TOUCHSCREEN_POINT)
-                            post = true;
-                    }
 #endif
+                        /* initial repeat */
+#ifdef HAVE_TOUCHSCREEN
+                        if (btn & BUTTON_TOUCHSCREEN)
+                            count = REPEAT_INTERVAL_TOUCH;
+                        else
+#endif
+                        {
+                            count = REPEAT_INTERVAL_START;
+                        }
+                    }
                 }
             }
             if ( post )
@@ -302,7 +358,7 @@ static void button_tick(void)
                 {
                     /* Only post repeat events if the queue is empty,
                      * to avoid afterscroll effects. */
-                    if (button_try_post(BUTTON_REPEAT | btn, data))
+                    if (button_queue_try_post(BUTTON_REPEAT | btn, data))
                     {
 #ifdef HAVE_BACKLIGHT
 #ifdef HAVE_REMOTE_LCD
@@ -311,6 +367,19 @@ static void button_tick(void)
                         skip_release = false;
 #endif
                         post = false;
+                        /* Need to post back/buttonlight_on() on repeat buttons */
+#ifdef HAVE_BACKLIGHT
+#ifdef HAVE_REMOTE_LCD
+                        if (btn & BUTTON_REMOTE) {
+                            remote_backlight_on();
+                        }
+                        else
+#endif
+                        {
+                            backlight_on();
+                            buttonlight_on();
+                        }
+#endif
                     }
                 }
                 else
@@ -318,43 +387,21 @@ static void button_tick(void)
 #ifdef HAVE_BACKLIGHT
 #ifdef HAVE_REMOTE_LCD
                     if (btn & BUTTON_REMOTE) {
-                        if (!remote_filter_first_keypress 
-                            || is_remote_backlight_on(false)
-#if defined(IRIVER_H100_SERIES) || defined(IRIVER_H300_SERIES)
-                            || (remote_type()==REMOTETYPE_H300_NONLCD)
-#endif
-                            )
-                            button_try_post(btn, data);
-                        else
-                            skip_remote_release = true;
+                        skip_remote_release = remote_keypress_filter_fn(btn, data);
+                        remote_backlight_on();
                     }
                     else
 #endif
-                        if (!filter_first_keypress || is_backlight_on(false)
-#if BUTTON_REMOTE
-                                || (btn & BUTTON_REMOTE)
-#endif
-                           )
-                            button_try_post(btn, data);
-                        else
-                            skip_release = true;
+                    {
+                        skip_release = keypress_filter_fn(btn, data);
+                        backlight_on();
+                        buttonlight_on();
+                    }
 #else /* no backlight, nothing to skip */
-                    button_try_post(btn, data);
+                    button_queue_try_post(btn, data);
 #endif
                     post = false;
                 }
-#ifdef HAVE_REMOTE_LCD
-                if(btn & BUTTON_REMOTE)
-                    remote_backlight_on();
-                else
-#endif
-                {
-                    backlight_on();
-#ifdef HAVE_BUTTON_LIGHT
-                    buttonlight_on();
-#endif
-                }
-
                 reset_poweroff_timer();
             }
         }
@@ -365,116 +412,34 @@ static void button_tick(void)
         }
     }
     lastbtn = btn & ~(BUTTON_REL | BUTTON_REPEAT);
-#ifdef HAVE_BUTTON_DATA
+
     lastdata = data;
-#endif
-}
-
-#ifdef HAVE_ADJUSTABLE_CPU_FREQ
-static void button_boost(bool state)
-{
-    static bool boosted = false;
-    
-    if (state && !boosted)
-    {
-        cpu_boost(true);
-        boosted = true;
-    }
-    else if (!state && boosted)
-    {
-        cpu_boost(false);
-        boosted = false;
-    }
-}
-#endif /* HAVE_ADJUSTABLE_CPU_FREQ */
-
-int button_queue_count( void )
-{
-    return queue_count(&button_queue);
-}
-
-long button_get(bool block)
-{
-    struct queue_event ev;
-    int pending_count = queue_count(&button_queue);
-
-#ifdef HAVE_ADJUSTABLE_CPU_FREQ
-    /* Control the CPU boost trying to keep queue empty. */
-    if (pending_count == 0)
-        button_boost(false);
-    else if (pending_count > 2)
-        button_boost(true);
-#endif
-    
-    if ( block || pending_count )
-    {
-        queue_wait(&button_queue, &ev);
-        
-        button_data = ev.data;
-        return ev.id;
-    }
-    
-    return BUTTON_NONE;
-}
-
-long button_get_w_tmo(int ticks)
-{
-    struct queue_event ev;
-    
-#ifdef HAVE_ADJUSTABLE_CPU_FREQ
-    /* Be sure to keep boosted state. */
-    if (!queue_empty(&button_queue))
-        return button_get(true);
-    
-    button_boost(false);
-#endif
-    
-    queue_wait_w_tmo(&button_queue, &ev, ticks);
-    if (ev.id == SYS_TIMEOUT)
-        ev.id = BUTTON_NONE;
-    else
-        button_data = ev.data;
-    return ev.id;
-}
-
-intptr_t button_get_data(void)
-{
-    return button_data;
 }
 
 void button_init(void)
 {
-    /* Init used objects first */
-    queue_init(&button_queue, true);
-
-#ifdef HAVE_BUTTON_DATA
     int temp;
-#endif
+    /* Init used objects first */
+    button_queue_init();
+
     /* hardware inits */
     button_init_device();
 
-#ifdef HAVE_BUTTON_DATA
     button_read(&temp);
     lastbtn = button_read(&temp);
-#else
-    button_read();
-    lastbtn = button_read();
-#endif
-    
+
     reset_poweroff_timer();
 
-#ifdef HAVE_LCD_BITMAP
     flipped = false;
-#endif
 #ifdef HAVE_BACKLIGHT
-    filter_first_keypress = false;
+    set_backlight_filter_keypress(false);
 #ifdef HAVE_REMOTE_LCD
-    remote_filter_first_keypress = false;
-#endif    
+    set_remote_backlight_filter_keypress(false);
+#endif
 #endif
 #ifdef HAVE_TOUCHSCREEN
-    last_touchscreen_touch = 0xffff;
-#endif    
+    last_touchscreen_touch = -1;
+#endif
     /* Start polling last */
     tick_add_task(button_tick);
 }
@@ -488,23 +453,24 @@ void button_close(void)
 
 #ifdef HAVE_LCD_FLIP
 /*
- * helper function to swap LEFT/RIGHT, UP/DOWN (if present), and F1/F3 (Recorder)
+ * helper function to swap LEFT/RIGHT, UP/DOWN (if present)
  */
 static int button_flip(int button)
 {
     int newbutton = button;
 
-#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
-    newbutton &=
-        ~(BUTTON_LEFT | BUTTON_RIGHT
+    newbutton &= ~(
+#if defined(BUTTON_LEFT) && defined(BUTTON_RIGHT)
+        BUTTON_LEFT | BUTTON_RIGHT
+#else
+#warning "LEFT/RIGHT not defined!"
+	 0
+#endif
 #if defined(BUTTON_UP) && defined(BUTTON_DOWN)
         | BUTTON_UP | BUTTON_DOWN
 #endif
 #if defined(BUTTON_SCROLL_BACK) && defined(BUTTON_SCROLL_FWD)
         | BUTTON_SCROLL_BACK | BUTTON_SCROLL_FWD
-#endif
-#if CONFIG_KEYPAD == RECORDER_PAD
-        | BUTTON_F1 | BUTTON_F3
 #endif
 #if (CONFIG_KEYPAD == SANSA_C200_PAD) || (CONFIG_KEYPAD == SANSA_CLIP_PAD) ||\
     (CONFIG_KEYPAD == GIGABEAT_PAD) || (CONFIG_KEYPAD == GIGABEAT_S_PAD)
@@ -516,10 +482,15 @@ static int button_flip(int button)
 #endif
         );
 
+#if defined(BUTTON_LEFT) && defined(BUTTON_RIGHT)
     if (button & BUTTON_LEFT)
         newbutton |= BUTTON_RIGHT;
     if (button & BUTTON_RIGHT)
         newbutton |= BUTTON_LEFT;
+#else
+#warning "LEFT/RIGHT not defined!"
+#endif
+
 #if defined(BUTTON_UP) && defined(BUTTON_DOWN)
     if (button & BUTTON_UP)
         newbutton |= BUTTON_DOWN;
@@ -531,12 +502,6 @@ static int button_flip(int button)
         newbutton |= BUTTON_SCROLL_FWD;
     if (button & BUTTON_SCROLL_FWD)
         newbutton |= BUTTON_SCROLL_BACK;
-#endif
-#if CONFIG_KEYPAD == RECORDER_PAD
-    if (button & BUTTON_F1)
-        newbutton |= BUTTON_F3;
-    if (button & BUTTON_F3)
-        newbutton |= BUTTON_F1;
 #endif
 #if (CONFIG_KEYPAD == SANSA_C200_PAD) || (CONFIG_KEYPAD == SANSA_CLIP_PAD) ||\
     (CONFIG_KEYPAD == GIGABEAT_PAD) || (CONFIG_KEYPAD == GIGABEAT_S_PAD)
@@ -555,7 +520,6 @@ static int button_flip(int button)
     if (button & BUTTON_PREV)
         newbutton |= BUTTON_NEXT;
 #endif
-#endif /* !SIMULATOR */
     return newbutton;
 }
 
@@ -579,12 +543,18 @@ void button_set_flip(bool flip)
 #ifdef HAVE_BACKLIGHT
 void set_backlight_filter_keypress(bool value)
 {
-    filter_first_keypress = value;
+    if (!value)
+        keypress_filter_fn = filter_first_keypress_disabled;
+    else
+        keypress_filter_fn = filter_first_keypress_enabled;
 }
 #ifdef HAVE_REMOTE_LCD
 void set_remote_backlight_filter_keypress(bool value)
 {
-    remote_filter_first_keypress = value;
+    if (!value)
+        remote_keypress_filter_fn = filter_first_keypress_disabled;
+    else
+        remote_keypress_filter_fn = filter_first_remote_keypress_enabled;
 }
 #endif
 #endif
@@ -592,13 +562,13 @@ void set_remote_backlight_filter_keypress(bool value)
 /*
  * Get button pressed from hardware
  */
-#ifdef HAVE_BUTTON_DATA
+
 static int button_read(int *data)
 {
+#ifdef HAVE_BUTTON_DATA
     int btn = button_read_device(data);
 #else
-static int button_read(void)
-{
+    (void) data;
     int btn = button_read_device();
 #endif
     int retval;
@@ -611,12 +581,12 @@ static int button_read(void)
 #ifdef HAVE_TOUCHSCREEN
     if (btn & BUTTON_TOUCHSCREEN)
         last_touchscreen_touch = current_tick;
-#endif        
+#endif
     /* Filter the button status. It is only accepted if we get the same
        status twice in a row. */
 #ifndef HAVE_TOUCHSCREEN
     if (btn != last_read)
-            retval = lastbtn;
+        retval = lastbtn;
     else
 #endif
         retval = btn;
@@ -638,13 +608,8 @@ int button_status_wdata(int *pdata)
 }
 #endif
 
-void button_clear_queue(void)
-{
-    queue_clear(&button_queue);
-}
-
 #ifdef HAVE_TOUCHSCREEN
-int touchscreen_last_touch(void)
+long touchscreen_last_touch(void)
 {
     return last_touchscreen_touch;
 }
@@ -660,8 +625,8 @@ int touchscreen_last_touch(void)
  *  [23:0] Velocity - degree/sec
  *
  * WHEEL_ACCEL_FACTOR:
- * Value in degree/sec -- configurable via settings -- above which 
- * the accelerated scrolling starts. Factor is internally scaled by 
+ * Value in degree/sec -- configurable via settings -- above which
+ * the accelerated scrolling starts. Factor is internally scaled by
  * 1<<16 in respect to the following 32bit integer operations.
  */
 int button_apply_acceleration(const unsigned int data)
@@ -703,5 +668,15 @@ void button_enable_touch(bool en)
 #ifdef HAVE_TOUCHSCREEN
     touchscreen_enable(en);
 #endif
+}
+#endif
+
+#ifdef HAVE_SW_POWEROFF
+void button_set_sw_poweroff_state(bool en) {
+    enable_sw_poweroff = en;
+}
+
+bool button_get_sw_poweroff_state() {
+    return enable_sw_poweroff;
 }
 #endif

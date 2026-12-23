@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007-2009 Joshua Simmons <mud at majidejima dot com>
  *
@@ -712,7 +711,7 @@ handle_prop_value (enum prop_type_t type)
                 ++buffer;
             }
 
-            if (buffer != '\0')
+            if (*buffer != '\0')
             {
                 ++buffer;
 

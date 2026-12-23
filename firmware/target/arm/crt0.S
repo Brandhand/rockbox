@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Marcoen Hirschberg
  *
@@ -20,6 +19,10 @@
  ****************************************************************************/
 #include "config.h"
 #include "cpu.h"
+
+#if defined(HAVE_BOOTDATA) && !defined(BOOTLOADER)
+#include "bootdata.h"
+#endif
 
     .section .init.text,"ax",%progbits
 
@@ -136,6 +139,11 @@ newstart:
 
     ldr     ip, =main       @ make sure we are using the virtual address
     bx      ip
+
+#if defined(HAVE_BOOTDATA) && !defined(BOOTLOADER)
+/* boot data structure */
+put_boot_data_here
+#endif
 
 /* Cache-align interrupt stacks */
 .balign    32

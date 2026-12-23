@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Michael Sevakis
  *
@@ -31,7 +30,6 @@
 #include "time.h"
 #include "timefuncs.h"
 
-#if CONFIG_CODEC == SWCODEC
 int round_value_to_list32(unsigned long value,
                           const unsigned long list[],
                           int count,
@@ -87,7 +85,6 @@ int make_list_from_caps32(unsigned long src_mask,
 
     return count;
 } /* make_list_from_caps32 */
-#endif /* CONFIG_CODEC == SWCODEC */
 
 /* Create a filename with a number part in a way that the number is 1
  * higher than the highest numbered file matching the same pattern.
@@ -107,10 +104,9 @@ char *create_numbered_filename(char *buffer, const char *path,
     int pathlen;
     int prefixlen = strlen(prefix);
     int suffixlen = strlen(suffix);
-    char fmtstring[12];
 
     if (buffer != path)
-        strlcpy(buffer, path, MAX_PATH);
+        strmemccpy(buffer, path, MAX_PATH);
 
     pathlen = strlen(buffer);
 
@@ -136,7 +132,7 @@ char *create_numbered_filename(char *buffer, const char *path,
 
         if (strncasecmp((char *)entry->d_name, prefix, prefixlen))
             continue;
-            
+
         namelen = strlen((char *)entry->d_name);
         if ((namelen <= prefixlen + suffixlen)
             || strcasecmp((char *)entry->d_name + namelen - suffixlen, suffix))
@@ -152,9 +148,8 @@ char *create_numbered_filename(char *buffer, const char *path,
 
     max_num++;
 
-    snprintf(fmtstring, sizeof(fmtstring), "/%%s%%0%dd%%s", numberlen);
-    snprintf(buffer + pathlen, MAX_PATH - pathlen, fmtstring, prefix,
-             max_num, suffix);
+    snprintf(buffer + pathlen, MAX_PATH - pathlen, "/%s%0*d%s", prefix,
+             numberlen, max_num, suffix);
 
 #ifdef IF_CNFN_NUM
     if (num)
@@ -185,7 +180,7 @@ char *create_datetime_filename(char *buffer, const char *path,
     last_tm = *tm;
 
     if (buffer != path)
-        strlcpy(buffer, path, MAX_PATH);
+        strmemccpy(buffer, path, MAX_PATH);
 
     pathlen = strlen(buffer);
     snprintf(buffer + pathlen, MAX_PATH - pathlen,
@@ -233,3 +228,22 @@ int remove_array_ptr(void **arr, void *ptr)
 
     return 0;
 }
+
+#if !defined(HAVE_HW_RNG) || defined(SIMULATOR)
+/* Initialize the PRNG subsystem */
+void prng_init(void) {
+    srand(prng_newseed());
+}
+
+/* Reseed the PRNG using the best entropy source available */
+unsigned int prng_newseed(void) {
+    unsigned int seed;
+
+    struct tm *tm = get_time();
+    seed = tm->tm_sec + tm->tm_min * 60 + tm->tm_hour *360 + tm->tm_yday * 24*360 + tm->tm_year * 31536000;
+    seed ^= current_tick;
+    seed ^= rand();
+
+    return seed;
+}
+#endif

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Michael Sevakis
  *
@@ -367,7 +366,7 @@ int i2c_write(struct i2c_node *node, const unsigned char *data,
     return -1;
 }
 
-void INIT_ATTR i2c_init(void)
+void i2c_init(void)
 {
     /* Do one-time inits for each module that will be used - leave
      * module disabled and unclocked until something wants it. */

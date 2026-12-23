@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007-2009 Joshua Simmons <mud at majidejima dot com>
  *
@@ -524,6 +523,7 @@ plugin_start (const void *parameter)
 
         case BUTTON_NONE:
             is_idle = true;
+            /* fallthrough */
         default:
             if (rb->default_event_handler (btn) == SYS_USB_CONNECTED)
             {
@@ -611,7 +611,7 @@ static bool
 do_main_menu (void)
 {
     int selection = 0;
-    MENUITEM_STRINGLIST (menu, "Rockbox Goban", NULL,
+    MENUITEM_STRINGLIST (menu, "Goban", NULL,
                          "New",
                          "Save",
                          "Save As",
@@ -619,7 +619,7 @@ do_main_menu (void)
                          "Playback Control",
                          "Zoom Level",
                          "Options",
-                         "Context Menu",
+                         "Perform Task",
                          "Quit");
 
     /* for "New" in menu */
@@ -677,7 +677,7 @@ do_main_menu (void)
         case MAIN_SAVE_AS:
             rb->strcpy (new_save_file, save_file);
 
-            if (!rb->kbd_input (new_save_file, SAVE_FILE_LENGTH))
+            if (!rb->kbd_input(new_save_file, SAVE_FILE_LENGTH, NULL))
             {
                 break;
             }
@@ -921,7 +921,7 @@ do_gameinfo_menu (void)
                 break;
             }
 
-            rb->kbd_input (gameinfo_string, gameinfo_string_size);
+            rb->kbd_input(gameinfo_string, gameinfo_string_size, NULL);
             sanitize_string (gameinfo_string);
             set_game_modified();
             break;
@@ -996,7 +996,7 @@ do_context_menu (void)
     bool done = false;
     int temp;
 
-    MENUITEM_STRINGLIST (context_menu, "Context Menu", NULL,
+    MENUITEM_STRINGLIST (context_menu, "Perform Task", NULL,
                          "Play Mode (default)",
                          "Add Black Mode",
                          "Add White Mode",
@@ -1131,7 +1131,7 @@ do_options_menu (void)
     int selection;
     bool done = false;
 
-    MENUITEM_STRINGLIST (options_menu, "Options Menu", NULL,
+    MENUITEM_STRINGLIST (options_menu, "Options", NULL,
                          "Show Child Variations?",
                          "Disable Idle Poweroff?",
                          "Idle Autosave Time",
@@ -1191,7 +1191,7 @@ do_comment_edit (void)
         return false;
     }
 
-    if (!rb->kbd_input (cbuffer, sizeof (cbuffer)))
+    if (!rb->kbd_input (cbuffer, sizeof (cbuffer), NULL))
     {
         /* user didn't edit, no reason to write it back */
         return true;

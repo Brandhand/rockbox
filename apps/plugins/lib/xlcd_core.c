@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Additional LCD routines not present in the rockbox core
 * Core functions
@@ -24,8 +23,14 @@
 
 #include "plugin.h"
 
-#ifdef HAVE_LCD_BITMAP
 #include "xlcd.h"
 
-#endif /* HAVE_LCD_BITMAP */
-
+fb_data* get_framebuffer(struct viewport *vp, size_t *stride)
+{
+    struct viewport *vp_main = *(rb->screens[SCREEN_MAIN]->current_viewport);
+    if (vp)
+        *vp = *vp_main;
+    if (stride)
+        *stride = vp_main->buffer->stride;
+    return vp_main->buffer->fb_ptr;
+}

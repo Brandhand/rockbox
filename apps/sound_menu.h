@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Björn Stenberg
  *
@@ -21,7 +20,7 @@
 #ifndef _SOUND_MENU_H
 #define _SOUND_MENU_H
 
-bool recording_menu(bool no_source);
+int recording_menu(bool no_source);
 int rectrigger(void);
 
 #endif

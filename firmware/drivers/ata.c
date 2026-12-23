@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Alan Korr
  *
@@ -18,25 +17,23 @@
  * KIND, either express or implied.
  *
  ****************************************************************************/
+
+//#define LOGF_ENABLE
+
 #include <stdbool.h>
 #include <inttypes.h>
-#include "ata.h"
-#include "kernel.h"
-#include "thread.h"
 #include "led.h"
 #include "cpu.h"
 #include "system.h"
 #include "debug.h"
 #include "panic.h"
-#include "usb.h"
 #include "power.h"
 #include "string.h"
-#include "ata_idle_notify.h"
 #include "ata-driver.h"
 #include "ata-defines.h"
+#include "fs_defines.h"
 #include "storage.h"
-
-#define SECTOR_SIZE     512
+#include "logf.h"
 
 #define SELECT_DEVICE1  0x10
 #define SELECT_LBA      0x40
@@ -52,10 +49,15 @@
 #define CMD_WRITE_MULTIPLE         0xC5
 #define CMD_WRITE_MULTIPLE_EXT     0x39
 #define CMD_SET_MULTIPLE_MODE      0xC6
+#ifdef HAVE_ATA_SMART
+#define CMD_SMART                  0xB0
+#endif
 #define CMD_STANDBY_IMMEDIATE      0xE0
 #define CMD_STANDBY                0xE2
 #define CMD_IDENTIFY               0xEC
 #define CMD_SLEEP                  0xE6
+#define CMD_FLUSH_CACHE            0xE7
+#define CMD_FLUSH_CACHE_EXT        0xEA
 #define CMD_SET_FEATURES           0xEF
 #define CMD_SECURITY_FREEZE_LOCK   0xF5
 #ifdef HAVE_ATA_DMA
@@ -65,65 +67,43 @@
 #define CMD_WRITE_DMA_EXT          0x35
 #endif
 
-/* Should all be < 0x100 (which are reserved for control messages) */
-#define Q_SLEEP    0
-#define Q_CLOSE    1
-
 #define READWRITE_TIMEOUT 5*HZ
 
 #ifdef HAVE_ATA_POWER_OFF
 #define ATA_POWER_OFF_TIMEOUT 2*HZ
 #endif
 
-#ifdef ATA_DRIVER_CLOSE
-static unsigned int ata_thread_id = 0;
-#endif
-
 #if defined(HAVE_USBSTACK)
-#define ALLOW_USB_SPINDOWN
+#define ATA_ACTIVE_IN_USB 1
+#else
+#define ATA_ACTIVE_IN_USB 0
 #endif
 
-static struct mutex ata_mtx SHAREDBSS_ATTR;
+enum {
+    ATA_BOOT = -1,
+    ATA_OFF,
+    ATA_SLEEPING,
+    ATA_SPINUP,
+    ATA_ON,
+};
+
+static int ata_state = ATA_BOOT;
+
 static int ata_device; /* device 0 (master) or 1 (slave) */
 
-static int spinup_time = 0;
 #if (CONFIG_LED == LED_REAL)
 static bool ata_led_enabled = true;
 static bool ata_led_on = false;
 #endif
-static bool spinup = false;
-static bool sleeping = true;
-#ifdef HAVE_ATA_POWER_OFF
-static bool poweroff = false;
-#endif
+
 static long sleep_timeout = 5*HZ;
-#ifdef HAVE_LBA48
-static bool lba48 = false; /* set for 48 bit addressing */
-#endif
-static long ata_stack[(DEFAULT_STACK_SIZE*3)/sizeof(long)];
-static const char ata_thread_name[] = "ata";
-static struct event_queue ata_queue SHAREDBSS_ATTR;
-static bool initialized = false;
 
-static long last_user_activity = -1;
 static long last_disk_activity = -1;
-
-static unsigned long total_sectors;
-static int multisectors; /* number of supported multisectors */
-static unsigned short identify_info[SECTOR_SIZE/2];
-
-#ifdef MAX_PHYS_SECTOR_SIZE
-
-struct sector_cache_entry {
-    bool inuse;
-    unsigned long sectornum;  /* logical sector */
-    unsigned char data[MAX_PHYS_SECTOR_SIZE];
-};
-/* buffer for reading and writing large physical sectors */
-#define NUMCACHES 2
-static struct sector_cache_entry sector_cache;
-static int phys_sector_mult = 1;
+#ifdef HAVE_ATA_POWER_OFF
+static long power_off_tick = 0;
 #endif
+
+static uint8_t  multisectors; /* number of supported multisectors */
 
 #ifdef HAVE_ATA_DMA
 static int dma_mode = 0;
@@ -136,16 +116,38 @@ static int perform_soft_reset(void);
 static int set_multiple_mode(int sectors);
 static int set_features(void);
 
+static inline void keep_ata_active(void)
+{
+    last_disk_activity = current_tick;
+}
+
+static inline bool ata_sleep_timed_out(void)
+{
+    return sleep_timeout &&
+           TIME_AFTER(current_tick, last_disk_activity + sleep_timeout);
+}
+
+static inline bool ata_power_off_timed_out(void)
+{
+#ifdef HAVE_ATA_POWER_OFF
+    return power_off_tick && TIME_AFTER(current_tick, power_off_tick);
+#else
+    return false;
+#endif
+}
+
+#include "ata-common.c"
+
 #ifndef ATA_TARGET_POLLING
 static ICODE_ATTR int wait_for_bsy(void)
 {
     long timeout = current_tick + HZ*30;
-    
-    do 
+
+    do
     {
         if (!(ATA_IN8(ATA_STATUS) & STATUS_BSY))
             return 1;
-        last_disk_activity = current_tick;
+        keep_ata_active();
         yield();
     } while (TIME_BEFORE(current_tick, timeout));
 
@@ -160,12 +162,12 @@ static ICODE_ATTR int wait_for_rdy(void)
         return 0;
 
     timeout = current_tick + HZ*10;
-    
-    do 
+
+    do
     {
         if (ATA_IN8(ATA_ALT_STATUS) & STATUS_RDY)
             return 1;
-        last_disk_activity = current_tick;
+        keep_ata_active();
         yield();
     } while (TIME_BEFORE(current_tick, timeout));
 
@@ -175,6 +177,108 @@ static ICODE_ATTR int wait_for_rdy(void)
 #define wait_for_bsy    ata_wait_for_bsy
 #define wait_for_rdy    ata_wait_for_rdy
 #endif
+
+static int ata_perform_wakeup(int state)
+{
+    logf("ata WAKE %ld", current_tick);
+    if (state > ATA_OFF) {
+        if (perform_soft_reset()) {
+            return -1;
+        }
+    }
+#ifdef HAVE_ATA_POWER_OFF
+    else {
+        if (ata_power_on()) {
+            return -2;
+        }
+    }
+#endif
+
+    return 0;
+}
+
+static int ata_perform_sleep(void)
+{
+    /* If device doesn't support PM features, don't try to sleep. */
+    if (!ata_disk_can_sleep())
+        return 0; // XXX or return a failure?
+
+    logf("ata SLEEP %ld", current_tick);
+
+    ATA_OUT8(ATA_SELECT, ata_device);
+
+    if(!wait_for_rdy()) {
+        DEBUGF("ata_perform_sleep() - not RDY\n");
+        return -1;
+    }
+
+    /* STANDBY IMMEDIATE
+        - writes all cached data
+        - transitions to PM2:Standby
+        - enters Standby_z power condition
+
+      This places the device into a state where power-off is safe.  We
+      will cut power at a later time.
+    */
+    ATA_OUT8(ATA_COMMAND, CMD_STANDBY_IMMEDIATE);
+
+    if (!wait_for_rdy()) {
+        DEBUGF("ata_perform_sleep() - CMD failed\n");
+        return -2;
+    }
+
+    return 0;
+}
+
+static int ata_perform_flush_cache(void)
+{
+    uint8_t cmd;
+
+    if (!canflush) {
+        return 0;
+#ifdef HAVE_LBA48
+    } else if (ata_lba48 && identify_info[83] & (1 << 13)) {
+        cmd = CMD_FLUSH_CACHE_EXT;  /* Flag, optional, ATA-6 and up, for use with LBA48 devices */
+#endif
+    } else if (identify_info[83] & (1 << 12)) {
+        cmd = CMD_FLUSH_CACHE; /* Flag, mandatory, ATA-6 and up */
+    } else if (identify_info[80] >= (1 << 5)) { /* Use >= instead of '&' because bits lower than the latest standard we support don't have to be set */
+        cmd = CMD_FLUSH_CACHE; /* No flag, mandatory, ATA-5  (Optional for ATA-4) */
+    } else {
+        /* If neither (mandatory!) command is supported
+           then don't issue it. */
+       canflush = 0;
+       return 0;
+    }
+
+    logf("ata FLUSH CACHE %ld", current_tick);
+
+    ATA_OUT8(ATA_SELECT, ata_device);
+
+    if(!wait_for_rdy()) {
+        DEBUGF("ata_perform_flush_cache() - not RDY\n");
+        return -1;
+    }
+
+    ATA_OUT8(ATA_COMMAND, cmd);
+
+    if (!wait_for_rdy()) {
+        DEBUGF("ata_perform_flush_cache() - CMD failed\n");
+        return -2;
+    }
+
+    return 0;
+}
+
+int ata_flush(void)
+{
+    if (ata_state >= ATA_SPINUP) {
+        mutex_lock(&ata_mutex);
+        ata_perform_flush_cache();
+        mutex_unlock(&ata_mutex);
+    }
+    return 0;
+}
 
 static ICODE_ATTR int wait_for_start_of_transfer(void)
 {
@@ -188,15 +292,15 @@ static ICODE_ATTR int wait_for_end_of_transfer(void)
 {
     if (!wait_for_bsy())
         return 0;
-    return (ATA_IN8(ATA_ALT_STATUS) & 
+    return (ATA_IN8(ATA_ALT_STATUS) &
             (STATUS_BSY|STATUS_RDY|STATUS_DF|STATUS_DRQ|STATUS_ERR))
            == STATUS_RDY;
-}    
+}
 
 #if (CONFIG_LED == LED_REAL)
 /* Conditionally block LED access for the ATA driver, so the LED can be
  * (mis)used for other purposes */
-static void ata_led(bool on) 
+static void ata_led(bool on)
 {
     ata_led_on = on;
     if (ata_led_enabled)
@@ -270,7 +374,7 @@ static ICODE_ATTR void copy_write_sectors(const unsigned char* buf,
 }
 #endif /* !ATA_OPTIMIZED_WRITING */
 
-static int ata_transfer_sectors(unsigned long start,
+static int ata_transfer_sectors(uint64_t start,
                                 int incount,
                                 void* inbuf,
                                 int write)
@@ -279,13 +383,9 @@ static int ata_transfer_sectors(unsigned long start,
     long timeout;
     int count;
     void* buf;
-    long spinup_start;
+    long spinup_start = spinup_start;
 #ifdef HAVE_ATA_DMA
     bool usedma = false;
-#endif
-
-#ifndef MAX_PHYS_SECTOR_SIZE
-    mutex_lock(&ata_mtx);
 #endif
 
     if (start + incount > total_sectors) {
@@ -293,30 +393,21 @@ static int ata_transfer_sectors(unsigned long start,
         goto error;
     }
 
-    last_disk_activity = current_tick;
-    spinup_start = current_tick;
+    keep_ata_active();
 
     ata_led(true);
 
-    if ( sleeping ) {
-        sleeping = false; /* set this now since it'll be on */
-        spinup = true;
-#ifdef HAVE_ATA_POWER_OFF
-        if (poweroff) {
-            if (ata_power_on()) {
-                ret = -2;
-                goto error;
-            }
-        }
-        else
-#endif
-        {
-            if (perform_soft_reset()) {
-                ret = -2;
-                goto error;
-            }
+    if (ata_state < ATA_ON) {
+        spinup_start = current_tick;
+        int state = ata_state;
+        ata_state = ATA_SPINUP;
+        if (ata_perform_wakeup(state)) {
+            ret = -2;
+            goto error;
         }
     }
+
+    logf("ata XFER (%d) %d @ %llu", write, incount, start);
 
     timeout = current_tick + READWRITE_TIMEOUT;
 
@@ -332,24 +423,24 @@ static int ata_transfer_sectors(unsigned long start,
     count = incount;
     while (TIME_BEFORE(current_tick, timeout)) {
         ret = 0;
-        last_disk_activity = current_tick;
+        keep_ata_active();
 
 #ifdef HAVE_ATA_DMA
         /* If DMA is supported and parameters are ok for DMA, use it */
-        if (dma_mode && ata_dma_setup(inbuf, incount * SECTOR_SIZE, write))
+        if (dma_mode && ata_dma_setup(inbuf, incount * log_sector_size, write))
             usedma = true;
 #endif
 
 #ifdef HAVE_LBA48
-        if (lba48)
+        if (ata_lba48)
         {
             ATA_OUT8(ATA_NSECTOR, count >> 8);
             ATA_OUT8(ATA_NSECTOR, count & 0xff);
             ATA_OUT8(ATA_SECTOR, (start >> 24) & 0xff); /* 31:24 */
             ATA_OUT8(ATA_SECTOR, start & 0xff); /* 7:0 */
-            ATA_OUT8(ATA_LCYL, 0); /* 39:32 */
+            ATA_OUT8(ATA_LCYL, (start >> 32) & 0xff); /* 39:32 */
             ATA_OUT8(ATA_LCYL, (start >> 8) & 0xff); /* 15:8 */
-            ATA_OUT8(ATA_HCYL, 0); /* 47:40 */
+            ATA_OUT8(ATA_HCYL, (start >> 40) & 0xff); /* 47:40 */
             ATA_OUT8(ATA_HCYL, (start >> 16) & 0xff); /* 23:16 */
             ATA_OUT8(ATA_SELECT, SELECT_LBA | ata_device);
 #ifdef HAVE_ATA_DMA
@@ -368,7 +459,7 @@ static int ata_transfer_sectors(unsigned long start,
             ATA_OUT8(ATA_SECTOR, start & 0xff);
             ATA_OUT8(ATA_LCYL, (start >> 8) & 0xff);
             ATA_OUT8(ATA_HCYL, (start >> 16) & 0xff);
-            ATA_OUT8(ATA_SELECT, ((start >> 24) & 0xf) | SELECT_LBA | ata_device);
+            ATA_OUT8(ATA_SELECT, ((start >> 24) & 0xf) | SELECT_LBA | ata_device);  /* LBA28, mask off upper 4 bits of 32-bit sector address */
 #ifdef HAVE_ATA_DMA
             if (write)
                 ATA_OUT8(ATA_COMMAND, usedma ? CMD_WRITE_DMA : CMD_WRITE_MULTIPLE);
@@ -396,12 +487,9 @@ static int ata_transfer_sectors(unsigned long start,
                 goto retry;
             }
 
-            if (spinup) {
+            if (ata_state == ATA_SPINUP) {
+                ata_state = ATA_ON;
                 spinup_time = current_tick - spinup_start;
-                spinup = false;
-#ifdef HAVE_ATA_POWER_OFF
-                poweroff = false;
-#endif
             }
         }
         else
@@ -427,12 +515,9 @@ static int ata_transfer_sectors(unsigned long start,
                     goto retry;
                 }
 
-                if (spinup) {
+                if (ata_state == ATA_SPINUP) {
+                    ata_state = ATA_ON;
                     spinup_time = current_tick - spinup_start;
-                    spinup = false;
-#ifdef HAVE_ATA_POWER_OFF
-                    poweroff = false;
-#endif
                 }
 
                 /* read the status register exactly once per loop */
@@ -444,7 +529,7 @@ static int ata_transfer_sectors(unsigned long start,
                 else
                     sectors = count;
 
-                wordcount = sectors * SECTOR_SIZE / 2;
+                wordcount = sectors * log_sector_size / 2;
 
                 if (write)
                     copy_write_sectors(buf, wordcount);
@@ -468,10 +553,10 @@ static int ata_transfer_sectors(unsigned long start,
                     goto retry;
                 }
 
-                buf += sectors * SECTOR_SIZE; /* Advance one chunk of sectors */
+                buf += sectors * log_sector_size; /* Advance one chunk of sectors */
                 count -= sectors;
 
-                last_disk_activity = current_tick;
+                keep_ata_active();
             }
         }
 
@@ -491,16 +576,18 @@ static int ata_transfer_sectors(unsigned long start,
 
   error:
     ata_led(false);
-#ifndef MAX_PHYS_SECTOR_SIZE
-    mutex_unlock(&ata_mtx);
-#endif
+
+    if (ret < 0 && ata_state == ATA_SPINUP) {
+        /* bailed out before updating */
+        ata_state = ATA_ON;
+    }
 
     return ret;
 }
 
 #ifndef MAX_PHYS_SECTOR_SIZE
 int ata_read_sectors(IF_MD(int drive,)
-                     unsigned long start,
+                     sector_t start,
                      int incount,
                      void* inbuf)
 {
@@ -508,13 +595,14 @@ int ata_read_sectors(IF_MD(int drive,)
     (void)drive; /* unused for now */
 #endif
 
-    return ata_transfer_sectors(start, incount, inbuf, false);
+    mutex_lock(&ata_mutex);
+    int rc = ata_transfer_sectors(start, incount, inbuf, false);
+    mutex_unlock(&ata_mutex);
+    return rc;
 }
-#endif
 
-#ifndef MAX_PHYS_SECTOR_SIZE
 int ata_write_sectors(IF_MD(int drive,)
-                      unsigned long start,
+                      sector_t start,
                       int count,
                       const void* buf)
 {
@@ -522,182 +610,12 @@ int ata_write_sectors(IF_MD(int drive,)
     (void)drive; /* unused for now */
 #endif
 
-    return ata_transfer_sectors(start, count, (void*)buf, true);
-}
-#endif
-
-#ifdef MAX_PHYS_SECTOR_SIZE
-static int cache_sector(unsigned long sector)
-{
-    int rc;
-
-    sector &= ~(phys_sector_mult - 1); 
-              /* round down to physical sector boundary */
-
-    /* check whether the sector is already cached */
-    if (sector_cache.inuse && (sector_cache.sectornum == sector))
-        return 0;
-
-    /* not found: read the sector */
-    sector_cache.inuse = false;
-    rc = ata_transfer_sectors(sector, phys_sector_mult, sector_cache.data, false);
-    if (!rc)
-    {    
-        sector_cache.sectornum = sector;
-        sector_cache.inuse = true;
-    }
+    mutex_lock(&ata_mutex);
+    int rc = ata_transfer_sectors(start, count, (void*)buf, true);
+    mutex_unlock(&ata_mutex);
     return rc;
 }
-
-static inline int flush_current_sector(void)
-{
-    return ata_transfer_sectors(sector_cache.sectornum, phys_sector_mult,
-                                sector_cache.data, true);
-}
-
-int ata_read_sectors(IF_MD(int drive,)
-                     unsigned long start,
-                     int incount,
-                     void* inbuf)
-{
-    int rc = 0;
-    int offset;
-
-#ifdef HAVE_MULTIDRIVE
-    (void)drive; /* unused for now */
-#endif
-    mutex_lock(&ata_mtx);
-    
-    offset = start & (phys_sector_mult - 1);
-    
-    if (offset) /* first partial sector */
-    {
-        int partcount = MIN(incount, phys_sector_mult - offset);
-        
-        rc = cache_sector(start);
-        if (rc)
-        {
-            rc = rc * 10 - 1;
-            goto error;
-        }                          
-        memcpy(inbuf, sector_cache.data + offset * SECTOR_SIZE,
-               partcount * SECTOR_SIZE);
-
-        start += partcount;
-        inbuf += partcount * SECTOR_SIZE;
-        incount -= partcount;
-    }
-    if (incount)
-    {
-        offset = incount & (phys_sector_mult - 1);
-        incount -= offset;
-        
-        if (incount)
-        {
-            rc = ata_transfer_sectors(start, incount, inbuf, false);
-            if (rc)
-            {
-                rc = rc * 10 - 2;
-                goto error;
-            }
-            start += incount;
-            inbuf += incount * SECTOR_SIZE;
-        }
-        if (offset)
-        {
-            rc = cache_sector(start);
-            if (rc)
-            {
-                rc = rc * 10 - 3;
-                goto error;
-            }
-            memcpy(inbuf, sector_cache.data, offset * SECTOR_SIZE);
-        }
-    }
-
-  error:
-    mutex_unlock(&ata_mtx);
-
-    return rc;
-}
-
-int ata_write_sectors(IF_MD(int drive,)
-                      unsigned long start,
-                      int count,
-                      const void* buf)
-{
-    int rc = 0;
-    int offset;
-
-#ifdef HAVE_MULTIDRIVE
-    (void)drive; /* unused for now */
-#endif
-    mutex_lock(&ata_mtx);
-    
-    offset = start & (phys_sector_mult - 1);
-    
-    if (offset) /* first partial sector */
-    {
-        int partcount = MIN(count, phys_sector_mult - offset);
-
-        rc = cache_sector(start);
-        if (rc)
-        {
-            rc = rc * 10 - 1;
-            goto error;
-        }                          
-        memcpy(sector_cache.data + offset * SECTOR_SIZE, buf,
-               partcount * SECTOR_SIZE);
-        rc = flush_current_sector();
-        if (rc)
-        {
-            rc = rc * 10 - 2;
-            goto error;
-        }                          
-        start += partcount;
-        buf += partcount * SECTOR_SIZE;
-        count -= partcount;
-    }
-    if (count)
-    {
-        offset = count & (phys_sector_mult - 1);
-        count -= offset;
-        
-        if (count)
-        {
-            rc = ata_transfer_sectors(start, count, (void*)buf, true);
-            if (rc)
-            {
-                rc = rc * 10 - 3;
-                goto error;
-            }
-            start += count;
-            buf += count * SECTOR_SIZE;
-        }
-        if (offset)
-        {
-            rc = cache_sector(start);
-            if (rc)
-            {
-                rc = rc * 10 - 4;
-                goto error;
-            }
-            memcpy(sector_cache.data, buf, offset * SECTOR_SIZE); 
-            rc = flush_current_sector();
-            if (rc)
-            {
-                rc = rc * 10 - 5;
-                goto error;
-            }
-        }
-    }
-
-  error:
-    mutex_unlock(&ata_mtx);
-
-    return rc;
-}
-#endif /* MAX_PHYS_SECTOR_SIZE */
+#endif /* ndef MAX_PHYS_SECTOR_SIZE */
 
 static int STORAGE_INIT_ATTR check_registers(void)
 {
@@ -749,178 +667,31 @@ void ata_spindown(int seconds)
 
 bool ata_disk_is_active(void)
 {
-    return !sleeping;
-}
-
-static int ata_perform_sleep(void)
-{
-    /* guard against calls made with checks of these variables outside
-       the mutex that may not be on the ata thread; status may have changed. */
-    if (spinup || sleeping) {
-        return 0;
-    }
-
-    ATA_OUT8(ATA_SELECT, ata_device);
-
-    if(!wait_for_rdy()) {
-        DEBUGF("ata_perform_sleep() - not RDY\n");
-        return -1;
-    }
-
-    ATA_OUT8(ATA_COMMAND, CMD_SLEEP);
-
-    if (!wait_for_rdy())
-    {
-        DEBUGF("ata_perform_sleep() - CMD failed\n");
-        return -2;
-    }
-
-    sleeping = true;
-    return 0; 
-}
-
-void ata_sleep(void)
-{
-    queue_post(&ata_queue, Q_SLEEP, 0);
+    return (ata_state >= ATA_SPINUP);
 }
 
 void ata_sleepnow(void)
 {
-    if (!spinup && !sleeping && initialized)
-    {
-        call_storage_idle_notifys(false);
-        mutex_lock(&ata_mtx);
-        ata_perform_sleep();
-        mutex_unlock(&ata_mtx);
+    if (ata_state >= ATA_SPINUP) {
+        logf("ata SLEEPNOW %ld", current_tick);
+        mutex_lock(&ata_mutex);
+        if (ata_state == ATA_ON) {
+            if (!ata_perform_flush_cache() && !ata_perform_sleep()) {
+                ata_state = ATA_SLEEPING;
+#ifdef HAVE_ATA_POWER_OFF
+                if (ata_disk_can_sleep() || canflush) {
+                    power_off_tick = current_tick + ATA_POWER_OFF_TIMEOUT;
+                }
+#endif
+            }
+        }
+        mutex_unlock(&ata_mutex);
     }
 }
 
 void ata_spin(void)
 {
-    last_user_activity = current_tick;
-}
-
-static void ata_thread(void)
-{
-#ifdef HAVE_ATA_POWER_OFF
-    static long last_sleep = 0;
-#endif
-    struct queue_event ev;
-#ifdef ALLOW_USB_SPINDOWN
-    static bool usb_mode = false;
-#endif
-    
-    while (1) {
-        queue_wait_w_tmo(&ata_queue, &ev, HZ/2);
-
-        switch ( ev.id ) {
-            case SYS_TIMEOUT:
-                if (!spinup && !sleeping)
-                {
-                    if (TIME_AFTER( current_tick, 
-                                    last_disk_activity + (HZ*2) ) )
-                    {
-#ifdef ALLOW_USB_SPINDOWN
-                        if(!usb_mode)
-#endif
-                        {
-                            call_storage_idle_notifys(false);
-                        }
-                    }
-
-                    if ( sleep_timeout &&
-                         TIME_AFTER( current_tick, 
-                                    last_user_activity + sleep_timeout ) &&
-                         TIME_AFTER( current_tick, 
-                                    last_disk_activity + sleep_timeout ) )
-                    {
-#ifdef ALLOW_USB_SPINDOWN
-                        if(!usb_mode)
-#endif
-                        {
-                            call_storage_idle_notifys(true);
-                        }
-                        mutex_lock(&ata_mtx);
-                        ata_perform_sleep();
-#ifdef HAVE_ATA_POWER_OFF
-                        last_sleep = current_tick;
-#endif
-                        mutex_unlock(&ata_mtx);
-                    }
-                }
-
-#ifdef HAVE_ATA_POWER_OFF
-                if ( !spinup && sleeping && !poweroff &&
-                     TIME_AFTER( current_tick, last_sleep + ATA_POWER_OFF_TIMEOUT ))
-                {
-                    mutex_lock(&ata_mtx);
-                    ide_power_enable(false);
-                    poweroff = true;
-                    mutex_unlock(&ata_mtx);
-                }
-#endif
-                break;
-
-#ifndef USB_NONE
-            case SYS_USB_CONNECTED:
-                /* Tell the USB thread that we are safe */
-                DEBUGF("ata_thread got SYS_USB_CONNECTED\n");
-#ifdef ALLOW_USB_SPINDOWN
-                usb_mode = true;
-                usb_acknowledge(SYS_USB_CONNECTED_ACK);
-                /* There is no need to force ATA power on */
-#else
-                mutex_lock(&ata_mtx);
-                if (sleeping) {
-                    ata_led(true);
-                    sleeping = false; /* set this now since it'll be on */
-
-#ifdef HAVE_ATA_POWER_OFF
-                    if (poweroff) {
-                        ata_power_on();
-                        poweroff = false;
-                    }
-                    else
-#endif
-                    {
-                        perform_soft_reset();
-                    }
-
-                    ata_led(false);
-                }
-                mutex_unlock(&ata_mtx);
-
-                /* Wait until the USB cable is extracted again */
-                usb_acknowledge(SYS_USB_CONNECTED_ACK);
-                usb_wait_for_disconnect(&ata_queue);
-#endif
-                break;
-                
-#ifdef ALLOW_USB_SPINDOWN
-            case SYS_USB_DISCONNECTED:
-                /* Tell the USB thread that we are ready again */
-                DEBUGF("ata_thread got SYS_USB_DISCONNECTED\n");
-                usb_mode = false;
-                break;
-#endif
-#endif /* USB_NONE */
-
-            case Q_SLEEP:
-#ifdef ALLOW_USB_SPINDOWN
-                if(!usb_mode)
-#endif
-                {
-                    call_storage_idle_notifys(false);
-                }
-                last_disk_activity = current_tick - sleep_timeout + (HZ/2);
-                break;
-
-#ifdef ATA_DRIVER_CLOSE
-            case Q_CLOSE:
-                return;
-#endif
-        }
-    }
+    keep_ata_active();
 }
 
 /* Hardware reset protocol as specified in chapter 9.1, ATA spec draft v5 */
@@ -932,7 +703,7 @@ static int STORAGE_INIT_ATTR ata_hard_reset(void)
 {
     int ret;
 
-    mutex_lock(&ata_mtx);
+    mutex_lock(&ata_mutex);
 
     ata_reset();
 
@@ -943,10 +714,50 @@ static int STORAGE_INIT_ATTR ata_hard_reset(void)
     /* Massage the return code so it is 0 on success and -1 on failure */
     ret = ret?0:-1;
 
-    mutex_unlock(&ata_mtx);
+    mutex_unlock(&ata_mutex);
 
     return ret;
 }
+
+#ifdef HAVE_ATA_SMART
+static int ata_smart(uint16_t *buf, uint8_t cmd)
+{
+    int i;
+
+    ATA_OUT8(ATA_SELECT, ata_device);
+
+    if(!wait_for_rdy()) {
+        DEBUGF("identify() - not RDY\n");
+        return -1;
+    }
+
+    ATA_OUT8(ATA_FEATURE, cmd);
+    ATA_OUT8(ATA_HCYL, 0xc2);
+    ATA_OUT8(ATA_LCYL, 0x4f);
+    ATA_OUT8(ATA_SELECT, SELECT_LBA | ata_device);
+    ATA_OUT8(ATA_COMMAND, CMD_SMART);
+
+    if (!wait_for_start_of_transfer())
+    {
+        DEBUGF("identify() - CMD failed\n");
+        return -2;
+    }
+
+    for (i = 0 ; i < 256 ; i++) {
+        /* The SMART words are already swapped, so we need to treat
+           this info differently that normal sector data */
+        buf[i] = ATA_SWAP_IDENTIFY(ATA_IN16(ATA_DATA));
+    }
+    return 0;
+}
+int ata_read_smart(struct ata_smart_values* smart_data, uint8_t cmd)
+{
+    mutex_lock(&ata_mutex);
+    int rc = ata_smart((uint16_t*)smart_data, cmd);
+    mutex_unlock(&ata_mutex);
+    return rc;
+}
+#endif /* HAVE_ATA_SMART */
 
 // not putting this into STORAGE_INIT_ATTR, as ATA spec recommends to
 // re-read identify_info after soft reset. So we'll do that.
@@ -968,7 +779,7 @@ static int identify(void)
         return -2;
     }
 
-    for (i=0; i<SECTOR_SIZE/2; i++) {
+    for (i=0; i<ATA_IDENTIFY_WORDS; i++) {
         /* the IDENTIFY words are already swapped, so we need to treat
            this info differently that normal sector data */
         identify_info[i] = ATA_SWAP_IDENTIFY(ATA_IN16(ATA_DATA));
@@ -986,6 +797,8 @@ static int perform_soft_reset(void)
  */
     int ret;
     int retry_count;
+
+    logf("ata SOFT RESET %ld", current_tick);
 
     ATA_OUT8(ATA_SELECT, SELECT_LBA | ata_device );
     ATA_OUT8(ATA_CONTROL, CONTROL_nIEN|CONTROL_SRST );
@@ -1012,11 +825,14 @@ static int perform_soft_reset(void)
     if (identify())
         return -5;
 
-    if (set_features())
-        return -2;
+    if ((ret = set_features()))
+        return -60 + ret;
 
     if (set_multiple_mode(multisectors))
         return -3;
+
+    if (identify())
+        return -2;
 
     if (freeze_lock())
         return -4;
@@ -1026,13 +842,15 @@ static int perform_soft_reset(void)
 
 int ata_soft_reset(void)
 {
-    int ret;
-    
-    mutex_lock(&ata_mtx);
+    int ret = -6;
 
-    ret = perform_soft_reset();
+    mutex_lock(&ata_mutex);
 
-    mutex_unlock(&ata_mtx);
+    if (ata_state > ATA_OFF) {
+        ret = perform_soft_reset();
+    }
+
+    mutex_unlock(&ata_mutex);
     return ret;
 }
 
@@ -1040,7 +858,9 @@ int ata_soft_reset(void)
 static int ata_power_on(void)
 {
     int rc;
-    
+
+    logf("ata ON %ld", current_tick);
+
     ide_power_enable(true);
     sleep(HZ/4); /* allow voltage to build up */
 
@@ -1059,17 +879,20 @@ static int ata_power_on(void)
 
     rc = set_features();
     if (rc)
-        return rc * 10 - 2;
+        return -60 + rc;
 
     if (set_multiple_mode(multisectors))
         return -3;
+
+    if (identify())
+        return -2;
 
     if (freeze_lock())
         return -4;
 
     return 0;
 }
-#endif
+#endif /* HAVE_ATA_POWER_OFF */
 
 static int STORAGE_INIT_ATTR master_slave_detect(void)
 {
@@ -1114,7 +937,7 @@ static int set_multiple_mode(int sectors)
 }
 
 #ifdef HAVE_ATA_DMA
-static int get_best_mode(unsigned short identword, int max, int modetype)
+static int ata_get_best_mode(unsigned short identword, int max, int modetype)
 {
     unsigned short testbit = BIT_N(max);
 
@@ -1137,42 +960,51 @@ static int set_features(void)
         unsigned char subcommand;
         unsigned char parameter;
     } features[] = {
-        { 83, 14, 0x03, 0 },   /* force PIO mode */
-        { 83, 3, 0x05, 0x80 }, /* adv. power management: lowest w/o standby */
-        { 83, 9, 0x42, 0x80 }, /* acoustic management: lowest noise */
-        { 82, 6, 0xaa, 0 },    /* enable read look-ahead */
+        { 83, 14, 0x03, 0 },   /* force PIO mode by default */
 #ifdef HAVE_ATA_DMA
         { 0, 0, 0x03, 0 },     /* DMA mode */
 #endif
+        /* NOTE: Above two MUST come first! */
+        { 83, 3, 0x05, 0x80 }, /* adv. power management: lowest w/o standby */
+        { 83, 9, 0x42, 0x80 }, /* acoustic management: lowest noise */
+        { 82, 5, 0x02, 0 },    /* enable volatile write cache */
+        { 82, 6, 0xaa, 0 },    /* enable read look-ahead */
     };
     int i;
-    int pio_mode = 2;
+    int pio_mode = 2; /* Lowest */
 
     /* Find out the highest supported PIO mode */
-    if(identify_info[64] & 2)
+    if (identify_info[53] & (1<<1)) {  /* Is word 64 valid? */
+      if (identify_info[64] & 2)
         pio_mode = 4;
-    else
-        if(identify_info[64] & 1)
-            pio_mode = 3;
+      else if(identify_info[64] & 1)
+        pio_mode = 3;
+    }
 
     /* Update the table: set highest supported pio mode that we also support */
     features[0].parameter = 8 + pio_mode;
-    
+
 #ifdef HAVE_ATA_DMA
-    if (identify_info[53] & (1<<2))
+    if (identify_info[53] & (1<<2)) {
+        int max_udma = ATA_MAX_UDMA;
+#if ATA_MAX_UDMA > 2
+        if (!identify_info[76] && !(identify_info[93] & (1<<13))) /* w93b13 is only valid for PATA, w76 is 0 PATA */
+            max_udma = 2;
+#endif
         /* Ultra DMA mode info present, find a mode */
-        dma_mode = get_best_mode(identify_info[88], ATA_MAX_UDMA, 0x40);
+        dma_mode = ata_get_best_mode(identify_info[88], max_udma, 0x40);
+    }
 
     if (!dma_mode) {
         /* No UDMA mode found, try to find a multi-word DMA mode */
-        dma_mode = get_best_mode(identify_info[63], ATA_MAX_MWDMA, 0x20);
-        features[4].id_word = 63;
+        dma_mode = ata_get_best_mode(identify_info[63], ATA_MAX_MWDMA, 0x20);
+        features[1].id_word = 63;
+    } else {
+        features[1].id_word = 88;
     }
-    else
-        features[4].id_word = 88;
-    
-    features[4].id_bit = dma_mode & 7;
-    features[4].parameter = dma_mode;
+
+    features[1].id_bit = dma_mode & 7;
+    features[1].parameter = dma_mode;
 #endif /* HAVE_ATA_DMA */
 
     ATA_OUT8(ATA_SELECT, ata_device);
@@ -1193,7 +1025,7 @@ static int set_features(void)
                 return -10 - i;
             }
 
-            if((ATA_IN8(ATA_ALT_STATUS) & STATUS_ERR) && (i != 1)) {
+            if((ATA_IN8(ATA_ALT_STATUS) & STATUS_ERR) && (features[i].subcommand != 0x05)) {
                 /* some CF cards don't like advanced powermanagement
                    even if they mark it as supported - go figure... */
                 if(ATA_IN8(ATA_ERROR) & ERROR_ABRT) {
@@ -1242,7 +1074,7 @@ static int STORAGE_INIT_ATTR init_and_check(bool hard_reset)
     rc = check_registers();
     if (rc)
         return -30 + rc;
-    
+
     return 0;
 }
 
@@ -1251,27 +1083,20 @@ int STORAGE_INIT_ATTR ata_init(void)
     int rc = 0;
     bool coldstart;
 
-    if ( !initialized ) {
-        mutex_init(&ata_mtx);
-        queue_init(&ata_queue, true);
+    if (ata_state == ATA_BOOT) {
+        mutex_init(&ata_mutex);
     }
 
-    mutex_lock(&ata_mtx);
+    mutex_lock(&ata_mutex);
 
     /* must be called before ata_device_init() */
     coldstart = ata_is_coldstart();
     ata_led(false);
     ata_device_init();
-    sleeping = false;
     ata_enable(true);
-#ifdef MAX_PHYS_SECTOR_SIZE
-    memset(&sector_cache, 0, sizeof(sector_cache));
-#endif
 
-    if ( !initialized ) {
-        /* First call won't have multiple thread contention - this
-         * may return at any point without having to unlock */
-        mutex_unlock(&ata_mtx);
+    if (ata_state == ATA_BOOT) {
+        ata_state = ATA_OFF;
 
         if (!ide_powered()) /* somebody has switched it off */
         {
@@ -1291,107 +1116,83 @@ int STORAGE_INIT_ATTR ata_init(void)
         {   /* failed? -> second try, always with hard reset */
             DEBUGF("ata: init failed, retrying...\n");
             rc  = init_and_check(true);
-            if (rc)
-                return rc;
+            if (rc) {
+                goto error;
+            }
         }
 
         rc = identify();
-
-        if (rc)
-            return -40 + rc;
+        if (rc) {
+            rc = -40 + rc;
+            goto error;
+        }
 
         multisectors = identify_info[47] & 0xff;
-        if (multisectors == 0) /* Invalid multisector info, try with 16 */
-            multisectors = 16;
+        if (!multisectors && (identify_info[59] & 0x100) == 0x100)
+            multisectors = identify_info[59] & 0xff;
+        if (!multisectors)
+            multisectors = 1; /* One transfer per REQ */
 
-        DEBUGF("ata: %d sectors per ata request\n",multisectors);
+        DEBUGF("ata: max %d sectors per DRQ\n", multisectors);
 
-        total_sectors = identify_info[60] | (identify_info[61] << 16);
+        total_sectors = (identify_info[61] << 16) | identify_info[60];
 
 #ifdef HAVE_LBA48
-        if (identify_info[83] & 0x0400       /* 48 bit address support */
-            && total_sectors == 0x0FFFFFFF)  /* and disk size >= 128 GiB */
-        {                                    /* (needs BigLBA addressing) */
-            if (identify_info[102] || identify_info[103])
-                panicf("Unsupported disk size: >= 2^32 sectors");
-                
-            total_sectors = identify_info[100] | (identify_info[101] << 16);
-            lba48 = true; /* use BigLBA */
+        if (identify_info[83] & 0x0400 && total_sectors == 0x0FFFFFFF) {
+            total_sectors = ((uint64_t)identify_info[103] << 48) |
+                    ((uint64_t)identify_info[102] << 32) |
+                    ((uint64_t)identify_info[101] << 16) |
+                    identify_info[100];
+            ata_lba48 = true; /* use BigLBA */
         }
-#endif
+#endif /* HAVE_LBA48 */
+
+        /* Logical sector size > 512B ? */
+        if ((identify_info[106] & 0xd000) == 0x5000) /* B14, B12 */
+            log_sector_size = (identify_info[117] | (identify_info[118] << 16)) * 2;
+        else
+            log_sector_size = 512;
+
         rc = freeze_lock();
+        if (rc) {
+            rc = -50 + rc;
+            goto error;
+        }
 
-        if (rc)
-            return -50 + rc;
-
-        rc = set_features();
-        if (rc)
-            return -60 + rc;
+        rc = set_features(); // error codes are between -1 and -49
+        if (rc) {
+            rc = -60 + rc;
+            goto error;
+        }
 
 #ifdef MAX_PHYS_SECTOR_SIZE
-        /* Find out the physical sector size */
-        if((identify_info[106] & 0xe000) == 0x6000)
-            phys_sector_mult = BIT_N(identify_info[106] & 0x000f);
-        else
-            phys_sector_mult = 1;
-
-        DEBUGF("ata: %d logical sectors per phys sector", phys_sector_mult);
-
-        if (phys_sector_mult > 1)
-        {
-            /* Check if drive really needs emulation  - if we can access
-             * sector 1 then assume the drive will handle it better than
-             * us, and ignore the large physical sectors.
-             */
-            char throwaway[SECTOR_SIZE];
-            rc = ata_transfer_sectors(1, 1, &throwaway, false);
-            if (rc == 0)
-                phys_sector_mult = 1;
+        rc = ata_get_phys_sector_mult();
+        if (rc) {
+            rc = -70 + rc;
+            goto error;
         }
- 
-        if (phys_sector_mult > (MAX_PHYS_SECTOR_SIZE/SECTOR_SIZE))
-            panicf("Unsupported physical sector size: %d",
-                   phys_sector_mult * SECTOR_SIZE);
 #endif
-
-        mutex_lock(&ata_mtx); /* Balance unlock below */
-
-        last_disk_activity = current_tick;
-#ifdef ATA_DRIVER_CLOSE
-        ata_thread_id =
-#endif
-        create_thread(ata_thread, ata_stack,
-                      sizeof(ata_stack), 0, ata_thread_name
-                      IF_PRIO(, PRIORITY_USER_INTERFACE)
-                      IF_COP(, CPU));
-        initialized = true;
-
+        ata_state = ATA_ON;
+        keep_ata_active();
     }
+
     rc = set_multiple_mode(multisectors);
     if (rc)
-        rc = -70 + rc;
+        rc = -100 + rc;
 
-    mutex_unlock(&ata_mtx);
+    rc = identify();
+    if (rc) {
+        rc = -40 + rc;
+        goto error;
+    }
+
+error:
+    mutex_unlock(&ata_mutex);
     return rc;
 }
 
-#ifdef ATA_DRIVER_CLOSE
-void ata_close(void)
-{
-    unsigned int thread_id = ata_thread_id;
-    
-    if (thread_id == 0)
-        return;
-
-    ata_thread_id = 0;
-
-    queue_post(&ata_queue, Q_CLOSE, 0);
-    thread_wait(thread_id);
-}
-#endif /* ATA_DRIVER_CLOSE */
-
 #if (CONFIG_LED == LED_REAL)
-void ata_set_led_enabled(bool enabled) 
+void ata_set_led_enabled(bool enabled)
 {
     ata_led_enabled = enabled;
     if (ata_led_enabled)
@@ -1406,45 +1207,6 @@ long ata_last_disk_activity(void)
     return last_disk_activity;
 }
 
-int ata_spinup_time(void)
-{
-    return spinup_time;
-}
-
-#ifdef STORAGE_GET_INFO
-void ata_get_info(IF_MD(int drive,)struct storage_info *info)
-{
-    unsigned short *src,*dest;
-    static char vendor[8];
-    static char product[16];
-    static char revision[4];
-#ifdef HAVE_MULTIDRIVE
-    (void)drive; /* unused for now */
-#endif
-    int i;
-    info->sector_size = SECTOR_SIZE;
-    info->num_sectors = total_sectors;
-
-    src = (unsigned short*)&identify_info[27];
-    dest = (unsigned short*)vendor;
-    for (i=0;i<4;i++)
-        dest[i] = htobe16(src[i]);
-    info->vendor=vendor;
-
-    src = (unsigned short*)&identify_info[31];
-    dest = (unsigned short*)product;
-    for (i=0;i<8;i++)
-        dest[i] = htobe16(src[i]);
-    info->product=product;
-
-    src = (unsigned short*)&identify_info[23];
-    dest = (unsigned short*)revision;
-    for (i=0;i<2;i++)
-        dest[i] = htobe16(src[i]);
-    info->revision=revision;
-}
-#endif
-
 #ifdef HAVE_ATA_DMA
 /* Returns last DMA mode as set by set_features() */
 int ata_get_dma_mode(void)
@@ -1454,9 +1216,7 @@ int ata_get_dma_mode(void)
 
 /* Needed to allow updating while waiting for DMA to complete */
 void ata_keep_active(void)
-{
-    last_disk_activity = current_tick;
-}
+    __attribute__((alias("ata_spin")));
 #endif
 
 #ifdef CONFIG_STORAGE_MULTI
@@ -1464,7 +1224,64 @@ int ata_num_drives(int first_drive)
 {
     /* We don't care which logical drive number(s) we have been assigned */
     (void)first_drive;
-    
+
     return 1;
 }
 #endif
+
+int ata_event(long id, intptr_t data)
+{
+    int rc = 0;
+
+    /* GCC does a lousy job culling unreachable cases in the default handler
+       if statements are in a switch statement, so we'll do it this way. Only
+       the first case is frequently hit anyway. */
+    if (LIKELY(id == Q_STORAGE_TICK)) {
+        /* won't see ATA_BOOT in here */
+        if (ata_state != ATA_ON || !ata_sleep_timed_out()) {
+#ifdef HAVE_ATA_POWER_OFF
+            if (ata_state == ATA_SLEEPING && ata_power_off_timed_out()) {
+                power_off_tick = 0;
+                mutex_lock(&ata_mutex);
+                logf("ata OFF %ld", current_tick);
+                ide_power_enable(false);
+                ata_state = ATA_OFF;
+                mutex_unlock(&ata_mutex);
+            }
+#endif
+            STG_EVENT_ASSERT_ACTIVE(STORAGE_ATA_BIT);
+        }
+    }
+    else if (id == Q_STORAGE_SLEEPNOW) {
+        ata_sleepnow();
+    }
+    else if (id == Q_STORAGE_SLEEP) {
+        last_disk_activity = current_tick - sleep_timeout + HZ / 5;
+    }
+#ifndef USB_NONE
+    else if (id == SYS_USB_CONNECTED) {
+        logf("deq USB %ld", current_tick);
+        if (ATA_ACTIVE_IN_USB) {
+            /* There is no need to force ATA power on */
+            STG_EVENT_ASSERT_ACTIVE(STORAGE_ATA_BIT);
+        }
+        else {
+            mutex_lock(&ata_mutex);
+            if (ata_state < ATA_ON) {
+                ata_led(true);
+                if (!(rc = ata_perform_wakeup(ata_state))) {
+                    ata_state = ATA_ON;
+                }
+                ata_led(false);
+            }
+            mutex_unlock(&ata_mutex);
+        }
+    }
+#endif /* ndef USB_NONE */
+    else {
+        rc = storage_event_default_handler(id, data, last_disk_activity,
+                                           STORAGE_ATA_BIT);
+    }
+
+    return rc;
+}

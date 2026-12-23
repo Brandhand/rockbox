@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2003 Uwe Freese
  *
@@ -21,6 +20,6 @@
 #ifndef _ALARM_MENU_H
 #define _ALARM_MENU_H
 
-bool alarm_screen(void);
+int alarm_screen(void);
 
 #endif

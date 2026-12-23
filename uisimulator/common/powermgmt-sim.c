@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Heikki Hannikainen, Uwe Freese
  * Revisions copyright (C) 2005 by Gerald Van Baren
@@ -39,9 +38,11 @@
 #define POWER_AFTER_CHARGE_TICKS (8 * HZ)
 #endif
 
-extern int battery_percent;
 static bool charging = false;
-static unsigned int battery_millivolts = BATT_MAXMVOLT;
+static unsigned int batt_millivolts = BATT_MAXMVOLT;
+static unsigned int batt_percent = 100;
+static unsigned int batt_runtime = BATT_MAXRUNTIME;
+static unsigned int batt_current = 0;
 
 void powermgmt_init_target(void) {}
 
@@ -54,7 +55,7 @@ static void battery_status_update(void)
     static unsigned int ext_power_until_tick = 0;
 #endif
 
-    if TIME_BEFORE(current_tick, update_after_tick)
+    if(TIME_BEFORE(current_tick, update_after_tick))
         return;
 
     update_after_tick = current_tick + HZ;
@@ -72,51 +73,74 @@ static void battery_status_update(void)
 #endif
 
     if (charging) {
-        battery_millivolts += BATT_CHARGE_STEP;
-        if (battery_millivolts >= BATT_MAXMVOLT) {
+        batt_millivolts += BATT_CHARGE_STEP;
+        if (batt_millivolts >= BATT_MAXMVOLT) {
             charging = false;
-            battery_percent = 100;
 #if CONFIG_CHARGING >= CHARGING_MONITOR
             /* Keep external power until tick */
             ext_power_until_tick = current_tick + POWER_AFTER_CHARGE_TICKS;
-#elif CONFIG_CHARGING 
+#elif CONFIG_CHARGING
             /* Pretend the charger was disconnected */
             charger_input_state = CHARGER_UNPLUGGED;
 #endif
-            return;
         }
     } else {
-        battery_millivolts -= BATT_DISCHARGE_STEP;
-        if (battery_millivolts <= BATT_MINMVOLT) {
+        batt_millivolts -= BATT_DISCHARGE_STEP;
+        if (batt_millivolts <= BATT_MINMVOLT) {
             charging = true;
-            battery_percent = 0;
 #if CONFIG_CHARGING
             /* Pretend the charger was connected */
             charger_input_state = CHARGER_PLUGGED;
 #endif
-            return;
         }
     }
 
-    battery_percent = 100 * (battery_millivolts - BATT_MINMVOLT) /
-                        (BATT_MAXMVOLT - BATT_MINMVOLT);
+    batt_percent = ((float) (batt_millivolts - BATT_MINMVOLT) / (BATT_MAXMVOLT - BATT_MINMVOLT)) * 100;
+    batt_runtime = batt_percent * BATT_MAXRUNTIME;
+    /* current is completely bogus... */
+    batt_current = charging ? BATT_CHARGE_STEP : BATT_DISCHARGE_STEP;
 }
 
-const unsigned short battery_level_dangerous[BATTERY_TYPES_COUNT] = { 3200 };
-const unsigned short battery_level_shutoff[BATTERY_TYPES_COUNT] = { 3200 };
+unsigned short battery_level_disksafe = 3200;
+unsigned short battery_level_shutoff = 3200;
 
 /* make the simulated curve nicely linear */
-const unsigned short percent_to_volt_discharge[BATTERY_TYPES_COUNT][11] =
-{ { 3300, 3400, 3500, 3600, 3700, 3800, 3900, 4000, 4100, 4200, 4300 } };
-const unsigned short percent_to_volt_charge[11] =
+unsigned short percent_to_volt_discharge[11] =
+{ 3300, 3400, 3500, 3600, 3700, 3800, 3900, 4000, 4100, 4200, 4300 };
+unsigned short percent_to_volt_charge[11] =
 { 3300, 3400, 3500, 3600, 3700, 3800, 3900, 4000, 4100, 4200, 4300  };
 
-
+#if CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE
 int _battery_voltage(void)
 {
     battery_status_update();
-    return battery_millivolts;
+    return batt_millivolts;
 }
+#endif
+
+#if CONFIG_BATTERY_MEASURE & PERCENTAGE_MEASURE
+int _battery_level(void)
+{
+    battery_status_update();
+    return batt_percent;
+}
+#endif
+
+#if (CONFIG_BATTERY_MEASURE & TIME_MEASURE)
+int _battery_time(void)
+{
+    battery_status_update();
+    return batt_runtime;
+}
+#endif
+
+#if (CONFIG_BATTERY_MEASURE & CURRENT_MEASURE)
+int _battery_current(void)
+{
+    battery_status_update();
+    return batt_current;
+}
+#endif
 
 #if CONFIG_CHARGING
 unsigned int power_input_status(void)
@@ -165,6 +189,7 @@ unsigned int input_millivolts(void)
         /* Just return a safe value if battery isn't connected */
         return 4050;
     }
-    return battery_voltage();;
+
+    return battery_voltage();
 }
 #endif

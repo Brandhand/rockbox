@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 by Michael Sevakis
  *
@@ -18,8 +17,6 @@
  * KIND, either express or implied.
  *
  ****************************************************************************/
-#define MIXER_OPTIMIZED_MIX_SAMPLES
-#define MIXER_OPTIMIZED_WRITE_SAMPLES
 
 /* Mix channels' samples and apply gain factors */
 static FORCE_INLINE void mix_samples(void *out,
@@ -78,6 +75,9 @@ static FORCE_INLINE void write_samples(void *out,
     if (LIKELY(amp == MIX_AMP_UNITY))
     {
         /* Channel is unity amplitude */
+#if defined(CPU_ARM_MICRO) && ARCH_VERSION >= 7
+        memcpy(out, src, size);
+#else
         asm volatile (
             "ands       r1, %2, #0x1f  \n"
             "beq        2f             \n"
@@ -97,6 +97,7 @@ static FORCE_INLINE void write_samples(void *out,
             : "+r"(out), "+r"(src), "+r"(size)
             :
             : "r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7");
+#endif
     }
     else
     {

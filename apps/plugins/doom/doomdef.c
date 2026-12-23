@@ -1,7 +1,6 @@
 // Emacs style mode select   -*- C++ -*-
 //-----------------------------------------------------------------------------
 //
-// $Id$
 //
 // Copyright (C) 1993-1996 by id Software, Inc.
 //
@@ -34,7 +33,7 @@
 
 // Location for any defines turned variables.
 #if(LCD_HEIGHT>LCD_WIDTH)
-bool rotate_screen=0;
+int rotate_screen=0;
 int SCREENWIDTH;
 int SCREENHEIGHT;
 #endif

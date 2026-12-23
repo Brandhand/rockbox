@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Mark Arigo
  *
@@ -272,6 +271,11 @@ static void lcd_power_off(void)
 
     /* VCMR=1, PON=0, VRH3-0=1101 */
     lcd_write_reg(R_POWER_CONTROL3, 0x080d);
+}
+
+void lcd_awake(void)
+{
+    /* Nothing to do */
 }
 
 void lcd_sleep(void)

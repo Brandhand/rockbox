@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002-2007 Björn Stenberg
  * Copyright (C) 2007-2008 Nicolas Pennequin
@@ -37,23 +36,21 @@
 #include "cuesheet.h"
 #include "replaygain.h"
 #include "core_alloc.h"
-#ifdef HAVE_LCD_CHARCELLS
-#include "hwcompat.h"
-#endif
 #include "abrepeat.h"
 #include "lang.h"
 #include "misc.h"
 #include "led.h"
-#ifdef HAVE_LCD_BITMAP
 #include "peakmeter.h"
+#include "splash.h"
 /* Image stuff */
 #include "albumart.h"
-#endif
 #include "playlist.h"
-#if CONFIG_CODEC == SWCODEC
 #include "playback.h"
+#include "metadata.h"
+#include "crc32.h"
+#include "file.h"
+#include "core_alloc.h"
 #include "tdspeed.h"
-#endif
 #include "viewport.h"
 #include "tagcache.h"
 
@@ -70,17 +67,22 @@
 #if CONFIG_TUNER
 #include "radio.h"
 #include "tuner.h"
+#include "fixedpoint.h"
 #endif
 #include "list.h"
+#include "option_select.h"
+#include "wps.h"
+
+#if CONFIG_STORAGE_HAS(ATA)
+#include "ata.h" /* ata_disk_isssd() */
+#endif
 
 #define NOINLINE __attribute__ ((noinline))
-
-extern struct wps_state wps_state;
 
 static const char* get_codectype(const struct mp3entry* id3)
 {
     if (id3 && id3->codectype < AFMT_NUM_CODECS) {
-        return audio_formats[id3->codectype].label;
+        return get_codec_string(id3->codectype);
     } else {
         return NULL;
     }
@@ -94,6 +96,7 @@ static const char* get_codectype(const struct mp3entry* id3)
  * level    - what to extract. 0 is file name, 1 is parent of file, 2 is
  *            parent of parent, etc.
  *
+ * path does not need to be absolute, ignores multiple slashes
  * Returns buf if the desired level was found, NULL otherwise.
  */
 char* get_dir(char* buf, int buf_size, const char* path, int level)
@@ -101,7 +104,7 @@ char* get_dir(char* buf, int buf_size, const char* path, int level)
     const char* sep;
     const char* last_sep;
     int len;
-
+    buf[0] = '\0';
     sep = path + strlen(path);
     last_sep = sep;
 
@@ -112,20 +115,24 @@ char* get_dir(char* buf, int buf_size, const char* path, int level)
             if (!level)
                 break;
 
-            level--;
             last_sep = sep - 1;
+            if (last_sep < path || *last_sep != '/') /* ignore multiple separators */
+                level--;
         }
     }
 
-    if (level || (last_sep <= sep))
+    if (level || (last_sep <= sep)) /* level was not found */
         return NULL;
 
-    len = MIN(last_sep - sep, buf_size - 1);
-    strlcpy(buf, sep + 1, len + 1);
+    if (sep == path && *sep != '/') /* for paths without leading separator */
+        sep = path - 1;
+
+    len = MIN((last_sep - sep), buf_size - 1);
+    strmemccpy(buf, sep + 1, len + 1);
     return buf;
 }
 
-#if (CONFIG_CODEC != MAS3507D) && defined (HAVE_PITCHCONTROL)
+#if defined (HAVE_PITCHCONTROL)
 /* A helper to determine the enum value for pitch/speed.
 
    When there are two choices (i.e. boolean), return 1 if the value is
@@ -167,10 +174,10 @@ const char *get_cuesheetid3_token(struct wps_token *token, struct mp3entry *id3,
                                   int offset_tracks, char *buf, int buf_size)
 {
     struct cuesheet *cue = id3?id3->cuesheet:NULL;
-    if (!cue || !cue->curr_track)
+    if (!cue)
         return NULL;
-    
-    struct cue_track_info *track = cue->curr_track;
+
+    struct cue_track_info *track = &cue->tracks[cue->curr_track_idx];
     if (offset_tracks)
     {
         if (cue->curr_track_idx+offset_tracks < cue->track_count)
@@ -178,26 +185,194 @@ const char *get_cuesheetid3_token(struct wps_token *token, struct mp3entry *id3,
         else
             return NULL;
     }
+
+    uint16_t str;
     switch (token->type)
     {
         case SKIN_TOKEN_METADATA_ARTIST:
-            return *track->performer ? track->performer : NULL;
+            str = track->performer;
+            break;
         case SKIN_TOKEN_METADATA_COMPOSER:
-            return *track->songwriter ? track->songwriter : NULL;
+            str = track->songwriter;
+            break;
         case SKIN_TOKEN_METADATA_ALBUM:
-            return *cue->title ? cue->title : NULL;
+            str = cue->title;
+            break;
         case SKIN_TOKEN_METADATA_ALBUM_ARTIST:
-            return *cue->performer ? cue->performer : NULL;
+            str = cue->performer;
+            break;
         case SKIN_TOKEN_METADATA_TRACK_TITLE:
-            return *track->title ? track->title : NULL;
+            str = track->title;
+            break;
         case SKIN_TOKEN_METADATA_TRACK_NUMBER:
-            snprintf(buf, buf_size, "%d/%d",  
+            snprintf(buf, buf_size, "%d/%d",
                      cue->curr_track_idx+offset_tracks+1, cue->track_count);
             return buf;
         default:
             return NULL;
     }
-    return NULL;
+    return str ? cue_str(cue, str) : NULL;
+}
+
+/* Whole-playlist progress by time (%pX). if track count exceeds MAX_TRACKS
+ * the tag falls back to position-based progress.
+ * The cache is keyed on the track count and a crc of the
+ * first, middle and last filenames, so a playlist change, same-length swap,
+ * or reshuffle causes a reload of the length data. */
+#define PLPCT_MAX_TRACKS 500
+
+static struct {
+    uint32_t sig;           /* signature of the playlist to detect changed playlist or reshuffle*/
+    int amount;
+    bool nomem;             /* allocation failed -> position fallback */
+    bool enabled;           /* tag was parsed */
+    uint16_t track_mins[PLPCT_MAX_TRACKS];
+    unsigned long total_min;
+} plpct = { .amount = -1, .enabled = false };
+
+static uint32_t plpct_sig(void)
+{
+    struct playlist_info *pl = playlist_get_current();
+    /* changes on any playlist swap or reshuffle */
+    return pl->seed ^ pl->first_index ^ pl->amount ^ pl->last_insert_pos ^ pl->dirlen
+           ^ pl->created_tick ^ pl->max_playlist_size ^ pl->last_shuffled_start;
+}
+
+/* Equal-weight estimate (every track the same length)
+     scaled by 1000 as %pX is percent-only. */
+static void plpct_estimate(const struct mp3entry *id3, unsigned long elapsed_ms,
+                           int index, int amount,
+                           unsigned long *elapsed_s, unsigned long *total_s)
+{
+    unsigned long frac = 0;  /* 0..1000 through the current track */
+    if (id3->length)
+        frac = MIN(1000UL, 1000UL * elapsed_ms / id3->length);
+    *elapsed_s = (unsigned long)(index - 1) * 1000 + frac;
+    *total_s   = (unsigned long)amount * 1000;
+}
+
+void wps_playlist_percent_enable(void)
+{
+    plpct.enabled = true;
+}
+
+void wps_playlist_percent_prepare(void)
+{
+    if (!plpct.enabled)
+        return;
+
+    plpct.nomem = true;
+
+    int amount = playlist_amount();
+    plpct.sig = plpct_sig();
+    plpct.amount = amount;
+    if (amount <= 0 || amount > PLPCT_MAX_TRACKS) /* too many tracks abort */
+    {
+        return;
+    }
+
+    struct playlist_track_info info;
+
+    struct mp3entry *tmp = get_temp_mp3entry(NULL); /* shared scratch */
+
+    if (!tmp)
+        return;
+#if CONFIG_STORAGE_HAS(ATA) /* Harddrive estimate length based on filesize */
+    unsigned int last_afmt = AFMT_UNKNOWN;
+    uint32_t last_bps = 0;
+#endif
+    for (int n = 0; n < amount; n++)
+    {
+        unsigned long secs = 0;
+        uint16_t mins = 0;
+        if (playlist_get_track_info(NULL, n, &info) < 0) /* couldn't get track filename abort */
+            goto abort;
+
+        int slot = info.display_index - 1;
+        if (slot < 0 || slot >= amount)
+            goto abort;
+
+#if CONFIG_STORAGE_HAS(ATA) /* Harddrive */
+        int fd = open(info.filename, O_RDONLY);
+        if (fd >= 0)
+        {
+            unsigned int afmt = probe_file_format(info.filename);
+            off_t size = ffilesize(fd);
+
+            if (size > 0)
+            {
+                if (afmt != last_afmt || last_bps == 0
+                    || amount <= 50 || (amount <= 250 && ata_disk_isssd())) // TODO tune this for harddisk devices
+                {
+                    if (get_metadata_afmt(tmp, fd, info.filename, afmt,
+                        METADATA_EXCLUDE_ID3_PATH | METADATA_EXCLUDE_NORMALIZE))
+                    {
+                        secs = tmp->length / 1000;
+                        last_bps = (uint32_t)((uint64_t)size * 1000 / tmp->length);
+                        last_afmt = afmt;
+                    }
+                }
+                else /* file size only -- no per-track metadata parse */
+                {
+                    secs = (unsigned long)((uint64_t)size / last_bps);
+                }
+                mins = MIN(MAX(1, (secs + 30) / 60), 65535ul);/* minutes, rounded to nearest */
+            }
+            close(fd);
+        }
+#else
+        if (get_metadata_ex(tmp, -1, info.filename,
+                            METADATA_EXCLUDE_ID3_PATH | METADATA_EXCLUDE_NORMALIZE))
+        {
+            secs = tmp->length / 1000;
+            mins = MIN(MAX(1, (secs + 30) / 60), 65535ul);/* minutes, rounded to nearest */
+        }
+#endif
+        /* unreadable tracks count as zero length */
+        plpct.track_mins[slot] = mins;
+    }
+
+    plpct.total_min = 0;
+    for (int t = 0; t < plpct.amount; t++)
+        plpct.total_min += plpct.track_mins[t];
+    plpct.nomem = false;
+abort:
+    get_temp_mp3entry(tmp); /* release scratch */
+}
+
+bool wps_get_playlist_percent(struct mp3entry *id3, unsigned long elapsed_ms,
+                              unsigned long *elapsed_s, unsigned long *total_s)
+{
+    int amount = playlist_amount();
+    int index = playlist_get_display_index();  /* 1-based */
+
+    if (!id3 || amount <= 0 || index < 1 || index > amount)
+        return false;
+
+    uint32_t sig = plpct_sig();
+    if (amount != plpct.amount || sig != plpct.sig)
+    {
+        splashf(0, ID2P(LANG_WAIT));
+        wps_playlist_percent_enable();
+        wps_playlist_percent_prepare();
+    }
+    /* error parsing playlist or more than MAX_TRACKS fall back to
+       position-based progress rather than blank */
+    if (plpct.nomem)
+    {
+        plpct_estimate(id3, elapsed_ms, index, amount, elapsed_s, total_s);
+        return true;
+    }
+
+    unsigned long before_min = 0;
+    for (int t = 0; t < index - 1; t++)
+        before_min += plpct.track_mins[t];
+
+    *elapsed_s = before_min * 60 + elapsed_ms / 1000;
+    *total_s = plpct.total_min * 60;
+    if (*elapsed_s > *total_s)
+        *elapsed_s = *total_s;
+    return true;
 }
 
 static const char* get_filename_token(struct wps_token *token, char* filename,
@@ -206,7 +381,7 @@ static const char* get_filename_token(struct wps_token *token, char* filename,
     if (filename)
     {
         switch (token->type)
-        {        
+        {
             case SKIN_TOKEN_FILE_PATH:
                 return filename;
             case SKIN_TOKEN_FILE_NAME:
@@ -234,7 +409,7 @@ static const char* get_filename_token(struct wps_token *token, char* filename,
 const char *get_id3_token(struct wps_token *token, struct mp3entry *id3,
                           char *filename, char *buf, int buf_size, int limit, int *intval)
 {
-    struct wps_state *state = &wps_state;
+    struct wps_state *state = get_wps_state();
     if (id3)
     {
         unsigned long length = id3->length;
@@ -257,15 +432,15 @@ const char *get_id3_token(struct wps_token *token, struct mp3entry *id3,
                 if (id3->disc_string)
                     return id3->disc_string;
                 if (id3->discnum) {
-                    snprintf(buf, buf_size, "%d", id3->discnum);
+                    itoa_buf(buf, buf_size, id3->discnum);
                     return buf;
                 }
                 return NULL;
             case SKIN_TOKEN_METADATA_TRACK_NUMBER:
                 if (id3->track_string)
                     return id3->track_string;
-                if (id3->tracknum) {
-                    snprintf(buf, buf_size, "%d", id3->tracknum);
+                if (id3->tracknum >= 0) {
+                    itoa_buf(buf, buf_size, id3->tracknum);
                     return buf;
                 }
                 return NULL;
@@ -292,7 +467,7 @@ const char *get_id3_token(struct wps_token *token, struct mp3entry *id3,
                 if( id3->year_string )
                     return id3->year_string;
                 if (id3->year) {
-                    snprintf(buf, buf_size, "%d", id3->year);
+                    itoa_buf(buf, buf_size, id3->year);
                     return buf;
                 }
                 return NULL;
@@ -300,7 +475,7 @@ const char *get_id3_token(struct wps_token *token, struct mp3entry *id3,
                 return id3->comment;
             case SKIN_TOKEN_FILE_BITRATE:
                 if(id3->bitrate)
-                    snprintf(buf, buf_size, "%d", id3->bitrate);
+                    itoa_buf(buf, buf_size, id3->bitrate);
                 else
                     return "?";
                 return buf;
@@ -330,10 +505,28 @@ const char *get_id3_token(struct wps_token *token, struct mp3entry *id3,
                 {
                     if (limit == TOKEN_VALUE_ONLY)
                         limit = 100; /* make it a percentage */
-                    *intval = limit * elapsed / length + 1;
+                    *intval = (uint64_t)limit * elapsed / length + 1;
                 }
                 snprintf(buf, buf_size, "%lu", 100 * elapsed / length);
                 return buf;
+
+            case SKIN_TOKEN_PLAYLIST_ELAPSED_PERCENT:
+            {
+                unsigned long pl_elapsed, pl_total;
+                if (!wps_get_playlist_percent(id3, elapsed,
+                                              &pl_elapsed, &pl_total)
+                    || pl_total == 0)
+                    return NULL;
+
+                /* %pX always yields a value for a valid playlist now (the
+                   equal-weight estimate until the scan finishes, then the exact
+                   time-weighted figure), so it behaves like any percent tag;
+                   %?pX<...> is true whenever the tag applies (a sized playlist). */
+                if (intval && limit == TOKEN_VALUE_ONLY)
+                    *intval = 100 * pl_elapsed / pl_total;
+                snprintf(buf, buf_size, "%lu", 100 * pl_elapsed / pl_total);
+                return buf;
+            }
 
             case SKIN_TOKEN_TRACK_STARTING:
                 {
@@ -361,12 +554,12 @@ const char *get_id3_token(struct wps_token *token, struct mp3entry *id3,
                 return get_codectype(id3);
 
             case SKIN_TOKEN_FILE_FREQUENCY:
-                snprintf(buf, buf_size, "%ld", id3->frequency);
+                itoa_buf(buf, buf_size, id3->frequency);
                 return buf;
             case SKIN_TOKEN_FILE_FREQUENCY_KHZ:
                 /* ignore remainders < 100, so 22050 Hz becomes just 22k */
                 if ((id3->frequency % 1000) < 100)
-                    snprintf(buf, buf_size, "%ld", id3->frequency / 1000);
+                    itoa_buf(buf, buf_size, id3->frequency / 1000);
                 else
                     snprintf(buf, buf_size, "%ld.%lu",
                             id3->frequency / 1000,
@@ -375,24 +568,24 @@ const char *get_id3_token(struct wps_token *token, struct mp3entry *id3,
             case SKIN_TOKEN_FILE_VBR:
                 return (id3->vbr) ? "(avg)" : NULL;
             case SKIN_TOKEN_FILE_SIZE:
-                snprintf(buf, buf_size, "%ld", id3->filesize / 1024);
+                itoa_buf(buf, buf_size, id3->filesize / 1024);
                 return buf;
 
 #ifdef HAVE_TAGCACHE
         case SKIN_TOKEN_DATABASE_PLAYCOUNT:
             if (intval)
                 *intval = id3->playcount + 1;
-            snprintf(buf, buf_size, "%ld", id3->playcount);
+            itoa_buf(buf, buf_size, id3->playcount);
             return buf;
         case SKIN_TOKEN_DATABASE_RATING:
             if (intval)
                 *intval = id3->rating + 1;
-            snprintf(buf, buf_size, "%d", id3->rating);
+            itoa_buf(buf, buf_size, id3->rating);
             return buf;
         case SKIN_TOKEN_DATABASE_AUTOSCORE:
             if (intval)
                 *intval = id3->score + 1;
-            snprintf(buf, buf_size, "%d", id3->score);
+            itoa_buf(buf, buf_size, id3->score);
             return buf;
 #endif
 
@@ -432,23 +625,11 @@ const char *get_id3_token(struct wps_token *token, struct mp3entry *id3,
 /* Returns buf                                       */
 static char *format_freq_MHz(int freq, int freq_step, char *buf, int buf_size)
 {
-    int scale, div;
-    char *fmt;
-    if (freq_step < 100000)
-    {
-        /* Format with two digits after decimal point */
-        scale = 10000;
-        fmt = "%d.%02d";
-    }
-    else
-    {
-        /* Format with one digit after decimal point */
-        scale = 100000;
-        fmt = "%d.%d";
-    }
-    div = 1000000 / scale;
+    int decimals = (freq_step < 100000) + 1;
+    int scale = ipow(10, 6 - decimals);
+    int div = 1000000 / scale;
     freq = freq / scale;
-    snprintf(buf, buf_size, fmt, freq/div, freq%div);
+    snprintf(buf, buf_size, "%d.%.*d", freq/div, decimals, freq%div);
     return buf;
 }
 
@@ -468,7 +649,7 @@ const char *get_radio_token(struct wps_token *token, int preset_offset,
                 return "t";
             return NULL;
         case SKIN_TOKEN_TUNER_SCANMODE:
-            if (radio_scan_mode())
+            if (radio_get_mode() == RADIO_SCAN_MODE)
                 return "s";
             return NULL;
         case SKIN_TOKEN_TUNER_STEREO:
@@ -482,11 +663,11 @@ const char *get_radio_token(struct wps_token *token, int preset_offset,
             return format_freq_MHz(region_data->freq_max,
                             region_data->freq_step, buf, buf_size);
         case SKIN_TOKEN_TUNER_CURFREQ:
-            return format_freq_MHz(radio_current_frequency(),
+            return format_freq_MHz(radio_get_current_frequency(),
                             region_data->freq_step, buf, buf_size);
 #ifdef HAVE_RADIO_RSSI
         case SKIN_TOKEN_TUNER_RSSI:
-            snprintf(buf, buf_size, "%d",tuner_get(RADIO_RSSI));
+            itoa_buf(buf, buf_size,tuner_get(RADIO_RSSI));
             if (intval)
             {
                 int val = tuner_get(RADIO_RSSI);
@@ -496,17 +677,17 @@ const char *get_radio_token(struct wps_token *token, int preset_offset,
                 {
                     *intval = val;
                 }
-                else 
+                else
                 {
                     *intval = 1+(limit-1)*(val-min)/(max-1-min);
                 }
             }
             return buf;
         case SKIN_TOKEN_TUNER_RSSI_MIN:
-            snprintf(buf, buf_size, "%d",tuner_get(RADIO_RSSI_MIN));
+            itoa_buf(buf, buf_size,tuner_get(RADIO_RSSI_MIN));
             return buf;
         case SKIN_TOKEN_TUNER_RSSI_MAX:
-            snprintf(buf, buf_size, "%d",tuner_get(RADIO_RSSI_MAX));
+            itoa_buf(buf, buf_size,tuner_get(RADIO_RSSI_MAX));
             return buf;
 #endif
         case SKIN_TOKEN_PRESET_NAME:
@@ -523,16 +704,16 @@ const char *get_radio_token(struct wps_token *token, int preset_offset,
             if (preset < 0)
                 preset += preset_count;
             if (token->type == SKIN_TOKEN_PRESET_NAME)
-                snprintf(buf, buf_size, "%s", radio_get_preset(preset)->name);
+                radio_get_preset_name(preset, buf, buf_size);
             else if (token->type == SKIN_TOKEN_PRESET_FREQ)
-                format_freq_MHz(radio_get_preset(preset)->frequency,
+                format_freq_MHz(radio_get_preset_freq(preset),
                                 region_data->freq_step, buf, buf_size);
             else
-                snprintf(buf, buf_size, "%d", preset + 1);
+                itoa_buf(buf, buf_size, preset + 1);
             return buf;
         }
         case SKIN_TOKEN_PRESET_COUNT:
-            snprintf(buf, buf_size, "%d", radio_preset_count());        
+            itoa_buf(buf, buf_size, radio_preset_count());
             if (intval)
                 *intval = radio_preset_count();
             return buf;
@@ -540,9 +721,11 @@ const char *get_radio_token(struct wps_token *token, int preset_offset,
 #ifdef HAVE_RDS_CAP
             return "rds";
         case SKIN_TOKEN_RDS_NAME:
-            return tuner_get_rds_info(RADIO_RDS_NAME);
+            tuner_get_rds_info(RADIO_RDS_NAME, buf, buf_size);
+            return buf;
         case SKIN_TOKEN_RDS_TEXT:
-            return tuner_get_rds_info(RADIO_RDS_TEXT);
+            tuner_get_rds_info(RADIO_RDS_TEXT, buf, buf_size);
+            return buf;
 #else
             return NULL; /* end of the SKIN_TOKEN_HAVE_RDS case */
 #endif /* HAVE_RDS_CAP */
@@ -553,180 +736,134 @@ const char *get_radio_token(struct wps_token *token, int preset_offset,
 }
 #endif
 
-static struct mp3entry* get_mp3entry_from_offset(int offset, char **filename)
+static struct mp3entry* get_mp3entry_from_offset(int offset,
+                                   struct mp3entry **freeid3, char **filename)
 {
     struct mp3entry* pid3 = NULL;
-    struct wps_state *state = skin_get_global_state();
+    struct wps_state *state = get_wps_state();
     struct cuesheet *cue = state->id3 ? state->id3->cuesheet : NULL;
     const char *fname = NULL;
+
     if (cue && cue->curr_track_idx + offset < cue->track_count)
         pid3 = state->id3;
     else if (offset == 0)
         pid3 = state->id3;
     else if (offset == 1)
         pid3 = state->nid3;
-    else
+    else if (audio_status() & AUDIO_STATUS_PLAY)
     {
-        static char filename_buf[MAX_PATH + 1];
-        fname = playlist_peek(offset, filename_buf, sizeof(filename_buf));
+        /* we had to get a temp id3 entry, fill freeid3 to free later */
+        struct mp3entry *bufid3 = get_temp_mp3entry(NULL);
+        *freeid3 = bufid3;
+        fname = playlist_peek(offset, bufid3->path, sizeof(bufid3->path));
         *filename = (char*)fname;
-#if CONFIG_CODEC == SWCODEC
-        static struct mp3entry tempid3;
+
         if (
 #if defined(HAVE_TC_RAMCACHE) && defined(HAVE_DIRCACHE)
-            tagcache_fill_tags(&tempid3, fname) ||
-#endif 
-            audio_peek_track(&tempid3, offset)
+            tagcache_fill_tags(bufid3, NULL) ||
+#endif
+            audio_peek_track(bufid3, offset)
         )
         {
-            pid3 = &tempid3;
+            pid3 = bufid3;
         }
-#endif  
+        else /* failed */
+        {
+            /* ensure *filename gets the path, audio_peek_track() cleared it */
+            fname = playlist_peek(offset, bufid3->path, sizeof(bufid3->path));
+            *filename = (char*)fname;
+        }
     }
+
     return pid3;
 }
 
-#ifdef HAVE_LCD_CHARCELLS
-static void format_player_progress(struct gui_wps *gwps)
+/* Tokens which use current id3 go here */
+static const char *try_id3_token(struct wps_token *token, int offset,
+                                              char *buf, int buf_size,
+                                              int limit, int *intval)
 {
-    struct wps_state *state = skin_get_global_state();
-    struct screen *display = gwps->display;
-    unsigned char progress_pattern[7];
-    int pos = 0;
-    int i;
+    const char *out_text = NULL;
+    char *filename = NULL;
+    struct mp3entry *id3, *freeid3 = NULL;
 
-    int elapsed, length;
-    if (LIKELY(state->id3))
-    {
-        elapsed = state->id3->elapsed;
-        length = state->id3->length;
-    }
-    else
-    {
-        elapsed = 0;
-        length = 0;
-    }
+    /* if freeid3 is filled on return we need to free the id3 when finished */
+    id3 = get_mp3entry_from_offset(token->next? 1: offset, &freeid3, &filename);
 
-    if (length)
-        pos = 36 * (elapsed + state->ff_rewind_count) / length;
-
-    for (i = 0; i < 7; i++, pos -= 5)
+    if (token->type == SKIN_TOKEN_REPLAYGAIN)
     {
-        if (pos <= 0)
-            progress_pattern[i] = 0x1fu;
-        else if (pos >= 5)
-            progress_pattern[i] = 0x00u;
+        int numeric_ret = -1;
+        const char *numeric_buf = buf;
+        int globtype = global_settings.replaygain_settings.type;
+        int val;
+
+        if (globtype == REPLAYGAIN_OFF)
+            val = 1; /* off */
         else
-            progress_pattern[i] = 0x1fu >> pos;
+        {
+            int type = id3_get_replaygain_mode(id3);
+
+            if (type < 0)
+                val = 6;    /* no tag */
+            else
+                val = type + 2;
+
+            if (globtype == REPLAYGAIN_SHUFFLE)
+                val += 2;
+        }
+
+        numeric_ret = val;
+        switch (val)
+        {
+            case 1:
+            case 6:
+                numeric_buf = "+0.00 dB";;
+                break;
+            /* due to above, coming here with !id3 shouldn't be possible */
+            case 2:
+            case 4:
+                replaygain_itoa(buf, buf_size, id3->track_level);
+                break;
+            case 3:
+            case 5:
+                replaygain_itoa(buf, buf_size, id3->album_level);
+                break;
+        }
+
+        if (intval)
+        {
+            *intval = numeric_ret;
+        }
+        out_text = numeric_buf;
+        goto free_id3_outtext;
     }
 
-    display->define_pattern(gwps->data->wps_progress_pat[0], progress_pattern);
+    struct wps_state *state = get_wps_state();
+    if (id3 && id3 == state->id3 && id3->cuesheet)
+    {
+        out_text = get_cuesheetid3_token(token, id3,
+                                         token->next?1:offset, buf, buf_size);
+        if (out_text)
+            goto free_id3_outtext;
+    }
+
+    out_text = get_id3_token(token, id3, filename, buf, buf_size, limit, intval);
+
+    if (out_text)
+        goto free_id3_outtext;
+
+    if (freeid3)
+        get_temp_mp3entry(freeid3);
+#if CONFIG_TUNER
+    return get_radio_token(token, offset, buf, buf_size, limit, intval);
+#else
+    return NULL;
+#endif
+free_id3_outtext:
+    if (freeid3)
+        get_temp_mp3entry(freeid3);
+    return out_text;
 }
-
-static void format_player_fullbar(struct gui_wps *gwps, char* buf, int buf_size)
-{
-    static const unsigned char numbers[10][4] = {
-        {0x0e, 0x0a, 0x0a, 0x0e}, /* 0 */
-        {0x04, 0x0c, 0x04, 0x04}, /* 1 */
-        {0x0e, 0x02, 0x04, 0x0e}, /* 2 */
-        {0x0e, 0x02, 0x06, 0x0e}, /* 3 */
-        {0x08, 0x0c, 0x0e, 0x04}, /* 4 */
-        {0x0e, 0x0c, 0x02, 0x0c}, /* 5 */
-        {0x0e, 0x08, 0x0e, 0x0e}, /* 6 */
-        {0x0e, 0x02, 0x04, 0x08}, /* 7 */
-        {0x0e, 0x0e, 0x0a, 0x0e}, /* 8 */
-        {0x0e, 0x0e, 0x02, 0x0e}  /* 9 */
-    };
-
-    struct wps_state *state = skin_get_global_state();
-    struct screen *display = gwps->display;
-    struct wps_data *data = gwps->data;
-    unsigned char progress_pattern[7];
-    char timestr[10];
-    int time;
-    int time_idx = 0;
-    int pos = 0;
-    int pat_idx = 1;
-    int digit, i, j;
-    bool softchar;
-
-    int elapsed, length;
-    if (LIKELY(state->id3))
-    {
-        elapsed = state->id3->elapsed;
-        length = state->id3->length;
-    }
-    else
-    {
-        elapsed = 0;
-        length = 0;
-    }
-
-    if (buf_size < 34) /* worst case: 11x UTF-8 char + \0 */
-        return;
-
-    time = elapsed + state->ff_rewind_count;
-    if (length)
-        pos = 55 * time / length;
-
-    memset(timestr, 0, sizeof(timestr));
-    format_time(timestr, sizeof(timestr)-2, time);
-    timestr[strlen(timestr)] = ':';   /* always safe */
-
-    for (i = 0; i < 11; i++, pos -= 5)
-    {
-        softchar = false;
-        memset(progress_pattern, 0, sizeof(progress_pattern));
-
-        if ((digit = timestr[time_idx]))
-        {
-            softchar = true;
-            digit -= '0';
-
-            if (timestr[time_idx + 1] == ':')  /* ones, left aligned */
-            {
-                memcpy(progress_pattern, numbers[digit], 4);
-                time_idx += 2;
-            }
-            else  /* tens, shifted right */
-            {
-                for (j = 0; j < 4; j++)
-                    progress_pattern[j] = numbers[digit][j] >> 1;
-
-                if (time_idx > 0)  /* not the first group, add colon in front */
-                {
-                    progress_pattern[1] |= 0x10u;
-                    progress_pattern[3] |= 0x10u;
-                }
-                time_idx++;
-            }
-
-            if (pos >= 5)
-                progress_pattern[5] = progress_pattern[6] = 0x1fu;
-        }
-
-        if (pos > 0 && pos < 5)
-        {
-            softchar = true;
-            progress_pattern[5] = progress_pattern[6] = (~0x1fu >> pos) & 0x1fu;
-        }
-
-        if (softchar && pat_idx < 8)
-        {
-            display->define_pattern(data->wps_progress_pat[pat_idx],
-                                    progress_pattern);
-            buf = utf8encode(data->wps_progress_pat[pat_idx], buf);
-            pat_idx++;
-        }
-        else if (pos <= 0)
-            buf = utf8encode(' ', buf);
-        else
-            buf = utf8encode(0xe115, buf); /* 2/7 _ */
-    }
-    *buf = '\0';
-}
-
-#endif /* HAVE_LCD_CHARCELLS */
 
 /* Don't inline this; it was broken out of get_token_value to reduce stack
  * usage.
@@ -739,8 +876,11 @@ static const char* NOINLINE get_lif_token_value(struct gui_wps *gwps,
     int a = lif->num_options;
     int b;
     bool number_set = true;
+    /* %if()s nest through their arguments: give up rather than overflow */
+    if (thread_stack_left() < SKIN_IF_TAG_STACK_RESERVE)
+        return NULL;
     struct wps_token *liftoken = SKINOFFSETTOPTR(get_skin_buffer(gwps->data), lif->token);
-    const char* out_text = get_token_value(gwps, liftoken, offset, buf, buf_size, &a);            
+    const char* out_text = get_token_value(gwps, liftoken, offset, buf, buf_size, &a);
     if (a == -1 && liftoken->type != SKIN_TOKEN_VOLUME)
     {
         a = (out_text && *out_text) ? 1 : 0;
@@ -758,7 +898,7 @@ static const char* NOINLINE get_lif_token_value(struct gui_wps *gwps,
             break;
         }
         case INTEGER:
-            if (!number_set && out_text && *out_text >= '0' && *out_text <= '9')
+            if (!number_set && out_text && ((*out_text >= '0' && *out_text <= '9') || (*out_text == '-' && out_text[1] >= '0' && out_text[1] <= '9')))
                 a = atoi(out_text);
             /* fall through */
         case PERCENT:
@@ -770,10 +910,13 @@ static const char* NOINLINE get_lif_token_value(struct gui_wps *gwps,
             char temp_buf[MAX_PATH];
             const char *outb;
             struct skin_element *element = SKINOFFSETTOPTR(get_skin_buffer(gwps->data), lif->operand.data.code);
+            if (!element) return NULL;
             struct wps_token *token = SKINOFFSETTOPTR(get_skin_buffer(gwps->data), element->data);
             b = lif->num_options;
+
             outb = get_token_value(gwps, token, offset, temp_buf,
-                                   sizeof(temp_buf), &b);            
+                                   sizeof(temp_buf), &b);
+
             if (b == -1 && liftoken->type != SKIN_TOKEN_VOLUME)
             {
                 if (!out_text || !outb)
@@ -789,9 +932,10 @@ static const char* NOINLINE get_lif_token_value(struct gui_wps *gwps,
         }
         break;
         case DEFAULT:
+            b = -1;
             break;
     }
-            
+
     switch (lif->op)
     {
         case IF_EQUALS:
@@ -810,6 +954,221 @@ static const char* NOINLINE get_lif_token_value(struct gui_wps *gwps,
     return NULL;
 }
 
+/* RTC tokens go here */
+static const char* get_rtc_token_value(struct wps_token *token,
+                                                char *buf, int buf_size,
+                                                int *intval)
+{
+#if CONFIG_RTC
+    int numeric_ret = -1;
+    const char *numeric_buf = buf;
+    struct tm* tm = get_time();
+
+    if (!valid_time(tm))
+        return NULL;
+
+    switch (token->type)
+    {
+        default:
+            return "?";
+
+
+        case SKIN_TOKEN_RTC_12HOUR_CFG:
+            itoa_buf(buf, buf_size, global_settings.timeformat);
+            numeric_ret = global_settings.timeformat + 1;
+            break;
+        case SKIN_TOKEN_RTC_DAY_OF_MONTH:
+            /* d: day of month (01..31) */
+            snprintf(buf, buf_size, "%02d", tm->tm_mday);
+            numeric_ret = tm->tm_mday - 1;
+            break;
+
+        case SKIN_TOKEN_RTC_DAY_OF_MONTH_BLANK_PADDED:
+            /* e: day of month, blank padded ( 1..31) */
+            snprintf(buf, buf_size, "%2d", tm->tm_mday);
+            numeric_ret = tm->tm_mday - 1;
+            break;
+
+        case SKIN_TOKEN_RTC_HOUR_24_ZERO_PADDED:
+            /* H: hour (00..23) */
+            numeric_ret = tm->tm_hour;
+            snprintf(buf, buf_size, "%02d", numeric_ret);
+            break;
+
+        case SKIN_TOKEN_RTC_HOUR_24:
+            /* k: hour ( 0..23) */
+            numeric_ret = tm->tm_hour;
+            snprintf(buf, buf_size, "%2d", numeric_ret);
+            break;
+
+        case SKIN_TOKEN_RTC_HOUR_12_ZERO_PADDED:
+            /* I: hour (01..12) */
+            numeric_ret = (tm->tm_hour % 12 == 0) ? 12 : tm->tm_hour % 12;
+            snprintf(buf, buf_size, "%02d", numeric_ret);
+            break;
+
+        case SKIN_TOKEN_RTC_HOUR_12:
+            /* l: hour ( 1..12) */
+            numeric_ret = (tm->tm_hour % 12 == 0) ? 12 : tm->tm_hour % 12;
+            snprintf(buf, buf_size, "%2d", numeric_ret);
+            break;
+
+        case SKIN_TOKEN_RTC_MONTH:
+            /* m: month (01..12) */
+            numeric_ret = tm->tm_mon + 1;
+            snprintf(buf, buf_size, "%02d", numeric_ret);
+            break;
+
+        case SKIN_TOKEN_RTC_MINUTE:
+            /* M: minute (00..59) */
+            numeric_ret = tm->tm_min;
+            snprintf(buf, buf_size, "%02d", numeric_ret);
+            break;
+
+        case SKIN_TOKEN_RTC_SECOND:
+            /* S: second (00..59) */
+            numeric_ret = tm->tm_sec;
+            snprintf(buf, buf_size, "%02d", numeric_ret);
+            break;
+
+        case SKIN_TOKEN_RTC_YEAR_2_DIGITS:
+            /* y: last two digits of year (00..99) */
+            numeric_ret = tm->tm_year % 100;
+            snprintf(buf, buf_size, "%02d", numeric_ret);
+            break;
+
+        case SKIN_TOKEN_RTC_YEAR_4_DIGITS:
+            /* Y: year (1970...) */
+            numeric_ret = tm->tm_year + 1900;
+            snprintf(buf, buf_size, "%04d", numeric_ret);
+            break;
+
+        case SKIN_TOKEN_RTC_AM_PM_UPPER:
+            /* p: upper case AM or PM indicator */
+            numeric_ret = tm->tm_hour/12 == 0 ? 0 : 1;
+            numeric_buf = numeric_ret == 0 ? "AM" : "PM";
+            break;
+
+        case SKIN_TOKEN_RTC_AM_PM_LOWER:
+            /* P: lower case am or pm indicator */
+            numeric_ret= tm->tm_hour/12 == 0 ? 0 : 1;
+            numeric_buf = numeric_ret == 0 ? "am" : "pm";
+            break;
+
+        case SKIN_TOKEN_RTC_WEEKDAY_NAME:
+            /* a: abbreviated weekday name (Sun..Sat) */
+            return str(LANG_WEEKDAY_SUNDAY + tm->tm_wday);
+
+        case SKIN_TOKEN_RTC_MONTH_NAME:
+            /* b: abbreviated month name (Jan..Dec) */
+            return str(LANG_MONTH_JANUARY + tm->tm_mon);
+
+        case SKIN_TOKEN_RTC_DAY_OF_WEEK_START_MON:
+            /* u: day of week (1..7); 1 is Monday */
+            snprintf(buf, buf_size, "%1d", tm->tm_wday + 1);
+            numeric_ret = (tm->tm_wday == 0) ? 7 : tm->tm_wday;
+            break;
+
+        case SKIN_TOKEN_RTC_DAY_OF_WEEK_START_SUN:
+            /* w: day of week (0..6); 0 is Sunday */
+            snprintf(buf, buf_size, "%1d", tm->tm_wday);
+            numeric_ret = tm->tm_wday + 1;
+            break;
+        } /* switch */
+
+        if (intval)
+        {
+            *intval = numeric_ret;
+        }
+        return numeric_buf;
+#else   /* !CONFIG_RTC */
+    (void)buf;
+    (void)buf_size;
+    (void)intval;
+
+    switch (token->type)
+    {
+        default:
+            return "?";
+
+        case SKIN_TOKEN_RTC_DAY_OF_MONTH:
+        case SKIN_TOKEN_RTC_DAY_OF_MONTH_BLANK_PADDED:
+        case SKIN_TOKEN_RTC_HOUR_24_ZERO_PADDED:
+        case SKIN_TOKEN_RTC_HOUR_24:
+        case SKIN_TOKEN_RTC_HOUR_12_ZERO_PADDED:
+        case SKIN_TOKEN_RTC_HOUR_12:
+        case SKIN_TOKEN_RTC_MONTH:
+        case SKIN_TOKEN_RTC_MINUTE:
+        case SKIN_TOKEN_RTC_SECOND:
+        case SKIN_TOKEN_RTC_AM_PM_UPPER:
+        case SKIN_TOKEN_RTC_AM_PM_LOWER:
+        case SKIN_TOKEN_RTC_YEAR_2_DIGITS:
+            return "--";
+        case SKIN_TOKEN_RTC_YEAR_4_DIGITS:
+            return "----";
+        case SKIN_TOKEN_RTC_WEEKDAY_NAME:
+        case SKIN_TOKEN_RTC_MONTH_NAME:
+            return "---";
+        case SKIN_TOKEN_RTC_DAY_OF_WEEK_START_MON:
+        case SKIN_TOKEN_RTC_DAY_OF_WEEK_START_SUN:
+            return "-";
+    }
+    return NULL;
+#endif /* CONFIG_RTC */
+}
+
+#ifdef HAVE_QUICKSCREEN
+static const char* get_qs_token_value(struct wps_token *token, char *buf, int buf_size)
+{
+    enum quickscreen_item item;
+    bool data_token = true;
+
+    switch(token->type)
+    {
+        case SKIN_TOKEN_TOP_QUICKSETTING_NAME:
+            data_token = false;
+            /*fall-through*/
+        case SKIN_TOKEN_TOP_QUICKSETTING_VALUE:
+            item = QUICKSCREEN_TOP;
+            break;
+
+        case SKIN_TOKEN_RIGHT_QUICKSETTING_NAME:
+            data_token = false;
+            /*fall-through*/
+        case SKIN_TOKEN_RIGHT_QUICKSETTING_VALUE:
+            item = QUICKSCREEN_RIGHT;
+            break;
+
+        case SKIN_TOKEN_BOTTOM_QUICKSETTING_NAME:
+            data_token = false;
+            /*fall-through*/
+        case SKIN_TOKEN_BOTTOM_QUICKSETTING_VALUE:
+            item = QUICKSCREEN_BOTTOM;
+            break;
+
+        case SKIN_TOKEN_LEFT_QUICKSETTING_NAME:
+            data_token = false;
+            /*fall-through*/
+        case SKIN_TOKEN_LEFT_QUICKSETTING_VALUE:
+            item = QUICKSCREEN_LEFT;
+            break;
+
+        default:
+            return NULL;
+    }
+    const struct settings_list *qs_setting = global_settings.qs_items[item];
+
+    if (qs_setting == NULL)
+        return "ERR";
+
+    if (data_token)
+        return option_get_valuestring(qs_setting, buf, buf_size,
+                                      option_value_as_int(qs_setting));
+
+    return P2STR(ID2P(qs_setting->lang_id));
+}
+#endif /*def HAVE_QUICKSCREEN */
+
 /* Return the tags value as text. buf should be used as temp storage if needed.
 
    intval is used with conditionals/enums: when this function is called,
@@ -824,37 +1183,21 @@ const char *get_token_value(struct gui_wps *gwps,
                            char *buf, int buf_size,
                            int *intval)
 {
+    int numeric_ret = -1;
+    const char *numeric_buf = "?";
+
     if (!gwps)
+        return NULL;
+    if (!token)
         return NULL;
 
     struct wps_data *data = gwps->data;
-    struct wps_state *state = skin_get_global_state();
-    struct mp3entry *id3; /* Think very carefully about using this. 
-                             maybe get_id3_token() is the better place? */
+    struct wps_state *state = get_wps_state();
+
     const char *out_text = NULL;
-    char *filename = NULL;
 
     if (!data || !state)
         return NULL;
-
-    id3 = get_mp3entry_from_offset(token->next? 1: offset, &filename);
-    if (id3)
-        filename = id3->path;
-        
-#if CONFIG_RTC
-    struct tm* tm = NULL;
-
-    /* if the token is an RTC one, update the time
-       and do the necessary checks */
-    if (token->type >= SKIN_TOKENS_RTC_BEGIN
-        && token->type <= SKIN_TOKENS_RTC_END)
-    {
-        tm = get_time();
-
-        if (!valid_time(tm))
-            return NULL;
-    }
-#endif
 
     int limit = 1;
     if (intval)
@@ -862,22 +1205,6 @@ const char *get_token_value(struct gui_wps *gwps,
         limit = *intval;
         *intval = -1;
     }
-    
-    if (id3 && id3 == state->id3 && id3->cuesheet )
-    {
-        out_text = get_cuesheetid3_token(token, id3, 
-                                         token->next?1:offset, buf, buf_size);
-        if (out_text)
-            return out_text;
-    }
-    out_text = get_id3_token(token, id3, filename, buf, buf_size, limit, intval);
-    if (out_text)
-        return out_text;
-#if CONFIG_TUNER
-    out_text = get_radio_token(token, offset, buf, buf_size, limit, intval);
-    if (out_text)
-        return out_text;
-#endif
 
     switch (token->type)
     {
@@ -887,13 +1214,14 @@ const char *get_token_value(struct gui_wps *gwps,
             return get_lif_token_value(gwps, lif, offset, buf, buf_size);
         }
         break;
-        case SKIN_TOKEN_LOGICAL_AND:
+        case SKIN_TOKEN_LOGICAL_AND: /*fall-through*/
         case SKIN_TOKEN_LOGICAL_OR:
         {
             int i = 0, truecount = 0;
             char *skinbuffer = get_skin_buffer(data);
             struct skin_element *element =
                     SKINOFFSETTOPTR(skinbuffer, token->value.data);
+            if (!element || !element->params) return NULL;
             struct skin_tag_parameter* params =
                     SKINOFFSETTOPTR(skinbuffer, element->params);
             struct skin_tag_parameter* thistag;
@@ -902,6 +1230,7 @@ const char *get_token_value(struct gui_wps *gwps,
                 thistag = &params[i];
                 struct skin_element *tokenelement =
                         SKINOFFSETTOPTR(skinbuffer, thistag->data.code);
+                if (!tokenelement) return NULL;
                 out_text  =  get_token_value(gwps,
                         SKINOFFSETTOPTR(skinbuffer, tokenelement->data),
                         offset, buf, buf_size, intval);
@@ -913,10 +1242,12 @@ const char *get_token_value(struct gui_wps *gwps,
             return truecount ? "true" : NULL;
         }
         break;
+
         case SKIN_TOKEN_SUBSTRING:
         {
             struct substring *ss = SKINOFFSETTOPTR(get_skin_buffer(data), token->value.data);
-            const char *token_val = get_token_value(gwps, 
+            if (!ss) return NULL;
+            const char *token_val = get_token_value(gwps,
                             SKINOFFSETTOPTR(get_skin_buffer(data), ss->token), offset,
                                                     buf, buf_size, intval);
             if (token_val)
@@ -940,21 +1271,28 @@ const char *get_token_value(struct gui_wps *gwps,
                 byte_len = end_byte - start_byte;
 
                 if (token_val != buf)
+                {
+                    if (byte_len >= buf_size) /* the resulting string exceeds buf */
+                        return &token_val[start_byte]; /* just return the string */
                     memcpy(buf, &token_val[start_byte], byte_len);
+                }
                 else
                     buf = &buf[start_byte];
 
                 buf[byte_len] = '\0';
                 if (ss->expect_number &&
                     intval && (buf[0] >= '0' && buf[0] <= '9'))
-                    *intval = atoi(buf) + 1; /* so 0 is the first item */
-                    
-                return buf;
+                {
+
+                    numeric_ret = atoi(buf) + 1; /* so 0 is the first item */
+                }
+                numeric_buf = buf;
+                goto gtv_ret_numeric_tag_info;
             }
             return NULL;
         }
-        break;        
-            
+        break;
+
         case SKIN_TOKEN_CHARACTER:
             if (token->value.c == '\n')
                 return NULL;
@@ -962,66 +1300,88 @@ const char *get_token_value(struct gui_wps *gwps,
 
         case SKIN_TOKEN_STRING:
             return (char*)SKINOFFSETTOPTR(get_skin_buffer(data), token->value.data);
-            
+
         case SKIN_TOKEN_TRANSLATEDSTRING:
-            return (char*)P2STR(ID2P(token->value.i));
+            return token->value.i < LANG_LAST_INDEX_IN_ARRAY ?
+                                   (char*)P2STR(ID2P(token->value.i)) : "<ERR>";
 
         case SKIN_TOKEN_PLAYLIST_ENTRIES:
-            snprintf(buf, buf_size, "%d", playlist_amount());
-            if (intval)
-                *intval = playlist_amount();
-            return buf;
-#ifdef HAVE_LCD_BITMAP
+            numeric_ret = playlist_amount();
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         case SKIN_TOKEN_LIST_TITLE_TEXT:
             return sb_get_title(gwps->display->screen_type);
         case SKIN_TOKEN_LIST_TITLE_ICON:
-            if (intval)
-                *intval = sb_get_icon(gwps->display->screen_type);
-            snprintf(buf, buf_size, "%d",sb_get_icon(gwps->display->screen_type));
-            return buf;
+            numeric_ret = sb_get_icon(gwps->display->screen_type);
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         case SKIN_TOKEN_LIST_ITEM_TEXT:
         {
             struct listitem *li = (struct listitem *)SKINOFFSETTOPTR(get_skin_buffer(data), token->value.data);
+            if (!li) return NULL;
             return skinlist_get_item_text(li->offset, li->wrap, buf, buf_size);
         }
         case SKIN_TOKEN_LIST_ITEM_ROW:
-            if (intval)
-                *intval = skinlist_get_item_row() + 1;
-            snprintf(buf, buf_size, "%d",skinlist_get_item_row() + 1);
-            return buf;
+            numeric_ret = skinlist_get_item_row() + 1;
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         case SKIN_TOKEN_LIST_ITEM_COLUMN:
-            if (intval)
-                *intval = skinlist_get_item_column() + 1;
-            snprintf(buf, buf_size, "%d",skinlist_get_item_column() + 1);
-            return buf;
+            numeric_ret = skinlist_get_item_column() + 1;
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         case SKIN_TOKEN_LIST_ITEM_NUMBER:
-            if (intval)
-                *intval = skinlist_get_item_number() + 1;
-            snprintf(buf, buf_size, "%d",skinlist_get_item_number() + 1);
-            return buf;
+            numeric_ret = skinlist_get_item_number() + 1;
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         case SKIN_TOKEN_LIST_ITEM_IS_SELECTED:
             return skinlist_is_selected_item()?"s":"";
         case SKIN_TOKEN_LIST_ITEM_ICON:
         {
             struct listitem *li = (struct listitem *)SKINOFFSETTOPTR(get_skin_buffer(data), token->value.data);
+            if (!li) return NULL;
             int icon = skinlist_get_item_icon(li->offset, li->wrap);
-            if (intval)
-                *intval = icon;
-            snprintf(buf, buf_size, "%d", icon);
-            return buf;
+            numeric_ret = icon;
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         }
         case SKIN_TOKEN_LIST_NEEDS_SCROLLBAR:
             return skinlist_needs_scrollbar(gwps->display->screen_type) ? "s" : "";
-#endif
         case SKIN_TOKEN_PLAYLIST_NAME:
             return playlist_name(NULL, buf, buf_size);
 
         case SKIN_TOKEN_PLAYLIST_POSITION:
-            snprintf(buf, buf_size, "%d", playlist_get_display_index()+offset);
-            if (intval)
-                *intval = playlist_get_display_index()+offset;
-            return buf;
+            numeric_ret = playlist_get_display_index()+offset;
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
 
+        case SKIN_TOKEN_PLAYLIST_PERCENT:
+        {
+            int playlist_amt = playlist_amount();
+            if (playlist_amt <= 0)
+                return NULL;
+            int current_pos = playlist_get_display_index() + offset;
+            int percentage = current_pos * 100 / playlist_amt;
+
+            if (intval && limit != TOKEN_VALUE_ONLY)
+            {
+                numeric_ret = current_pos * limit / playlist_amt;
+            }
+            else
+            {
+                numeric_ret = percentage;
+            }
+
+            itoa_buf(buf, buf_size, percentage);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
+        }
         case SKIN_TOKEN_PLAYLIST_SHUFFLE:
             if ( global_settings.playlist_shuffle )
                 return "s";
@@ -1030,33 +1390,36 @@ const char *get_token_value(struct gui_wps *gwps,
             break;
 
         case SKIN_TOKEN_VOLUME:
-            snprintf(buf, buf_size, "%d", global_settings.volume);
+            format_sound_value_ex(buf, buf_size, SOUND_VOLUME,
+                                  global_status.volume, true);
+
             if (intval)
             {
                 int minvol = sound_min(SOUND_VOLUME);
                 if (limit == TOKEN_VALUE_ONLY)
                 {
-                    *intval = global_settings.volume;
+                    numeric_ret = global_status.volume;
                 }
-                else if (global_settings.volume == minvol)
+                else if (global_status.volume == minvol)
                 {
-                    *intval = 1;
+                    numeric_ret = 1;
                 }
-                else if (global_settings.volume == 0)
+                else if (global_status.volume == 0)
                 {
-                    *intval = limit - 1;
+                    numeric_ret = limit - 1;
                 }
-                else if (global_settings.volume > 0)
+                else if (global_status.volume > 0)
                 {
-                    *intval = limit;
+                    numeric_ret = limit;
                 }
                 else
                 {
-                    *intval = (limit-3) * (global_settings.volume - minvol - 1)
+                    numeric_ret = (limit-3) * (global_status.volume - minvol - 1)
                                 / (-1 - minvol) + 2;
                 }
             }
-            return buf;
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
 #ifdef HAVE_ALBUMART
         case SKIN_TOKEN_ALBUMART_FOUND:
             if (SKINOFFSETTOPTR(get_skin_buffer(data), data->albumart))
@@ -1067,15 +1430,16 @@ const char *get_token_value(struct gui_wps *gwps,
                 if (in_radio_screen() || (get_radio_status() != FMRADIO_OFF))
                 {
                     struct skin_albumart *aa = SKINOFFSETTOPTR(get_skin_buffer(data), data->albumart);
+                    if (!aa) return NULL;
                     struct dim dim = {aa->width, aa->height};
                     handle = radio_get_art_hid(&dim);
                 }
 #endif
-                if (handle >= 0)    
+                if (handle >= 0)
                     return "C";
             }
             return NULL;
-#endif
+#endif /* def HAVE_ALBUMART */
 
         case SKIN_TOKEN_BATTERY_PERCENT:
         {
@@ -1085,7 +1449,7 @@ const char *get_token_value(struct gui_wps *gwps,
             {
                 if (limit == TOKEN_VALUE_ONLY)
                 {
-                    *intval = l;
+                    numeric_ret = l;
                 }
                 else
                 {
@@ -1094,18 +1458,20 @@ const char *get_token_value(struct gui_wps *gwps,
                         /* First enum is used for "unknown level",
                          * last enum is used for 100%.
                          */
-                        *intval = (limit - 2) * l / 100 + 2;
+                        numeric_ret = (limit - 2) * l / 100 + 2;
                     } else {
-                        *intval = 1;
+                        numeric_ret = 1;
                     }
                 }
             }
 
             if (l > -1) {
-                snprintf(buf, buf_size, "%d", l);
-                return buf;
+                itoa_buf(buf, buf_size, l);
+                numeric_buf = buf;
+                goto gtv_ret_numeric_tag_info;
             } else {
-                return "?";
+                numeric_buf = "?";
+                goto gtv_ret_numeric_tag_info;
             }
         }
 
@@ -1167,228 +1533,35 @@ const char *get_token_value(struct gui_wps *gwps,
         case SKIN_TOKEN_PLAYBACK_STATUS:
         {
             int status = current_playmode();
-            /* music */
-            int mode = 1; /* stop */
-            if (status == STATUS_PLAY)
-                mode = 2; /* play */
-            if (state->is_fading || 
-               (status == STATUS_PAUSE  && !status_get_ffmode()))
-                mode = 3; /* pause */
-            else
-            {   /* ff / rwd */
-                if (status_get_ffmode() == STATUS_FASTFORWARD)
-                    mode = 4;
-                if (status_get_ffmode() == STATUS_FASTBACKWARD)
-                    mode = 5;
-            }
-#ifdef HAVE_RECORDING
-            /* recording */
-            if (status == STATUS_RECORD)
-                mode = 6;
-            else if (status == STATUS_RECORD_PAUSE)
-                mode = 7;
-#endif
-#if CONFIG_TUNER
-            /* radio */
-            if (status == STATUS_RADIO)
-                mode = 8;
-            else if (status == STATUS_RADIO_PAUSE)
-                mode = 9;
-#endif
-
-            if (intval) {
-                *intval = mode;
+            switch (status) {
+            case STATUS_STOP:
+                numeric_ret = 1;
+                break;
+            case STATUS_PLAY:
+                numeric_ret = 2;
+                break;
+            default:
+                numeric_ret = status + 1;
+                break;
             }
 
-            snprintf(buf, buf_size, "%d", mode-1);
-            return buf;
+            itoa_buf(buf, buf_size, numeric_ret-1);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         }
 
         case SKIN_TOKEN_REPEAT_MODE:
-            if (intval)
-                *intval = global_settings.repeat_mode + 1;
-            snprintf(buf, buf_size, "%d", global_settings.repeat_mode);
-            return buf;
+            itoa_buf(buf, buf_size, global_settings.repeat_mode);
+            numeric_ret = global_settings.repeat_mode + 1;
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
 
         case SKIN_TOKEN_RTC_PRESENT:
 #if CONFIG_RTC
-                return "c";
+            return "c";
 #else
-                return NULL;
+            return NULL;
 #endif
-
-#if CONFIG_RTC
-        case SKIN_TOKEN_RTC_12HOUR_CFG:
-            if (intval)
-                *intval = global_settings.timeformat + 1;
-            snprintf(buf, buf_size, "%d", global_settings.timeformat);
-            return buf;
-
-        case SKIN_TOKEN_RTC_DAY_OF_MONTH:
-            /* d: day of month (01..31) */
-            snprintf(buf, buf_size, "%02d", tm->tm_mday);
-            if (intval)
-                *intval = tm->tm_mday - 1;
-            return buf;
-
-        case SKIN_TOKEN_RTC_DAY_OF_MONTH_BLANK_PADDED:
-            /* e: day of month, blank padded ( 1..31) */
-            snprintf(buf, buf_size, "%2d", tm->tm_mday);
-            if (intval)
-                *intval = tm->tm_mday - 1;
-            return buf;
-
-        case SKIN_TOKEN_RTC_HOUR_24_ZERO_PADDED:
-            /* H: hour (00..23) */
-            snprintf(buf, buf_size, "%02d", tm->tm_hour);
-            if (intval)
-                *intval = tm->tm_hour;
-            return buf;
-
-        case SKIN_TOKEN_RTC_HOUR_24:
-            /* k: hour ( 0..23) */
-            snprintf(buf, buf_size, "%2d", tm->tm_hour);
-            if (intval)
-                *intval = tm->tm_hour;
-            return buf;
-
-        case SKIN_TOKEN_RTC_HOUR_12_ZERO_PADDED:
-            /* I: hour (01..12) */
-            snprintf(buf, buf_size, "%02d",
-                     (tm->tm_hour % 12 == 0) ? 12 : tm->tm_hour % 12);
-            if (intval)
-                *intval = (tm->tm_hour % 12 == 0) ? 12 : tm->tm_hour % 12;
-            return buf;
-
-        case SKIN_TOKEN_RTC_HOUR_12:
-            /* l: hour ( 1..12) */
-            snprintf(buf, buf_size, "%2d",
-                     (tm->tm_hour % 12 == 0) ? 12 : tm->tm_hour % 12);
-            if (intval)
-                *intval = (tm->tm_hour % 12 == 0) ? 12 : tm->tm_hour % 12;
-            return buf;
-
-        case SKIN_TOKEN_RTC_MONTH:
-            /* m: month (01..12) */
-            if (intval)
-                *intval = tm->tm_mon + 1;
-            snprintf(buf, buf_size, "%02d", tm->tm_mon + 1);
-            return buf;
-
-        case SKIN_TOKEN_RTC_MINUTE:
-            /* M: minute (00..59) */
-            snprintf(buf, buf_size, "%02d", tm->tm_min);
-            if (intval)
-                *intval = tm->tm_min;
-            return buf;
-
-        case SKIN_TOKEN_RTC_SECOND:
-            /* S: second (00..59) */
-            snprintf(buf, buf_size, "%02d", tm->tm_sec);
-            if (intval)
-                *intval = tm->tm_sec;
-            return buf;
-
-        case SKIN_TOKEN_RTC_YEAR_2_DIGITS:
-            /* y: last two digits of year (00..99) */
-            snprintf(buf, buf_size, "%02d", tm->tm_year % 100);
-            if (intval)
-                *intval = tm->tm_year % 100;
-            return buf;
-
-        case SKIN_TOKEN_RTC_YEAR_4_DIGITS:
-            /* Y: year (1970...) */
-            snprintf(buf, buf_size, "%04d", tm->tm_year + 1900);
-            if (intval)
-                *intval = tm->tm_year + 1900;
-            return buf;
-
-        case SKIN_TOKEN_RTC_AM_PM_UPPER:
-            /* p: upper case AM or PM indicator */
-            if (intval)
-                *intval = tm->tm_hour/12 == 0 ? 0 : 1;
-            return tm->tm_hour/12 == 0 ? "AM" : "PM";
-
-        case SKIN_TOKEN_RTC_AM_PM_LOWER:
-            /* P: lower case am or pm indicator */
-            if (intval)
-                *intval = tm->tm_hour/12 == 0 ? 0 : 1;
-            return tm->tm_hour/12 == 0 ? "am" : "pm";
-
-        case SKIN_TOKEN_RTC_WEEKDAY_NAME:
-            /* a: abbreviated weekday name (Sun..Sat) */
-            return str(LANG_WEEKDAY_SUNDAY + tm->tm_wday);
-
-        case SKIN_TOKEN_RTC_MONTH_NAME:
-            /* b: abbreviated month name (Jan..Dec) */
-            return str(LANG_MONTH_JANUARY + tm->tm_mon);
-
-        case SKIN_TOKEN_RTC_DAY_OF_WEEK_START_MON:
-            /* u: day of week (1..7); 1 is Monday */
-            if (intval)
-                *intval = (tm->tm_wday == 0) ? 7 : tm->tm_wday;
-            snprintf(buf, buf_size, "%1d", tm->tm_wday + 1);
-            return buf;
-
-        case SKIN_TOKEN_RTC_DAY_OF_WEEK_START_SUN:
-            /* w: day of week (0..6); 0 is Sunday */
-            if (intval)
-                *intval = tm->tm_wday + 1;
-            snprintf(buf, buf_size, "%1d", tm->tm_wday);
-            return buf;
-#else
-        case SKIN_TOKEN_RTC_DAY_OF_MONTH:
-        case SKIN_TOKEN_RTC_DAY_OF_MONTH_BLANK_PADDED:
-        case SKIN_TOKEN_RTC_HOUR_24_ZERO_PADDED:
-        case SKIN_TOKEN_RTC_HOUR_24:
-        case SKIN_TOKEN_RTC_HOUR_12_ZERO_PADDED:
-        case SKIN_TOKEN_RTC_HOUR_12:
-        case SKIN_TOKEN_RTC_MONTH:
-        case SKIN_TOKEN_RTC_MINUTE:
-        case SKIN_TOKEN_RTC_SECOND:
-        case SKIN_TOKEN_RTC_AM_PM_UPPER:
-        case SKIN_TOKEN_RTC_AM_PM_LOWER:
-        case SKIN_TOKEN_RTC_YEAR_2_DIGITS:
-            return "--";
-        case SKIN_TOKEN_RTC_YEAR_4_DIGITS:
-            return "----";
-        case SKIN_TOKEN_RTC_WEEKDAY_NAME:
-        case SKIN_TOKEN_RTC_MONTH_NAME:
-            return "---";
-        case SKIN_TOKEN_RTC_DAY_OF_WEEK_START_MON:
-        case SKIN_TOKEN_RTC_DAY_OF_WEEK_START_SUN:
-            return "-";
-#endif
-
-#ifdef HAVE_LCD_CHARCELLS
-        case SKIN_TOKEN_PROGRESSBAR:
-        {
-            char *end;
-            format_player_progress(gwps);
-            end = utf8encode(data->wps_progress_pat[0], buf);
-            *end = '\0';
-            return buf;
-        }
-
-        case SKIN_TOKEN_PLAYER_PROGRESSBAR:
-            if(is_new_player())
-            {
-                /* we need 11 characters (full line) for
-                    progress-bar */
-                strlcpy(buf, "           ", buf_size);
-                format_player_fullbar(gwps,buf,buf_size);
-                DEBUGF("bar='%s'\n",buf);
-            }
-            else
-            {
-                /* Tell the user if we have an OldPlayer */
-                strlcpy(buf, " <Old LCD> ", buf_size);
-            }
-            return buf;
-#endif
-
-
-#ifdef HAVE_LCD_BITMAP
         /* peakmeter */
         case SKIN_TOKEN_PEAKMETER_LEFT:
         case SKIN_TOKEN_PEAKMETER_RIGHT:
@@ -1398,85 +1571,38 @@ const char *get_token_value(struct gui_wps *gwps,
             val = token->type == SKIN_TOKEN_PEAKMETER_LEFT ?
                     left : right;
             val = peak_meter_scale_value(val, limit==1 ? MAX_PEAK : limit);
-            if (intval)
-                *intval = val;
-            snprintf(buf, buf_size, "%d", val);
+            numeric_ret = val;
+            itoa_buf(buf, buf_size, numeric_ret);
             data->peak_meter_enabled = true;
-            return buf;
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         }
-#endif
 
-#if (CONFIG_CODEC == SWCODEC)
         case SKIN_TOKEN_CROSSFADE:
 #ifdef HAVE_CROSSFADE
-            if (intval)
-                *intval = global_settings.crossfade + 1;
-            snprintf(buf, buf_size, "%d", global_settings.crossfade);
+            itoa_buf(buf, buf_size, global_settings.crossfade);
+            numeric_ret = global_settings.crossfade + 1;
 #else
-            snprintf(buf, buf_size, "%d", 0);
+            itoa_buf(buf, buf_size, 0);
 #endif
-            return buf;
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
 
-        case SKIN_TOKEN_REPLAYGAIN:
-        {
-            int globtype = global_settings.replaygain_settings.type;
-            int val;
-
-
-            if (globtype == REPLAYGAIN_OFF)
-                val = 1; /* off */
-            else
-            {
-                int type = id3_get_replaygain_mode(id3);
-
-                if (type < 0)
-                    val = 6;    /* no tag */
-                else
-                    val = type + 2;
-
-                if (globtype == REPLAYGAIN_SHUFFLE)
-                    val += 2;
-            }
-
-            if (intval)
-                *intval = val;
-
-            switch (val)
-            {
-                case 1:
-                case 6:
-                    return "+0.00 dB";
-                    break;
-                /* due to above, coming here with !id3 shouldn't be possible */
-                case 2:
-                case 4:
-                    replaygain_itoa(buf, buf_size, id3->track_level);
-                    break;
-                case 3:
-                case 5:
-                    replaygain_itoa(buf, buf_size, id3->album_level);
-                    break;
-            }
-            return buf;
-        }
-#endif  /* (CONFIG_CODEC == SWCODEC) */
-
-#if (CONFIG_CODEC != MAS3507D) && defined (HAVE_PITCHCONTROL)
+#if defined (HAVE_PITCHCONTROL)
         case SKIN_TOKEN_SOUND_PITCH:
         {
             int32_t pitch = sound_get_pitch();
             snprintf(buf, buf_size, "%ld.%ld",
                      pitch / PITCH_SPEED_PRECISION,
              (pitch  % PITCH_SPEED_PRECISION) / (PITCH_SPEED_PRECISION / 10));
-
-        if (intval)
-            *intval = pitch_speed_enum(limit, pitch,
-                           PITCH_SPEED_PRECISION * 100);
-            return buf;
+            if (intval)
+                numeric_ret = pitch_speed_enum(limit, pitch, PITCH_SPEED_PRECISION * 100);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         }
 #endif
 
-#if (CONFIG_CODEC == SWCODEC) && defined (HAVE_PITCHCONTROL)
+#if defined (HAVE_PITCHCONTROL)
     case SKIN_TOKEN_SOUND_SPEED:
     {
         int32_t pitch = sound_get_pitch();
@@ -1489,9 +1615,9 @@ const char *get_token_value(struct gui_wps *gwps,
                      speed / PITCH_SPEED_PRECISION,
              (speed  % PITCH_SPEED_PRECISION) / (PITCH_SPEED_PRECISION / 10));
         if (intval)
-            *intval = pitch_speed_enum(limit, speed,
-                           PITCH_SPEED_PRECISION * 100);
-            return buf;
+            numeric_ret = pitch_speed_enum(limit, speed, PITCH_SPEED_PRECISION * 100);
+        numeric_buf = buf;
+        goto gtv_ret_numeric_tag_info;
     }
 #endif
 
@@ -1530,18 +1656,18 @@ const char *get_token_value(struct gui_wps *gwps,
                                           token->value.i))
                 return "v";
             return NULL;
-            
         case SKIN_TOKEN_LASTTOUCH:
             {
 #ifdef HAVE_TOUCHSCREEN
-            unsigned int last_touch = touchscreen_last_touch();
+            long last_touch = touchscreen_last_touch();
             char *skin_base = get_skin_buffer(data);
             struct touchregion_lastpress *data = SKINOFFSETTOPTR(skin_base, token->value.data);
+            if (!data) return NULL;
             struct touchregion *region = SKINOFFSETTOPTR(skin_base, data->region);
             if (region)
                 last_touch = region->last_press;
 
-            if (last_touch != 0xffff &&
+            if (last_touch != -1 &&
                 TIME_BEFORE(current_tick, data->timeout + last_touch))
                 return "t";
 #endif
@@ -1549,14 +1675,26 @@ const char *get_token_value(struct gui_wps *gwps,
             return NULL;
         case SKIN_TOKEN_HAVE_TOUCH:
 #ifdef HAVE_TOUCHSCREEN
-            return "t";
-#else
+            if (touchscreen_get_mode() == TOUCHSCREEN_POINT)
+                return "t";
+#endif
             return NULL;
+
+#ifdef HAVE_QUICKSCREEN
+        case SKIN_TOKEN_TOP_QUICKSETTING_NAME:
+        case SKIN_TOKEN_TOP_QUICKSETTING_VALUE:
+        case SKIN_TOKEN_RIGHT_QUICKSETTING_NAME:
+        case SKIN_TOKEN_RIGHT_QUICKSETTING_VALUE:
+        case SKIN_TOKEN_BOTTOM_QUICKSETTING_NAME:
+        case SKIN_TOKEN_BOTTOM_QUICKSETTING_VALUE:
+        case SKIN_TOKEN_LEFT_QUICKSETTING_NAME:
+        case SKIN_TOKEN_LEFT_QUICKSETTING_VALUE:
+            return get_qs_token_value(token, buf, buf_size);
 #endif
 
         case SKIN_TOKEN_SETTING:
         {
-            const struct settings_list *s = settings+token->value.i;
+            const struct settings_list *s = token->value.xdata;
             if (intval)
             {
                 /* Handle contionals */
@@ -1571,57 +1709,65 @@ const char *get_token_value(struct gui_wps *gwps,
                             /* settings with decimals can't be used in conditionals */
                             if (sound_numdecimals(sound_setting) == 0)
                             {
-                                *intval = (*(int*)s->setting-sound_min(sound_setting))
+                                numeric_ret = (*(int*)s->setting-sound_min(sound_setting))
                                       /sound_steps(sound_setting) + 1;
                             }
                             else
-                                *intval = -1;
+                                numeric_ret = -1;
                         }
                         else if (s->flags&F_RGB)
                             /* %?St|name|<#000000|#000001|...|#FFFFFF> */
                             /* shouldn't overflow since colors are stored
                              * on 16 bits ...
                              * but this is pretty useless anyway */
-                            *intval = *(int*)s->setting + 1;
-                        else if (s->cfg_vals == NULL)
+                            numeric_ret = *(int*)s->setting + 1;
+                        else if (setting_get_cfgvals(s) == NULL)
                             /* %?St|name|<1st choice|2nd choice|...> */
-                            *intval = (*(int*)s->setting-s->int_setting->min)
+                            numeric_ret = (*(int*)s->setting-s->int_setting->min)
                                       /s->int_setting->step + 1;
                         else
                             /* %?St|name|<1st choice|2nd choice|...> */
                             /* Not sure about this one. cfg_name/vals are
                              * indexed from 0 right? */
-                            *intval = *(int*)s->setting + 1;
+                            numeric_ret = *(int*)s->setting + 1;
                         break;
                     case F_T_BOOL:
                         /* %?St|name|<if true|if false> */
-                        *intval = *(bool*)s->setting?1:2;
+                        numeric_ret = *(bool*)s->setting?1:2;
                         break;
                     case F_T_CHARPTR:
                     case F_T_UCHARPTR:
                         /* %?St|name|<if non empty string|if empty>
                          * The string's emptyness discards the setting's
                          * prefix and suffix */
-                        *intval = ((char*)s->setting)[0]?1:2;
+                        numeric_ret = ((char*)s->setting)[0]?1:2;
                         /* if there is a prefix we should ignore it here */
                         if (s->filename_setting->prefix)
-                            return (char*)s->setting;
+                        {
+                            numeric_buf = (char*)s->setting;
+                            goto gtv_ret_numeric_tag_info;
+                        }
                         break;
                     default:
                         /* This shouldn't happen ... but you never know */
-                        *intval = -1;
+                        numeric_ret = -1;
                         break;
                 }
             }
+
             /* Special handlng for filenames because we dont want to show the prefix */
             if ((s->flags&F_T_MASK) == F_T_CHARPTR ||
                 (s->flags&F_T_MASK) == F_T_UCHARPTR)
             {
                 if (s->filename_setting->prefix)
-                    return (char*)s->setting;
+                {
+                    numeric_buf = (char*)s->setting;
+                    goto gtv_ret_numeric_tag_info;
+                }
             }
-            cfg_to_string(token->value.i,buf,buf_size);
-            return buf;
+            cfg_to_string(s, buf, buf_size);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         }
         case SKIN_TOKEN_HAVE_TUNER:
 #if CONFIG_TUNER
@@ -1644,7 +1790,6 @@ const char *get_token_value(struct gui_wps *gwps,
             return NULL;
         case SKIN_TOKEN_REC_FREQ: /* order from REC_FREQ_CFG_VAL_LIST */
         {
-#if CONFIG_CODEC == SWCODEC
             unsigned long samprk;
             int rec_freq = global_settings.rec_frequency;
 
@@ -1667,75 +1812,63 @@ const char *get_token_value(struct gui_wps *gwps,
 #endif
                 samprk = rec_freq_sampr[rec_freq];
 #endif /* SIMULATOR */
-            if (intval)
+            switch (rec_freq)
             {
-                switch (rec_freq)
-                {
-                    REC_HAVE_96_(case REC_FREQ_96:
-                        *intval = 1;
-                        break;)
-                    REC_HAVE_88_(case REC_FREQ_88:
-                        *intval = 2;
-                        break;)
-                    REC_HAVE_64_(case REC_FREQ_64:
-                        *intval = 3;
-                        break;)
-                    REC_HAVE_48_(case REC_FREQ_48:
-                        *intval = 4;
-                        break;)
-                    REC_HAVE_44_(case REC_FREQ_44:
-                        *intval = 5;
-                        break;)
-                    REC_HAVE_32_(case REC_FREQ_32:
-                        *intval = 6;
-                        break;)
-                    REC_HAVE_24_(case REC_FREQ_24:
-                        *intval = 7;
-                        break;)
-                    REC_HAVE_22_(case REC_FREQ_22:
-                        *intval = 8;
-                        break;)
-                    REC_HAVE_16_(case REC_FREQ_16:
-                        *intval = 9;
-                        break;)
-                    REC_HAVE_12_(case REC_FREQ_12:
-                        *intval = 10;
-                        break;)
-                    REC_HAVE_11_(case REC_FREQ_11:
-                        *intval = 11;
-                        break;)
-                    REC_HAVE_8_(case REC_FREQ_8:
-                        *intval = 12;
-                        break;)
-                }
+                REC_HAVE_96_(case REC_FREQ_96:
+                    numeric_ret = 1;
+                    break;)
+                REC_HAVE_88_(case REC_FREQ_88:
+                    numeric_ret = 2;
+                    break;)
+                REC_HAVE_64_(case REC_FREQ_64:
+                    numeric_ret = 3;
+                    break;)
+                REC_HAVE_48_(case REC_FREQ_48:
+                    numeric_ret = 4;
+                    break;)
+                REC_HAVE_44_(case REC_FREQ_44:
+                    numeric_ret = 5;
+                    break;)
+                REC_HAVE_32_(case REC_FREQ_32:
+                    numeric_ret = 6;
+                    break;)
+                REC_HAVE_24_(case REC_FREQ_24:
+                    numeric_ret = 7;
+                    break;)
+                REC_HAVE_22_(case REC_FREQ_22:
+                    numeric_ret = 8;
+                    break;)
+                REC_HAVE_16_(case REC_FREQ_16:
+                    numeric_ret = 9;
+                    break;)
+                REC_HAVE_12_(case REC_FREQ_12:
+                    numeric_ret = 10;
+                    break;)
+                REC_HAVE_11_(case REC_FREQ_11:
+                    numeric_ret = 11;
+                    break;)
+                REC_HAVE_8_(case REC_FREQ_8:
+                    numeric_ret = 12;
+                    break;)
             }
-            snprintf(buf, buf_size, "%lu.%1lu", samprk/1000,samprk%1000);
-#else /* HWCODEC */
-            
-            static const char * const freq_strings[] =
-                {"--", "44", "48", "32", "22", "24", "16"};
-            int freq = 1 + global_settings.rec_frequency;
-#ifdef HAVE_SPDIF_REC
-            if (global_settings.rec_source == AUDIO_SRC_SPDIF)
+            /* in kHz, without trailing zeros: 44.1, 22.05, 48 */
+            snprintf(buf, buf_size, "%lu.%03lu", samprk / 1000, samprk % 1000);
             {
-                /* Can't measure S/PDIF sample rate on Archos/Sim yet */
-                freq = 0;
+                char *end = buf + strlen(buf) - 1;
+                while (*end == '0')
+                    *end-- = '\0';
+                if (*end == '.')
+                    *end = '\0';
             }
-#endif /* HAVE_SPDIF_IN */
-            if (intval)
-                *intval = freq+1; /* so the token gets a value 1<=x<=7 */
-            snprintf(buf, buf_size, "%s\n",
-                        freq_strings[global_settings.rec_frequency]);
-#endif
-            return buf;
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         }
-#if CONFIG_CODEC == SWCODEC
         case SKIN_TOKEN_REC_ENCODER:
         {
-            int rec_format = global_settings.rec_format+1; /* WAV, AIFF, WV, MPEG */
+            /* as a conditional 1 to 4: WAV, AIFF, WV, MPEG */
             if (intval)
-                *intval = rec_format;
-            switch (rec_format)
+                *intval = global_settings.rec_format + 1;
+            switch (global_settings.rec_format)
             {
                 case REC_FORMAT_PCM_WAV:
                     return "wav";
@@ -1744,123 +1877,165 @@ const char *get_token_value(struct gui_wps *gwps,
                 case REC_FORMAT_WAVPACK:
                     return "wv";
                 case REC_FORMAT_MPA_L3:
-                    return "MP3";
+                    return "mp3";
                 default:
                     return NULL;
             }
             break;
         }
-#endif
         case SKIN_TOKEN_REC_BITRATE:
-#if CONFIG_CODEC == SWCODEC
-            if (global_settings.rec_format == REC_FORMAT_MPA_L3)
+            /* MP3 only: the bitrate in kbps; as a conditional, the index of
+             * the setting, 1 for 8 kbps up to 18 for 320 kbps */
+            if (global_settings.rec_format == REC_FORMAT_MPA_L3 &&
+                global_settings.mp3_enc_config.bitrate < MP3_ENC_NUM_BITR)
             {
-                if (intval)
-                {
-                    #if 0 /* FIXME: I dont know if this is needed? */
-                    switch (1<<global_settings.mp3_enc_config.bitrate)
-                    {
-                        case MP3_BITR_CAP_8:
-                            *intval = 1;
-                            break;
-                        case MP3_BITR_CAP_16:
-                            *intval = 2;
-                            break;
-                        case MP3_BITR_CAP_24:
-                            *intval = 3;
-                            break;
-                        case MP3_BITR_CAP_32:
-                            *intval = 4;
-                            break;
-                        case MP3_BITR_CAP_40:
-                            *intval = 5;
-                            break;
-                        case MP3_BITR_CAP_48:
-                            *intval = 6;
-                            break;
-                        case MP3_BITR_CAP_56:
-                            *intval = 7;
-                            break;
-                        case MP3_BITR_CAP_64:
-                            *intval = 8;
-                            break;
-                        case MP3_BITR_CAP_80:
-                            *intval = 9;
-                            break;
-                        case MP3_BITR_CAP_96:
-                            *intval = 10;
-                            break;
-                        case MP3_BITR_CAP_112:
-                            *intval = 11;
-                            break;
-                        case MP3_BITR_CAP_128:
-                            *intval = 12;
-                            break;
-                        case MP3_BITR_CAP_144:
-                            *intval = 13;
-                            break;
-                        case MP3_BITR_CAP_160:
-                            *intval = 14;
-                            break;
-                        case MP3_BITR_CAP_192:
-                            *intval = 15;
-                            break;
-                    }
-                    #endif
-                    *intval = global_settings.mp3_enc_config.bitrate+1;
-                }
-                snprintf(buf, buf_size, "%lu", global_settings.mp3_enc_config.bitrate+1);
-                return buf;
+                unsigned long index = global_settings.mp3_enc_config.bitrate;
+                numeric_ret = index + 1;
+                snprintf(buf, buf_size, "%lu", mp3_enc_bitr[index]);
+                numeric_buf = buf;
+                goto gtv_ret_numeric_tag_info;
             }
-            else
-                return NULL; /* Fixme later */
-#else /* CONFIG_CODEC == HWCODEC */
-            if (intval)
-                *intval = global_settings.rec_quality+1;
-            snprintf(buf, buf_size, "%d", global_settings.rec_quality);
-            return buf;
-#endif
+            return NULL;
+
         case SKIN_TOKEN_REC_MONO:
-            if (!global_settings.rec_channels)
+            if (global_settings.rec_channels) /* 0 stereo, 1 mono */
                 return "m";
             return NULL;
-            
+
         case SKIN_TOKEN_REC_SECONDS:
         {
             int time = (audio_recorded_time() / HZ) % 60;
-            if (intval)
-                *intval = time;
-            snprintf(buf, buf_size, "%02d", time);
-            return buf;
+            numeric_ret = time;
+            snprintf(buf, buf_size, "%02d", numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         }
         case SKIN_TOKEN_REC_MINUTES:
         {
-            int time = (audio_recorded_time() / HZ) / 60;
-            if (intval)
-                *intval = time;
-            snprintf(buf, buf_size, "%02d", time);
-            return buf;
+            int time = (audio_recorded_time() / HZ) / 60 % 60;
+            numeric_ret = time;
+            snprintf(buf, buf_size, "%02d", numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         }
         case SKIN_TOKEN_REC_HOURS:
         {
             int time = (audio_recorded_time() / HZ) / 3600;
-            if (intval)
-                *intval = time;
-            snprintf(buf, buf_size, "%02d", time);
-            return buf;
+            numeric_ret = time;
+            snprintf(buf, buf_size, "%02d", numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         }
+
+        /* bytes recorded to the current file, as "1.5MB" */
+        case SKIN_TOKEN_REC_SIZE:
+            return output_dyn_value(buf, buf_size, audio_num_recorded_bytes(),
+                                    byte_units, 4, true);
+
+        /* seconds in the pre-record buffer; nothing unless pre-recording */
+        case SKIN_TOKEN_REC_PRERECORD:
+            if (!(audio_status() & AUDIO_STATUS_PRERECORD))
+                return NULL;
+            numeric_ret = audio_prerecorded_time() / HZ;
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
+
+        case SKIN_TOKEN_REC_CLIPCOUNT:
+            numeric_ret = pm_get_clipcount();
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
+
+        /* trigger state; as a conditional: off, ready, steady, go,
+         * post-record, retrigger, continue */
+        case SKIN_TOKEN_REC_TRIGGER:
+        {
+            static const char * const trig_name[] =
+                { "off", "ready", "steady", "go", "postrec", "retrig",
+                  "continue" };
+            int trig = peak_meter_trigger_status();
+
+            if (trig < 0 || trig >= (int)ARRAYLEN(trig_name))
+                return NULL;
+            numeric_ret = trig + 1;
+            numeric_buf = (char *)trig_name[trig];
+            goto gtv_ret_numeric_tag_info;
+        }
+
+        /* recording warnings, in hex; nothing while there are none */
+        case SKIN_TOKEN_REC_WARNING:
+            if (!(audio_status() & AUDIO_STATUS_WARNING))
+                return NULL;
+            snprintf(buf, buf_size, "%08lX",
+                     (unsigned long)pcm_rec_get_warnings());
+            return buf;
+
+        /* input source; as a conditional, the same on every target: mic,
+         * line in, digital, FM radio */
+        case SKIN_TOKEN_REC_SOURCE:
+            switch (global_settings.rec_source)
+            {
+#ifdef HAVE_MIC_REC
+                case AUDIO_SRC_MIC:
+                    numeric_ret = 1;
+                    numeric_buf = (char *)str(LANG_RECORDING_SRC_MIC);
+                    break;
+#endif
+#ifdef HAVE_LINE_REC
+                case AUDIO_SRC_LINEIN:
+                    numeric_ret = 2;
+                    numeric_buf = (char *)str(LANG_LINE_IN);
+                    break;
+#endif
+#ifdef HAVE_SPDIF_REC
+                case AUDIO_SRC_SPDIF:
+                    numeric_ret = 3;
+                    numeric_buf = (char *)str(LANG_RECORDING_SRC_DIGITAL);
+                    break;
+#endif
+#ifdef HAVE_FMRADIO_REC
+                case AUDIO_SRC_FMRADIO:
+                    numeric_ret = 4;
+                    numeric_buf = (char *)str(LANG_FM_RADIO);
+                    break;
+#endif
+                default:
+                    return NULL;
+            }
+            goto gtv_ret_numeric_tag_info;
+
+        /* gain of the current source in dB - the left channel's for line
+         * in and FM radio; nothing for a source without one */
+        case SKIN_TOKEN_REC_GAIN:
+            switch (global_settings.rec_source)
+            {
+#ifdef HAVE_MIC_REC
+                case AUDIO_SRC_MIC:
+                    format_sound_value_ex(buf, buf_size, SOUND_MIC_GAIN,
+                                          global_settings.rec_mic_gain, true);
+                    return buf;
+#endif
+#if defined(HAVE_LINE_REC) || defined(HAVE_FMRADIO_REC)
+                HAVE_LINE_REC_(case AUDIO_SRC_LINEIN:)
+                HAVE_FMRADIO_REC_(case AUDIO_SRC_FMRADIO:)
+                    format_sound_value_ex(buf, buf_size, SOUND_LEFT_GAIN,
+                                          global_settings.rec_left_gain, true);
+                    return buf;
+#endif
+                default:
+                    return NULL;
+            }
 
 #endif /* HAVE_RECORDING */
 
         case SKIN_TOKEN_CURRENT_SCREEN:
         {
             int curr_screen = get_current_activity();
-            if (intval)
-            {
-                *intval = curr_screen;
-            }
-            snprintf(buf, buf_size, "%d", curr_screen);
-            return buf;
+            numeric_ret = curr_screen;
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         }
 
         case SKIN_TOKEN_LANG_IS_RTL:
@@ -1871,10 +2046,10 @@ const char *get_token_value(struct gui_wps *gwps,
         {
             char *skin_base = get_skin_buffer(data);
             struct skin_var* var = SKINOFFSETTOPTR(skin_base, token->value.data);
-            if (intval)
-                *intval = var->value;
-            snprintf(buf, buf_size, "%d", var->value);
-            return buf;
+            numeric_ret = var->value;
+            itoa_buf(buf, buf_size, numeric_ret);
+            numeric_buf = buf;
+            goto gtv_ret_numeric_tag_info;
         }
         break;
         case SKIN_TOKEN_VAR_TIMEOUT:
@@ -1890,10 +2065,24 @@ const char *get_token_value(struct gui_wps *gwps,
             }
             return NULL;
 #endif
-
         default:
-            return NULL;
+        {
+            /* if the token is an RTC one, update the time
+               and do the necessary checks */
+            if (token->type >= SKIN_TOKENS_RTC_BEGIN
+                && token->type <= SKIN_TOKENS_RTC_END)
+            {
+                return get_rtc_token_value(token, buf, buf_size, intval);
+            }
+            /* Anything left must use the current id3 if not found returns NULL */
+            return try_id3_token(token, offset, buf, buf_size, limit, intval);
+        }
+    } /* switch */
+
+gtv_ret_numeric_tag_info:
+    if (intval)
+    {
+        *intval = numeric_ret;
     }
+    return numeric_buf;
 }
-
-

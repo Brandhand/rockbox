@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Michael Sevakis
  *
@@ -26,6 +25,7 @@
 #include "sound.h"
 #include "file.h"
 #include "pcm-internal.h"
+#include "pcm_sink.h"
 
 /* PCM interrupt routine lockout */
 static struct
@@ -48,20 +48,20 @@ static struct
 void fiq_handler(void) __attribute__((interrupt ("FIQ")));
 
 /* Mask the DMA interrupt */
-void pcm_play_lock(void)
+static void sink_lock(void)
 {
     if (++dma_play_lock.locked == 1)
         bitset32(&INTMSK, DMA2_MASK);
 }
 
 /* Unmask the DMA interrupt if enabled */
-void pcm_play_unlock(void)
+static void sink_unlock(void)
 {
     if (--dma_play_lock.locked == 0)
         bitclr32(&INTMSK, dma_play_lock.state);
 }
 
-void pcm_play_dma_init(void)
+static void sink_dma_init(void)
 {
     /* There seem to be problems when changing the IIS interface configuration
      * when a clock is not present.
@@ -94,14 +94,9 @@ void pcm_play_dma_init(void)
     bitset32(&INTMOD, DMA2_MASK);
 }
 
-void pcm_play_dma_postinit(void)
+static void sink_set_freq(uint16_t freq)
 {
-    audiohw_postinit();
-}
-
-void pcm_dma_apply_settings(void)
-{
-    audiohw_set_frequency(pcm_fsel);
+    audiohw_set_frequency(freq);
 }
 
 /* Connect the DMA and start filling the FIFO */
@@ -158,7 +153,7 @@ static void play_stop_pcm(void)
     IISCON &= ~(1<<0);
 }
 
-void pcm_play_dma_start(const void *addr, size_t size)
+static void sink_dma_start(const void *addr, size_t size)
 {
     /* Enable the IIS clock */
     bitset32(&CLKCON, 1<<17);
@@ -187,30 +182,12 @@ void pcm_play_dma_start(const void *addr, size_t size)
 }
 
 /* Promptly stop DMA transfers and stop IIS */
-void pcm_play_dma_stop(void)
+static void sink_dma_stop(void)
 {
     play_stop_pcm();
 
     /* Disconnect the IIS clock */
     bitclr32(&CLKCON, 1<<17);
-}
-
-void pcm_play_dma_pause(bool pause)
-{
-    if (pause)
-    {
-        /* pause playback on current buffer */
-        play_stop_pcm();
-    }
-    else
-    {
-        /* restart playback on current buffer */
-        /* make sure we're aligned on left channel - skip any right
-           channel sample left waiting */
-        DISRC2 = (DCSRC2 + 2) & ~0x3;
-        DCON2  = DMA_CONTROL_SETUP | (DSTAT2 & 0xFFFFE);
-        play_start_pcm();
-    }
 }
 
 void fiq_handler(void)
@@ -238,16 +215,20 @@ void fiq_handler(void)
     pcm_play_dma_status_callback(PCM_DMAST_STARTED);
 }
 
-size_t pcm_get_bytes_waiting(void)
-{
-    /* lie a little and only return full pairs */
-    return (DSTAT2 & 0xFFFFE) * 2;
-}
-
-const void * pcm_play_dma_get_peak_buffer(int *count)
-{
-    unsigned long addr = DCSRC2;
-    int cnt = DSTAT2;
-    *count = (cnt & 0xFFFFF) >> 1;
-    return (void *)((addr + 2) & ~3);
-}
+struct pcm_sink builtin_pcm_sink = {
+    .caps = {
+        .samprs       = hw_freq_sampr,
+        .num_samprs   = HW_NUM_FREQ,
+        .default_freq = HW_FREQ_DEFAULT,
+        .volume_type  = PCM_NATIVE_VOLUME_TYPE,
+    },
+    .ops = {
+        .init     = sink_dma_init,
+        .postinit = audiohw_postinit,
+        .set_freq = sink_set_freq,
+        .lock     = sink_lock,
+        .unlock   = sink_unlock,
+        .play     = sink_dma_start,
+        .stop     = sink_dma_stop,
+    },
+};

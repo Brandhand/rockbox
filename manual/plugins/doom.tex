@@ -1,4 +1,3 @@
-% $Id$ %
 \subsection{Doom}
 \screenshot{plugins/images/ss-doom}{Doom}{}
 This is the famous Doom game.
@@ -53,11 +52,12 @@ Rockdoom options, you will need to quit your current game and restart the plugin
 
   \item[InGame Main Menu. ]This menu can only be accessed from within a running game, and is displayed by
     \opt{IRIVER_H100_PAD,IRIVER_H300_PAD}{pressing \ButtonOff}%
-    \opt{IPOD_3G_PAD,IPOD_4G_PAD}{flipping your \ButtonHold{} switch a couple of times}%
+    \opt{IPOD_3G_PAD,IPOD_4G_PAD,SAMSUNG_YH92X_PAD}{flipping your \ButtonHold{} switch 
+    a couple of times}%
     \opt{IAUDIO_X5_PAD,IRIVER_H10_PAD,SANSA_E200_PAD,SANSA_C200_PAD,SANSA_CLIP_PAD%
          ,GIGABEAT_PAD,GIGABEAT_S_PAD,COWON_D2_PAD}{pressing \ButtonPower}%
     \opt{SANSA_FUZE_PAD}{pressing \ButtonHome}
-    \opt{PBELL_VIBE500_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{pressing \ButtonRec}
+    \opt{PBELL_VIBE500_PAD,SAMSUNG_YH820_PAD}{pressing \ButtonRec}
     \opt{SANSA_FUZEPLUS_PAD}{pressing \ButtonBack}
 
   \emph{New Game. } Start a new game\\
@@ -81,7 +81,7 @@ Rockdoom options, you will need to quit your current game and restart the plugin
 \begin{btnmap}
   \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,IAUDIO_X5_PAD,SANSA_E200_PAD,SANSA_FUZE_PAD,SANSA_C200_PAD,SANSA_CLIP_PAD%
       ,GIGABEAT_PAD,GIGABEAT_S_PAD,MROBE100_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH92X_PAD%
-      ,SAMSUNG_YH820_PAD}{\ButtonUp}
+      ,SAMSUNG_YH820_PAD,RG_NANO_PAD}{\ButtonUp}
   \opt{IPOD_3G_PAD,IPOD_4G_PAD}{\ButtonMenu}
   \opt{IRIVER_H10_PAD,MPIO_HD300_PAD}{\ButtonScrollUp}
   \opt{COWON_D2_PAD}{\TouchTopMiddle}
@@ -92,18 +92,18 @@ Rockdoom options, you will need to quit your current game and restart the plugin
   \nopt{IPOD_3G_PAD,IPOD_4G_PAD,COWON_D2_PAD}{
     \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,IAUDIO_X5_PAD,SANSA_E200_PAD,SANSA_FUZE_PAD,SANSA_C200_PAD,SANSA_CLIP_PAD%
         ,GIGABEAT_PAD,GIGABEAT_S_PAD,MROBE100_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH92X_PAD%
-        ,SAMSUNG_YH820_PAD}{\ButtonDown}
+        ,SAMSUNG_YH820_PAD,RG_NANO_PAD}{\ButtonDown}
     \opt{IRIVER_H10_PAD,MPIO_HD300_PAD}{\ButtonScrollDown}
     \opt{COWON_D2_PAD}{\TouchBottomMiddle}
     \opt{PBELL_VIBE500_PAD}{\ButtonCancel}
-       \opt{HAVEREMOTEKEYMAP}{& }
+        \opt{HAVEREMOTEKEYMAP}{& }
       & Down\\
   }
 %
   \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,IAUDIO_X5_PAD,SANSA_E200_PAD,SANSA_CLIP_PAD%
       ,SANSA_FUZE_PAD,SANSA_C200_PAD,GIGABEAT_PAD,GIGABEAT_S_PAD,MROBE100_PAD%
       ,IPOD_3G_PAD,IPOD_4G_PAD,IRIVER_H10_PAD,PBELL_VIBE500_PAD,SANSA_FUZEPLUS_PAD%
-      ,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonLeft}
+      ,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD,RG_NANO_PAD}{\ButtonLeft}
   \opt{MPIO_HD300_PAD}{\ButtonRew}
   \opt{COWON_D2_PAD}{\TouchMidLeft}
       \opt{HAVEREMOTEKEYMAP}{& }
@@ -112,7 +112,7 @@ Rockdoom options, you will need to quit your current game and restart the plugin
   \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,IAUDIO_X5_PAD,SANSA_E200_PAD,SANSA_CLIP_PAD%
       ,SANSA_FUZE_PAD,SANSA_C200_PAD,GIGABEAT_PAD,GIGABEAT_S_PAD,MROBE100_PAD%
       ,IPOD_3G_PAD,IPOD_4G_PAD,IRIVER_H10_PAD,PBELL_VIBE500_PAD,SANSA_FUZEPLUS_PAD%
-      ,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonRight}
+      ,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD,RG_NANO_PAD}{\ButtonRight}
   \opt{MPIO_HD300_PAD}{\ButtonFF}
   \opt{COWON_D2_PAD}{\TouchMidRight}
       \opt{HAVEREMOTEKEYMAP}{& }
@@ -127,6 +127,7 @@ Rockdoom options, you will need to quit your current game and restart the plugin
   \opt{COWON_D2_PAD}{\TouchBottomRight}
   \opt{PBELL_VIBE500_PAD}{\ButtonMenu}
   \opt{MPIO_HD300_PAD}{\ButtonEnter}
+  \opt{RG_NANO_PAD}{\ButtonR}
        \opt{HAVEREMOTEKEYMAP}{& }
     & Shoot \\
 %
@@ -139,17 +140,19 @@ Rockdoom options, you will need to quit your current game and restart the plugin
   \opt{GIGABEAT_PAD,GIGABEAT_S_PAD,MROBE100_PAD,MPIO_HD300_PAD}{\ButtonMenu}
   \opt{PBELL_VIBE500_PAD}{\ButtonOK}
   \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonRew}
+  \opt{RG_NANO_PAD}{\ButtonB}
        \opt{HAVEREMOTEKEYMAP}{& }
     & Open \\
 %
   \opt{IRIVER_H100_PAD,IRIVER_H300_PAD}{\ButtonOff}
-  \opt{IPOD_3G_PAD,IPOD_4G_PAD}{\ButtonHold{} switch}
+  \opt{IPOD_3G_PAD,IPOD_4G_PAD,SAMSUNG_YH92X_PAD}{\ButtonHold{} switch}
   \opt{IAUDIO_X5_PAD,IRIVER_H10_PAD,SANSA_E200_PAD,SANSA_C200_PAD,GIGABEAT_PAD%
       ,GIGABEAT_S_PAD,MROBE100_PAD,SANSA_CLIP_PAD}{\ButtonPower}
   \opt{SANSA_FUZE_PAD}{\ButtonHome}
   \opt{COWON_D2_PAD}{\TouchTopLeft}
-  \opt{PBELL_VIBE500_PAD,MPIO_HD300_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonRec}
+  \opt{PBELL_VIBE500_PAD,MPIO_HD300_PAD,SAMSUNG_YH820_PAD}{\ButtonRec}
   \opt{SANSA_FUZEPLUS_PAD}{\ButtonBack}
+  \opt{RG_NANO_PAD}{\ButtonStart}
        \opt{HAVEREMOTEKEYMAP}{& }
     & InGame Menu \\
 %
@@ -160,7 +163,8 @@ Rockdoom options, you will need to quit your current game and restart the plugin
   \opt{COWON_D2_PAD}{\TouchCenter}
   \opt{PBELL_VIBE500_PAD}{\ButtonPower}
   \opt{MPIO_HD300_PAD}{Long \ButtonPlay}
-  \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonFF}
+  \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonPlay}
+  \opt{RG_NANO_PAD}{\ButtonA}
        \opt{HAVEREMOTEKEYMAP}{& }
     & Enter \\
 %
@@ -174,6 +178,7 @@ Rockdoom options, you will need to quit your current game and restart the plugin
   \opt{COWON_D2_PAD}{\TouchBottomLeft}
   \opt{PBELL_VIBE500_PAD,MPIO_HD300_PAD}{\ButtonPlay}
   \opt{SANSA_FUZEPLUS_PAD}{\ButtonBottomLeft}
+  \opt{RG_NANO_PAD}{\ButtonX}
        \opt{HAVEREMOTEKEYMAP}{& }
     & Change Weapon \\
 %

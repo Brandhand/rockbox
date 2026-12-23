@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Greg White
  *
@@ -42,9 +41,7 @@
 #include "font.h"
 #include "lcd.h"
 #include "version.h"
-
-/* Show the Rockbox logo - in show_logo.c */
-extern void show_logo(void);
+#include "rbpaths.h"
 
 #define TAR_CHUNK 512
 #define TAR_HEADER_SIZE 157
@@ -126,7 +123,7 @@ static void handle_usb(int connect_timeout)
         /* Got the message - wait for disconnect */
         printf("Bootloader USB mode");
 
-        usb_acknowledge(SYS_USB_CONNECTED_ACK);
+        usb_acknowledge(SYS_USB_CONNECTED_ACK, button_get_data());
 
         while (1)
         {
@@ -155,7 +152,7 @@ static void untar(int tar_fd)
     char path[102];
     int fd, i;
     int ret;
-    size_t size = filesize(tar_fd);
+    size_t size = ffilesize(tar_fd);
 
     if (size > tarbuf_size)
     {
@@ -163,7 +160,7 @@ static void untar(int tar_fd)
         return;
     }
 
-    ret = read(tar_fd, tarbuf, filesize(tar_fd));
+    ret = read(tar_fd, tarbuf, ffilesize(tar_fd));
     if (ret < 0)
     {
         printf("couldn't read tar file (%d)", ret);

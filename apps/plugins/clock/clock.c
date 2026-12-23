@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Kévin Ferrare, graphic design 2003 Zakk Roberts
  *
@@ -44,13 +43,19 @@ const struct button_mapping* plugin_contexts[]={
 
 #define ACTION_COUNTER_TOGGLE           PLA_SELECT
 #define ACTION_COUNTER_RESET            PLA_SELECT_REPEAT
-#define ACTION_MENU                     PLA_CANCEL
 #define ACTION_MODE_NEXT                PLA_RIGHT
 #define ACTION_MODE_NEXT_REPEAT         PLA_RIGHT_REPEAT
 #define ACTION_MODE_PREV                PLA_LEFT
 #define ACTION_MODE_PREV_REPEAT         PLA_LEFT_REPEAT
+#if (CONFIG_KEYPAD == IPOD_1G2G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_3G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_4G_PAD)
+#define ACTION_MENU                     PLA_UP
+#else
+#define ACTION_MENU                     PLA_CANCEL
 #define ACTION_SKIN_NEXT                PLA_UP
 #define ACTION_SKIN_NEXT_REPEAT         PLA_UP_REPEAT
+#endif
 #define ACTION_SKIN_PREV                PLA_DOWN
 #define ACTION_SKIN_PREV_REPEAT         PLA_DOWN_REPEAT
 
@@ -59,7 +64,6 @@ const struct button_mapping* plugin_contexts[]={
  *************************/
 static void cleanup(void)
 {
-    clock_draw_restore_colors();
     if(clock_settings.general.save_settings == 1)
         save_settings();
 
@@ -139,13 +143,16 @@ enum plugin_status plugin_start(const void* parameter){
         redraw=true;/* we'll set it to false afterwards if there was no action */
         switch (button){
             case ACTION_COUNTER_TOGGLE: /* start/stop counter */
-                if(clock_settings.general.show_counter)
-                    counter_toggle(&counter);
+                show_counter = true;
+                counter_toggle(&counter);
                 break;
 
             case ACTION_COUNTER_RESET: /* reset counter */
-                if(clock_settings.general.show_counter)
+                if(show_counter)
+                {
                     counter_reset(&counter);
+                    show_counter = false;
+                }
                 break;
 
             case ACTION_MODE_NEXT_REPEAT:
@@ -165,13 +172,18 @@ enum plugin_status plugin_start(const void* parameter){
             case ACTION_SKIN_PREV:
                 clock_settings_skin_next(&clock_settings);
                 break;
+#if defined(ACTION_SKIN_NEXT) && defined(ACTION_SKIN_NEXT_REPEAT)
             case ACTION_SKIN_NEXT_REPEAT:
             case ACTION_SKIN_NEXT:
                 clock_settings_skin_previous(&clock_settings);
                 break;
+#endif
             case ACTION_MENU:
-                clock_draw_restore_colors();
+                FOR_NB_SCREENS(i)
+                    rb->viewportmanager_theme_enable(i, true, NULL);
                 exit_clock=main_menu();
+                FOR_NB_SCREENS(i)
+                    rb->viewportmanager_theme_undo(i, false);
                 break;
             default:
                 exit_on_usb(button);
@@ -183,7 +195,8 @@ enum plugin_status plugin_start(const void* parameter){
                 break;
         }
 
-        if(redraw){
+        if (redraw && !exit_clock)
+        {
             clock_draw_set_colors();
             FOR_NB_SCREENS(i)
                 clock_draw(rb->screens[i], &time, &counter);

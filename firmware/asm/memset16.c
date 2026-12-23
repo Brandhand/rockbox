@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Jens Arnold
  *
@@ -20,9 +19,10 @@
  ****************************************************************************/
 
 #include "string-extra.h" /* memset16() */
+#include <stdint.h>
 
 #define LBLOCKSIZE (sizeof(long)/2)
-#define UNALIGNED(X)   ((long)X & (sizeof(long) - 1))
+#define ROCKBOX_UNALIGNED(X)   ((uintptr_t)X & (sizeof(long) - 1))
 #define TOO_SMALL(LEN) ((LEN) < LBLOCKSIZE)
 
 void memset16(void *dst, int val, size_t len)
@@ -38,7 +38,7 @@ void memset16(void *dst, int val, size_t len)
     unsigned long buffer;
     unsigned long *aligned_addr;
 
-    if (!TOO_SMALL(len) && !UNALIGNED(dst))
+    if (!TOO_SMALL(len) && !ROCKBOX_UNALIGNED(dst))
     {
         aligned_addr = (unsigned long *)dst;
 

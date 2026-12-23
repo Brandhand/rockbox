@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright © 2008-2009 Rafaël Carré
  *
@@ -29,7 +28,9 @@
 #include "as3514.h"
 #include "audiohw.h"
 #include "mmu-arm.h"
+#include "cpucache-arm.h"
 #include "pcm-internal.h"
+#include "pcm_sink.h"
 
 #define MAX_TRANSFER (4*((1<<11)-1)) /* maximum data we can transfer via DMA
                                       * i.e. 32 bits at once (size of I2SO_DATA)
@@ -52,13 +53,13 @@ static bool volatile is_recording = false;
 #endif
 
 /* Mask the DMA interrupt */
-void pcm_play_lock(void)
+static void sink_lock(void)
 {
     ++locked;
 }
 
 /* Unmask the DMA interrupt if enabled */
-void pcm_play_unlock(void)
+static void sink_unlock(void)
 {
     if(--locked == 0 && is_playing)
     {
@@ -83,7 +84,7 @@ static void play_start_pcm(void)
 
     dma_enable_channel(0, (void*)addr, (void*)I2SOUT_DATA, DMA_PERI_I2SOUT,
                 DMAC_FLOWCTRL_DMAC_MEM_TO_PERI, true, false, size >> 2,
-                DMA_S1, dma_callback);
+                DMA_S16, dma_callback);
 }
 
 static void dma_callback(void)
@@ -118,7 +119,7 @@ static void dma_callback(void)
     }
 }
 
-void pcm_play_dma_start(const void *addr, size_t size)
+static void sink_dma_start(const void *addr, size_t size)
 {
     is_playing = true;
 
@@ -132,12 +133,10 @@ void pcm_play_dma_start(const void *addr, size_t size)
     /* force writeback */
     commit_dcache_range(dma_start_addr, dma_start_size);
 
-    bitset32(&CGU_AUDIO, (1<<11));
-
     play_start_pcm();
 }
 
-void pcm_play_dma_stop(void)
+static void sink_dma_stop(void)
 {
     is_playing = false;
 
@@ -151,46 +150,7 @@ void pcm_play_dma_stop(void)
 
     dma_release();
 
-#ifdef HAVE_RECORDING
-    if (!is_recording)
-        bitclr32(&CGU_AUDIO, (1<<11));
-#endif
-
     play_callback_pending = false;
-}
-
-void pcm_play_dma_pause(bool pause)
-{
-    is_playing = !pause;
-
-    if(pause)
-    {
-        dma_pause_channel(0);
-
-        /* if producer's buffer finished, upper layer starts anew */
-        if (dma_rem_size == 0)
-            play_callback_pending = false;
-    }
-    else
-    {
-        if (play_sub_size != 0)
-            dma_resume_channel(0);
-        /* else unlock calls the callback if sub buffers remain */
-    }
-}
-
-void pcm_play_dma_init(void)
-{
-    bitset32(&CGU_PERI, CGU_I2SOUT_APB_CLOCK_ENABLE);
-    I2SOUT_CONTROL = (1<<6) | (1<<3);  /* enable dma, stereo */
-
-    audiohw_preinit();
-    pcm_dma_apply_settings();
-}
-
-void pcm_play_dma_postinit(void)
-{
-    audiohw_postinit();
 }
 
 /* divider is 9 bits but the highest one (for 8kHz) fit in 8 bits */
@@ -209,45 +169,26 @@ static const unsigned char divider[SAMPR_NUM_FREQ] = {
     [HW_FREQ_8 ] = ((AS3525_MCLK_FREQ/128 + SAMPR_8 /2) / SAMPR_8 ) - 1,
 };
 
-static inline unsigned char mclk_divider(void)
-{
-    return divider[pcm_fsel];
-}
-
-void pcm_dma_apply_settings(void)
+static void sink_set_freq(uint16_t freq)
 {
     bitmod32(&CGU_AUDIO,
              (0<<24) |               /* I2SI_MCLK2PAD_EN = disabled */
              (0<<23) |               /* I2SI_MCLK_EN = disabled */
              (0<<14) |               /* I2SI_MCLK_DIV_SEL = unused */
              (0<<12) |               /* I2SI_MCLK_SEL = clk_main */
-                                     /* I2SO_MCLK_EN = unchanged */
-             (mclk_divider() << 2) | /* I2SO_MCLK_DIV_SEL */
+             (1<<11) |               /* I2SO_MCLK_EN */
+             (divider[freq] << 2) |  /* I2SO_MCLK_DIV_SEL */
              (AS3525_MCLK_SEL << 0), /* I2SO_MCLK_SEL */
-             0x01fff7ff);
+             0x01ffffff);
 }
 
-size_t pcm_get_bytes_waiting(void)
+static void sink_dma_init(void)
 {
-    int oldstatus = disable_irq_save();
-    size_t addr = DMAC_CH_SRC_ADDR(0);
-    size_t start_addr = (size_t)dma_start_addr;
-    size_t start_size = dma_start_size;
-    restore_interrupt(oldstatus);
+    bitset32(&CGU_PERI, CGU_I2SOUT_APB_CLOCK_ENABLE);
+    I2SOUT_CONTROL = (1<<6) | (1<<3);  /* enable dma, stereo */
 
-    return start_size - addr + start_addr;
-}
-
-const void * pcm_play_dma_get_peak_buffer(int *count)
-{
-    int oldstatus = disable_irq_save();
-    size_t addr = DMAC_CH_SRC_ADDR(0);
-    size_t start_addr = (size_t)dma_start_addr;
-    size_t start_size = dma_start_size;
-    restore_interrupt(oldstatus);
-
-    *count = (start_size - addr + start_addr) >> 2;
-    return (void*)AS3525_UNCACHED_ADDR(addr);
+    audiohw_preinit();
+    sink_set_freq(builtin_pcm_sink.caps.default_freq);
 }
 
 #ifdef HAVE_PCM_DMA_ADDRESS
@@ -259,6 +200,23 @@ void * pcm_dma_addr(void *addr)
 }
 #endif
 
+struct pcm_sink builtin_pcm_sink = {
+    .caps = {
+        .samprs       = hw_freq_sampr,
+        .num_samprs   = HW_NUM_FREQ,
+        .default_freq = HW_FREQ_DEFAULT,
+        .volume_type  = PCM_NATIVE_VOLUME_TYPE,
+    },
+    .ops = {
+        .init     = sink_dma_init,
+        .postinit = audiohw_postinit,
+        .set_freq = sink_set_freq,
+        .lock     = sink_lock,
+        .unlock   = sink_unlock,
+        .play     = sink_dma_start,
+        .stop     = sink_dma_stop,
+    },
+};
 
 /****************************************************************************
  ** Recording DMA transfer
@@ -386,9 +344,6 @@ void pcm_rec_dma_stop(void)
     rec_dma_addr = NULL;
     rec_dma_size = 0;
 
-    if (!is_playing)
-        bitclr32(&CGU_AUDIO, (1<<11));
-
     bitclr32(&CGU_PERI, CGU_I2SIN_APB_CLOCK_ENABLE);
 }
 
@@ -396,8 +351,6 @@ void pcm_rec_dma_stop(void)
 void pcm_rec_dma_start(void *addr, size_t size)
 {
     is_recording = true;
-
-    bitset32(&CGU_AUDIO, (1<<11));
 
     rec_dma_addr = addr;
     rec_dma_size = size;

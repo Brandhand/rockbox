@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Robert Bieber
  *
@@ -204,7 +203,7 @@ void ProjectExporter::checkWPS(ProjectModel* project, QString file)
     fin.close();
 
     skin_element* root;
-    root = skin_parse(contents.toAscii());
+    root = skin_parse(contents.toLatin1());
     if(!root)
     {
         addWarning(tr("Couldn't parse ") + file.split("/").last());

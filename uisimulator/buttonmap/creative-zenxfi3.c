@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 by Amaury Pouly
  *
@@ -29,24 +28,24 @@ int key_to_button(int keyboard_button)
     int new_btn = BUTTON_NONE;
     switch (keyboard_button)
     {
-        case SDLK_KP4:
+        case SDLK_KP_4:
         case SDLK_LEFT:
             new_btn = BUTTON_LEFT;
             break;
-        case SDLK_KP6:
-        case SDLK_RIGHT:
-            new_btn = BUTTON_RIGHT;
+        case SDLK_KP_6:
+        case SDLK_RETURN:
+            new_btn = BUTTON_PLAY;
             break;
-        case SDLK_KP8:
+        case SDLK_KP_8:
         case SDLK_UP:
             new_btn = BUTTON_UP;
             break;
-        case SDLK_KP2:
+        case SDLK_KP_2:
         case SDLK_DOWN:
             new_btn = BUTTON_DOWN;
             break;
-        case SDLK_PAGEDOWN:
-        case SDLK_KP3:
+        case SDLK_KP_3:
+        case SDLK_RIGHT:
             new_btn = BUTTON_MENU;
             break;
         case SDLK_KP_PLUS:
@@ -64,7 +63,7 @@ int key_to_button(int keyboard_button)
 
 struct button_map bm[] = {
     { SDLK_LEFT,         69, 303, 10, "Left" },
-    { SDLK_RIGHT,       241, 172, 10, "Right" },
+    { SDLK_RETURN,      241, 172, 10, "Play/Pause" },
     { SDLK_UP,          240,  87, 10, "Up" },
     { SDLK_DOWN,        239, 264, 10, "Down" },
     { SDLK_PAGEDOWN,    191, 303, 10, "Menu" },

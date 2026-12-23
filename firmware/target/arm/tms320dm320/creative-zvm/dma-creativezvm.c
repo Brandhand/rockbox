@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Maurus Cuelenaere
  *
@@ -73,7 +72,10 @@ void dma_ata_read(unsigned char* buf, int shortcount)
     if (!shortcount)
         return;
 
-    IO_SDRAM_SDDMASEL = 0x0820; /* 32-byte burst mode transfer */
+    IO_SDRAM_SDDMASEL = (IO_SDRAM_SDDMASEL & 0x03E0) | 0x0800; /* was =
+                                                                * 0x0820: keep
+                                                                * channel 2
+                                                                * (DSP) */
     IO_EMIF_DMAMTCSEL = 1; /* Select CS1 */
     IO_EMIF_AHBADDH = ((unsigned long)buf >> 16) & 0x7FFF; /* Set variable address */
     IO_EMIF_AHBADDL = (unsigned long)buf & 0xFFFF;
@@ -111,7 +113,10 @@ void dma_ata_write(unsigned char* buf, int wordcount)
     if (!wordcount)
         return;
 
-    IO_SDRAM_SDDMASEL = 0x0830; /* 32-byte burst mode transfer */
+    IO_SDRAM_SDDMASEL = (IO_SDRAM_SDDMASEL & 0x03E0) | 0x0810; /* was =
+                                                                * 0x0830: keep
+                                                                * channel 2
+                                                                * (DSP) */
     IO_EMIF_DMAMTCSEL = 1; /* Select CS1 */
     IO_EMIF_AHBADDH = ((unsigned long)buf >> 16) & ~(1 << 15); /* Set variable address */
     IO_EMIF_AHBADDL = (unsigned long)buf & 0xFFFF;

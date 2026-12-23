@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 by Dave Chapman
  *
@@ -25,18 +24,21 @@
 #define AUDIOHW_CAPS (BASS_CAP | TREBLE_CAP | PRESCALER_CAP | \
                       BASS_CUTOFF_CAP | TREBLE_CUTOFF_CAP | \
                       DEPTH_3D_CAP | LIN_GAIN_CAP | MIC_GAIN_CAP)
-
+/* Percentage from 0% to 100% in steps of 6.66%:
+ * Values: 0, 1, 2, ... 14, 15
+ *      => 0%, 6%, 14%, ..., 93%, 100%
+ */
 AUDIOHW_SETTING(DEPTH_3D,        "%", 0,  1,    0,   15,    0, (100 * val + 8) / 15)
 #ifdef HAVE_RECORDING
     /* PGA -17.25dB to 30.0dB in 0.75dB increments 64 steps
      * digital gain 0dB to 30.0dB in 0.5dB increments
      * we use 0.75dB fake steps through whole range
      *
-     * This combined gives -17.25 to 60.0dB 
+     * This combined gives -17.25 to 60.0dB
      */
-AUDIOHW_SETTING(LEFT_GAIN,      "dB", 2, 75,-1725, 6000,    0, val * 5)
-AUDIOHW_SETTING(RIGHT_GAIN,     "dB", 2, 75,-1725, 6000,    0, val * 5)
-AUDIOHW_SETTING(MIC_GAIN,       "dB", 2, 75,-1725, 6000, 3000, val * 5)
+AUDIOHW_SETTING(LEFT_GAIN,      "dB", 2, 75,-1725, 6000,    0)
+AUDIOHW_SETTING(RIGHT_GAIN,     "dB", 2, 75,-1725, 6000,    0)
+AUDIOHW_SETTING(MIC_GAIN,       "dB", 2, 75,-1725, 6000, 3000)
 
 void audiohw_set_recsrc(int source, bool recording);
 #endif /* HAVE_RECORDING */
@@ -181,6 +183,14 @@ AUDIOHW_SETTING(TREBLE_CUTOFF, "kHz", 0,  4,    4,    8,    4)
 #define ADDITIONAL1                 0x17
 #define ADDITIONAL1_TOEN            (1 << 0)
 #define ADDITIONAL1_DACINV          (1 << 1)
+#if defined(HAVE_WM8750)
+/* which ADC feeds the left and right channels of the output data */
+#define ADDITIONAL1_DATSEL_LR       (0 << 2)
+#define ADDITIONAL1_DATSEL_LL       (1 << 2)
+#define ADDITIONAL1_DATSEL_RR       (2 << 2)
+#define ADDITIONAL1_DATSEL_RL       (3 << 2)
+#define ADDITIONAL1_DATSEL_MASK     (3 << 2)
+#endif
 #define ADDITIONAL1_DMONOMIX_LLRR   (0 << 4)
 #define ADDITIONAL1_DMONOMIX_ML0R   (1 << 4)
 #define ADDITIONAL1_DMONOMIX_0LMR   (2 << 4)

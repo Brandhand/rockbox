@@ -20,47 +20,14 @@
 #include "plugin.h"
 #include "fixedpoint.h"
 #include "lib/playback_control.h"
+#include "lib/helper.h"
+#include "lib/pluginlib_exit.h"
 
 
 
 /* variable button definitions */
-#if CONFIG_KEYPAD == RECORDER_PAD
-#define VUMETER_QUIT BUTTON_OFF
-#define VUMETER_HELP BUTTON_ON
-#define VUMETER_MENU BUTTON_F1
-#define VUMETER_UP BUTTON_UP
-#define VUMETER_DOWN BUTTON_DOWN
-#define LABEL_HELP "ON"
-#define LABEL_QUIT "OFF"
-#define LABEL_MENU "F1"
-#define LABEL_VOLUME "UP/DOWN"
-
-#elif CONFIG_KEYPAD == ARCHOS_AV300_PAD
-#define VUMETER_QUIT BUTTON_OFF
-#define VUMETER_HELP BUTTON_ON
-#define VUMETER_MENU BUTTON_F1
-#define VUMETER_UP BUTTON_UP
-#define VUMETER_DOWN BUTTON_DOWN
-#define LABEL_HELP "ON"
-#define LABEL_QUIT "OFF"
-#define LABEL_MENU "F1"
-#define LABEL_VOLUME "UP/DOWN"
-
-#elif CONFIG_KEYPAD == ONDIO_PAD
-#define VUMETER_QUIT BUTTON_OFF
-#define VUMETER_HELP_PRE BUTTON_MENU
-#define VUMETER_HELP (BUTTON_MENU | BUTTON_REL)
-#define VUMETER_MENU_PRE BUTTON_MENU
-#define VUMETER_MENU (BUTTON_MENU | BUTTON_REPEAT)
-#define VUMETER_UP BUTTON_UP
-#define VUMETER_DOWN BUTTON_DOWN
-#define LABEL_HELP "MODE"
-#define LABEL_QUIT "OFF"
-#define LABEL_MENU "MODE.."
-#define LABEL_VOLUME "UP/DOWN"
-
-#elif (CONFIG_KEYPAD == IRIVER_H100_PAD) || \
-      (CONFIG_KEYPAD == IRIVER_H300_PAD)
+#if (CONFIG_KEYPAD == IRIVER_H100_PAD) || \
+    (CONFIG_KEYPAD == IRIVER_H300_PAD)
 #define VUMETER_QUIT BUTTON_OFF
 #define VUMETER_HELP BUTTON_ON
 #define VUMETER_MENU BUTTON_SELECT
@@ -284,14 +251,14 @@
 #define LABEL_QUIT "POWER"
 
 #elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
-#define VUMETER_QUIT       BUTTON_REC
+      (CONFIG_KEYPAD == SAMSUNG_YH92X_PAD)
+#define VUMETER_QUIT       BUTTON_REW
 #define VUMETER_HELP       BUTTON_PLAY
-#define VUMETER_MENU       BUTTON_REW
+#define VUMETER_MENU       BUTTON_LEFT
 #define VUMETER_UP         BUTTON_UP
 #define VUMETER_DOWN       BUTTON_DOWN
 #define LABEL_HELP "PLAY"
-#define LABEL_QUIT "REC"
+#define LABEL_QUIT "REW"
 #define LABEL_MENU "LEFT"
 #define LABEL_VOLUME "UP/DOWN"
 
@@ -403,6 +370,137 @@
 #define LABEL_QUIT      "Power"
 #define LABEL_MENU      "Play"
 
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+#define VUMETER_QUIT    BUTTON_POWER
+#define VUMETER_MENU    BUTTON_MENU
+#define LABEL_QUIT      "Power"
+#define LABEL_MENU      "Menu"
+
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+#define VUMETER_QUIT    (BUTTON_POWER|BUTTON_REL)
+#define VUMETER_MENU    BUTTON_SELECT
+#define VUMETER_UP      BUTTON_VOLUP
+#define VUMETER_DOWN    BUTTON_VOLDOWN
+#define VUMETER_HELP    BUTTON_UP
+#define LABEL_QUIT      "Power"
+#define LABEL_MENU      "Select"
+#define LABEL_HELP      "Up"
+#define LABEL_VOLUME    "Vol Up/Down"
+#define LABEL_MENU      "Select"
+
+#elif (CONFIG_KEYPAD == XDUOO_X3_PAD)
+#define VUMETER_QUIT    BUTTON_POWER
+#define VUMETER_HELP    BUTTON_HOME
+#define VUMETER_MENU    BUTTON_PLAY
+#define VUMETER_UP      BUTTON_VOL_UP
+#define VUMETER_DOWN    BUTTON_VOL_DOWN
+#define LABEL_HELP      "HOME"
+#define LABEL_QUIT      "POWER"
+#define LABEL_MENU      "PLAY"
+#define LABEL_VOLUME    "VOL UP/DN"
+
+#elif (CONFIG_KEYPAD == XDUOO_X3II_PAD) || (CONFIG_KEYPAD == XDUOO_X20_PAD)
+#define VUMETER_QUIT    BUTTON_POWER
+#define VUMETER_HELP    BUTTON_HOME
+#define VUMETER_MENU    BUTTON_PLAY
+#define VUMETER_UP      BUTTON_VOL_UP
+#define VUMETER_DOWN    BUTTON_VOL_DOWN
+#define LABEL_HELP      "HOME"
+#define LABEL_QUIT      "POWER"
+#define LABEL_MENU      "PLAY"
+#define LABEL_VOLUME    "VOL UP/DN"
+
+#elif (CONFIG_KEYPAD == IHIFI_770_PAD) || (CONFIG_KEYPAD == IHIFI_800_PAD)
+#define VUMETER_QUIT    BUTTON_POWER
+#define VUMETER_HELP    BUTTON_HOME
+#define VUMETER_MENU    BUTTON_PLAY
+#define VUMETER_UP      BUTTON_VOL_UP
+#define VUMETER_DOWN    BUTTON_VOL_DOWN
+#define LABEL_HELP      "HOME"
+#define LABEL_QUIT      "POWER"
+#define LABEL_MENU      "PLAY"
+#define LABEL_VOLUME    "VOL UP/DN"
+
+#elif (CONFIG_KEYPAD == EROSQ_PAD)
+#define VUMETER_QUIT    BUTTON_POWER
+#define VUMETER_HELP    BUTTON_BACK
+#define VUMETER_MENU    BUTTON_MENU
+#define VUMETER_UP      BUTTON_VOL_UP
+#define VUMETER_DOWN    BUTTON_VOL_DOWN
+#define LABEL_HELP      "BACK"
+#define LABEL_QUIT      "POWER"
+#define LABEL_MENU      "MENU"
+#define LABEL_VOLUME    "VOL UP/DN"
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+#define VUMETER_QUIT    BUTTON_POWER
+#define VUMETER_HELP    BUTTON_BACK
+#define VUMETER_MENU    BUTTON_MENU
+#define VUMETER_UP      BUTTON_VOL_UP
+#define VUMETER_DOWN    BUTTON_VOL_DOWN
+#define LABEL_HELP      "BACK"
+#define LABEL_QUIT      "POWER"
+#define LABEL_MENU      "MENU"
+#define LABEL_VOLUME    "VOL+/VOL-"
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+/* use touchscreen */
+
+#elif CONFIG_KEYPAD == MA_PAD
+#define VUMETER_QUIT    BUTTON_BACK
+#define VUMETER_HELP    BUTTON_LEFT
+#define VUMETER_MENU    BUTTON_MENU
+#define VUMETER_UP      BUTTON_UP
+#define VUMETER_DOWN    BUTTON_DOWN
+#define LABEL_HELP      "LEFT"
+#define LABEL_QUIT      "BACK"
+#define LABEL_MENU      "MENU"
+#define LABEL_VOLUME    "UP/DOWN"
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+#define VUMETER_QUIT    BUTTON_START
+#define VUMETER_HELP    BUTTON_A
+#define VUMETER_MENU    BUTTON_B
+#define VUMETER_UP      BUTTON_UP
+#define VUMETER_DOWN    BUTTON_DOWN
+#define LABEL_HELP      "A"
+#define LABEL_QUIT      "START"
+#define LABEL_MENU      "B"
+#define LABEL_VOLUME    "UP/DOWN"
+
+#elif CONFIG_KEYPAD == N3DS_PAD
+#define VUMETER_QUIT BUTTON_BACK
+#define VUMETER_HELP BUTTON_USER
+#define VUMETER_MENU BUTTON_MENU
+#define VUMETER_UP   BUTTON_UP
+#define VUMETER_DOWN BUTTON_DOWN
+#define LABEL_HELP   "Y"
+#define LABEL_QUIT   "B"
+#define LABEL_MENU   "X"
+#define LABEL_VOLUME "Up/Down"
+
+#elif CONFIG_KEYPAD == ECHO_R1_PAD
+#define VUMETER_QUIT BUTTON_POWER
+#define VUMETER_HELP BUTTON_SELECT
+#define VUMETER_MENU BUTTON_START
+#define VUMETER_UP   BUTTON_UP
+#define VUMETER_DOWN BUTTON_DOWN
+#define LABEL_HELP   "Select"
+#define LABEL_QUIT   "Power"
+#define LABEL_MENU   "Start"
+#define LABEL_VOLUME "Up/Down"
+
+#elif CONFIG_KEYPAD == PSP_PAD
+#define VUMETER_QUIT BUTTON_BACK
+#define VUMETER_HELP BUTTON_USER
+#define VUMETER_MENU BUTTON_MENU
+#define VUMETER_UP   BUTTON_UP
+#define VUMETER_DOWN BUTTON_DOWN
+#define LABEL_HELP   "Square"
+#define LABEL_QUIT   "Cross"
+#define LABEL_MENU   "Triangle"
+#define LABEL_VOLUME "Up/Down"
+
 #else
 #error No keymap defined!
 #endif
@@ -429,10 +527,6 @@
 #ifndef LABEL_VOLUME
 #define LABEL_VOLUME      "UP/DOWN"
 #endif
-#endif
-
-#if defined(SIMULATOR) && (CONFIG_CODEC != SWCODEC)
-#define mas_codec_readreg(x) rand()%MAX_PEAK
 #endif
 
 /* Defines x positions on a logarithmic (dBfs) scale. */
@@ -494,7 +588,7 @@ int screen_foreground;
 #define MAX_PEAK 0x8000
 
 /* gap at the top for left/right etc */
-#define NEEDLE_TOP 25
+#define NEEDLE_TOP SYSFONT_HEIGHT*3+1
 
 /* pow(M_E, 5) * 65536 */
 #define E_POW_5 9726404
@@ -506,7 +600,7 @@ struct saved_settings {
     bool analog_minimeters;
     bool digital_minimeters;
     int analog_decay;
-    int digital_decay; 
+    int digital_decay;
 } vumeter_settings;
 
 static void reset_settings(void) {
@@ -516,7 +610,7 @@ static void reset_settings(void) {
     vumeter_settings.analog_minimeters=true;
     vumeter_settings.digital_minimeters=false;
     vumeter_settings.analog_decay=3;
-    vumeter_settings.digital_decay=0; 
+    vumeter_settings.digital_decay=0;
 }
 
 static void calc_scales(void)
@@ -576,13 +670,12 @@ static void save_settings(void) {
 static void change_volume(int delta) {
     int minvol = rb->sound_min(SOUND_VOLUME);
     int maxvol = rb->sound_max(SOUND_VOLUME);
-    int vol = rb->global_settings->volume + delta;
+    int vol = rb->global_status->volume + delta;
 
     if (vol > maxvol) vol = maxvol;
     else if (vol < minvol) vol = minvol;
-    if (vol != rb->global_settings->volume) {
+    if (vol != rb->global_status->volume) {
         rb->sound_set(SOUND_VOLUME, vol);
-        rb->global_settings->volume = vol;
         rb->lcd_putsxyf(0,0, "%d", vol);
         rb->lcd_update();
         rb->sleep(HZ/12);
@@ -594,11 +687,11 @@ static bool vu_meter_menu(void)
     int selection;
     bool menu_quit = false;
     bool exit = false;
-    
-    MENUITEM_STRINGLIST(menu,"VU Meter Menu",NULL,"Meter Type","Scale",
+
+    MENUITEM_STRINGLIST(menu,"VU Meter",NULL,"Meter Type","Scale",
                         "Minimeters","Decay Speed","Playback Control",
                         "Quit");
-    
+
     static const struct opt_items meter_type_option[2] = {
         { "Analog", -1 },
         { "Digital", -1 },
@@ -614,14 +707,16 @@ static bool vu_meter_menu(void)
         { "Very Slow", -1 },
     };
 
+    FOR_NB_SCREENS(i)
+        rb->viewportmanager_theme_enable(i, true, NULL);
     while (!menu_quit) {
         switch(rb->do_menu(&menu, &selection, NULL, false))
         {
             case 0:
-                rb->set_option("Meter Type", &vumeter_settings.meter_type, INT,
+                rb->set_option("Meter Type", &vumeter_settings.meter_type, RB_INT,
                                meter_type_option, 2, NULL);
                 break;
-                
+
             case 1:
                 if(vumeter_settings.meter_type==ANALOG)
                 {
@@ -634,7 +729,7 @@ static bool vu_meter_menu(void)
                                          "dBfs", -1, "Linear", -1, NULL);
                 }
                 break;
-                
+
             case 2:
                 if(vumeter_settings.meter_type==ANALOG)
                 {
@@ -647,16 +742,16 @@ static bool vu_meter_menu(void)
                                  &vumeter_settings.digital_minimeters);
                 }
                 break;
-                
+
             case 3:
                 if(vumeter_settings.meter_type==ANALOG)
                 {
-                    rb->set_option("Decay Speed", &vumeter_settings.analog_decay, INT, 
+                    rb->set_option("Decay Speed", &vumeter_settings.analog_decay, RB_INT,
                                decay_speed_option, 7, NULL);
                 }
                 else
                 {
-                    rb->set_option("Decay Speed", &vumeter_settings.digital_decay, INT, 
+                    rb->set_option("Decay Speed", &vumeter_settings.digital_decay, RB_INT,
                                decay_speed_option, 7, NULL);
                 }
                 break;
@@ -673,34 +768,36 @@ static bool vu_meter_menu(void)
                 break;
         }
     }
+    FOR_NB_SCREENS(i)
+        rb->viewportmanager_theme_undo(i, false);
     /* the menu uses the userfont, set it back to sysfont */
     rb->lcd_setfont(FONT_SYSFIXED);
     return exit;
 }
 
 static void draw_analog_minimeters(void) {
-    rb->lcd_mono_bitmap(sound_speaker, quarter_width-28, 12, 4, 8);
+    rb->lcd_mono_bitmap(sound_speaker, quarter_width-28, SYSFONT_HEIGHT+4, 4, 8);
     rb->lcd_set_drawmode(DRMODE_FG);
     if(analog_mini_1<left_needle_top_x)
-        rb->lcd_mono_bitmap(sound_low_level, quarter_width-23, 12, 2, 8);
+        rb->lcd_mono_bitmap(sound_low_level, quarter_width-23, SYSFONT_HEIGHT+4, 2, 8);
     if(analog_mini_2<left_needle_top_x)
-        rb->lcd_mono_bitmap(sound_med_level, quarter_width-21, 12, 2, 8);
+        rb->lcd_mono_bitmap(sound_med_level, quarter_width-21, SYSFONT_HEIGHT+4, 2, 8);
     if(analog_mini_3<left_needle_top_x)
-        rb->lcd_mono_bitmap(sound_high_level, quarter_width-19, 12, 2, 8);
+        rb->lcd_mono_bitmap(sound_high_level, quarter_width-19, SYSFONT_HEIGHT+4, 2, 8);
     if(analog_mini_4<left_needle_top_x)
-        rb->lcd_mono_bitmap(sound_max_level, quarter_width-16, 12, 3, 8);
+        rb->lcd_mono_bitmap(sound_max_level, quarter_width-16, SYSFONT_HEIGHT+4, 3, 8);
 
     rb->lcd_set_drawmode(DRMODE_SOLID);
-    rb->lcd_mono_bitmap(sound_speaker, quarter_width+half_width-30, 12, 4, 8);
+    rb->lcd_mono_bitmap(sound_speaker, quarter_width+half_width-30, SYSFONT_HEIGHT+4, 4, 8);
     rb->lcd_set_drawmode(DRMODE_FG);
     if(analog_mini_1<(right_needle_top_x-half_width))
-        rb->lcd_mono_bitmap(sound_low_level, quarter_width+half_width-25, 12, 2, 8);
+        rb->lcd_mono_bitmap(sound_low_level, quarter_width+half_width-25, SYSFONT_HEIGHT+4, 2, 8);
     if(analog_mini_2<(right_needle_top_x-half_width))
-        rb->lcd_mono_bitmap(sound_med_level, quarter_width+half_width-23, 12, 2, 8);
+        rb->lcd_mono_bitmap(sound_med_level, quarter_width+half_width-23, SYSFONT_HEIGHT+4, 2, 8);
     if(analog_mini_3<(right_needle_top_x-half_width))
-        rb->lcd_mono_bitmap(sound_high_level, quarter_width+half_width-21, 12, 2, 8);
+        rb->lcd_mono_bitmap(sound_high_level, quarter_width+half_width-21, SYSFONT_HEIGHT+4, 2, 8);
     if(analog_mini_4<(right_needle_top_x-half_width))
-        rb->lcd_mono_bitmap(sound_max_level, quarter_width+half_width-18, 12, 3, 8);
+        rb->lcd_mono_bitmap(sound_max_level, quarter_width+half_width-18, SYSFONT_HEIGHT+4, 3, 8);
     rb->lcd_set_drawmode(DRMODE_SOLID);
 }
 
@@ -734,25 +831,14 @@ static void draw_digital_minimeters(void) {
     if(8<(num_right_leds))
         rb->lcd_mono_bitmap(sound_max_level, 46, half_height+8, 3, 8);
     rb->lcd_set_drawmode(DRMODE_SOLID);
-    
+
 #ifdef HAVE_LCD_COLOR
     rb->lcd_set_foreground(screen_foreground);
 #endif
 }
 
-static void analog_meter(void) {
-
-#if (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-    int left_peak = rb->mas_codec_readreg(0xC);
-    int right_peak = rb->mas_codec_readreg(0xD);
-#elif (CONFIG_CODEC == SWCODEC)
-    static struct pcm_peaks peaks;
-    rb->mixer_channel_calculate_peaks(PCM_MIXER_CHAN_PLAYBACK,
-                                      &peaks);
-    #define left_peak peaks.left
-    #define right_peak peaks.right
-#endif
-
+static void draw_analog_meter(uint32_t left_peak, uint32_t right_peak)
+{
     if(vumeter_settings.analog_use_db_scale) {
         left_needle_top_x = analog_db_scale[left_peak * half_width / MAX_PEAK];
         right_needle_top_x = analog_db_scale[right_peak * half_width / MAX_PEAK] + half_width;
@@ -788,12 +874,12 @@ static void analog_meter(void) {
     rb->lcd_set_drawmode(DRMODE_SOLID);
 
     /* Show Left/Right */
-    rb->lcd_putsxy(quarter_width-12, 12, "Left");
-    rb->lcd_putsxy(half_width+quarter_width-12, 12, "Right");
+    rb->lcd_putsxy(quarter_width-12, SYSFONT_HEIGHT+4, "Left");
+    rb->lcd_putsxy(half_width+quarter_width-12, SYSFONT_HEIGHT+4, "Right");
 
     /* Line above/below  the Left/Right text */
-    rb->lcd_hline(0,LCD_WIDTH-1,9);
-    rb->lcd_hline(0,LCD_WIDTH-1,21);
+    rb->lcd_hline(0,LCD_WIDTH-1,SYSFONT_HEIGHT+1);
+    rb->lcd_hline(0,LCD_WIDTH-1,SYSFONT_HEIGHT*2+5);
 
     for(i=0; i<half_width; i++) {
         rb->lcd_drawpixel(i, (y_values[i])-2);
@@ -801,18 +887,8 @@ static void analog_meter(void) {
     }
 }
 
-static void digital_meter(void) {
-#if (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-    int left_peak = rb->mas_codec_readreg(0xC);
-    int right_peak = rb->mas_codec_readreg(0xD);
-#elif (CONFIG_CODEC == SWCODEC)
-    static struct pcm_peaks peaks;
-    rb->mixer_channel_calculate_peaks(PCM_MIXER_CHAN_PLAYBACK,
-                                      &peaks);
-    #define left_peak peaks.left
-    #define right_peak peaks.right
-#endif
-
+static void draw_digital_meter(uint32_t left_peak, uint32_t right_peak)
+{
     if(vumeter_settings.digital_use_db_scale) {
         num_left_leds = digital_db_scale[left_peak * 44 / MAX_PEAK];
         num_right_leds = digital_db_scale[right_peak * 44 / MAX_PEAK];
@@ -845,10 +921,10 @@ static void digital_meter(void) {
         rb->lcd_set_foreground(LCD_RGBPACK(255, 255 - 23 * i, 0));
 #endif
         rb->lcd_fillrect((digital_lead + (i*digital_block_width)),
-            (half_height + 20), digital_block_width - digital_block_gap, 
+            (half_height + 20), digital_block_width - digital_block_gap,
             digital_block_height);
     }
-    
+
 #ifdef HAVE_LCD_COLOR
     rb->lcd_set_foreground(screen_foreground);
 #endif
@@ -872,7 +948,40 @@ static void digital_meter(void) {
     rb->lcd_hline(0,LCD_WIDTH-1,half_height+3);
 }
 
-enum plugin_status plugin_start(const void* parameter) {
+static void draw_title(void)
+{
+    static unsigned int sampr;
+    static int x;
+    static char title[16];
+
+    if (sampr != rb->mixer_get_frequency())
+    {
+        sampr = rb->mixer_get_frequency();
+        if ((sampr % 1000) < 100)
+            rb->snprintf(title, sizeof title, "VU %d kHz",
+                         sampr / 1000);
+        else
+            rb->snprintf(title, sizeof title, "VU %d.%u kHz",
+                         sampr / 1000, (sampr % 1000) / 100);
+
+        rb->font_getstringsize(title, &x, NULL, FONT_SYSFIXED);
+        x = half_width - (x/2); /* centered */
+    }
+    rb->lcd_putsxy(x, 0, title);
+}
+
+static void vu_meter_cleanup(void)
+{
+    /* Turn on backlight timeout (revert to settings) */
+    backlight_use_settings();
+
+    FOR_NB_SCREENS(i)
+        rb->viewportmanager_theme_undo(i, false);
+}
+
+enum plugin_status plugin_start(const void* parameter)
+{
+    static struct pcm_peaks peaks;
     int button;
 #if defined(VUMETER_HELP_PRE) || defined(VUMETER_MENU_PRE)
     int lastbutton = BUTTON_NONE;
@@ -882,22 +991,40 @@ enum plugin_status plugin_start(const void* parameter) {
 
     calc_scales();
 
+    atexit(vu_meter_cleanup);
+
     load_settings();
     rb->lcd_setfont(FONT_SYSFIXED);
 #ifdef HAVE_LCD_COLOR
     screen_foreground = rb->lcd_get_foreground();
 #endif
 
+     /* Turn off backlight timeout */
+    backlight_ignore_timeout();
+
+    /* undo in vu_meter_cleanup */
+    FOR_NB_SCREENS(i)
+        rb->viewportmanager_theme_enable(i, false, NULL);
+
     while (1)
     {
         rb->lcd_clear_display();
 
-        rb->lcd_putsxy(half_width-23, 0, "VU Meter");
+        draw_title();
 
-        if(vumeter_settings.meter_type==ANALOG)
-            analog_meter();
+#ifdef USB_ENABLE_AUDIO
+        if (rb->usb_audio_get_playing())
+            rb->mixer_channel_calculate_peaks(PCM_MIXER_CHAN_USBAUDIO,
+                                              &peaks);
         else
-            digital_meter();
+#endif
+            rb->mixer_channel_calculate_peaks(PCM_MIXER_CHAN_PLAYBACK,
+                                              &peaks);
+
+        if(vumeter_settings.meter_type == ANALOG)
+            draw_analog_meter(peaks.left, peaks.right);
+        else
+            draw_digital_meter(peaks.left, peaks.right);
 
         rb->lcd_update();
 

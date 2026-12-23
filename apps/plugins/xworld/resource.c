@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2014 Franklin Wei, Benjamin Brown
  * Copyright (C) 2004 Gregory Montoir
@@ -84,7 +83,9 @@ void res_readEntries(struct Resource* res) {
     File f;
     file_create(&f, false);
 
+#ifdef XWORLD_DEBUG
     int resourceCounter = 0;
+#endif
 
     if (!file_open(&f, "memlist.bin", res->_dataDir, "rb")) {
         error("Could not open 'MEMLIST.BIN', data files missing");
@@ -140,7 +141,9 @@ void res_readEntries(struct Resource* res) {
               memEntry->size,
               memEntry->size ? (memEntry->size - memEntry->packedSize) / (float)memEntry->size * 100.0f : 0.0f);
 
+#ifdef XWORLD_DEBUG
         resourceCounter++;
+#endif
 
         res->_numMemList++;
         memEntry++;
@@ -354,12 +357,14 @@ void res_allocMemBlock(struct Resource* res) {
         rb->audio_stop();
     /* steal the audio buffer */
     size_t sz;
-    /* memory usage is as follows:
-       [VM memory - 600K]
-       [Framebuffers - 128K]
-       [Temporary framebuffer - 192K]
-       [String table buffer]
-    */
+    /* memory usage is first statically allocated, then the remainder is used dynamically:
+     * static:
+     *  [VM memory - 600K]
+     *  [Framebuffers - 128K]
+     *  [Temporary framebuffer - 192K]
+     * dynamic:
+     *  [String table buffer]
+     */
     res->_memPtrStart = rb->plugin_get_audio_buffer(&sz);
     if(sz < MEM_BLOCK_SIZE + (4 * VID_PAGE_SIZE) + 320 * 200 * sizeof(fb_data))
     {
@@ -369,7 +374,7 @@ void res_allocMemBlock(struct Resource* res) {
     res->sys->membuf = res->_memPtrStart + ( MEM_BLOCK_SIZE + (4 * VID_PAGE_SIZE) + 320 * 200 * sizeof(fb_data));
     res->sys->bytes_left = sz - (MEM_BLOCK_SIZE + (4 * VID_PAGE_SIZE) + 320 * 200 * sizeof(fb_data));
 
-    debug(DBG_RES, "audiobuf is %d bytes in size", sz);
+    debug(DBG_RES, "audiobuf is %d bytes in size (%d bytes left)", sz, res->sys->bytes_left);
 
     res->_scriptBakPtr = res->_scriptCurPtr = res->_memPtrStart;
     res->_vidBakPtr = res->_vidCurPtr = res->_memPtrStart + MEM_BLOCK_SIZE - 0x800 * 16; //0x800 = 2048, so we have 32KB free for vidBack and vidCur

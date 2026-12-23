@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Michael Sevakis
  *
@@ -21,15 +20,17 @@
 #include <stdlib.h>
 #include "system.h"
 #include "kernel.h"
+#include "panic.h"
 
 /* Define LOGF_ENABLE to enable logf output in this file */
-/*#define LOGF_ENABLE*/
+//#define LOGF_ENABLE
 #include "logf.h"
 #include "audio.h"
 #include "sound.h"
 #include "general.h"
 #include "pcm-internal.h"
 #include "pcm_mixer.h"
+#include "pcm_sw_volume.h"
 
 /**
  * Aspects implemented in the target-specific portion:
@@ -37,30 +38,24 @@
  * ==Playback==
  *   Public -
  *      pcm_postinit
- *      pcm_get_bytes_waiting
  *      pcm_play_lock
  *      pcm_play_unlock
  *   Semi-private -
  *      pcm_play_dma_complete_callback
  *      pcm_play_dma_status_callback
- *      pcm_play_dma_init
- *      pcm_play_dma_postinit
- *      pcm_play_dma_start
- *      pcm_play_dma_stop
- *      pcm_play_dma_pause
- *      pcm_play_dma_get_peak_buffer
+ *      pcm_get_current_sink
+ *      pcm_sink.init
+ *      pcm_sink.postinit
+ *      pcm_sink.play
+ *      pcm_sink.stop
  *   Data Read/Written within TSP -
- *      pcm_sampr (R)
- *      pcm_fsel (R)
- *      pcm_curr_sampr (R)
  *      pcm_playing (R)
- *      pcm_paused (R)
  *
  * ==Playback/Recording==
  *   Public -
  *      pcm_dma_addr
  *   Semi-private -
- *      pcm_dma_apply_settings
+ *      pcm_sink.set_freq
  *
  * ==Recording==
  *   Public -
@@ -83,7 +78,19 @@
  */
 
 /* 'true' when all stages of pcm initialization have completed */
-static bool pcm_is_ready = false;
+static volatile bool pcm_is_ready[PCM_SINK_NUM] SHAREDBSS_ATTR = { false };
+
+#ifdef USB_ENABLE_IAP
+extern struct pcm_sink iap_pcm_sink;
+#endif
+
+static struct pcm_sink* sinks[PCM_SINK_NUM] = {
+    [PCM_SINK_BUILTIN] = &builtin_pcm_sink,
+#ifdef USB_ENABLE_IAP
+    [PCM_SINK_IAP] = &iap_pcm_sink,
+#endif
+};
+static enum pcm_sink_ids cur_sink SHAREDBSS_ATTR = PCM_SINK_BUILTIN;
 
 /* The registered callback function to ask for more mp3 data */
 volatile pcm_play_callback_type
@@ -93,98 +100,57 @@ volatile pcm_status_callback_type
     pcm_play_status_callback SHAREDBSS_ATTR = NULL;
 /* PCM playback state */
 volatile bool pcm_playing SHAREDBSS_ATTR = false;
-/* PCM paused state. paused implies playing */
-volatile bool pcm_paused SHAREDBSS_ATTR = false;
-/* samplerate of currently playing audio - undefined if stopped */
-unsigned long pcm_curr_sampr SHAREDBSS_ATTR = 0;
-/* samplerate waiting to be set */
-unsigned long pcm_sampr SHAREDBSS_ATTR = HW_SAMPR_DEFAULT;
-/* samplerate frequency selection index */
-int pcm_fsel SHAREDBSS_ATTR = HW_FREQ_DEFAULT;
 
-static void pcm_play_data_start_int(const void *addr, size_t size);
-static void pcm_play_pause_int(bool play);
-void pcm_play_stop_int(void);
+struct pcm_sink* pcm_get_current_sink(void)
+{
+    return sinks[cur_sink];
+}
 
-#if !defined(HAVE_SW_VOLUME_CONTROL) || defined(PCM_SW_VOLUME_UNBUFFERED)
 /** Standard hw volume/unbuffered control functions - otherwise, see
  ** pcm_sw_volume.c **/
 static inline void pcm_play_dma_start_int(const void *addr, size_t size)
 {
-#ifdef HAVE_SW_VOLUME_CONTROL
+#ifdef WANT_SWVOL
+    if (sinks[cur_sink]->caps.volume_type == PCM_SINK_SWVOL) {
+        pcm_play_dma_start_int_swvol(addr, size);
+        return;
+    }
     /* Smoothed transition might not have happened so sync now */
     pcm_sync_pcm_factors();
 #endif
-    pcm_play_dma_start(addr, size);
-}
-
-static inline void pcm_play_dma_pause_int(bool pause)
-{
-    if (pause || pcm_get_bytes_waiting() > 0)
-    {
-        pcm_play_dma_pause(pause);
-    }
-    else
-    {
-        logf(" no data");
-        pcm_play_data_start_int(NULL, 0);
-    }
+    sinks[cur_sink]->ops.play(addr, size);
 }
 
 static inline void pcm_play_dma_stop_int(void)
 {
-    pcm_play_dma_stop();
-}
-
-static inline const void * pcm_play_dma_get_peak_buffer_int(int *count)
-{
-    return pcm_play_dma_get_peak_buffer(count);
+#ifdef WANT_SWVOL
+    if (sinks[cur_sink]->caps.volume_type == PCM_SINK_SWVOL) {
+        pcm_play_dma_stop_int_swvol();
+        return;
+    }
+#endif
+    sinks[cur_sink]->ops.stop();
 }
 
 bool pcm_play_dma_complete_callback(enum pcm_dma_status status,
                                     const void **addr, size_t *size)
 {
+#ifdef WANT_SWVOL
+    if (sinks[cur_sink]->caps.volume_type == PCM_SINK_SWVOL) {
+        return pcm_play_dma_complete_callback_swvol(status, addr, size);
+    }
+#endif
     /* Check status callback first if error */
     if (status < PCM_DMAST_OK)
         status = pcm_play_dma_status_callback(status);
 
-    if (status >= PCM_DMAST_OK && pcm_get_more_int(addr, size))
+    if (status >= PCM_DMAST_OK && pcm_get_more_int(addr, size)) {
         return true;
+    }
 
     /* Error, callback missing or no more DMA to do */
     pcm_play_stop_int();
     return false;
-}
-#endif /* !HAVE_SW_VOLUME_CONTROL || PCM_SW_VOLUME_UNBUFFERED */
-
-static void pcm_play_data_start_int(const void *addr, size_t size)
-{
-    ALIGN_AUDIOBUF(addr, size);
-
-    if ((addr && size) || pcm_get_more_int(&addr, &size))
-    {
-        pcm_apply_settings();
-        logf(" pcm_play_dma_start_int");
-        pcm_play_dma_start_int(addr, size);
-        pcm_playing = true;
-        pcm_paused = false;
-    }
-    else
-    {
-        /* Force a stop */
-        logf(" pcm_play_stop_int");
-        pcm_play_stop_int();
-    }
-}
-
-static void pcm_play_pause_int(bool play)
-{
-    if (play)
-        pcm_apply_settings();
-
-    logf(" pcm_play_dma_pause_int");
-    pcm_play_dma_pause_int(!play);
-    pcm_paused = !play && pcm_playing;
 }
 
 void pcm_play_stop_int(void)
@@ -192,13 +158,12 @@ void pcm_play_stop_int(void)
     pcm_play_dma_stop_int();
     pcm_callback_for_more = NULL;
     pcm_play_status_callback = NULL;
-    pcm_paused = false;
     pcm_playing = false;
 }
 
 static void pcm_wait_for_init(void)
 {
-    while (!pcm_is_ready)
+    while (!pcm_is_ready[cur_sink])
         sleep(0);
 }
 
@@ -260,7 +225,15 @@ void pcm_do_peak_calculation(struct pcm_peaks *peaks, bool active,
 
     if (active)
     {
-        int framecount = peaks->period*pcm_curr_sampr / HZ;
+        struct pcm_sink* sink = sinks[cur_sink];
+        if (sink->configured_freq == -1U)
+        {
+            logf("not configured yet");
+            return;
+        }
+
+        unsigned long sampr = sink->caps.samprs[sink->configured_freq];
+        int framecount = peaks->period * sampr / HZ;
         count = MIN(framecount, count);
 
         if (count > 0)
@@ -274,37 +247,9 @@ void pcm_do_peak_calculation(struct pcm_peaks *peaks, bool active,
     }
 }
 
-void pcm_calculate_peaks(int *left, int *right)
-{
-    /* peak data for the global peak values - i.e. what the final output is */
-    static struct pcm_peaks peaks;
-
-    int count;
-    const void *addr = pcm_play_dma_get_peak_buffer_int(&count);
-
-    pcm_do_peak_calculation(&peaks, pcm_playing && !pcm_paused,
-                            addr, count);
-
-    if (left)
-        *left = peaks.left;
-
-    if (right)
-        *right = peaks.right;
-}
-
-const void * pcm_get_peak_buffer(int *count)
-{
-    return pcm_play_dma_get_peak_buffer_int(count);
-}
-
 bool pcm_is_playing(void)
 {
     return pcm_playing;
-}
-
-bool pcm_is_paused(void)
-{
-    return pcm_paused;
 }
 
 /****************************************************************************
@@ -312,16 +257,27 @@ bool pcm_is_paused(void)
  * interface
  */
 
+void pcm_play_lock(void) {
+    sinks[cur_sink]->ops.lock();
+}
+
+void pcm_play_unlock(void) {
+    sinks[cur_sink]->ops.unlock();
+}
+
 /* This should only be called at startup before any audio playback or
    recording is attempted */
 void pcm_init(void)
 {
     logf("pcm_init");
 
-    pcm_set_frequency(HW_SAMPR_DEFAULT);
-
-    logf(" pcm_play_dma_init");
-    pcm_play_dma_init();
+    for(size_t i = 0; i < PCM_SINK_NUM; i += 1) {
+        struct pcm_sink* sink = sinks[i];
+        pcm_is_ready[i] = false;
+        sink->pending_freq = sink->caps.default_freq;
+        sink->configured_freq = -1U;
+        sink->ops.init();
+    }
 }
 
 /* Finish delayed init */
@@ -329,16 +285,85 @@ void pcm_postinit(void)
 {
     logf("pcm_postinit");
 
-    logf(" pcm_play_dma_postinit");
+    for(size_t i = 0; i < PCM_SINK_NUM; i += 1) {
+        struct pcm_sink* sink = sinks[i];
+        sink->ops.postinit();
+        pcm_is_ready[i] = true;
+    }
 
-    pcm_play_dma_postinit();
-
-    pcm_is_ready = true;
+    /* Ensure mixer is in a sane state */
+    mixer_set_frequency(pcm_get_frequency());
 }
 
 bool pcm_is_initialized(void)
 {
-    return pcm_is_ready;
+    return pcm_is_ready[cur_sink];
+}
+
+enum pcm_sink_ids pcm_current_sink(void)
+{
+    return cur_sink;
+}
+
+const struct pcm_sink_caps* pcm_sink_caps(enum pcm_sink_ids sink)
+{
+    return &sinks[sink]->caps;
+}
+
+const struct pcm_sink_caps* pcm_current_sink_caps(void)
+{
+    return pcm_sink_caps(pcm_current_sink());
+}
+
+bool pcm_switch_sink(enum pcm_sink_ids sink)
+{
+    logf("pcm_switch_sink %d to %d", cur_sink, sink);
+    if(sink >= PCM_SINK_NUM) {
+        return false;
+    }
+
+    if(cur_sink == sink) {
+        return true;
+    }
+
+    /*
+     * If PCM_SINK_NUM == 1, GCC 9.5 can infer that cur_sink
+     * must be nonzero here (because of the above checks) and
+     * issue a -Warray-bounds warning. This only happens on
+     * some architectures (ARM), and oddly enough, only when
+     * cur_sink is an enum type.
+     *
+     * Since this situation isn't possible outside of memory
+     * corruption we can just tell the compiler to assume it
+     * can't happen. This avoids the warning, and saves a bit
+     * of code size since none of the code below is reachable
+     * when there's only one PCM sink.
+     */
+    ASSUME(cur_sink < PCM_SINK_NUM);
+
+    /* save current sink before switching */
+    struct pcm_sink* old_sink = sinks[cur_sink];
+
+    /* update sink index */
+    cur_sink = sink;
+    /* synchronize frequency */
+    unsigned long cur_sampr = old_sink->caps.samprs[old_sink->pending_freq];
+    pcm_set_frequency(cur_sampr);
+    pcm_apply_settings();
+    /* when playing, continue playing on new sink */
+    if(pcm_playing) {
+        old_sink->ops.stop();
+        /* need more */
+        const void *start;
+        size_t size;
+        if(pcm_get_more_int(&start, &size)) {
+            pcm_play_dma_start_int(start, size);
+        } else {
+            pcm_play_stop_int();
+        }
+    }
+
+    return true;
 }
 
 void pcm_play_data(pcm_play_callback_type get_more,
@@ -352,22 +377,19 @@ void pcm_play_data(pcm_play_callback_type get_more,
     pcm_callback_for_more = get_more;
     pcm_play_status_callback = status_cb;
 
-    logf(" pcm_play_data_start_int");
-    pcm_play_data_start_int(start, size);
-
-    pcm_play_unlock();
-}
-
-void pcm_play_pause(bool play)
-{
-    logf("pcm_play_pause: %s", play ? "play" : "pause");
-
-    pcm_play_lock();
-
-    if (play == pcm_paused && pcm_playing)
+    ALIGN_AUDIOBUF(start, size);
+    if ((start && size) || pcm_get_more_int(&start, &size))
     {
-        logf(" pcm_play_pause_int");
-        pcm_play_pause_int(play);
+        pcm_apply_settings();
+        logf(" pcm_play_dma_start_int");
+        pcm_play_dma_start_int(start, size);
+        pcm_playing = true;
+    }
+    else
+    {
+        /* Force a stop */
+        logf(" pcm_play_stop_int");
+        pcm_play_stop_int();
     }
 
     pcm_play_unlock();
@@ -394,7 +416,7 @@ void pcm_play_stop(void)
  * what pcm_apply_settings will set */
 void pcm_set_frequency(unsigned int samplerate)
 {
-    logf("pcm_set_frequency");
+    logf("pcm_set_frequency %u", samplerate);
 
     int index;
 
@@ -409,20 +431,20 @@ void pcm_set_frequency(unsigned int samplerate)
     samplerate = pcm_sampr_to_hw_sampr(samplerate, type);
 #endif /* CONFIG_SAMPR_TYPES */
 
-    index = round_value_to_list32(samplerate, hw_freq_sampr,
-                                  HW_NUM_FREQ, false);
+    struct pcm_sink* sink = sinks[cur_sink];
+    index = round_value_to_list32(samplerate, sink->caps.samprs, sink->caps.num_samprs, false);
 
-    if (samplerate != hw_freq_sampr[index])
-        index = HW_FREQ_DEFAULT; /* Invalid = default */
+    if (samplerate != sink->caps.samprs[index])
+        index = sink->caps.default_freq; /* Invalid = default */
 
-    pcm_sampr = hw_freq_sampr[index];
-    pcm_fsel = index;
+    sink->pending_freq = index;
 }
 
 /* return last-set frequency */
 unsigned int pcm_get_frequency(void)
 {
-    return pcm_sampr;
+    struct pcm_sink* sink = sinks[cur_sink];
+    return sink->caps.samprs[sink->pending_freq];
 }
 
 /* apply pcm settings to the hardware */
@@ -432,11 +454,11 @@ void pcm_apply_settings(void)
 
     pcm_wait_for_init();
 
-    if (pcm_sampr != pcm_curr_sampr)
-    {
-        logf(" pcm_dma_apply_settings");
-        pcm_dma_apply_settings();
-        pcm_curr_sampr = pcm_sampr;
+    struct pcm_sink* sink = sinks[cur_sink];
+    if(sink->pending_freq != sink->configured_freq) {
+        logf(" sink->set_freq");
+        sink->ops.set_freq(sink->pending_freq);
+        sink->configured_freq = sink->pending_freq;
     }
 }
 

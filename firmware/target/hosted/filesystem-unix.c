@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 by Thomas Martitz
  *
@@ -19,10 +18,16 @@
  *
  ****************************************************************************/
 #define RB_FILESYSTEM_OS
+#ifdef __APPLE__
+#include <sys/param.h>
+#include <sys/mount.h>
+#else
 #include <sys/statfs.h> /* lowest common denominator */
+#endif
 #include <sys/stat.h>
 #include <string.h>
 #include <errno.h>
+#include <utime.h>
 #include "config.h"
 #include "system.h"
 #include "file.h"
@@ -32,10 +37,23 @@
 #include "pathfuncs.h"
 #include "string-extra.h"
 
+int os_volume_path(IF_MV(int volume, ) char *buffer, size_t bufsize);
+
 #define SAME_FILE_INFO(sb1p, sb2p) \
     ((sb1p)->st_dev == (sb2p)->st_dev && (sb1p)->st_ino == (sb2p)->st_ino)
 
-off_t os_filesize(int osfd)
+int os_modtime(const char *path, time_t modtime)
+{
+    struct utimbuf times =
+    {
+        .actime = modtime,
+        .modtime = modtime,
+    };
+
+    return utime(path, &times);
+}
+
+off_t os_ffilesize(int osfd)
 {
     struct stat sb;
 
@@ -69,7 +87,7 @@ int os_relate(const char *ospath1, const char *ospath2)
     }
 
     /* First file must stay open for duration so that its stats don't change */
-    int fd1 = os_open(ospath1, O_RDONLY);
+    int fd1 = os_open(ospath1, O_RDONLY | O_CLOEXEC);
     if (fd1 < 0)
         return -2;
 
@@ -144,7 +162,7 @@ int os_relate(const char *ospath1, const char *ospath2)
 
 bool os_file_exists(const char *ospath)
 {
-    int sim_fd = os_open(ospath, O_RDONLY, 0);
+    int sim_fd = os_open(ospath, O_RDONLY | O_CLOEXEC, 0);
     if (sim_fd < 0)
         return false;
 
@@ -157,7 +175,7 @@ bool os_file_exists(const char *ospath)
 
 int os_opendirfd(const char *osdirname)
 {
-    return os_open(osdirname, O_RDONLY);
+    return os_open(osdirname, O_RDONLY | O_CLOEXEC);
 }
 
 int os_opendir_and_fd(const char *osdirname, DIR **osdirpp, int *osfdp)
@@ -195,15 +213,24 @@ int os_opendir_and_fd(const char *osdirname, DIR **osdirpp, int *osfdp)
 }
 
 /* do we really need this in the app? (in the sim, yes) */
-void volume_size(IF_MV(int volume,) unsigned long *sizep, unsigned long *freep)
+void volume_size(IF_MV(int volume,) sector_t *sizep, sector_t *freep)
 {
-    unsigned long size = 0, free = 0;
+    sector_t size = 0, free = 0;
     char volpath[MAX_PATH];
     struct statfs fs;
 
     if (os_volume_path(IF_MV(volume,) volpath, sizeof (volpath)) >= 0
         && !statfs(volpath, &fs))
     {
+#ifdef __APPLE__
+        DEBUGF("statvfs: frsize=%d blocks=%ld bfree=%ld\n",
+               (int)fs.f_bsize, (long)fs.f_blocks, (long)fs.f_bfree);
+        if (sizep)
+            size = (fs.f_blocks / 2) * (fs.f_bsize / 512);
+
+        if (freep)
+            free = (fs.f_bfree / 2) * (fs.f_bsize / 512);
+#else
         DEBUGF("statvfs: frsize=%d blocks=%ld bfree=%ld\n",
                (int)fs.f_frsize, (long)fs.f_blocks, (long)fs.f_bfree);
         if (sizep)
@@ -211,6 +238,7 @@ void volume_size(IF_MV(int volume,) unsigned long *sizep, unsigned long *freep)
 
         if (freep)
             free = (fs.f_bfree / 2) * (fs.f_frsize / 512);
+#endif
     }
 
     if (sizep)

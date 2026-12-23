@@ -7,7 +7,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002, 2008 Daniel Stenberg
  *
@@ -34,7 +33,11 @@ int lang_load(const char *filename, const unsigned char *builtin,
 
 /* get the ID of an english string so it can be localised */
 int lang_english_to_id(const char *english);
+/* get the english string of a given id */
+const char * lang_id_to_english(int lang_id);
 
 /* returns whether the loaded language is a right-to-left language */
 int lang_is_rtl(void);
+/* returns whether the loaded language needs units spoken before the value */
+int lang_units_first(void);
 #endif

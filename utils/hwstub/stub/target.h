@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2013 by Amaury Pouly
  *
@@ -41,6 +40,10 @@ uint32_t target_read32(const void *addr);
 void target_write8(void *addr, uint8_t val);
 void target_write16(void *addr, uint16_t val);
 void target_write32(void *addr, uint32_t val);
+#ifdef CONFIG_FLUSH_CACHES
+/* flush cache: commit dcache and invalidate icache */
+void target_flush_caches(void);
+#endif
 
 /* mandatory for all targets */
 extern struct hwstub_target_desc_t target_descriptor;

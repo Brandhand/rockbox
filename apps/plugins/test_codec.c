@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Dave Chapman
  *
@@ -22,6 +21,7 @@
 #include "lib/pluginlib_touchscreen.h"
 #include "lib/pluginlib_exit.h"
 #include "lib/pluginlib_actions.h"
+#include "lib/xlcd.h"
 
 /* this set the context to use with PLA */
 static const struct button_mapping *plugin_contexts[] = { pla_main_ctx };
@@ -42,27 +42,50 @@ static const struct opt_items boost_settings[2] = {
 /* Log functions copied from test_disk.c */
 static int line = 0;
 static int max_line = 0;
+static int line_height = 0;
 static int log_fd = -1;
+static char logfilename[MAX_PATH];
 
 static void log_close(void)
 {
     if (log_fd >= 0)
         rb->close(log_fd);
+    log_fd = -1;
+}
+
+/* The file's length only reaches the disk when it is closed.  So that what
+   has been logged survives the player being switched off, or its battery
+   running out, before the plugin is left: close the log and open it again
+   to carry on. */
+static void log_commit(void)
+{
+    if (log_fd >= 0)
+    {
+        rb->close(log_fd);
+        log_fd = rb->open(logfilename, O_WRONLY|O_APPEND);
+    }
 }
 
 static bool log_init(bool use_logfile)
 {
-    int h;
-    char logfilename[MAX_PATH];
+    static bool close_at_exit = false;
 
-    rb->lcd_getstringsize("A", NULL, &h);
-    max_line = LCD_HEIGHT / h;
+    rb->lcd_getstringsize("A", NULL, &line_height);
+    max_line = LCD_HEIGHT / line_height;
     line = 0;
     rb->lcd_clear_display();
     rb->lcd_update();
 
+    log_close();
+
     if (use_logfile) {
-        log_close();
+        /* Leaving on USB or power off goes through exit(), not the end of
+           plugin_start(). */
+        if (!close_at_exit)
+        {
+            atexit(log_close);
+            close_at_exit = true;
+        }
         rb->create_numbered_filename(logfilename, HOME_DIR, "test_codec_log_", ".txt",
                                      2 IF_CNFN_NUM_(, NULL));
         log_fd = rb->open(logfilename, O_RDWR|O_CREAT|O_TRUNC, 0666);
@@ -74,12 +97,17 @@ static bool log_init(bool use_logfile)
 
 static void log_text(char *text, bool advance)
 {
+    if (line >= max_line)
+    {
+        /* Screen is full - scroll up to make room for this line */
+        xlcd_scroll_up(line_height);
+        line = max_line - 1;
+    }
     rb->lcd_puts(0, line, text);
     rb->lcd_update();
     if (advance)
     {
-        if (++line >= max_line)
-            line = 0;
+        line++;
         if (log_fd >= 0)
             rb->fdprintf(log_fd, "%s\n", text);
     }
@@ -118,8 +146,12 @@ static bool checksum;
 static uint32_t crc32;
 
 static volatile unsigned int elapsed;
+/* Codecs such as SID never end on their own, so limit how long they run */
+#define SID_MAX_SECONDS 120
+static unsigned long codec_frequency;  /* Codec output rate before DSP */
+static unsigned long decoded_samples;  /* Samples output by the codec */
 static volatile bool codec_playing;
-static volatile enum codec_command_action codec_action;
+static volatile long codec_action;
 static volatile long endtick;
 static volatile long rebuffertick;
 struct wavinfo_t wavinfo;
@@ -182,7 +214,7 @@ void init_wav(char* filename)
 
 void close_wav(void)
 {
-    int filesize = rb->filesize(wavinfo.fd);
+    int filesize = rb->ffilesize(wavinfo.fd);
     int channels = (wavinfo.stereomode == STEREO_MONO) ? 1 : 2;
     int bps = 16; /* TODO */
 
@@ -230,7 +262,7 @@ static int process_dsp(const void *ch1, const void *ch2, int count)
     while (1)
     {
         int old_remcount = dst.remcount;
-        rb->dsp_process(ci.dsp, &src, &dst);
+        rb->dsp_process(ci.dsp, &src, &dst, true);
         
         if (dst.bufcount <= 0 ||
             (src.remcount <= 0 && dst.remcount <= old_remcount))
@@ -246,6 +278,8 @@ static int process_dsp(const void *ch1, const void *ch2, int count)
 /* Null output */
 static void pcmbuf_insert_null(const void *ch1, const void *ch2, int count)
 {
+    decoded_samples += count;
+
     if (use_dsp)
         process_dsp(ch1, ch2, count);
 
@@ -274,8 +308,9 @@ static int fill_buffer(int new_offset){
     {
         log_text("Read failed.",true);
         DEBUGF("read fail:  got %d bytes, expected %d\n", (int)n, (int)audiobufsize);
+#ifdef HAVE_BACKLIGHT
         rb->backlight_on();
-
+#endif
         if (fd >= 0)
         {
             rb->close(fd);
@@ -294,6 +329,8 @@ static int fill_buffer(int new_offset){
 /* WAV output or calculate crc32 of output*/
 static void pcmbuf_insert_wav_checksum(const void *ch1, const void *ch2, int count)
 {
+    decoded_samples += count;
+
     /* Prevent idle poweroff */
     rb->reset_poweroff_timer();
 
@@ -409,6 +446,16 @@ static void set_elapsed(unsigned long value)
 }
 
 
+/* Whether <size> bytes from ci.curpos are all in the buffer.  The codec
+   may have skipped or seeked outside it in either direction. */
+static bool in_buffer(size_t size)
+{
+    off_t start = ci.curpos - offset;
+
+    return start >= 0 && (size_t)start <= audiobufsize &&
+           size <= audiobufsize - (size_t)start;
+}
+
 /* Read next <size> amount bytes from file buffer to <ptr>.
    Will return number of bytes read or 0 if end of file. */
 static size_t read_filebuf(void *ptr, size_t size)
@@ -420,7 +467,7 @@ static size_t read_filebuf(void *ptr, size_t size)
         size_t realsize = MIN(track.filesize-ci.curpos,size);
         
        /* check if we have enough bytes ready*/
-       if(realsize >(audiobufsize - (ci.curpos-offset)))
+       if (!in_buffer(realsize))
        {
            /*rebuffer so that we start at ci.curpos*/
            fill_buffer(ci.curpos);
@@ -441,8 +488,8 @@ static void* request_buffer(size_t *realsize, size_t reqsize)
 {
     *realsize = MIN(track.filesize-ci.curpos,reqsize);
 
-    /*check if we have enough bytes ready - requested > bufsize-currentbufpos*/
-    if(*realsize>(audiobufsize - (ci.curpos-offset)))
+    /* check if we have enough bytes ready */
+    if (!in_buffer(*realsize))
     {
         /*rebuffer so that we start at ci.curpos*/
        fill_buffer(ci.curpos);
@@ -474,9 +521,18 @@ static void seek_complete(void)
 }
 
 /* Codec calls this to know what it should do next. */
-static enum codec_command_action get_command(intptr_t *param)
+static long get_command(intptr_t *param)
 {
     rb->yield();
+
+    /* SID files play forever, so stop them after a fixed time */
+    if (track.id3.codectype == AFMT_SID && codec_frequency >= 1000)
+    {
+        elapsed = decoded_samples / (codec_frequency / 1000);
+        if (decoded_samples >= SID_MAX_SECONDS * codec_frequency)
+            return CODEC_ACTION_HALT;
+    }
+
     return codec_action;
     (void)param;
 }
@@ -502,6 +558,7 @@ static void configure(int setting, intptr_t value)
     {
         case DSP_SET_FREQUENCY:
             DEBUGF("samplerate=%d\n",(int)value);
+            codec_frequency = value;
             if (use_dsp) {
                 wavinfo.samplerate = rb->dsp_configure(
                     ci.dsp, DSP_GET_OUT_FREQUENCY, 0);
@@ -521,6 +578,11 @@ static void configure(int setting, intptr_t value)
             break;
     }
 
+}
+
+static void strip_filesize(off_t size)
+{
+    ci.filesize = size;
 }
 
 static void init_ci(void)
@@ -546,6 +608,7 @@ static void init_ci(void)
     ci.configure = configure;
     ci.get_command = get_command;
     ci.loop_track = loop_track;
+    ci.strip_filesize = strip_filesize;
 
     /* --- "Core" functions --- */
 
@@ -592,7 +655,7 @@ static void init_ci(void)
     ci.semaphore_release = rb->semaphore_release;
 #endif
 
-#if defined(CPU_ARM) && (CONFIG_PLATFORM & PLATFORM_NATIVE)
+#if defined(ARM_NEED_DIV0)
     ci.__div0 = rb->__div0;
 #endif
 }
@@ -652,7 +715,7 @@ static enum plugin_status test_track(const char* filename)
         goto exit;
     }
 
-    track.filesize = rb->filesize(fd);
+    track.filesize = rb->ffilesize(fd);
 
     /* Clear the id3 struct */
     rb->memset(&track.id3, 0, sizeof(struct mp3entry));
@@ -662,6 +725,11 @@ static enum plugin_status test_track(const char* filename)
         log_text("Cannot read metadata",true);
         goto exit;
     }
+
+    /* SID length is the subsong count, use the decode limit instead so the
+       benchmark results are meaningful */
+    if (track.id3.codectype == AFMT_SID)
+        track.id3.length = SID_MAX_SECONDS * 1000;
 
     if (track.filesize > audiosize)
     {
@@ -691,6 +759,11 @@ static enum plugin_status test_track(const char* filename)
 
     if (use_dsp) {
         rb->dsp_configure(ci.dsp, DSP_RESET, 0);
+        /* The DSP is told its output samplerate when a track is played.
+         * Tell it here as well, or it is that of the last track and not
+         * what playback would use now. */
+        rb->dsp_configure(ci.dsp, DSP_SET_OUT_FREQUENCY,
+                          rb->mixer_get_frequency());
         rb->dsp_configure(ci.dsp, DSP_FLUSH, 0);
     }
 
@@ -702,6 +775,8 @@ static enum plugin_status test_track(const char* filename)
 
     codec_playing = true;
     codec_action = CODEC_ACTION_NULL;
+    codec_frequency = 0;
+    decoded_samples = 0;
 
     rb->codec_thread_do_callback(codec_thread, NULL);
 
@@ -723,7 +798,9 @@ static enum plugin_status test_track(const char* filename)
 
     /* Be sure it is done */
     rb->codec_thread_do_callback(NULL, NULL);
+#ifdef HAVE_BACKLIGHT
     rb->backlight_on();
+#endif
     log_text(str,true);
 
     if (codec_action == CODEC_ACTION_HALT)
@@ -771,8 +848,9 @@ static enum plugin_status test_track(const char* filename)
     res = PLUGIN_OK;
 
 exit:
+#ifdef HAVE_BACKLIGHT
     rb->backlight_on();
-
+#endif
     if (fd >= 0)
     {
         rb->close(fd);
@@ -820,7 +898,11 @@ void plugin_quit(void)
     else
 #endif
         do {
-            btn = pluginlib_getaction(TIMEOUT_BLOCK, plugin_contexts,
+            /* lcd_update() does nothing while the LCD is off, and the
+               backlight_on() request is asynchronous, so the results may
+               not have reached the display yet - keep refreshing it */
+            rb->lcd_update();
+            btn = pluginlib_getaction(HZ/2, plugin_contexts,
                           ARRAYLEN(plugin_contexts));
             exit_on_usb(btn);
         } while ((codec_action != CODEC_ACTION_HALT)
@@ -876,6 +958,8 @@ enum plugin_status plugin_start(const void* parameter)
         WRITE_WAV_WITH_DSP,
         CHECKSUM,
         CHECKSUM_DIR,
+        CHECKSUM_WITH_DSP,
+        CHECKSUM_DIR_WITH_DSP,
         QUIT,
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
         BOOST,
@@ -892,6 +976,8 @@ enum plugin_status plugin_start(const void* parameter)
         "Write WAV with DSP",
         "Checksum",
         "Checksum folder",
+        "Checksum with DSP",
+        "Checksum folder with DSP",
         "Quit",
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
         "Boosting",
@@ -911,7 +997,7 @@ menu:
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
     if (result == BOOST)
     {
-        rb->set_option("Boosting", &boost, INT,
+        rb->set_option("Boosting", &boost, RB_INT,
                         boost_settings, 2, NULL);
         goto menu;
     }
@@ -925,6 +1011,13 @@ menu:
 
     scandir = 0;
 
+    /* Map checksum runs with DSP to CHECKSUM and CHECKSUM_DIR: the
+     * checksum is then that of the DSP's output. */
+    bool dsp_checksum = (result == CHECKSUM_WITH_DSP ||
+                         result == CHECKSUM_DIR_WITH_DSP);
+    if (dsp_checksum)
+        result -= 2;
+
     /* Map test runs with checksum calcualtion to standard runs 
      * SPEED_TEST and SPEED_TEST_DIR and set the 'checksum' flag. */
     if ((checksum = (result == CHECKSUM || 
@@ -936,6 +1029,8 @@ menu:
     if ((use_dsp = (result >= SPEED_TEST_WITH_DSP &&
                     result <= WRITE_WAV_WITH_DSP)))
         result -= 3;
+    else
+        use_dsp = dsp_checksum;
 
     if (result == SPEED_TEST) {
         wavinfo.fd = -1;
@@ -969,6 +1064,8 @@ menu:
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
     if (boost)
         rb->cpu_boost(true);
+    else
+        rb->cpu_boost(false);   /*force unboost at start to be safe*/
 #endif
 
     if (scandir) {
@@ -993,6 +1090,7 @@ menu:
                         break;
 
                     log_text("", true);
+                    log_commit();
                 }
 
                 /* Read next entry */
@@ -1001,6 +1099,9 @@ menu:
             
             rb->closedir(dir);
         }
+
+        /* The run is over: nothing more goes in the log. */
+        log_close();
     } else {
         /* Just test the file */
         res = test_track(parameter);

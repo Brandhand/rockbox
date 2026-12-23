@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Dan Everton
  *
@@ -32,7 +31,7 @@
 #include "core_alloc.h"
 
 /* Define this as 1 to show informational messages that are not errors. */
-#define THREAD_SDL_DEBUGF_ENABLED 1
+#define THREAD_SDL_DEBUGF_ENABLED 0
 
 #if THREAD_SDL_DEBUGF_ENABLED
 #define THREAD_SDL_DEBUGF(...) DEBUGF(__VA_ARGS__)
@@ -215,7 +214,7 @@ void switch_thread(void)
         } /* STATE_SLEEPING: */
     }
 
-#ifdef DEBUG
+#ifdef BUFLIB_DEBUG_CHECK_VALID
     core_check_valid();
 #endif
     __running_self_entry() = current;
@@ -340,7 +339,12 @@ unsigned int create_thread(void (*function)(void),
         return 0;
     }
 
+#if SDL_MAJOR_VERSION > 1
+    SDL_Thread *t = SDL_CreateThread(runthread, NULL, thread);
+#else
     SDL_Thread *t = SDL_CreateThread(runthread, thread);
+#endif
+
     if (t == NULL)
     {
         DEBUGF("Failed to create SDL thread\n");
@@ -447,7 +451,7 @@ void init_threads(void)
     thread->context.s = SDL_CreateSemaphore(0);
     thread->context.t = NULL; /* NULL for the implicit main thread */
     __running_self_entry() = thread;
- 
+
     if (thread->context.s == NULL)
     {
         fprintf(stderr, "Failed to create main semaphore\n");

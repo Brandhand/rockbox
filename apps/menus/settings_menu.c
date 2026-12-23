@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Jonathan Gordon
  *
@@ -27,7 +26,9 @@
 #include "lang.h"
 #include "action.h"
 #include "settings.h"
+#include "rbpaths.h"
 #include "menu.h"
+#include "open_plugin.h"
 #include "keyboard.h"
 #include "sound_menu.h"
 #include "exported_menus.h"
@@ -38,9 +39,7 @@
 #include "yesno.h"
 #include "talk.h"
 #include "powermgmt.h"
-#if CONFIG_CODEC == SWCODEC
 #include "playback.h"
-#endif
 #if CONFIG_RTC
 #include "screens.h"
 #endif
@@ -48,12 +47,78 @@
 #ifdef HAVE_DIRCACHE
 #include "dircache.h"
 #endif
-#include "folder_select.h"
-
+#ifndef HAS_BUTTON_HOLD
+#include "mask_select.h"
+#endif
 #if defined(DX50) || defined(DX90)
 #include "governor-ibasso.h"
 #include "usb-ibasso.h"
 #endif
+#include "plugin.h"
+#include "onplay.h"
+#include "misc.h"
+
+#if !defined(SIMULATOR) && !defined(USB_NONE) && (defined(HAVE_USB_ADB) || defined(HAVE_USB_POWER))
+#define HAVE_USB_MODE
+#endif
+
+#ifndef HAS_BUTTON_HOLD
+static int selectivesoftlock_callback(int action,
+                                      const struct menu_item_ex *this_item,
+                                      struct gui_synclist *this_list)
+{
+    (void)this_item;
+    (void)this_list;
+
+    switch (action)
+    {
+        case ACTION_STD_MENU:
+        case ACTION_STD_CANCEL:
+        case ACTION_EXIT_MENUITEM:
+            set_selective_softlock_actions(
+                            global_settings.bt_selective_softlock_actions,
+                            global_settings.bt_selective_softlock_actions_mask);
+            action_autosoftlock_init();
+            break;
+    }
+
+    return action;
+}
+
+static int selectivesoftlock_set_mask(void* param)
+{
+    (void)param;
+int mask = global_settings.bt_selective_softlock_actions_mask;
+            struct s_mask_items maskitems[]={
+                                       {ID2P(LANG_ACTION_VOLUME), SEL_ACTION_VOL},
+                                       {ID2P(LANG_ACTION_PLAY),   SEL_ACTION_PLAY},
+                                       {ID2P(LANG_ACTION_SEEK),   SEL_ACTION_SEEK},
+                                       {ID2P(LANG_ACTION_SKIP),   SEL_ACTION_SKIP},
+ #ifdef HAVE_BACKLIGHT
+                                       {ID2P(LANG_ACTION_AUTOLOCK_ON),    SEL_ACTION_AUTOLOCK},
+                                       {ID2P(LANG_ACTION_ALWAYSAUTOLOCK), SEL_ACTION_ALWAYSAUTOLOCK},
+ #endif
+ #if defined(HAVE_TOUCHPAD) || defined(HAVE_TOUCHSCREEN)
+                                       {ID2P(LANG_ACTION_DISABLE_TOUCH),  SEL_ACTION_NOTOUCH},
+ #endif
+                                       {ID2P(LANG_ACTION_DISABLE_NOTIFY), SEL_ACTION_NONOTIFY},
+                                       {ID2P(LANG_SOFTLOCK_DISABLE_ALL_NOTIFY), SEL_ACTION_ALLNONOTIFY}
+                                            };
+
+            mask = mask_select(mask, ID2P(LANG_SOFTLOCK_SELECTIVE)
+                               , maskitems,ARRAYLEN(maskitems));
+
+            if (mask == SEL_ACTION_NONE)
+                global_settings.bt_selective_softlock_actions = false;
+            else if (global_settings.bt_selective_softlock_actions_mask != mask)
+                global_settings.bt_selective_softlock_actions = true;
+
+            global_settings.bt_selective_softlock_actions_mask = mask;
+
+    return true;
+}
+
+#endif /* !HAS_BUTTON_HOLD */
 
 /***********************************/
 /*    TAGCACHE MENU                */
@@ -61,20 +126,27 @@
 
 static void tagcache_rebuild_with_splash(void)
 {
-    tagcache_rebuild();
-    splash(HZ*2, ID2P(LANG_TAGCACHE_FORCE_UPDATE_SPLASH));
+    static const char *lines[] = {ID2P(LANG_TAGCACHE_FORCE_UPDATE)};
+    static const struct text_message message = {lines, 1};
+    if (gui_syncyesno_run(&message, NULL, NULL) == YESNO_YES)
+    {
+        tagcache_rebuild();
+    }
 }
 
 static void tagcache_update_with_splash(void)
 {
-    tagcache_update();
-    splash(HZ*2, ID2P(LANG_TAGCACHE_FORCE_UPDATE_SPLASH));
+    static const char *lines[] = {ID2P(LANG_TAGCACHE_UPDATE)};
+    static const struct text_message message = {lines, 1};
+    if (gui_syncyesno_run(&message, NULL, NULL) == YESNO_YES)
+    {
+        tagcache_update();
+    }
 }
 
 static int dirs_to_scan(void)
 {
-    if (folder_select(global_settings.tagcache_scan_paths,
-                          sizeof(global_settings.tagcache_scan_paths)))
+    if(plugin_load(VIEWERS_DIR"/db_folder_select.rock", NULL) > PLUGIN_OK)
     {
         static const char *lines[] = {ID2P(LANG_TAGCACHE_BUSY),
                                       ID2P(LANG_TAGCACHE_FORCE_UPDATE)};
@@ -91,20 +163,20 @@ MENUITEM_SETTING(tagcache_ram, &global_settings.tagcache_ram, NULL);
 #endif
 MENUITEM_SETTING(tagcache_autoupdate, &global_settings.tagcache_autoupdate, NULL);
 MENUITEM_FUNCTION(tc_init, 0, ID2P(LANG_TAGCACHE_FORCE_UPDATE),
-                    (int(*)(void))tagcache_rebuild_with_splash,
-                    NULL, NULL, Icon_NOICON);
+                  (int(*)(void))tagcache_rebuild_with_splash, NULL, Icon_NOICON);
 MENUITEM_FUNCTION(tc_update, 0, ID2P(LANG_TAGCACHE_UPDATE),
-                    (int(*)(void))tagcache_update_with_splash,
-                    NULL, NULL, Icon_NOICON);
+                  (int(*)(void))tagcache_update_with_splash, NULL, Icon_NOICON);
 MENUITEM_SETTING(runtimedb, &global_settings.runtimedb, NULL);
+
 MENUITEM_FUNCTION(tc_export, 0, ID2P(LANG_TAGCACHE_EXPORT),
-                    (int(*)(void))tagtree_export, NULL,
-                    NULL, Icon_NOICON);
+                  tagtree_export,
+                  NULL, Icon_NOICON);
+
 MENUITEM_FUNCTION(tc_import, 0, ID2P(LANG_TAGCACHE_IMPORT),
-                    (int(*)(void))tagtree_import, NULL,
-                    NULL, Icon_NOICON);
+                  tagtree_import,
+                  NULL, Icon_NOICON);
 MENUITEM_FUNCTION(tc_paths, 0, ID2P(LANG_SELECT_DATABASE_DIRS),
-                    dirs_to_scan, NULL, NULL, Icon_NOICON);
+                  dirs_to_scan, NULL, Icon_NOICON);
 
 MAKE_MENU(tagcache_menu, ID2P(LANG_TAGCACHE), 0, Icon_NOICON,
 #ifdef HAVE_TC_RAMCACHE
@@ -119,51 +191,62 @@ MAKE_MENU(tagcache_menu, ID2P(LANG_TAGCACHE), 0, Icon_NOICON,
 
 /***********************************/
 /*    FILE VIEW MENU               */
-static int fileview_callback(int action,const struct menu_item_ex *this_item);
 MENUITEM_SETTING(sort_case, &global_settings.sort_case, NULL);
-MENUITEM_SETTING(sort_dir, &global_settings.sort_dir, fileview_callback);
-MENUITEM_SETTING(sort_file, &global_settings.sort_file, fileview_callback);
-MENUITEM_SETTING(interpret_numbers, &global_settings.interpret_numbers, fileview_callback);
+MENUITEM_SETTING(sort_dir, &global_settings.sort_dir, NULL);
+MENUITEM_SETTING(sort_file, &global_settings.sort_file, NULL);
+MENUITEM_SETTING(interpret_numbers, &global_settings.interpret_numbers, NULL);
 MENUITEM_SETTING(dirfilter, &global_settings.dirfilter, NULL);
 MENUITEM_SETTING(show_filename_ext, &global_settings.show_filename_ext, NULL);
 MENUITEM_SETTING(browse_current, &global_settings.browse_current, NULL);
-#ifdef HAVE_LCD_BITMAP
 MENUITEM_SETTING(show_path_in_browser, &global_settings.show_path_in_browser, NULL);
+#ifdef HAVE_HOTKEY
+MENUITEM_FUNCTION_W_PARAM(hotkey_tree_item, 0, ID2P(LANG_HOTKEY_FILE_BROWSER),
+                                  tree_context_menu_do_setting, (void*)0,
+                                  NULL, Icon_Menu_setting);
 #endif
 static int clear_start_directory(void)
 {
-    strcpy(global_settings.start_directory, "/");
+    path_append(global_settings.start_directory, PATH_ROOTSTR,
+                PA_SEP_HARD, sizeof(global_settings.start_directory));
     settings_save();
     splash(HZ, ID2P(LANG_RESET_DONE_CLEAR));
     return false;
 }
-MENUITEM_FUNCTION(clear_start_directory_item, 0, ID2P(LANG_RESET_START_DIR), 
-                  clear_start_directory, NULL, NULL, Icon_file_view_menu);
-static int fileview_callback(int action,const struct menu_item_ex *this_item)
+MENUITEM_SETTING(keep_directory, &global_settings.keep_directory, NULL);
+MENUITEM_FUNCTION(clear_start_directory_item, 0, ID2P(LANG_RESET_START_DIR),
+                  clear_start_directory, NULL, Icon_file_view_menu);
+
+static int filemenu_callback(int action,
+                             const struct menu_item_ex *this_item,
+                             struct gui_synclist *this_list);
+MAKE_MENU(file_menu, ID2P(LANG_FILE), filemenu_callback, Icon_file_view_menu,
+                &sort_case, &sort_dir, &sort_file, &interpret_numbers,
+                &dirfilter, &show_filename_ext, &browse_current,
+                &show_path_in_browser,
+                &keep_directory,
+                &clear_start_directory_item
+#ifdef HAVE_HOTKEY
+                ,&hotkey_tree_item
+#endif
+                );
+static int filemenu_callback(int action,
+                             const struct menu_item_ex *this_item,
+                             struct gui_synclist *this_list)
 {
-    static int oldval;
-    int *variable = this_item->variable;
-    switch (action)
-    {
-        case ACTION_ENTER_MENUITEM: /* on entering an item */
-            oldval = *variable;
-            break;
-        case ACTION_EXIT_MENUITEM: /* on exit */
-            if (*variable != oldval)
-                reload_directory(); /* force reload if this has changed */
-            break;
-    }
+    (void)this_list;
+
+    /* Show File View menu in Settings or File Browser,
+       but not in Database or Playlist Catalog */
+    if (action == ACTION_REQUEST_MENUITEM &&
+        this_item == &file_menu &&
+        get_current_activity() != ACTIVITY_SETTINGS &&
+        (get_onplay_context() != CONTEXT_TREE
+         || *tree_get_context()->dirfilter == SHOW_M3U))
+        return ACTION_EXIT_MENUITEM;
+
     return action;
 }
 
-MAKE_MENU(file_menu, ID2P(LANG_FILE), 0, Icon_file_view_menu,
-                &sort_case, &sort_dir, &sort_file, &interpret_numbers,
-                &dirfilter, &show_filename_ext, &browse_current,
-#ifdef HAVE_LCD_BITMAP
-                &show_path_in_browser,
-#endif
-                &clear_start_directory_item
-                );
 /*    FILE VIEW MENU               */
 /***********************************/
 
@@ -175,13 +258,14 @@ MAKE_MENU(file_menu, ID2P(LANG_FILE), 0, Icon_file_view_menu,
 #if BATTERY_CAPACITY_INC > 0
 MENUITEM_SETTING(battery_capacity, &global_settings.battery_capacity, NULL);
 #endif
-#if BATTERY_TYPES_COUNT > 1
-MENUITEM_SETTING(battery_type, &global_settings.battery_type, NULL);
-#endif
+
 #ifdef HAVE_USB_CHARGING_ENABLE
-static int usbcharging_callback(int action,const struct menu_item_ex *this_item)
+static int usbcharging_callback(int action,
+                                const struct menu_item_ex *this_item,
+                                struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
     switch (action)
     {
         case ACTION_EXIT_MENUITEM: /* on exit */
@@ -193,24 +277,30 @@ static int usbcharging_callback(int action,const struct menu_item_ex *this_item)
 MENUITEM_SETTING(usb_charging, &global_settings.usb_charging, usbcharging_callback);
 #endif /* HAVE_USB_CHARGING_ENABLE */
 MAKE_MENU(battery_menu, ID2P(LANG_BATTERY_MENU), 0, Icon_NOICON,
-#if defined(BATTERY_CAPACITY_INC) && BATTERY_CAPACITY_INC > 0
+#if BATTERY_CAPACITY_INC > 0
             &battery_capacity,
-#endif
-#if BATTERY_TYPES_COUNT > 1
-            &battery_type,
 #endif
 #ifdef HAVE_USB_CHARGING_ENABLE
             &usb_charging,
 #endif
          );
+#ifdef HAVE_USB_MODE
+MENUITEM_SETTING(usb_mode, &global_settings.usb_mode, NULL);
+#endif
+#if defined(HAVE_GENERAL_PURPOSE_LED)
+MENUITEM_SETTING(use_led_indicators, &global_settings.use_led_indicators, NULL);
+#endif
 /* Disk */
 #ifdef HAVE_DISK_STORAGE
 MENUITEM_SETTING(disk_spindown, &global_settings.disk_spindown, NULL);
 #endif
 #ifdef HAVE_DIRCACHE
-static int dircache_callback(int action,const struct menu_item_ex *this_item)
+static int dircache_callback(int action,
+                             const struct menu_item_ex *this_item,
+                             struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
     switch (action)
     {
         case ACTION_EXIT_MENUITEM: /* on exit */
@@ -243,19 +333,19 @@ MAKE_MENU(disk_menu, ID2P(LANG_DISK_MENU), 0, Icon_NOICON,
 /* Limits menu */
 MENUITEM_SETTING(max_files_in_dir, &global_settings.max_files_in_dir, NULL);
 MENUITEM_SETTING(max_files_in_playlist, &global_settings.max_files_in_playlist, NULL);
-#ifdef HAVE_LCD_BITMAP
 MENUITEM_SETTING(default_glyphs, &global_settings.glyphs_to_cache, NULL);
-#endif
 MAKE_MENU(limits_menu, ID2P(LANG_LIMITS_MENU), 0, Icon_NOICON,
            &max_files_in_dir, &max_files_in_playlist
-#ifdef HAVE_LCD_BITMAP
            ,&default_glyphs
-#endif
            );
 
+#ifdef HAVE_PERCEPTUAL_VOLUME
+/* Volume adjustment */
+MENUITEM_SETTING(volume_adjust_mode, &global_settings.volume_adjust_mode, NULL);
+MENUITEM_SETTING(volume_adjust_norm_steps, &global_settings.volume_adjust_norm_steps, NULL);
+#endif
 
 /* Keyclick menu */
-#if CONFIG_CODEC == SWCODEC
 MENUITEM_SETTING(keyclick, &global_settings.keyclick, NULL);
 MENUITEM_SETTING(keyclick_repeats, &global_settings.keyclick_repeats, NULL);
 #ifdef HAVE_HARDWARE_CLICK
@@ -266,28 +356,12 @@ MAKE_MENU(keyclick_menu, ID2P(LANG_KEYCLICK), 0, Icon_NOICON,
 MAKE_MENU(keyclick_menu, ID2P(LANG_KEYCLICK), 0, Icon_NOICON,
            &keyclick, &keyclick_repeats);
 #endif
-#endif
 
-
-#if CONFIG_CODEC == MAS3507D
-void dac_line_in(bool enable);
-static int linein_callback(int action,const struct menu_item_ex *this_item)
-{
-    (void)this_item;
-    switch (action)
-    {
-        case ACTION_EXIT_MENUITEM: /* on exit */
-#ifndef SIMULATOR
-            dac_line_in(global_settings.line_in);
-#endif
-            break;
-    }
-    return action;
-}
-MENUITEM_SETTING(line_in, &global_settings.line_in, linein_callback);
-#endif
 #if CONFIG_CHARGING
 MENUITEM_SETTING(car_adapter_mode, &global_settings.car_adapter_mode, NULL);
+MENUITEM_SETTING(car_adapter_mode_delay, &global_settings.car_adapter_mode_delay, NULL);
+MAKE_MENU(car_adapter_mode_menu, ID2P(LANG_CAR_ADAPTER_MODE), 0, Icon_NOICON,
+           &car_adapter_mode, &car_adapter_mode_delay);
 #endif
 #ifdef IPOD_ACCESSORY_PROTOCOL
 MENUITEM_SETTING(serial_bitrate, &global_settings.serial_bitrate, NULL);
@@ -301,6 +375,9 @@ MENUITEM_SETTING(lineout_onoff, &global_settings.lineout_active, NULL);
 #ifdef USB_ENABLE_HID
 MENUITEM_SETTING(usb_hid, &global_settings.usb_hid, NULL);
 MENUITEM_SETTING(usb_keypad_mode, &global_settings.usb_keypad_mode, NULL);
+#endif
+#if defined(USB_ENABLE_AUDIO) || defined(HAVE_HOST_USB_AUDIO)
+MENUITEM_SETTING(usb_audio, &global_settings.usb_audio, NULL);
 #endif
 #if defined(USB_ENABLE_STORAGE) && defined(HAVE_MULTIDRIVE)
 MENUITEM_SETTING(usb_skip_first_drive, &global_settings.usb_skip_first_drive, NULL);
@@ -330,31 +407,60 @@ MENUITEM_SETTING(touchpad_deadzone, &global_settings.touchpad_deadzone, NULL);
 MENUITEM_SETTING(shortcuts_replaces_quickscreen, &global_settings.shortcuts_replaces_qs, NULL);
 #endif
 
+#ifndef HAS_BUTTON_HOLD
+
+MENUITEM_SETTING(bt_selective_actions,
+                 &global_settings.bt_selective_softlock_actions,
+                                                    selectivesoftlock_callback);
+MENUITEM_FUNCTION(sel_softlock_mask, 0, ID2P(LANG_SETTINGS),
+                  selectivesoftlock_set_mask, selectivesoftlock_callback,
+                  Icon_Menu_setting);
+
+MAKE_MENU(sel_softlock, ID2P(LANG_SOFTLOCK_SELECTIVE),
+          NULL, Icon_Menu_setting, &bt_selective_actions, &sel_softlock_mask);
+#endif /* !HAS_BUTTON_HOLD */
+
 #if defined(DX50) || defined(DX90)
 MENUITEM_SETTING(governor, &global_settings.governor, NULL);
-MENUITEM_SETTING(usb_mode, &global_settings.usb_mode, NULL);
 #endif
+
+MAKE_MENU(usb_menu, ID2P(LANG_USB_MENU), 0, Icon_NOICON,
+#ifdef USB_ENABLE_HID
+            &usb_hid,
+            &usb_keypad_mode,
+#endif
+#if defined(USB_ENABLE_AUDIO) || defined(HAVE_HOST_USB_AUDIO)
+            &usb_audio,
+#endif
+#if defined(USB_ENABLE_STORAGE) && defined(HAVE_MULTIDRIVE)
+            &usb_skip_first_drive,
+#endif
+#ifdef HAVE_USB_MODE
+            &usb_mode,
+#endif
+         );
 
 MAKE_MENU(system_menu, ID2P(LANG_SYSTEM),
           0, Icon_System_menu,
-#if (BATTERY_CAPACITY_INC > 0) || (BATTERY_TYPES_COUNT > 1)
+#if (BATTERY_CAPACITY_INC > 0) || defined(HAVE_USB_CHARGING_ENABLE)
             &battery_menu,
 #endif
 #if defined(HAVE_DIRCACHE) || defined(HAVE_DISK_STORAGE)
             &disk_menu,
 #endif
             &limits_menu,
+#ifdef HAVE_PERCEPTUAL_VOLUME
+            &volume_adjust_mode,
+            &volume_adjust_norm_steps,
+#endif
 #ifdef HAVE_QUICKSCREEN
             &shortcuts_replaces_quickscreen,
 #endif
 #ifdef HAVE_MORSE_INPUT
             &morse_input,
 #endif
-#if CONFIG_CODEC == MAS3507D
-            &line_in,
-#endif
 #if CONFIG_CHARGING
-            &car_adapter_mode,
+            &car_adapter_mode_menu,
 #endif
 #ifdef IPOD_ACCESSORY_PROTOCOL
             &serial_bitrate,
@@ -371,26 +477,27 @@ MAKE_MENU(system_menu, ID2P(LANG_SYSTEM),
 #ifdef HAVE_BUTTONLIGHT_BRIGHTNESS
             &buttonlight_brightness,
 #endif
-#if CONFIG_CODEC == SWCODEC
             &keyclick_menu,
-#endif
 #ifdef HAVE_TOUCHPAD_SENSITIVITY_SETTING
             &touchpad_sensitivity,
 #endif
 #ifdef HAVE_TOUCHPAD_DEADZONE
             &touchpad_deadzone,
 #endif
-#ifdef USB_ENABLE_HID
-            &usb_hid,
-            &usb_keypad_mode,
+#ifndef HAS_BUTTON_HOLD
+            &sel_softlock,
 #endif
-#if defined(USB_ENABLE_STORAGE) && defined(HAVE_MULTIDRIVE)
-            &usb_skip_first_drive,
+#if defined(USB_ENABLE_HID) || \
+    defined(USB_ENABLE_AUDIO) || defined(HAVE_HOST_USB_AUDIO) || \
+    (defined(USB_ENABLE_STORAGE) && defined(HAVE_MULTIDRIVE)) || \
+    defined(HAVE_USB_MODE)
+            &usb_menu,
 #endif
-
 #if defined(DX50) || defined(DX90)
             &governor,
-            &usb_mode,
+#endif
+#if defined(HAVE_GENERAL_PURPOSE_LED)
+            &use_led_indicators,
 #endif
          );
 
@@ -400,77 +507,31 @@ MAKE_MENU(system_menu, ID2P(LANG_SYSTEM),
 /***********************************/
 /*    STARTUP/SHUTDOWN MENU      */
 
-/* sleep timer option */
-const char* sleep_timer_formatter(char* buffer, size_t buffer_size,
-                                         int value, const char* unit)
-{
-    (void) unit;
-    int minutes, hours;
 
-    if (value) {
-        hours = value / 60;
-        minutes = value - (hours * 60);
-        snprintf(buffer, buffer_size, "%d:%02d", hours, minutes);
-        return buffer;
-    } else {
-        return str(LANG_OFF);
-    }
-}
-
-static int seconds_to_min(int secs)
-{
-    return (secs + 10) / 60;  /* round up for 50+ seconds */
-}
-
-/* A string representation of either whether a sleep timer will be started or
-   canceled, and how long it will be or how long is remaining in brackets */
-static char* sleep_timer_getname(int selected_item, void * data, char *buffer)
+char* sleeptimer_getname(int selected_item, void * data,
+                         char *buffer, size_t buffer_len)
 {
     (void)selected_item;
     (void)data;
-    int sec = get_sleep_timer();
-    char timer_buf[10];
-    /* we have no sprintf, so MAX_PATH is a guess */
-    snprintf(buffer, MAX_PATH, "%s (%s)",
-             str(sec ? LANG_SLEEP_TIMER_CANCEL_CURRENT
-                 : LANG_SLEEP_TIMER_START_CURRENT),
-             sleep_timer_formatter(timer_buf, sizeof(timer_buf),
-                sec ? seconds_to_min(sec)
-                    : global_settings.sleeptimer_duration, NULL));
-    return buffer;
+    return string_sleeptimer(buffer, buffer_len);
 }
 
-static int sleep_timer_voice(int selected_item, void*data)
+int sleeptimer_voice(int selected_item, void*data)
 {
     (void)selected_item;
     (void)data;
-    int seconds = get_sleep_timer();
-    long talk_ids[] = {
-        seconds ? LANG_SLEEP_TIMER_CANCEL_CURRENT
-            : LANG_SLEEP_TIMER_START_CURRENT,
-        VOICE_PAUSE,
-        (seconds ? seconds_to_min(seconds)
-            : global_settings.sleeptimer_duration) | UNIT_MIN << UNIT_SHIFT,
-        TALK_FINAL_ID
-    };
-    talk_idarray(talk_ids, true);
-    return 0;
-}
-
-/* If a sleep timer is running, cancel it, otherwise start one */
-static int toggle_sleeptimer(void)
-{
-    set_sleeptimer_duration(get_sleep_timer() ? 0
-                    : global_settings.sleeptimer_duration);
+    talk_sleeptimer(-1);
     return 0;
 }
 
 /* Handle restarting a current sleep timer to the newly set default
    duration */
 static int sleeptimer_duration_cb(int action,
-    const struct menu_item_ex *this_item)
+                                  const struct menu_item_ex *this_item,
+                                  struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
     static int initial_duration;
     switch (action)
     {
@@ -487,8 +548,8 @@ static int sleeptimer_duration_cb(int action,
 
 MENUITEM_SETTING(start_screen, &global_settings.start_in_screen, NULL);
 MENUITEM_SETTING(poweroff, &global_settings.poweroff, NULL);
-MENUITEM_FUNCTION_DYNTEXT(sleeptimer_toggle, 0, toggle_sleeptimer, NULL,
-                          sleep_timer_getname, sleep_timer_voice, NULL,
+MENUITEM_FUNCTION_DYNTEXT(sleeptimer_toggle, 0, toggle_sleeptimer,
+                          sleeptimer_getname, sleeptimer_voice, NULL,
                           NULL, Icon_NOICON);
 MENUITEM_SETTING(sleeptimer_duration,
                  &global_settings.sleeptimer_duration,
@@ -497,15 +558,30 @@ MENUITEM_SETTING(sleeptimer_on_startup,
                  &global_settings.sleeptimer_on_startup, NULL);
 MENUITEM_SETTING(keypress_restarts_sleeptimer,
                  &global_settings.keypress_restarts_sleeptimer, NULL);
+MENUITEM_SETTING(show_shutdown_message, &global_settings.show_shutdown_message, NULL);
+
+#if defined(BUTTON_REC) || \
+    (CONFIG_KEYPAD == GIGABEAT_PAD) || \
+    (CONFIG_KEYPAD == IPOD_4G_PAD) || \
+    (CONFIG_KEYPAD == IRIVER_H10_PAD)
+#define SETTINGS_CLEAR_ON_HOLD
+MENUITEM_SETTING(clear_settings_on_hold,
+                 &global_settings.clear_settings_on_hold, NULL);
+#endif
 
 MAKE_MENU(startup_shutdown_menu, ID2P(LANG_STARTUP_SHUTDOWN),
           0, Icon_System_menu,
+            &show_shutdown_message,
             &start_screen,
             &poweroff,
             &sleeptimer_toggle,
             &sleeptimer_duration,
             &sleeptimer_on_startup,
-            &keypress_restarts_sleeptimer
+            &keypress_restarts_sleeptimer,
+#if defined(SETTINGS_CLEAR_ON_HOLD)
+            &clear_settings_on_hold,
+#undef SETTINGS_CLEAR_ON_HOLD
+#endif
          );
 
 /*    STARTUP/SHUTDOWN MENU      */
@@ -513,9 +589,12 @@ MAKE_MENU(startup_shutdown_menu, ID2P(LANG_STARTUP_SHUTDOWN),
 
 /***********************************/
 /*    BOOKMARK MENU                */
-static int bmark_callback(int action,const struct menu_item_ex *this_item)
+static int bmark_callback(int action,
+                          const struct menu_item_ex *this_item,
+                          struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
     switch (action)
     {
         case ACTION_EXIT_MENUITEM: /* on exit */
@@ -544,11 +623,13 @@ MAKE_MENU(bookmark_settings_menu, ID2P(LANG_BOOKMARK_SETTINGS), 0,
 /***********************************/
 /*    AUTORESUME MENU              */
 #ifdef HAVE_TAGCACHE
-#if CONFIG_CODEC == SWCODEC 
 
-static int autoresume_callback(int action, const struct menu_item_ex *this_item)
+static int autoresume_callback(int action,
+                               const struct menu_item_ex *this_item,
+                               struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
 
     if (action == ACTION_EXIT_MENUITEM  /* on exit */
         && global_settings.autoresume_enable
@@ -557,7 +638,7 @@ static int autoresume_callback(int action, const struct menu_item_ex *this_item)
         static const char *lines[] = {ID2P(LANG_TAGCACHE_BUSY),
                                       ID2P(LANG_TAGCACHE_FORCE_UPDATE)};
         static const struct text_message message = {lines, 2};
-        
+
         if (gui_syncyesno_run(&message, NULL, NULL) == YESNO_YES)
             tagcache_rebuild_with_splash();
     }
@@ -565,9 +646,11 @@ static int autoresume_callback(int action, const struct menu_item_ex *this_item)
 }
 
 static int autoresume_nexttrack_callback(int action,
-                                         const struct menu_item_ex *this_item)
+                                         const struct menu_item_ex *this_item,
+                                         struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
     static int oldval = 0;
     switch (action)
     {
@@ -576,8 +659,8 @@ static int autoresume_nexttrack_callback(int action,
             break;
         case ACTION_EXIT_MENUITEM:
             if (global_settings.autoresume_automatic == AUTORESUME_NEXTTRACK_CUSTOM
-                && !folder_select(global_settings.autoresume_paths,
-                              MAX_PATHNAME+1))
+                && plugin_load(VIEWERS_DIR"/db_folder_select.rock",
+                               str(LANG_AUTORESUME)) == PLUGIN_OK)
             {
                 global_settings.autoresume_automatic = oldval;
             }
@@ -594,21 +677,26 @@ MAKE_MENU(autoresume_menu, ID2P(LANG_AUTORESUME),
           0, Icon_NOICON,
           &autoresume_enable, &autoresume_automatic);
 
-#endif /* CONFIG_CODEC == SWCODEC */
 #endif /* HAVE_TAGCACHE */
 /*    AUTORESUME MENU              */
 /***********************************/
 
 /***********************************/
 /*    VOICE MENU                   */
-static int talk_callback(int action,const struct menu_item_ex *this_item);
+static int talk_callback(int action,
+                         const struct menu_item_ex *this_item,
+                         struct gui_synclist *this_list);
+
 MENUITEM_SETTING(talk_menu_item, &global_settings.talk_menu, NULL);
 MENUITEM_SETTING(talk_dir_item, &global_settings.talk_dir, NULL);
 MENUITEM_SETTING(talk_dir_clip_item, &global_settings.talk_dir_clip, talk_callback);
 MENUITEM_SETTING(talk_file_item, &global_settings.talk_file, NULL);
 MENUITEM_SETTING(talk_file_clip_item, &global_settings.talk_file_clip, talk_callback);
-static int talk_callback(int action,const struct menu_item_ex *this_item)
+static int talk_callback(int action,
+                         const struct menu_item_ex *this_item,
+                         struct gui_synclist *this_list)
 {
+    (void)this_list;
     static int oldval = 0;
     switch (action)
     {
@@ -634,23 +722,118 @@ static int talk_callback(int action,const struct menu_item_ex *this_item)
 MENUITEM_SETTING(talk_filetype_item, &global_settings.talk_filetype, NULL);
 MENUITEM_SETTING(talk_battery_level_item,
                  &global_settings.talk_battery_level, NULL);
+MENUITEM_SETTING(talk_mixer_amp_item, &global_settings.talk_mixer_amp, NULL);
 MAKE_MENU(voice_settings_menu, ID2P(LANG_VOICE), 0, Icon_Voice,
           &talk_menu_item, &talk_dir_item, &talk_dir_clip_item,
           &talk_file_item, &talk_file_clip_item, &talk_filetype_item,
-          &talk_battery_level_item);
+          &talk_battery_level_item, &talk_mixer_amp_item);
 /*    VOICE MENU                   */
 /***********************************/
 
-
+/*    WPS_CONTEXT_MENU          */
 /***********************************/
-/*    HOTKEY MENU                  */
+static char *wps_context_menu_get_name(int selected_item, void * data,
+                                   char *buffer, size_t buffer_len)
+{
+    int item = (intptr_t)data;
+    int act = HK_CTX_GET(item, global_settings.context_wps);
+    const struct hotkey_assignment *cur = get_hotkey(act);
 #ifdef HAVE_HOTKEY
-MENUITEM_SETTING(hotkey_wps_item, &global_settings.hotkey_wps, NULL);
-MENUITEM_SETTING(hotkey_tree_item, &global_settings.hotkey_tree, NULL);
-MAKE_MENU(hotkey_menu, ID2P(LANG_HOTKEY), 0, Icon_NOICON,
-            &hotkey_wps_item, &hotkey_tree_item);
-#endif /*have_hotkey */
-/*    HOTKEY MENU                  */
+    if (item == 0)
+    {
+        snprintf(buffer, buffer_len,"%s [%s]",
+                 str(LANG_HOTKEY_WPS), str(cur->lang_id));
+    }
+    else
+#endif
+    {
+        snprintf(buffer, buffer_len,"%s %d [%s]",
+                 str(LANG_SET_CONTEXT_ITEM), item, str(cur->lang_id));
+    }
+    return buffer;
+    (void)selected_item;
+}
+
+static int wps_context_menu_speak_item(int selected_item, void * data)
+{
+    int item = (intptr_t)data;
+    int act = HK_CTX_GET(item, global_settings.context_wps);
+
+    const struct hotkey_assignment *cur = get_hotkey(act);
+#ifdef HAVE_HOTKEY
+    if (item == 0)
+    {
+        talk_id(LANG_HOTKEY_WPS, false);
+    }
+    else
+#endif
+    {
+        talk_id(LANG_SET_CONTEXT_ITEM, false);
+        talk_number(item, true);
+    }
+    talk_id(cur->lang_id, true);
+    return 0;
+    (void)selected_item;
+}
+
+#ifdef HAVE_HOTKEY
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(hotkey_wps_item, 0,
+                                  wps_context_menu_do_setting, (void*)0,
+                                  wps_context_menu_get_name,
+                                  wps_context_menu_speak_item,
+                                  (void*)0, NULL, Icon_Menu_setting);
+#else
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(wps_set_context_item_0, 0,
+                                  wps_context_menu_do_setting, (void*)0,
+                                  wps_context_menu_get_name,
+                                  wps_context_menu_speak_item,
+                                  (void*)0, NULL, Icon_Menu_setting);
+#endif
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(wps_set_context_item_1, 0,
+                                  wps_context_menu_do_setting, (void*)1,
+                                  wps_context_menu_get_name,
+                                  wps_context_menu_speak_item,
+                                  (void*)1, NULL, Icon_Menu_setting);
+
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(wps_set_context_item_2, 0,
+                                  wps_context_menu_do_setting, (void*)2,
+                                  wps_context_menu_get_name,
+                                  wps_context_menu_speak_item,
+                                  (void*)2, NULL, Icon_Menu_setting);
+
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(wps_set_context_item_3, 0,
+                                  wps_context_menu_do_setting, (void*)3,
+                                  wps_context_menu_get_name,
+                                  wps_context_menu_speak_item,
+                                  (void*)3, NULL, Icon_Menu_setting);
+
+MENUITEM_FUNCTION_DYNTEXT_W_PARAM(wps_set_context_item_4, 0,
+                                  wps_context_menu_do_setting, (void*)4,
+                                  wps_context_menu_get_name,
+                                  wps_context_menu_speak_item,
+                                  (void*)4, NULL, Icon_Menu_setting);
+
+static void reset_wps_items(void)
+{
+    reset_setting(find_setting(&global_settings.context_wps), NULL);
+}
+MENUITEM_FUNCTION(reset_wps_item, 0, ID2P(LANG_RESET), reset_wps_items, NULL, Icon_Queued)
+/***********************************/
+/*    WPS Settings MENU            */
+
+MAKE_MENU(wps_settings, ID2P(LANG_WHILE_PLAYING), 0, Icon_Playback_menu
+#ifdef HAVE_HOTKEY
+            ,&hotkey_wps_item /* this is item 0 */
+#else
+            ,&wps_set_context_item_0
+#endif
+            ,&wps_set_context_item_1
+            ,&wps_set_context_item_2
+            ,&wps_set_context_item_3
+            ,&wps_set_context_item_4
+            ,&reset_wps_item
+            );
+/*    WPS Settings MENU            */
 /***********************************/
 
 
@@ -659,11 +842,12 @@ MAKE_MENU(hotkey_menu, ID2P(LANG_HOTKEY), 0, Icon_NOICON,
 
 static struct browse_folder_info langs = { LANG_DIR, SHOW_LNG };
 
-MENUITEM_FUNCTION(browse_langs, MENU_FUNC_USEPARAM, ID2P(LANG_LANGUAGE),
-                  browse_folder, (void*)&langs, NULL, Icon_Language);
+MENUITEM_FUNCTION_W_PARAM(browse_langs, 0, ID2P(LANG_LANGUAGE),
+                          browse_folder, (void*)&langs, NULL, Icon_Language);
 
 MAKE_MENU(settings_menu_item, ID2P(LANG_GENERAL_SETTINGS), 0,
           Icon_General_settings_menu,
+          &wps_settings,
           &playlist_settings, &file_menu,
 #ifdef HAVE_TAGCACHE
           &tagcache_menu,
@@ -672,14 +856,9 @@ MAKE_MENU(settings_menu_item, ID2P(LANG_GENERAL_SETTINGS), 0,
           &startup_shutdown_menu,
           &bookmark_settings_menu,
 #ifdef HAVE_TAGCACHE
-#if CONFIG_CODEC == SWCODEC 
           &autoresume_menu,
-#endif          
 #endif
           &browse_langs, &voice_settings_menu,
-#ifdef HAVE_HOTKEY
-          &hotkey_menu,
-#endif
           );
 /*    SETTINGS MENU                */
 /***********************************/

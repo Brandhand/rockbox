@@ -1,4 +1,6 @@
+#define __ASSEMBLER__
 #include "config.h"
+#include "cpu.h"
 
 ENTRY(_start)
 
@@ -6,30 +8,12 @@ OUTPUT_FORMAT(elf32-littlearm)
 OUTPUT_ARCH(arm)
 STARTUP(target/arm/tms320dm320/crt0.o)
 
-#ifndef LCD_NATIVE_WIDTH
-#define LCD_NATIVE_WIDTH LCD_WIDTH
-#endif
-
-#ifndef LCD_NATIVE_HEIGHT
-#define LCD_NATIVE_HEIGHT LCD_HEIGHT
-#endif
-
-#define LCD_FUDGE       LCD_NATIVE_WIDTH%32
-
-#define LCD_BUFFER_SIZE ((LCD_NATIVE_WIDTH+LCD_FUDGE)*LCD_NATIVE_HEIGHT*2)
-
-/* must be 16Kb (0x4000) aligned */
-#define TTB_SIZE        0x4000
-
-/* Give this some memory to allow it to align to the MMU boundary.
- * Note that since there are two buffers (YUV/RGB) it calculates the approximate
- * memory needed in steps of 1 Meg.
- */
-#define LCD_TTB_AREA    0x100000*((LCD_BUFFER_SIZE>>19)+1)
-
-#define DRAMSIZE (MEMORYSIZE * 0x100000)
-
+#define DRAMSIZE        (MEMORYSIZE * 0x100000)
 #define DRAMORIG        CONFIG_SDRAM_START
+
+/* End of the audio buffer, where the codec buffer starts */
+#define ENDAUDIOADDR  \
+    (DRAMORIG + DRAMSIZE - PLUGIN_BUFFER_SIZE - CODEC_SIZE - LCD_TTB_AREA)
 
 #define FLASHORIG       0x00100000
 #define FLASHSIZE       0x00800000
@@ -40,13 +24,21 @@ STARTUP(target/arm/tms320dm320/crt0.o)
 #define DTCMORIG        0x00020000
 #define DTCMSIZE        0x4000
 
+/* Same LMA == VMA rule as boot.lds (see the long comment there). On the Zen
+ * Vision:M nothing is flashed: the image is an EDOC block list made from each
+ * ELF section's sh_addr (the VMA), so the "AT> DRAM" load copies of .vectors
+ * and .iram are never written anywhere, and crt0.S would copy uninitialised
+ * RAM over the vectors at 0x0 and over .iram. With LMA == VMA those copies
+ * are harmless self-copies. */
+#ifdef CREATIVE_ZVx
+#define LOAD_AT_DRAM
+#else
+#define LOAD_AT_DRAM    AT> DRAM
+#endif
+
 PRO_STACK_SIZE =  0x2000;
 IRQ_STACK_SIZE =  0x600;
-FIQ_STACK_SIZE =  0x400;
-
-/* End of the audio buffer, where the codec buffer starts */
-#define ENDAUDIOADDR  \
-    (DRAMORIG + DRAMSIZE - PLUGIN_BUFFER_SIZE - CODEC_SIZE - LCD_TTB_AREA)
+FIQ_STACK_SIZE =  0x400; /* the DSPHINT FIQ needs ~136 bytes on the ZVM */
 
 MEMORY
 {
@@ -79,7 +71,7 @@ SECTIONS
         _vectorsstart = .;
         KEEP(*(.vectors));
         _vectorsend = .;
-    } > ITCM AT> DRAM
+    } > ITCM LOAD_AT_DRAM
 
     _vectorscopy = LOADADDR(.vectors);
 
@@ -105,7 +97,7 @@ SECTIONS
         *(.rodata*)
     } > DRAM
 
-    .data : 
+    .data :
     {
         . = ALIGN(0x4);
         *(.data*)
@@ -119,7 +111,7 @@ SECTIONS
         *(.irodata*)
         *(.idata*)
         _iramend = .;
-    } > ITCM AT> DRAM
+    } > ITCM LOAD_AT_DRAM
 
     _iramcopy = LOADADDR(.iram);
 
@@ -142,12 +134,12 @@ SECTIONS
     } > ITCM
 
     /* Program stack space */
-    .pro_stack (NOLOAD): 
+    .pro_stack (NOLOAD):
     {
         . = ALIGN(0x4);
         *(.stack)
         stackbegin = .;        /* Variable for thread.c */
-        _pro_stack_end = .;       
+        _pro_stack_end = .;
         . += PRO_STACK_SIZE;
         _pro_stack_start = .;
         stackend = .;          /* Variable for tread.c */
@@ -193,31 +185,48 @@ SECTIONS
         pluginbuf = .;
         . += PLUGIN_BUFFER_SIZE;
     } > DRAM
-    
+
     _endsdram = .;
 
+#ifdef MROBE_500
     .ttbtable (NOLOAD) :
     {
         . = ALIGN (0x4000);
         _ttbstart = .;
         . += TTB_SIZE;
     } > DRAM
-    
+
     /* The LCD buffer should be at the end of memory to protect against
-     * overflowing something else when the YUV blitter is fudging the screen 
+     * overflowing something else when the YUV blitter is fudging the screen
      * size.
      */
-    
+
     .lcdbuffer (NOLOAD) :
     {
         _lcdbuf = .;
         . += LCD_BUFFER_SIZE;
     } > DRAM
-    
+
     .lcdbuffer2 (NOLOAD) :
     {
         _lcdbuf2 = .;
         . += LCD_BUFFER_SIZE;
     } > DRAM
+#else
+    .lcdbuffer (NOLOAD) :
+    {
+        . = ALIGN(32);
+        _lcdbuf = .;
+        . += LCD_BUFFER_SIZE;
+    } > DRAM
+
+    /* Place TTB at the end of RAM to minimize alignment losses */
+    .ttbtable (NOLOAD) :
+    {
+        . = ALIGN (0x4000);
+        _ttbstart = .;
+        . += TTB_SIZE;
+    } > DRAM
+#endif
 }
 

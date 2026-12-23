@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Gilles Roux
  *               2003 Garrett Derner
@@ -145,7 +144,7 @@ static int tv_change_preferences(const struct tv_preferences *oldp)
         if (fd < 0)
             return TV_CALLBACK_ERROR;
 
-        file_size = rb->filesize(fd);
+        file_size = rb->ffilesize(fd);
         change_file = true;
     }
 

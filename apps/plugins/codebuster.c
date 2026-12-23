@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Copyright (C) 2009 Clément Pit--Claudel
 *
@@ -363,8 +362,11 @@ static void settings_menu(void) {
 }
 
 static bool resume;
-static int menu_cb(int action, const struct menu_item_ex *this_item)
+static int menu_cb(int action,
+                   const struct menu_item_ex *this_item,
+                   struct gui_synclist *this_list)
 {
+    (void)this_list;
     int i = ((intptr_t)this_item);
     if ((action == ACTION_REQUEST_MENUITEM) && (!resume && (i==0)))
         return ACTION_EXIT_MENUITEM;
@@ -372,7 +374,7 @@ static int menu_cb(int action, const struct menu_item_ex *this_item)
 }
 
 static void main_menu(void) {
-    MENUITEM_STRINGLIST(main_menu, "Codebuster Menu", menu_cb,
+    MENUITEM_STRINGLIST(main_menu, "Codebuster", menu_cb,
                         "Resume Game", "Start New Game", "Settings",
                         "Playback Control", "Quit");
     int cur_item = 0;
@@ -410,7 +412,7 @@ static void main_menu(void) {
 enum plugin_status plugin_start(const void* parameter) {
     (void)parameter;
 
-    rb->srand(*rb->current_tick);
+
     rb->lcd_setfont(FONT_SYSFIXED);
     rb->lcd_set_backdrop(NULL);
     rb->lcd_set_foreground(LCD_WHITE);
@@ -434,6 +436,13 @@ enum plugin_status plugin_start(const void* parameter) {
                 button = get_button();
                 if (button == PLA_SELECT)
                     break;
+
+#if (CONFIG_KEYPAD == IPOD_1G2G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_3G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_4G_PAD)
+                if (button == PLA_UP) /* Menu button */
+                    button = PLA_CANCEL;
+#endif
 
                 switch (button) {
 

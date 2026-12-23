@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Heikki Hannikainen, Uwe Freese
  *
@@ -49,7 +48,7 @@ enum charge_state_type
 /* tells what the charger is doing */
 extern enum charge_state_type charge_state;
 
-#ifdef CONFIG_CHARGING
+#if CONFIG_CHARGING
 /*
  * Flag that the charger has been plugged in/removed: this is set for exactly
  * one time through the power loop when the charger has been plugged in.
@@ -70,6 +69,12 @@ extern unsigned int power_thread_inputs;
 
 #endif /* CONFIG_CHARGING */
 
+enum shutdown_type
+{
+    SHUTDOWN_POWER_OFF,
+    SHUTDOWN_REBOOT,
+};
+
 #if CONFIG_CHARGING == CHARGING_TARGET
 /* Include target-specific definitions */
 #include "powermgmt-target.h"
@@ -77,37 +82,12 @@ extern unsigned int power_thread_inputs;
 
 /* Start up power management thread */
 void powermgmt_init(void) INIT_ATTR;
+/* load user battery levels */
+#define BATTERY_LEVELS_USER    ROCKBOX_DIR"/battery_levels.cfg"
+void init_battery_tables(void) INIT_ATTR;
 
-/* Generic current values that are intentionally meaningless - config header
- * should define proper numbers.*/
- 
-
-#ifndef CURRENT_BACKLIGHT
-#define CURRENT_BACKLIGHT  5  /* additional current when backlight always on */
-#endif
-
-#if defined(HAVE_RECORDING) && !defined(CURRENT_RECORD)
-#define CURRENT_RECORD     2  /* additional recording current */
-#endif /* HAVE_RECORDING && !CURRENT_RECORD*/
-
-#ifndef CURRENT_USB
-#define CURRENT_USB       2 /* usual current in mA in USB mode */
-#endif
-
-#if defined(HAVE_REMOTE_LCD) && !defined(CURRENT_REMOTE)
-#define CURRENT_REMOTE      2  /* additional current when remote connected */
-#endif /* CURRENT_REMOTE && !HAVE_REMOTE_LCD */
-
-#if CONFIG_CHARGING
-#ifndef CURRENT_MAX_CHG
+#if CONFIG_CHARGING && !defined(CURRENT_MAX_CHG)
 #define CURRENT_MAX_CHG   350  /* maximum charging current */
-#endif
-#endif /* CONFIG_CHARGING */
-
-#ifdef CHARGING_DEBUG_FILE
-#define POWERMGMT_DEBUG_STACK ((0x1000)/sizeof(long))
-#else
-#define POWERMGMT_DEBUG_STACK 0
 #endif
 
 #ifndef BATT_AVE_SAMPLES
@@ -115,28 +95,41 @@ void powermgmt_init(void) INIT_ATTR;
 #define BATT_AVE_SAMPLES 128
 #endif
 
+#ifndef BATT_CURRENT_AVE_SAMPLES
+/* semi arbitrary but needs to be 'large' for the time estimation algorithm */
+#define BATT_CURRENT_AVE_SAMPLES 128
+#endif
+
 #ifndef POWER_THREAD_STEP_TICKS
 /* 2HZ sample rate unless otherwise specified */
 #define POWER_THREAD_STEP_TICKS (HZ/2)
 #endif
 
-extern unsigned short power_history[POWER_HISTORY_LEN];
-extern const unsigned short battery_level_dangerous[BATTERY_TYPES_COUNT];
-extern const unsigned short battery_level_shutoff[BATTERY_TYPES_COUNT];
-extern const unsigned short percent_to_volt_discharge[BATTERY_TYPES_COUNT][11];
+struct battery_tables_t {
+    unsigned short * const history;
+    unsigned short * const disksafe;
+    unsigned short * const shutoff;
+    unsigned short * const discharge;
 #if CONFIG_CHARGING
-extern const unsigned short percent_to_volt_charge[11];
+    unsigned short * const charge;
 #endif
+    const unsigned short elems;
+    bool isdefault;
+};
 
 /* Returns battery status, filtered for runtime estimation */
 int battery_level(void); /* percent */
 int battery_time(void); /* minutes */
 int battery_voltage(void); /* filtered batt. voltage in millivolts */
+int battery_current(void); /* battery current in milliamps
+                            * (may just be a rough estimate) */
 
 /* Implemented by the target, unfiltered */
 int _battery_level(void); /* percent */
 int _battery_time(void); /* minutes */
 int _battery_voltage(void); /* voltage in millivolts */
+int _battery_current(void); /* (dis)charge current in milliamps */
+
 #if CONFIG_CHARGING >= CHARGING_TARGET
 void powermgmt_init_target(void);
 void charging_algorithm_close(void);
@@ -163,19 +156,22 @@ void battery_read_info(int *voltage, int *level);
 bool battery_level_safe(void);
 
 void set_poweroff_timeout(int timeout);
+#if BATTERY_CAPACITY_INC > 0
 void set_battery_capacity(int capacity); /* set local battery capacity value */
-int  get_battery_capacity(void); /* get local battery capacity value */
-void set_battery_type(int type); /* set local battery type */
+#endif
+int get_battery_capacity(void); /* get local battery capacity value */
 
 void set_sleeptimer_duration(int minutes);
+bool get_sleep_timer_active(void);
 int get_sleep_timer(void);
 void set_keypress_restarts_sleep_timer(bool enable);
 void handle_auto_poweroff(void);
 void set_car_adapter_mode(bool setting);
 void reset_poweroff_timer(void);
 void cancel_shutdown(void);
-void shutdown_hw(void);
+void shutdown_hw(enum shutdown_type sd_type);
 void sys_poweroff(void);
+void sys_reboot(void);
 /* Returns true if the system should force shutdown for some reason -
  * eg. low battery */
 bool query_force_shutdown(void);

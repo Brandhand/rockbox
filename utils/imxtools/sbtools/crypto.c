@@ -5,9 +5,8 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
- * Copyright (C) 2010 Amaury Pouly
+ * Copyright (C) 2016 Amaury Pouly
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -19,170 +18,108 @@
  *
  ****************************************************************************/
 #include "crypto.h"
-#include <stdio.h>
-#include <stdbool.h>
-#ifdef CRYPTO_LIBUSB
-#include "libusb.h"
-#endif
 #include "misc.h"
 
-static enum crypto_method_t cur_method = CRYPTO_NONE;
-static byte key[16];
-static uint16_t usb_vid, usb_pid;
+#include "tomcrypt.h"
 
-void crypto_setup(enum crypto_method_t method, void *param)
+
+
+enum crypto_method_t g_cur_method = CRYPTO_NONE;
+uint8_t g_key[16];
+
+int cbc_mac2(
+    const uint8_t *in_data, /* Input data */
+    uint8_t *out_data, /* Output data (or NULL) */
+    int nr_blocks, /* Number of blocks to encrypt/decrypt (one block=16 bytes) */
+    uint8_t key[16], /* Key */
+    uint8_t iv[16], /* Initialisation Vector */
+    uint8_t (*out_cbc_mac)[16], /* CBC-MAC of the result (or NULL) */
+    bool encrypt /* 1 to encrypt, 0 to decrypt */
+    )
 {
-    cur_method = method;
-    switch(method)
+    int cipher = register_cipher(&aes_desc);
+    symmetric_CBC cbc;
+    cbc_start(cipher, iv, key, 16, 0, &cbc);
+
+    /* encrypt */
+    if(encrypt)
+    {
+        uint8_t tmp[16];
+        /* we need some output buffer, either a temporary one if we are CBC-MACing
+         * only, or use output buffer if available */
+        uint8_t *out_ptr = (out_data == NULL) ? tmp : out_data;
+        while(nr_blocks-- > 0)
+        {
+            cbc_encrypt(in_data, out_ptr, 16, &cbc);
+            /* if this is the last block, copy CBC-MAC */
+            if(nr_blocks == 0 && out_cbc_mac)
+                memcpy(out_cbc_mac, out_ptr, 16);
+            /* if we are writing data to the output buffer, advance output pointer */
+            if(out_data != NULL)
+                out_ptr += 16;
+            in_data += 16;
+        }
+        return CRYPTO_ERROR_SUCCESS;
+    }
+    /* decrypt */
+    else
+    {
+        cbc_decrypt(in_data, out_data, nr_blocks * 16, &cbc);
+
+        /* update keys if neeeded */
+        /* we cannot produce a CBC-MAC in decrypt mode, output buffer exists */
+        if(out_cbc_mac || out_data == NULL)
+            return CRYPTO_ERROR_INVALID_OP;
+
+        return CRYPTO_ERROR_SUCCESS;
+    }
+}
+
+
+int crypto_setup(struct crypto_key_t *key)
+{
+    g_cur_method = key->method;
+    switch(g_cur_method)
     {
         case CRYPTO_KEY:
-            memcpy(key, param, sizeof(key));
-            break;
-        case CRYPTO_USBOTP:
-        {
-            uint32_t value = *(uint32_t *)param;
-            usb_vid = value >> 16;
-            usb_pid = value & 0xffff;
-            break;
-        }
+            memcpy(g_key, key->u.key, 16);
+
+            return CRYPTO_ERROR_SUCCESS;
         default:
-            break;
+            return CRYPTO_ERROR_BADSETUP;
     }
 }
 
 int crypto_apply(
-    byte *in_data, /* Input data */
-    byte *out_data, /* Output data (or NULL) */
+    uint8_t *in_data, /* Input data */
+    uint8_t *out_data, /* Output data (or NULL) */
     int nr_blocks, /* Number of blocks (one block=16 bytes) */
-    byte iv[16], /* Key */
-    byte (*out_cbc_mac)[16], /* CBC-MAC of the result (or NULL) */
-    int encrypt)
+    uint8_t iv[16], /* Key */
+    uint8_t (*out_cbc_mac)[16], /* CBC-MAC of the result (or NULL) */
+    bool encrypt)
 {
-    if(cur_method == CRYPTO_KEY)
-    {
-        cbc_mac(in_data, out_data, nr_blocks, key, iv, out_cbc_mac, encrypt);
-        return CRYPTO_ERROR_SUCCESS;
-    }
-    #ifdef CRYPTO_LIBUSB
-    else if(cur_method == CRYPTO_USBOTP)
-    {
-        if(out_cbc_mac && !encrypt)
-            memcpy(*out_cbc_mac, in_data + 16 * (nr_blocks - 1), 16);
-
-        libusb_device_handle *handle = NULL;
-        libusb_context *ctx;
-        /* init library */
-        libusb_init(&ctx);
-        libusb_set_debug(NULL,3);
-        /* open device */
-        handle = libusb_open_device_with_vid_pid(ctx, usb_vid, usb_pid);
-        if(handle == NULL)
-        {
-            printf("usbotp: cannot open device %04x:%04x\n", usb_vid, usb_pid);
-            return CRYPTO_ERROR_NODEVICE;
-        }
-        /* get device pointer */
-        libusb_device *mydev = libusb_get_device(handle);
-        if(g_debug)
-            printf("usbotp: device found at %d:%d\n", libusb_get_bus_number(mydev),
-                libusb_get_device_address(mydev));
-        int config_id;
-        /* explore configuration */
-        libusb_get_configuration(handle, &config_id);
-        struct libusb_config_descriptor *config;
-        libusb_get_active_config_descriptor(mydev, &config);
-
-        if(g_debug)
-        {
-            printf("usbotp: configuration: %d\n", config_id);
-            printf("usbotp: interfaces: %d\n", config->bNumInterfaces);
-        }
-
-        const struct libusb_endpoint_descriptor *endp = NULL;
-        int intf, intf_alt;
-        for(intf = 0; intf < config->bNumInterfaces; intf++)
-            for(intf_alt = 0; intf_alt < config->interface[intf].num_altsetting; intf_alt++)
-                for(int ep = 0; ep < config->interface[intf].altsetting[intf_alt].bNumEndpoints; ep++)
-                {
-                    endp = &config->interface[intf].altsetting[intf_alt].endpoint[ep];
-                    if((endp->bmAttributes & LIBUSB_TRANSFER_TYPE_MASK) == LIBUSB_TRANSFER_TYPE_INTERRUPT &&
-                            (endp->bEndpointAddress & LIBUSB_ENDPOINT_DIR_MASK) == LIBUSB_ENDPOINT_IN)
-                        goto Lfound;
-                }
-        libusb_close(handle);
-        printf("usbotp: No suitable endpoint found\n");
-        return CRYPTO_ERROR_BADENDP;
-
-        if(g_debug)
-        {
-            printf("usbotp: use interface %d, alt %d\n", intf, intf_alt);
-            printf("usbotp: use endpoint %d\n", endp->bEndpointAddress);
-        }
-        Lfound:
-        if(libusb_claim_interface(handle, intf) != 0)
-        {
-            if(g_debug)
-                printf("usbotp: claim error\n");
-            return CRYPTO_ERROR_CLAIMFAIL;
-        }
-
-        int buffer_size = 16 + 16 * nr_blocks;
-        unsigned char *buffer = xmalloc(buffer_size);
-        memcpy(buffer, iv, 16);
-        memcpy(buffer + 16, in_data, 16 * nr_blocks);
-        int  ret = libusb_control_transfer(handle,
-            LIBUSB_REQUEST_TYPE_CLASS | LIBUSB_RECIPIENT_DEVICE,
-            0xaa, encrypt ? 0xeeee : 0xdddd, 0, buffer, buffer_size, 1000);
-        if(ret < 0)
-        {
-            if(g_debug)
-                printf("usbotp: control transfer failed: %d\n", ret);
-            libusb_release_interface(handle, intf);
-            libusb_close(handle);
-            return CRYPTO_ERROR_DEVREJECT;
-        }
-
-        int recv_size;
-        ret = libusb_interrupt_transfer(handle, endp->bEndpointAddress, buffer,
-            buffer_size, &recv_size, 1000);
-        libusb_release_interface(handle, intf);
-        libusb_close(handle);
-
-        if(ret < 0)
-        {
-            if(g_debug)
-                printf("usbotp: interrupt transfer failed: %d\n", ret);
-            return CRYPTO_ERROR_DEVSILENT;
-        }
-        if(recv_size != buffer_size)
-        {
-            if(g_debug)
-                printf("usbotp: device returned %d bytes, expected %d\n", recv_size,
-                    buffer_size);
-            return CRYPTO_ERROR_DEVERR;
-        }
-
-        if(out_data)
-            memcpy(out_data, buffer + 16, 16 * nr_blocks);
-        if(out_cbc_mac && encrypt)
-            memcpy(*out_cbc_mac, buffer + buffer_size - 16, 16);
-
-        return CRYPTO_ERROR_SUCCESS;
-    }
-    #endif
+    if(g_cur_method == CRYPTO_KEY)
+        return cbc_mac2(in_data, out_data, nr_blocks, g_key, iv, out_cbc_mac, encrypt);
     else
         return CRYPTO_ERROR_BADSETUP;
 }
 
-int crypto_cbc(
-    byte *in_data, /* Input data */
-    byte *out_data, /* Output data (or NULL) */
-    int nr_blocks, /* Number of blocks (one block=16 bytes) */
-    struct crypto_key_t *key, /* Key */
-    byte iv[16], /* IV */
-    byte (*out_cbc_mac)[16], /* CBC-MAC of the result (or NULL) */
-    int encrypt)
+void sha_1_init(struct sha_1_params_t *params)
 {
-    crypto_setup(key->method, (void *)key->u.param);
-    return crypto_apply(in_data, out_data, nr_blocks, iv, out_cbc_mac, encrypt);
+    sha1_init(&params->state);
+}
+
+void sha_1_update(struct sha_1_params_t *params, uint8_t *buffer, int size)
+{
+    sha1_process(&params->state, buffer, size);
+}
+
+void sha_1_finish(struct sha_1_params_t *params)
+{
+    sha1_done(&params->state, params->hash);
+}
+
+void sha_1_output(struct sha_1_params_t *params, uint8_t *out)
+{
+    memcpy(out, params->hash, 20);
 }

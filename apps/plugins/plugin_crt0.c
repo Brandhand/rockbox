@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Copyright (C) 2010 by Thomas Martitz
 *
@@ -25,6 +24,40 @@
 
 PLUGIN_HEADER
 
+#ifdef N3DS
+/* dummy undefined symbols to build plugins for ctru */
+void __aeabi_unwind_cpp_pr0(void) {}
+struct _reent * _EXFUN(__getreent, (void)) { return NULL; }
+#endif
+
+#ifdef SONY_PSP
+#include <psploadexec.h>
+#include <pspmoduleinfo.h>
+
+PSP_MODULE_INFO("plugin", 0, 0, 1);
+PSP_NO_CREATE_MAIN_THREAD();
+PSP_HEAP_SIZE_KB( 512 );
+
+int module_start (SceSize argc, void* argp)
+{
+    return 0;
+    (void) argc;
+    (void) argp;
+}
+
+/* pluginlib.S export */
+extern const struct plugin_header __header;
+void *plugin_get_header(void)
+{
+    return (void *) &__header;
+}
+
+/* Unresolved symbols */
+int abs (int i) { return (i < 0) ? -i : i; }
+long labs (long i) { return (i < 0) ? -i : i; }
+long long llabs (long long i) { return (i < 0) ? -i : i; }
+#endif
+
 /*
  * EXIT_MAGIC magic, because 0 cannot be used due to setjmp()
  * must be > 0
@@ -32,8 +65,10 @@ PLUGIN_HEADER
 #define EXIT_MAGIC 0x0CDEBABE
 
 extern enum plugin_status plugin_start(const void*);
+#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
 extern unsigned char plugin_bss_start[];
 extern unsigned char plugin_end_addr[];
+#endif
 
 static jmp_buf __exit_env;
 /* only 1 atexit handler for now, chain in the exit handler if you need more */
@@ -66,7 +101,7 @@ enum plugin_status plugin__start(const void *param)
 #if (CONFIG_PLATFORM & PLATFORM_NATIVE)
 
 /* IRAM must be copied before clearing the BSS ! */
-#ifdef PLUGIN_USE_IRAM
+#ifdef USE_IRAM
     extern char iramcopy[], iramstart[], iramend[], iedata[], iend[];
     size_t iram_size = iramend - iramstart;
     size_t ibss_size = iend - iedata;
@@ -84,7 +119,7 @@ enum plugin_status plugin__start(const void *param)
          */
         asm volatile ("" ::: "memory");
     }
-#endif /* PLUGIN_USE_IRAM */
+#endif /* USE_IRAM */
 
     /* zero out the bss section */
     rb->memset(plugin_bss_start, 0, plugin_end_addr - plugin_bss_start);
@@ -141,6 +176,7 @@ void exit_on_usb(int button)
     long result = rb->default_event_handler_ex(button, cleanup_wrapper, NULL);
     if (result == SYS_USB_CONNECTED)
         _exit(PLUGIN_USB_CONNECTED);
-    else if (result == SYS_POWEROFF)
+    else if (result == SYS_POWEROFF || result == SYS_REBOOT)
+        /* note: nobody actually pays attention to this exit code */
         _exit(PLUGIN_POWEROFF);
 }

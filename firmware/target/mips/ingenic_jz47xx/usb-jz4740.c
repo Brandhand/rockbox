@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Maurus Cuelenaere
  *
@@ -75,11 +74,29 @@ static unsigned char ep0_rx_buf[64];
 static struct usb_endpoint endpoints[] =
 {
     { .type = ep_control,   .fifo_addr = USB_FIFO_EP0, .fifo_size = 64 },
-    { .type = ep_control,   .fifo_addr = USB_FIFO_EP0, .buf = &ep0_rx_buf },
+    { .type = ep_control,   .fifo_addr = USB_FIFO_EP0, .buf = ep0_rx_buf },
     { .type = ep_bulk,      .fifo_addr = USB_FIFO_EP1, .fifo_size = 512 },
     { .type = ep_bulk,      .fifo_addr = USB_FIFO_EP1, .fifo_size = 512 },
     { .type = ep_interrupt, .fifo_addr = USB_FIFO_EP2, .fifo_size = 64 },
 };
+
+struct usb_drv_ep_spec usb_drv_ep_specs[USB_NUM_ENDPOINTS] = {
+    {.type = {USB_ENDPOINT_XFER_CONTROL, USB_ENDPOINT_XFER_CONTROL}},
+    {.type = {USB_ENDPOINT_XFER_BULK, USB_ENDPOINT_XFER_BULK}},
+    {.type = {USB_ENDPOINT_TYPE_NONE, USB_ENDPOINT_XFER_INT}},
+};
+uint8_t usb_drv_ep_specs_flags = 0;
+
+static bool address_status;
+static bool handle_set_address(struct usb_ctrlrequest *req);
+
+/* SET_ADDRESS status belongs to this driver, not the core EP0 machine. */
+static void complete_transfer(int ep, int dir, int status, int length)
+{
+    if(ep == EP_CONTROL && address_status)
+        return;
+    usb_core_transfer_complete(ep, dir, status, length);
+}
 
 static inline void select_endpoint(int ep)
 {
@@ -193,7 +210,7 @@ static void EP0_send(void)
     if(ep->sent >= ep->length)
     {
         REG_USB_REG_CSR0 = (csr0 | USB_CSR0_INPKTRDY | USB_CSR0_DATAEND); /* Set data end! */
-        usb_core_transfer_complete(0, USB_DIR_IN, 0, ep->sent);
+        complete_transfer(EP_CONTROL, USB_DIR_IN, 0, ep->sent);
         ep_transfer_completed(ep);
     }
     else
@@ -239,7 +256,8 @@ static void EP0_handler(void)
     {
         readFIFO(ep_recv, REG_USB_REG_COUNT0);
         REG_USB_REG_CSR0 = csr0 | USB_CSR0_SVDOUTPKTRDY; /* clear OUTPKTRDY bit */
-        usb_core_control_request((struct usb_ctrlrequest*)ep_recv->buf);
+        if(!handle_set_address((struct usb_ctrlrequest*)ep_recv->buf))
+            usb_core_setup_received((struct usb_ctrlrequest*)ep_recv->buf);
     }
 }
 
@@ -274,7 +292,7 @@ static void EPIN_handler(unsigned int endpoint)
     }
 
     logf("EP%d: %d -> %d", endpoint, ep->sent, ep->length);
-    
+
     if(ep->sent == 0)
         length = MIN(ep->length, ep->fifo_size);
     else
@@ -286,7 +304,7 @@ static void EPIN_handler(unsigned int endpoint)
 
     if(ep->sent >= ep->length)
     {
-        usb_core_transfer_complete(endpoint, USB_DIR_IN, 0, ep->sent);
+        complete_transfer(endpoint, USB_DIR_IN, 0, ep->sent);
         ep_transfer_completed(ep);
         logf("sent complete");
     }
@@ -334,7 +352,7 @@ static void EPOUT_handler(unsigned int endpoint)
 
             if(size < ep->fifo_size || ep->received >= ep->length)
             {
-                usb_core_transfer_complete(endpoint, USB_DIR_OUT, 0, ep->received);
+                complete_transfer(endpoint, USB_DIR_OUT, 0, ep->received);
                 ep_transfer_completed(ep);
                 logf("receive transfer_complete");
             }
@@ -365,8 +383,6 @@ static void EPDMA_handler(int number)
         /* Disable DMA */
         REG_USB_REG_CNTL2 = 0;
 
-        __dcache_invalidate_all();
-
         select_endpoint(endpoint);
         /* Read out last packet manually */
         unsigned int lpack_size = REG_USB_REG_OUTCOUNT;
@@ -383,7 +399,7 @@ static void EPDMA_handler(int number)
         REG_USB_REG_INCSR |= USB_INCSR_INPKTRDY;
     }
 
-    usb_core_transfer_complete(endpoint, EP_IS_IN(ep) ? USB_DIR_IN : USB_DIR_OUT,
+    complete_transfer(endpoint, EP_IS_IN(ep) ? USB_DIR_IN : USB_DIR_OUT,
                                0, ep->length);
     ep_transfer_completed(ep);
 }
@@ -482,7 +498,8 @@ static void udc_reset(void)
     REG_USB_REG_INTRINE  |= USB_INTR_EP0;
     REG_USB_REG_INTRUSBE |= USB_INTR_RESET;
 
-    usb_core_bus_reset();
+    address_status = false;
+        usb_core_bus_reset();
 }
 
 /* Interrupt handler */
@@ -678,13 +695,6 @@ void usb_drv_exit(void)
     __cpm_stop_udc();
 }
 
-void usb_drv_set_address(int address)
-{
-    logf("%s(%d)", __func__, address);
-
-    REG_USB_REG_FADDR = address;
-}
-
 static void usb_drv_send_internal(struct usb_endpoint* ep, void* ptr, int length, bool blocking)
 {
     if(ep->type == ep_control && ptr == NULL && length == 0)
@@ -707,8 +717,7 @@ static void usb_drv_send_internal(struct usb_endpoint* ep, void* ptr, int length
     {
         if(ep->use_dma)
         {
-            //dma_cache_wback_inv((unsigned long)ptr, length);
-            __dcache_writeback_all();
+            commit_discard_dcache_range(ptr, length);
             REG_USB_REG_ADDR1 = PHYSADDR((unsigned long)ptr);
             REG_USB_REG_COUNT1 = length;
             REG_USB_REG_CNTL1 = (USB_CNTL_INTR_EN | USB_CNTL_MODE_1 |
@@ -746,7 +755,7 @@ int usb_drv_send(int endpoint, void* ptr, int length)
     return 0;
 }
 
-int usb_drv_recv(int endpoint, void* ptr, int length)
+int usb_drv_recv_nonblocking(int endpoint, void* ptr, int length)
 {
     int flags;
     struct usb_endpoint *ep;
@@ -767,8 +776,7 @@ int usb_drv_recv(int endpoint, void* ptr, int length)
         ep->busy = true;
         if(ep->use_dma)
         {
-            //dma_cache_wback_inv((unsigned long)ptr, length);
-            __dcache_writeback_all();
+            discard_dcache_range(ptr, length);
             REG_USB_REG_ADDR2 = PHYSADDR((unsigned long)ptr);
             REG_USB_REG_COUNT2 = length;
             REG_USB_REG_CNTL2 = (USB_CNTL_INTR_EN | USB_CNTL_MODE_1 |
@@ -833,33 +841,30 @@ void usb_drv_cancel_all_transfers(void)
     restore_irq(flags);
 }
 
-void usb_drv_release_endpoint(int ep)
+void usb_drv_ep_init(const struct usb_drv_ep_alloc_ctx* ctx, int ep)
 {
+    /* FIXME: support max packet size override */
+    (void)ctx;
     (void)ep;
-    logf("%s(%d, %s)", __func__, (ep & 0x7F), (ep >> 7) ? "IN" : "OUT");
 }
 
-int usb_drv_request_endpoint(int type, int dir)
+void usb_drv_ep_deinit(const struct usb_drv_ep_alloc_ctx* ctx, int ep)
 {
-    logf("%s(%d, %s)", __func__, type, (dir == USB_DIR_IN) ? "IN" : "OUT");
+    (void)ctx;
+    (void)ep;
+}
 
-    dir  &= USB_ENDPOINT_DIR_MASK;
-    type &= USB_ENDPOINT_XFERTYPE_MASK;
+static bool handle_set_address(struct usb_ctrlrequest *req)
+{
+    address_status = false;
+    if(!usb_drv_is_set_address(req))
+        return false;
 
-    /* There are only 3+2 endpoints, so hardcode this ... */
-    switch(type)
-    {
-        case USB_ENDPOINT_XFER_BULK:
-            if(dir == USB_DIR_IN)
-                return (1 | USB_DIR_IN);
-            else
-                return (1 | USB_DIR_OUT);
-
-        case USB_ENDPOINT_XFER_INT:
-            if(dir == USB_DIR_IN)
-                return (2 | USB_DIR_IN);
-
-        default:
-            return -1;
-    }
+    const uint8_t address = req->wValue & 0x7f;
+    address_status = true;
+    usb_drv_cancel_all_transfers();
+    usb_drv_send_nonblocking(EP_CONTROL, NULL, 0);
+    REG_USB_REG_FADDR = address;
+    usb_core_notify_set_address(address);
+    return true;
 }

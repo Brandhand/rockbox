@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$id $
  *
  * Copyright (C) 2009 by Christophe Gouiran <bechris13250 -at- gmail -dot- com>
  *
@@ -62,7 +61,7 @@ static void draw_image_rect(struct image_info *info,
 
 #ifdef HAVE_LCD_COLOR
     rb->lcd_bitmap_part((fb_data *)*pdisp, info->x + x, info->y + y,
-                        STRIDE(SCREEN_MAIN, info->width, info->height), 
+                        STRIDE(SCREEN_MAIN, info->width, info->height),
                         x + MAX(0, (LCD_WIDTH-info->width)/2),
                         y + MAX(0, (LCD_HEIGHT-info->height)/2),
                         width, height);
@@ -82,14 +81,15 @@ static int img_mem(int ds)
 #ifdef USEGSLIB
     return (p_decoder->infoPng.width/ds) * (p_decoder->infoPng.height/ds);
 #else
-    return (p_decoder->infoPng.width/ds) * 
-           (p_decoder->infoPng.height/ds) * 
+    return (p_decoder->infoPng.width/ds) *
+           (p_decoder->infoPng.height/ds) *
            FB_DATA_SZ;
 #endif
 }
 
 static int load_image(char *filename, struct image_info *info,
-                      unsigned char *buf, ssize_t *buf_size)
+                      unsigned char *buf, ssize_t *buf_size,
+                      int offset, int file_size)
 {
     int fd;
     long time = 0; /* measured ticks */
@@ -97,7 +97,7 @@ static int load_image(char *filename, struct image_info *info,
     LodePNG_Decoder *p_decoder = &decoder;
 
     unsigned char *memory, *memory_max, *image;
-    size_t memory_size, file_size;
+    size_t memory_size;
 
     /* cleanup */
     memset(&disp, 0, sizeof(disp));
@@ -113,21 +113,33 @@ static int load_image(char *filename, struct image_info *info,
         rb->splashf(HZ, "err opening %s: %d", filename, fd);
         return PLUGIN_ERROR;
     }
-    file_size = rb->filesize(fd);
+
+    if (offset)
+    {
+        rb->lseek(fd, offset, SEEK_SET);
+    }
+    else
+    {
+        file_size = rb->ffilesize(fd);
+    }
 
     DEBUGF("reading file '%s'\n", filename);
 
-    if (!iv->running_slideshow) {
+    if (!iv->settings->hide_info &&
+        !iv->running_slideshow)
+    {
         rb->lcd_puts(0, 0, rb->strrchr(filename,'/')+1);
         rb->lcd_update();
     }
 
-    if (file_size > memory_size) {
+    if ((size_t)file_size > memory_size) {
         p_decoder->error = FILE_TOO_LARGE;
         rb->close(fd);
 
     } else {
-        if (!iv->running_slideshow) {
+        if (!iv->settings->hide_info &&
+            !iv->running_slideshow)
+        {
             rb->lcd_putsf(0, 1, "loading %zu bytes", file_size);
             rb->lcd_update();
         }
@@ -137,7 +149,9 @@ static int load_image(char *filename, struct image_info *info,
         rb->read(fd, image, file_size);
         rb->close(fd);
 
-        if (!iv->running_slideshow) {
+        if (!iv->settings->hide_info &&
+            !iv->running_slideshow)
+        {
             rb->lcd_puts(0, 2, "decoding image");
             rb->lcd_update();
         }
@@ -162,7 +176,8 @@ static int load_image(char *filename, struct image_info *info,
 
         if (!p_decoder->error) {
 
-            if (!iv->running_slideshow) {
+            if (!iv->settings->hide_info &&
+                !iv->running_slideshow) {
                 rb->lcd_putsf(0, 2, "image %dx%d",
                               p_decoder->infoPng.width,
                               p_decoder->infoPng.height);
@@ -185,7 +200,8 @@ static int load_image(char *filename, struct image_info *info,
         }
     }
 
-    if (!iv->running_slideshow && !p_decoder->error)
+    if (!iv->settings->hide_info &&
+        !iv->running_slideshow && !p_decoder->error)
     {
         rb->snprintf(print, sizeof(print), " %ld.%02ld sec ", time/HZ, time%HZ);
         rb->lcd_getstringsize(print, &w, &h); /* centered in progress bar */
@@ -244,7 +260,8 @@ static int get_image(struct image_info *info, int frame, int ds)
 
     /* assign image buffer */
     if (ds > 1) {
-        if (!iv->running_slideshow)
+        if (!iv->settings->hide_info &&
+            !iv->running_slideshow)
         {
             rb->lcd_putsf(0, 3, "resizing %d*%d", info->width, info->height);
             rb->lcd_update();

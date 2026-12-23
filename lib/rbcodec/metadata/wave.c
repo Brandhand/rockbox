@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Dave Chapman
  * Copyright (C) 2010 Yoshihisa Uchida
@@ -135,15 +134,16 @@ struct wave_fmt {
     uint64_t numbytes;
 };
 
+/* Decode size bytes from src, writing at most dstsize bytes to dst */
 static unsigned char *convert_utf8(const unsigned char *src, unsigned char *dst,
-                                   int size, bool is_64)
+                                   int size, int dstsize, bool is_64)
 {
     if (is_64)
     {
         /* Note: wave64: metadata codepage is UTF-16 only */
-        return utf16LEdecode(src, dst, size);
+        return utf16decode(src, dst, size / 2, dstsize, true);
     }
-    return iso_decode(src, dst, -1, size);
+    return iso_decode_ex(src, dst, -1, size, dstsize);
 }
 
 static void set_totalsamples(struct wave_fmt *fmt, struct mp3entry* id3)
@@ -160,7 +160,7 @@ static void set_totalsamples(struct wave_fmt *fmt, struct mp3entry* id3)
             fmt->samplesperblock = 1;
             break;
         case WAVE_FORMAT_YAMAHA_ADPCM:
-            if (id3->channels != 0)
+            if (fmt->channels != 0)
             {
                 fmt->samplesperblock =
                     (fmt->blockalign == ((id3->frequency / 60) + 4) * fmt->channels)?
@@ -172,7 +172,7 @@ static void set_totalsamples(struct wave_fmt *fmt, struct mp3entry* id3)
             fmt->samplesperblock = 2;
             break;
         case WAVE_FORMAT_SWF_ADPCM:
-            if (fmt->bitspersample != 0 && id3->channels != 0)
+            if (fmt->bitspersample != 0 && fmt->channels != 0)
             {
                 fmt->samplesperblock
                      = (((fmt->blockalign << 3) - 2) / fmt->channels - 22)
@@ -226,8 +226,6 @@ static void parse_riff_format(unsigned char* buf, int fmtsize, struct wave_fmt *
         if(id3->bitrate == 66 || id3->bitrate == 94)
             jsflag = 1;
 
-        id3->extradata_size = 14;
-        id3->channels = 2;
         id3->codectype = AFMT_OMA_ATRAC3;
         id3->bytesperframe = fmt->blockalign;
         
@@ -260,16 +258,21 @@ static void parse_list_chunk(int fd, struct mp3entry* id3, int chunksize, bool i
 
     /* decrease skip bytes */
     chunksize -= 4;
+    if (chunksize <= 0)
+        return;
 
     infosize = read(fd, bp, (ID3V2_BUF_SIZE > chunksize)? chunksize : ID3V2_BUF_SIZE);
     if (infosize <= 8)
         return;
 
     endp = bp + infosize;
-    while (bp < endp)
+    while (endp - bp >= 8)
     {
         datasize = get_long_le(bp + 4);
         data_pos = bp + 8;
+        /* an item may not reach past what was read */
+        if (datasize < 0 || datasize > endp - data_pos)
+            datasize = endp - data_pos;
         remain = ID3V2_BUF_SIZE - (tag_pos - (unsigned char*)id3->id3v2buf);
         if (remain < 1)
             break;
@@ -279,9 +282,8 @@ static void parse_list_chunk(int fd, struct mp3entry* id3, int chunksize, bool i
             if (memcmp(bp, info_chunks[i].tag, 4) == 0)
             {
                 *((char **)(((char*)id3) + info_chunks[i].offset)) = tag_pos;
-                tag_pos = convert_utf8(data_pos, tag_pos,
-                                       (datasize + 1 >= remain )? remain - 1 : datasize,
-                                       is_64);
+                tag_pos = convert_utf8(data_pos, tag_pos, datasize,
+                                       remain - 1, is_64);
                 *tag_pos++ = 0;
                 break;
             }
@@ -308,7 +310,7 @@ static bool read_header(int fd, struct mp3entry* id3, const unsigned char *chunk
     memset(&fmt, 0, sizeof(struct wave_fmt));
  
     id3->vbr = false;   /* All Wave/Wave64 files are CBR */
-    id3->filesize = filesize(fd);
+    id3->filesize = ffilesize(fd);
 
     /* get RIFF chunk header */
     lseek(fd, 0, SEEK_SET);

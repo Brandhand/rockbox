@@ -1,9 +1,13 @@
-% $Id$ %
 
 \section{\label{ref:StartupShutdownOptions}Startup/Shutdown}
 
 The \setting{Startup/Shutdown} sub menu allows you to configure items which
 are run at startup, or initiate a shutdown when conditions are met.
+
+\begin{description}
+    \item[Show Shutdown Message.] If set, a message will be displayed and the display
+    will light up before the device shuts down.
+\end{description}
 
 \subsection{Start Screen}
   Set the screen that Rockbox will start in. The default is the main menu but
@@ -30,6 +34,45 @@ are run at startup, or initiate a shutdown when conditions are met.
       described in \reference{ref:Bookmarkconfigactual}. Bookmarking needs
       to be enabled.
   \end{description}
+
+\opt{clear_settings_on_hold}{
+  \opt{ipod}{
+    \subsection{\label{ref:ClearOnHold}Hold switch clears settings on startup }
+      This option controls whether Rockbox clears its configuration if the hold
+      switch is enabled during startup.
+
+      \begin{description}
+        \item[Yes.]
+              Clear the settings if the hold switch is enabled during startup.
+        \item[No.]
+              Do not clear the settings, regardless of the hold switch's position.
+        \end{description}
+  }
+  \nopt{ipod}{
+    \opt{GIGABEAT_S_PAD}{
+      \subsection{\label{ref:ClearOnHold}BUTTON A clears settings on startup }
+        This option controls whether Rockbox clears its configuration if BUTTON_A
+ is held during startup.
+        \begin{description}
+          \item[Yes.]
+                Clear the settings if the BUTTON A is held.
+          \item[No.]
+                Do not clear the settings, regardless of BUTTON A.
+          \end{description}
+    }
+    \nopt{GIGABEAT_S_PAD}{
+      \subsection{\label{ref:ClearOnHold}BUTTON REC clears settings on startup }
+        This option controls whether Rockbox clears its configuration if BUTTON REC
+ is held during startup.
+        \begin{description}
+          \item[Yes.]
+                Clear the settings if the BUTTON REC is held.
+          \item[No.]
+                Do not clear the settings, regardless of BUTTON REC.
+          \end{description}
+    }
+  }
+}
 
 \subsection{\label{ref:IdlePoweroffSetting}Idle Poweroff}
   Rockbox can be configured to turn off power after the unit has been idle for

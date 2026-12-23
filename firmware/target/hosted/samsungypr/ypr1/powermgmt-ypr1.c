@@ -18,19 +18,19 @@
  *
  ****************************************************************************/
 
-#include "config.h"
 #include <sys/ioctl.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <unistd.h>
+
+#include "config.h"
 #include "kernel.h"
 #include "powermgmt.h"
 #include "power.h"
-#include "file.h"
 #include "adc.h"
 #include "radio-ypr.h"
 #include "pmu-ypr1.h"
 #include "ioctl-ypr1.h"
-#include "stdio.h"
-#include "unistd.h"
-#include "fcntl.h"
 #include "system.h"
 
 #define MAX17040_VCELL          0x02
@@ -56,27 +56,30 @@ void max17040_close(void)
 }
 
 #if (CONFIG_BATTERY_MEASURE & VOLTAGE_MEASURE) == VOLTAGE_MEASURE
-const unsigned short battery_level_dangerous[BATTERY_TYPES_COUNT] =
-{
-    3470
-};
+unsigned short battery_level_disksafe = 3470;
 
 /* the OF shuts down at this voltage */
-const unsigned short battery_level_shutoff[BATTERY_TYPES_COUNT] =
-{
-    3450
-};
+unsigned short battery_level_shutoff = 3450;
 
 /* voltages (millivolt) of 0%, 10%, ... 100% when charging disabled */
-const unsigned short percent_to_volt_discharge[BATTERY_TYPES_COUNT][11] =
+unsigned short percent_to_volt_discharge[11] =
 {
-    { 3450, 3502, 3550, 3587, 3623, 3669, 3742, 3836, 3926, 4026, 4200 }
+    3450, 3502, 3550, 3587, 3623, 3669, 3742, 3836, 3926, 4026, 4200
+};
+#else /* FIX ME what level should disksafe be?*/
+unsigned short battery_level_disksafe = 0;
+
+unsigned short battery_level_shutoff = 0;
+
+/* voltages (millivolt) of 0%, 10%, ... 100% when charging disabled */
+unsigned short percent_to_volt_discharge[11] =
+{
 };
 #endif
 
 #if CONFIG_CHARGING
 /* voltages (millivolt) of 0%, 10%, ... 100% when charging enabled */
-const unsigned short const percent_to_volt_charge[11] =
+unsigned short percent_to_volt_charge[11] =
 {
       3450, 3670, 3721, 3751, 3782, 3821, 3876, 3941, 4034, 4125, 4200
 };

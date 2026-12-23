@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2014 Franklin Wei, Benjamin Brown
  *
@@ -33,13 +32,14 @@
 #include "lib/pluginlib_actions.h"
 #include "lib/pluginlib_bmp.h"
 #include "lib/pluginlib_exit.h"
+#include "lib/keymaps.h"
 
 #include "sys.h"
 #include "parts.h"
 #include "engine.h"
-#include "keymaps.h"
 
 static struct System* save_sys;
+static fb_data *lcd_fb = NULL;
 
 static bool sys_save_settings(struct System* sys)
 {
@@ -63,7 +63,7 @@ static void sys_rotate_keymap(struct System* sys)
         sys->keymap.down = BTN_DOWN;
         sys->keymap.left = BTN_LEFT;
         sys->keymap.right = BTN_RIGHT;
-#if (CONFIG_KEYPAD == SANSA_FUZEPLUS_PAD)
+#ifdef BTN_HAVE_DIAGONAL
         sys->keymap.upleft = BTN_UP_LEFT;
         sys->keymap.upright = BTN_UP_RIGHT;
         sys->keymap.downleft = BTN_DOWN_RIGHT;
@@ -75,7 +75,7 @@ static void sys_rotate_keymap(struct System* sys)
         sys->keymap.down = BTN_LEFT;
         sys->keymap.left = BTN_UP;
         sys->keymap.right = BTN_DOWN;
-#if (CONFIG_KEYPAD == SANSA_FUZEPLUS_PAD)
+#ifdef BTN_HAVE_DIAGONAL
         sys->keymap.upleft = BTN_UP_RIGHT;
         sys->keymap.upright = BTN_DOWN_RIGHT;
         sys->keymap.downleft = BTN_UP_LEFT;
@@ -87,7 +87,7 @@ static void sys_rotate_keymap(struct System* sys)
         sys->keymap.down = BTN_RIGHT;
         sys->keymap.left = BTN_DOWN;
         sys->keymap.right = BTN_UP;
-#if (CONFIG_KEYPAD == SANSA_FUZEPLUS_PAD)
+#ifdef BTN_HAVE_DIAGONAL
         sys->keymap.upleft = BTN_DOWN_LEFT;
         sys->keymap.upright = BTN_UP_LEFT;
         sys->keymap.downleft = BTN_DOWN_RIGHT;
@@ -117,9 +117,11 @@ void exit_handler(void)
 {
     sys_save_settings(save_sys);
     sys_stopAudio(save_sys);
+    rb->timer_unregister();
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
     rb->cpu_boost(false);
 #endif
+
     backlight_use_settings();
 }
 
@@ -130,13 +132,32 @@ static bool sys_do_help(void)
     rb->lcd_set_background(LCD_BLACK);
 #endif
     rb->lcd_setfont(FONT_UI);
-    char* help_text[] = {"XWorld", "",
-                         "XWorld", "is", "an", "interpreter", "for", "Another", "World,", "a", "fantastic", "game", "by", "Eric", "Chahi."
-                        };
-    struct style_text style[] = {
-        {0, TEXT_CENTER | TEXT_UNDERLINE},
-        LAST_STYLE_ITEM
+    char *help_text[] = {
+        "XWorld", "",
+        "XWorld", "is", "a", "port", "of", "a", "bytecode", "interpreter", "for", "`Another", "World',", "a", "cinematic", "adventure", "game", "by", "Eric", "Chahi.",
+        "",
+        "",
+        "Level", "Codes:", "",
+        "Level", "1:", "LDKD", "",
+        "Level", "2:", "HTDC", "",
+        "Level", "3:", "CLLD", "",
+        "Level", "4:", "LBKG", "",
+        "Level", "5:", "XDDJ", "",
+        "Level", "6:", "FXLC", "",
+        "Level", "7:", "KRFK", "",
+        "Level", "8:", "KFLB", "",
+        "Level", "9:", "DDRX", "",
+        "Level", "10:", "BFLX", "",
+        "Level", "11:", "BRTD", "",
+        "Level", "12:", "TFBB", "",
+        "Level", "13:", "TXHF", "",
+        "Level", "14:", "CKJL", "",
+        "Level", "15:", "LFCK", "",
     };
+    struct style_text style[] = {
+        { 0, TEXT_CENTER | TEXT_UNDERLINE },
+    };
+
     return display_text(ARRAYLEN(help_text), help_text, style, NULL, true);
 }
 
@@ -149,19 +170,22 @@ static const struct opt_items scaling_settings[3] = {
 };
 
 static const struct opt_items rotation_settings[3] = {
-    { "Disabled"     , -1 },
-    { "Clockwise"    , -1 },
-    { "Anticlockwise", -1 }
+    { "Disabled"        , -1 },
+    { "Clockwise"       , -1 },
+    { "Counterclockwise", -1 }
 };
 
 static void do_video_settings(struct System* sys)
 {
     MENUITEM_STRINGLIST(menu, "Video Settings", NULL,
                         "Negative",
+#ifdef SYS_MOTION_BLUR
+                        "Motion Blur",
+#endif
                         "Scaling",
                         "Rotation",
                         "Show FPS",
-                        "Zoom on code",
+                        "Zoom on Code",
                         "Back");
     int sel = 0;
     while(1)
@@ -171,8 +195,17 @@ static void do_video_settings(struct System* sys)
         case 0:
             rb->set_bool("Negative", &sys->settings.negative_enabled);
             break;
+#ifdef SYS_MOTION_BLUR
         case 1:
-            rb->set_option("Scaling", &sys->settings.scaling_quality, INT, scaling_settings,
+            rb->set_bool("Motion Blur", &sys->settings.blur);
+            break;
+#endif
+#ifndef SYS_MOTION_BLUR
+        case 1:
+#else
+        case 2:
+#endif
+            rb->set_option("Scaling", &sys->settings.scaling_quality, RB_INT, scaling_settings,
 #ifdef HAVE_LCD_COLOR
                            3
 #else
@@ -186,8 +219,12 @@ static void do_video_settings(struct System* sys)
                 sys->settings.zoom = false;
             }
             break;
+#ifndef SYS_MOTION_BLUR
         case 2:
-            rb->set_option("Rotation", &sys->settings.rotation_option, INT, rotation_settings, 3, NULL);
+#else
+        case 3:
+#endif
+            rb->set_option("Rotation", &sys->settings.rotation_option, RB_INT, rotation_settings, 3, NULL);
             if(sys->settings.rotation_option &&
                sys->settings.zoom)
             {
@@ -196,45 +233,42 @@ static void do_video_settings(struct System* sys)
             }
             sys_rotate_keymap(sys);
             break;
+#ifndef SYS_MOTION_BLUR
         case 3:
+#else
+        case 4:
+#endif
             rb->set_bool("Show FPS", &sys->settings.showfps);
             break;
+#ifndef SYS_MOTION_BLUR
         case 4:
-            rb->set_bool("Zoom on code", &sys->settings.zoom);
+#else
+        case 5:
+#endif
+            rb->set_bool("Zoom on Code", &sys->settings.zoom);
             /* zoom only works with scaling and rotation disabled */
-            if(sys->settings.zoom &&
-               ( sys->settings.scaling_quality |
-                 sys->settings.rotation_option))
+            if(sys->settings.zoom && (sys->settings.scaling_quality || sys->settings.rotation_option))
             {
                 rb->splash(HZ*2, "Scaling and rotation automatically disabled.");
                 sys->settings.scaling_quality = 0;
                 sys->settings.rotation_option = 0;
             }
             break;
-        case 5:
-            rb->lcd_clear_display();
+        default:
             sys_save_settings(sys);
             return;
         }
     }
 }
 
-#define MAX_SOUNDBUF_SIZE 512
-const struct opt_items sound_bufsize_options[] = {
-    {"8 samples"  , 8},
-    {"16 samples" , 16},
-    {"32 samples" , 32},
-    {"64 samples" , 64},
-    {"128 samples", 128},
-    {"256 samples", 256},
-    {"512 samples", 512},
-};
+#define MAX_SOUNDBUF_SIZE 256
 
 static void do_sound_settings(struct System* sys)
 {
     MENUITEM_STRINGLIST(menu, "Sound Settings", NULL,
                         "Enabled",
                         "Buffer Level",
+                        "Volume",
                         "Back",
                        );
     int sel = 0;
@@ -246,10 +280,17 @@ static void do_sound_settings(struct System* sys)
             rb->set_bool("Enabled", &sys->settings.sound_enabled);
             break;
         case 1:
-            rb->set_option("Buffer Level", &sys->settings.sound_bufsize, INT,
-                           sound_bufsize_options, ARRAYLEN(sound_bufsize_options), NULL);
+            rb->set_int("Buffer Level", "samples", UNIT_INT, &sys->settings.sound_bufsize, NULL, 16, 16, MAX_SOUNDBUF_SIZE, NULL);
             break;
         case 2:
+        {
+            const struct settings_list* vol =
+                rb->find_setting(&rb->global_status->volume);
+            rb->option_screen((struct settings_list*)vol, NULL, false, "Volume");
+            break;
+        }
+        case 3:
+        default:
             sys_save_settings(sys);
             return;
         }
@@ -259,39 +300,57 @@ static void do_sound_settings(struct System* sys)
 static void sys_reset_settings(struct System* sys)
 {
     sys->settings.negative_enabled = false;
-    sys->settings.rotation_option = 0;
-    sys->settings.scaling_quality = 1;
+    sys->settings.rotation_option = 0;   // off
+    sys->settings.scaling_quality = 1;   // fast
     sys->settings.sound_enabled = true;
-    sys->settings.sound_bufsize = 64;
-    sys->settings.showfps = true;
+    sys->settings.sound_bufsize = 32;    /* keep this low */
+    sys->settings.showfps = false;
     sys->settings.zoom = false;
+    sys->settings.blur = false;
     sys_rotate_keymap(sys);
 }
 
 static struct System* mainmenu_sysptr;
 
-static int mainmenu_cb(int action, const struct menu_item_ex *this_item)
+static int mainmenu_cb(int action,
+                       const struct menu_item_ex *this_item,
+                       struct gui_synclist *this_list)
 {
+    (void)this_list;
     int idx = ((intptr_t)this_item);
     if(action == ACTION_REQUEST_MENUITEM && !mainmenu_sysptr->loaded && (idx == 0 || idx == 8 || idx == 10))
         return ACTION_EXIT_MENUITEM;
     return action;
 }
 
-static AudioCallback audio_callback;
+static AudioCallback audio_callback = NULL;
+static void get_more(const void** start, size_t* size);
 static void* audio_param;
 static struct System* audio_sys;
 
 /************************************** MAIN MENU ***************************************/
+/* called after game init */
 
 void sys_menu(struct System* sys)
 {
     sys_stopAudio(sys);
+
+#ifdef HAVE_ADJUSTABLE_CPU_FREQ
+    /* boost for load */
+    rb->cpu_boost(true);
+#endif
+
     rb->splash(0, "Loading...");
     sys->loaded = engine_loadGameState(sys->e, 0);
+
+#ifdef HAVE_ADJUSTABLE_CPU_FREQ
+    rb->cpu_boost(false);
+#endif
+
     rb->lcd_update();
+
     mainmenu_sysptr = sys;
-    MENUITEM_STRINGLIST(menu, "XWorld Menu", mainmenu_cb,
+    MENUITEM_STRINGLIST(menu, "XWorld", mainmenu_cb,
                         "Resume Game",          /* 0  */
                         "Start New Game",       /* 1  */
                         "Video Settings",       /* 2  */
@@ -352,19 +411,22 @@ void sys_menu(struct System* sys)
             exit(PLUGIN_OK);
             break;
         default:
-            error("sys_menu: fall-through!");
+            break;
         }
     }
-    rb->lcd_clear_display();
+
+#ifdef HAVE_ADJUSTABLE_CPU_FREQ
+    /* boost for game */
+    rb->cpu_boost(true);
+#endif
+
     sys_startAudio(sys, audio_callback, audio_param);
 }
 
 void sys_init(struct System* sys, const char* title)
 {
     (void) title;
-#ifdef HAVE_ADJUSTABLE_CPU_FREQ
-    rb->cpu_boost(true);
-#endif
+
     backlight_ignore_timeout();
     rb_atexit(exit_handler);
     save_sys = sys;
@@ -374,6 +436,8 @@ void sys_init(struct System* sys, const char* title)
     {
         sys_reset_settings(sys);
     }
+    struct viewport *vp_main = rb->lcd_set_viewport(NULL);
+    lcd_fb = vp_main->buffer->fb_ptr;
 }
 
 void sys_destroy(struct System* sys)
@@ -391,7 +455,11 @@ void sys_setPalette(struct System* sys, uint8_t start, uint8_t n, const uint8_t 
             uint8_t col = buf[i * 3 + j];
             c[j] = (col << 2) | (col & 3);
         }
-#if (LCD_DEPTH > 16) && (LCD_DEPTH <= 24)
+#if (LCD_DEPTH > 24)
+        sys->palette[i] = (fb_data) {
+            c[2], c[1], c[0], 255
+        };
+#elif (LCD_DEPTH > 16) && (LCD_DEPTH <= 24)
         sys->palette[i] = (fb_data) {
             c[2], c[1], c[0]
         };
@@ -425,7 +493,7 @@ void sys_copyRect(struct System* sys, uint16_t x, uint16_t y, uint16_t w, uint16
                 for (int i = 0; i < w / 2; ++i) {
                     uint8_t pix1 = *(buf + i) >> 4;
                     uint8_t pix2 = *(buf + i) & 0xF;
-#if defined(LCD_STRIDEFORMAT) && (LCD_STRIDEFORMAT == VERTICAL_STRIDE)
+#if LCD_STRIDEFORMAT == VERTICAL_STRIDE
                     framebuffer[( (h * 2)    ) * 320 + i] = sys->palette[pix1];
                     framebuffer[( (h * 2) + 1) * 320 + i] = sys->palette[pix2];
 #else
@@ -444,7 +512,7 @@ void sys_copyRect(struct System* sys, uint16_t x, uint16_t y, uint16_t w, uint16
                 for (int i = 0; i < w / 2; ++i) {
                     uint8_t pix1 = *(buf + i) >> 4;
                     uint8_t pix2 = *(buf + i) & 0xF;
-#if defined(LCD_STRIDEFORMAT) && (LCD_STRIDEFORMAT == VERTICAL_STRIDE)
+#if LCD_STRIDEFORMAT == VERTICAL_STRIDE
                     framebuffer[(200 - h * 2    ) * 320 + ( 320 - i )] = sys->palette[pix1];
                     framebuffer[(200 - h * 2 - 1) * 320 + ( 320 - i )] = sys->palette[pix2];
 #else
@@ -460,7 +528,7 @@ void sys_copyRect(struct System* sys, uint16_t x, uint16_t y, uint16_t w, uint16
     else
     {
         int next = 0;
-#if defined(LCD_STRIDEFORMAT) && (LCD_STRIDEFORMAT == VERTICAL_STRIDE)
+#if LCD_STRIDEFORMAT == VERTICAL_STRIDE
         for(int x = 0; x < w / 2; ++x)
         {
             for(int y = 0; y < h; ++y)
@@ -494,7 +562,7 @@ void sys_copyRect(struct System* sys, uint16_t x, uint16_t y, uint16_t w, uint16
         struct bitmap in_bmp;
         if(sys->settings.rotation_option)
         {
-#if defined(LCD_STRIDEFORMAT) && (LCD_STRIDEFORMAT == VERTICAL_STRIDE)
+#if LCD_STRIDEFORMAT == VERTICAL_STRIDE
             in_bmp.width = 320;
             in_bmp.height = 200;
 #else
@@ -504,7 +572,7 @@ void sys_copyRect(struct System* sys, uint16_t x, uint16_t y, uint16_t w, uint16
         }
         else
         {
-#if defined(LCD_STRIDEFORMAT) && (LCD_STRIDEFORMAT == VERTICAL_STRIDE)
+#if LCD_STRIDEFORMAT == VERTICAL_STRIDE
             in_bmp.width = 200;
             in_bmp.height = 320;
 #else
@@ -516,7 +584,7 @@ void sys_copyRect(struct System* sys, uint16_t x, uint16_t y, uint16_t w, uint16
         struct bitmap out_bmp;
         out_bmp.width = LCD_WIDTH;
         out_bmp.height = LCD_HEIGHT;
-        out_bmp.data = (unsigned char*) rb->lcd_framebuffer;
+        out_bmp.data = (unsigned char*) lcd_fb;
 
 #ifdef HAVE_LCD_COLOR
         if(sys->settings.scaling_quality == 1)
@@ -529,7 +597,7 @@ void sys_copyRect(struct System* sys, uint16_t x, uint16_t y, uint16_t w, uint16
     }
     else
     {
-#if defined(LCD_STRIDEFORMAT) && (LCD_STRIDEFORMAT == VERTICAL_STRIDE)
+#if LCD_STRIDEFORMAT == VERTICAL_STRIDE
         for(int x = 0; x < 320; ++x)
         {
             for(int y = 0; y < 200; ++y)
@@ -563,24 +631,80 @@ void sys_copyRect(struct System* sys, uint16_t x, uint16_t y, uint16_t w, uint16
             {
 #ifdef HAVE_LCD_COLOR
                 int r, g, b;
-                fb_data pix = rb->lcd_framebuffer[y * LCD_WIDTH + x];
-#if (LCD_DEPTH == 24)
-                r = pix.r;
-                g = pix.g;
-                b = pix.b;
-                rb->lcd_framebuffer[y * LCD_WIDTH + x] = (fb_data) { b, g, r };
+                fb_data pix = lcd_fb[y * LCD_WIDTH + x];
+#if (LCD_DEPTH > 24)
+                r = 0xff - pix.r;
+                g = 0xff - pix.g;
+                b = 0xff - pix.b;
+                lcd_fb[y * LCD_WIDTH + x] = (fb_data) { b, g, r, 255 };
+#elif (LCD_DEPTH == 24)
+                r = 0xff - pix.r;
+                g = 0xff - pix.g;
+                b = 0xff - pix.b;
+                lcd_fb[y * LCD_WIDTH + x] = (fb_data) { b, g, r };
 #else
                 r = RGB_UNPACK_RED  (pix);
                 g = RGB_UNPACK_GREEN(pix);
                 b = RGB_UNPACK_BLUE (pix);
-                rb->lcd_framebuffer[y * LCD_WIDTH + x] = LCD_RGBPACK(0xff - r, 0xff - g, 0xff - b);
+                lcd_fb[y * LCD_WIDTH + x] = LCD_RGBPACK(0xff - r, 0xff - g, 0xff - b);
 #endif
 #else
-                rb->lcd_framebuffer[y * LCD_WIDTH + x] = LCD_BRIGHTNESS(0xff - rb->lcd_framebuffer[y * LCD_WIDTH + x]);
+                lcd_fb[y * LCD_WIDTH + x] = LCD_BRIGHTNESS(0xff - lcd_fb[y * LCD_WIDTH + x]);
 #endif
             }
         }
     }
+
+#ifdef SYS_MOTION_BLUR
+    if(sys->settings.blur)
+    {
+        static fb_data *prev_frames = NULL;
+        static fb_data *orig_fb = NULL;
+        static int prev_baseidx = 0; /* circular buffer */
+        if(!prev_frames)
+        {
+            prev_frames = sys_get_buffer(sys, sizeof(fb_data) * LCD_WIDTH * LCD_HEIGHT * BLUR_FRAMES);
+            orig_fb = sys_get_buffer(sys, sizeof(fb_data) * LCD_WIDTH * LCD_HEIGHT);
+
+            rb->memset(prev_frames, 0, sizeof(fb_data) * LCD_WIDTH * LCD_HEIGHT * BLUR_FRAMES);
+        }
+        if(prev_frames && orig_fb)
+        {
+
+            rb->memcpy(orig_fb, lcd_fb, sizeof(fb_data) * LCD_WIDTH * LCD_HEIGHT);
+            /* fancy useless slow motion blur */
+            for(int y = 0; y < LCD_HEIGHT; ++y)
+            {
+                for(int x = 0; x < LCD_WIDTH; ++x)
+                {
+                    int r, g, b;
+                    fb_data pix = lcd_fb[y * LCD_WIDTH + x];
+                    r = RGB_UNPACK_RED  (pix);
+                    g = RGB_UNPACK_GREEN(pix);
+                    b = RGB_UNPACK_BLUE (pix);
+                    r *= BLUR_FRAMES + 1;
+                    g *= BLUR_FRAMES + 1;
+                    b *= BLUR_FRAMES + 1;
+                    for(int i = 0; i < BLUR_FRAMES; ++i)
+                    {
+                        fb_data prev_pix = prev_frames[ (prev_baseidx + i * (LCD_WIDTH * LCD_HEIGHT)) % (LCD_WIDTH * LCD_HEIGHT * BLUR_FRAMES) + y * LCD_WIDTH + x];
+                        r += (BLUR_FRAMES-i) * RGB_UNPACK_RED(prev_pix);
+                        g += (BLUR_FRAMES-i) * RGB_UNPACK_GREEN(prev_pix);
+                        b += (BLUR_FRAMES-i) * RGB_UNPACK_BLUE(prev_pix);
+                    }
+                    r /= (BLUR_FRAMES + 1) / 2 * (1 + BLUR_FRAMES + 1);
+                    g /= (BLUR_FRAMES + 1) / 2 * (1 + BLUR_FRAMES + 1);
+                    b /= (BLUR_FRAMES + 1) / 2 * (1 + BLUR_FRAMES + 1);
+                    lcd_fb[y * LCD_WIDTH + x] = LCD_RGBPACK(r, g, b);
+                }
+            }
+            prev_baseidx -= LCD_WIDTH * LCD_HEIGHT;
+            if(prev_baseidx < 0)
+                prev_baseidx += BLUR_FRAMES * LCD_WIDTH * LCD_HEIGHT;
+            rb->memcpy(prev_frames + prev_baseidx, orig_fb, sizeof(fb_data) * LCD_WIDTH * LCD_HEIGHT);
+        }
+    }
+#endif
 
     /*********************** SHOW FPS *************************/
 
@@ -599,8 +723,13 @@ void sys_copyRect(struct System* sys, uint16_t x, uint16_t y, uint16_t w, uint16
 static void do_pause_menu(struct System* sys)
 {
     sys_stopAudio(sys);
+
+#ifdef HAVE_ADJUSTABLE_CPU_FREQ
+    rb->cpu_boost(false);
+#endif
+
     int sel = 0;
-    MENUITEM_STRINGLIST(menu, "XWorld Menu", NULL,
+    MENUITEM_STRINGLIST(menu, "XWorld", NULL,
                         "Resume Game",         /* 0 */
                         "Start New Game",      /* 1 */
                         "Video Settings",      /* 2 */
@@ -663,37 +792,28 @@ static void do_pause_menu(struct System* sys)
             break;
         }
     }
-    rb->lcd_clear_display();
+
+#ifdef HAVE_ADJUSTABLE_CPU_FREQ
+    rb->cpu_boost(true);
+#endif
+
     sys_startAudio(sys, audio_callback, audio_param);
 }
 
 void sys_processEvents(struct System* sys)
 {
-    int btn = rb->button_get(false);
-    btn &= ~BUTTON_REDRAW;
+    int btn = rb->button_status();
+    rb->button_clear_queue();
+
+    static int oldbuttonstate = 0;
+
     debug(DBG_SYS, "button is 0x%08x", btn);
 
     /* exit early if we can */
-    if(btn == BUTTON_NONE)
+    if(btn == oldbuttonstate)
     {
         return;
     }
-
-    /* Ignore some buttons that cause errant input */
-#if (CONFIG_KEYPAD == IPOD_4G_PAD) || \
-    (CONFIG_KEYPAD == IPOD_3G_PAD) || \
-    (CONFIG_KEYPAD == IPOD_1G2G_PAD)
-    if(btn & 0x80000000)
-        return;
-#endif
-#if (CONFIG_KEYPAD == SANSA_E200_PAD)
-    if(btn == (BUTTON_SCROLL_FWD || BUTTON_SCROLL_BACK))
-        return;
-#endif
-#if (CONFIG_KEYPAD == SANSA_FUZEPLUS_PAD)
-    if(btn == (BUTTON_SELECT))
-        return;
-#endif
 
     /* handle special keys first */
     switch(btn)
@@ -709,6 +829,93 @@ void sys_processEvents(struct System* sys)
         break;
     }
 
+    /* Ignore some buttons that cause errant input */
+
+    btn &= ~BUTTON_REDRAW;
+
+#if (CONFIG_KEYPAD == IPOD_4G_PAD) || \
+    (CONFIG_KEYPAD == IPOD_3G_PAD) || \
+    (CONFIG_KEYPAD == IPOD_1G2G_PAD)
+    if(btn & 0x80000000)
+        return;
+#endif
+
+#if (CONFIG_KEYPAD == SANSA_E200_PAD)
+    if(btn == (BUTTON_SCROLL_FWD || BUTTON_SCROLL_BACK))
+        return;
+#endif
+
+#if (CONFIG_KEYPAD == SANSA_FUZEPLUS_PAD)
+    if(btn == (BUTTON_SELECT))
+        return;
+#endif
+
+    /* copied from doom which was copied from rockboy... */
+    unsigned released = ~btn & oldbuttonstate;
+    unsigned pressed = btn & ~oldbuttonstate;
+    oldbuttonstate = btn;
+
+    if(released)
+    {
+        if(released & BTN_FIRE)
+            sys->input.button = false;
+        if(released & sys->keymap.up)
+            sys->input.dirMask &= ~DIR_UP;
+        if(released & sys->keymap.down)
+            sys->input.dirMask &= ~DIR_DOWN;
+        if(released & sys->keymap.left)
+            sys->input.dirMask &= ~DIR_LEFT;
+        if(released & sys->keymap.right)
+            sys->input.dirMask &= ~DIR_RIGHT;
+#ifdef BTN_DOWN_LEFT
+        if(released & sys->keymap.downleft)
+            sys->input.dirMask &= ~(DIR_DOWN | DIR_LEFT);
+#endif
+#ifdef BTN_DOWN_RIGHT
+        if(released & sys->keymap.downright)
+            sys->input.dirMask &= ~(DIR_DOWN | DIR_RIGHT);
+#endif
+#ifdef BTN_UP_LEFT
+        if(released & sys->keymap.upleft)
+            sys->input.dirMask &= ~(DIR_UP | DIR_LEFT);
+#endif
+#ifdef BTN_UP_RIGHT
+        if(released & sys->keymap.upright)
+            sys->input.dirMask &= ~(DIR_UP | DIR_RIGHT);
+#endif
+    }
+
+    if(pressed)
+    {
+        if(pressed & BTN_FIRE)
+            sys->input.button = true;
+        if(pressed & sys->keymap.up)
+            sys->input.dirMask |= DIR_UP;
+        if(pressed & sys->keymap.down)
+            sys->input.dirMask |= DIR_DOWN;
+        if(pressed & sys->keymap.left)
+            sys->input.dirMask |= DIR_LEFT;
+        if(pressed & sys->keymap.right)
+            sys->input.dirMask |= DIR_RIGHT;
+#ifdef BTN_DOWN_LEFT
+        if(pressed & sys->keymap.downleft)
+            sys->input.dirMask |= (DIR_DOWN | DIR_LEFT);
+#endif
+#ifdef BTN_DOWN_RIGHT
+        if(pressed & sys->keymap.downright)
+            sys->input.dirMask |= (DIR_DOWN | DIR_RIGHT);
+#endif
+#ifdef BTN_UP_LEFT
+        if(pressed & sys->keymap.upleft)
+            sys->input.dirMask |= (DIR_UP | DIR_LEFT);
+#endif
+#ifdef BTN_UP_RIGHT
+        if(pressed & sys->keymap.upright)
+            sys->input.dirMask |= (DIR_UP | DIR_RIGHT);
+#endif
+    }
+
+#if 0
     /* handle releases */
     if(btn & BUTTON_REL)
     {
@@ -774,6 +981,7 @@ void sys_processEvents(struct System* sys)
     }
     debug(DBG_SYS, "dirMask is 0x%02x", sys->input.dirMask);
     debug(DBG_SYS, "button is %s", sys->input.button == true ? "true" : "false");
+#endif
 }
 
 void sys_sleep(struct System* sys, uint32_t duration)
@@ -789,26 +997,28 @@ uint32_t sys_getTimeStamp(struct System* sys)
     return (uint32_t) (*rb->current_tick * (1000/HZ));
 }
 
-static int16_t rb_soundbuf [MAX_SOUNDBUF_SIZE] IBSS_ATTR;
-static int8_t temp_soundbuf[MAX_SOUNDBUF_SIZE] IBSS_ATTR;
-static void ICODE_ATTR get_more(const void** start, size_t* size)
+/* game provides us mono samples, we need stereo */
+static int16_t rb_soundbuf[MAX_SOUNDBUF_SIZE * 2];
+static int8_t temp_soundbuf[MAX_SOUNDBUF_SIZE];
+
+static void get_more(const void** start, size_t* size)
 {
-    if(audio_sys->settings.sound_enabled)
+    if(audio_sys->settings.sound_enabled && audio_callback)
     {
         audio_callback(audio_param, temp_soundbuf, audio_sys->settings.sound_bufsize);
-        /* convert xworld format (signed 8-bit) to rockbox format (signed 16-bit) */
+
+        /* convert xworld format (signed 8-bit) to rockbox format (stereo signed 16-bit) */
         for(int i = 0; i < audio_sys->settings.sound_bufsize; ++i)
         {
-            rb_soundbuf[i] = temp_soundbuf[i] * 0x100;
+            rb_soundbuf[2*i] = rb_soundbuf[2*i+1] = temp_soundbuf[i] * 256;
         }
-        *start = rb_soundbuf;
-        *size = audio_sys->settings.sound_bufsize;
     }
     else
     {
-        *start = NULL;
-        *size = 0;
+        rb->memset(rb_soundbuf, 0, audio_sys->settings.sound_bufsize * 2 * sizeof(int16_t));
     }
+    *start = rb_soundbuf;
+    *size = audio_sys->settings.sound_bufsize * 2 * sizeof(int16_t);
 }
 
 void sys_startAudio(struct System* sys, AudioCallback callback, void *param)
@@ -817,13 +1027,19 @@ void sys_startAudio(struct System* sys, AudioCallback callback, void *param)
     audio_callback = callback;
     audio_param = param;
     audio_sys = sys;
-    rb->pcm_play_data(get_more, NULL, NULL, 0);
+
+    static const struct mixer_play_cbs cbs = {
+        .get_more = get_more,
+    };
+    rb->pcmbuf_fade(false, true); /* Be sure channel is audible */
+    rb->mixer_channel_play_data(PCM_MIXER_CHAN_PLAYBACK, &cbs, NULL, 0);
 }
 
 void sys_stopAudio(struct System* sys)
 {
     (void) sys;
-    rb->pcm_play_stop();
+    rb->pcmbuf_fade(false, false); /* Mute channel */
+    rb->mixer_channel_stop(PCM_MIXER_CHAN_PLAYBACK);
 }
 
 uint32_t sys_getOutputSampleRate(struct System* sys)
@@ -872,13 +1088,18 @@ void *sys_createMutex(struct System* sys)
 {
     if(!sys)
         error("sys is NULL!");
+
+    debug(DBG_SYS, "allocating mutex");
+
+    /* this bitfield works as follows: bit set = free, unset = in use */
     for(int i = 0; i < MAX_MUTEXES; ++i)
     {
+        /* check that the corresponding bit is 1 (free) */
         if(sys->mutex_bitfield & (1 << i))
         {
-            rb->mutex_init(&sys->mutex_memory[i]);
-            sys->mutex_bitfield |= (1 << i);
-            return &sys->mutex_memory[i];
+            rb->mutex_init(sys->mutex_memory + i);
+            sys->mutex_bitfield &= ~(1 << i);
+            return sys->mutex_memory + i;
         }
     }
     warning("Out of mutexes!");
@@ -888,20 +1109,18 @@ void *sys_createMutex(struct System* sys)
 void sys_destroyMutex(struct System* sys, void *mutex)
 {
     int mutex_number = ((char*)mutex - (char*)sys->mutex_memory) / sizeof(struct mutex); /* pointer arithmetic! check for bugs! */
-    sys->mutex_bitfield &= ~(1 << mutex_number);
+    sys->mutex_bitfield |= 1 << mutex_number;
 }
 
 void sys_lockMutex(struct System* sys, void *mutex)
 {
     (void) sys;
-    debug(DBG_SYS, "calling mutex_lock");
     rb->mutex_lock((struct mutex*) mutex);
 }
 
 void sys_unlockMutex(struct System* sys, void *mutex)
 {
     (void) sys;
-    debug(DBG_SYS, "calling mutex_unlock");
     rb->mutex_unlock((struct mutex*) mutex);
 }
 
@@ -917,7 +1136,8 @@ void *sys_get_buffer(struct System* sys, size_t sz)
     {
         void* ret = sys->membuf;
         rb->memset(ret, 0, sz);
-        sys->membuf += sz;
+        sys->membuf = (char*)(sys->membuf) + sz;
+        sys->bytes_left -= sz;
         return ret;
     }
     else
@@ -931,10 +1151,12 @@ void MutexStack(struct MutexStack_t* s, struct System *stub, void *mutex)
 {
     s->sys = stub;
     s->_mutex = mutex;
-    sys_lockMutex(s->sys, s->_mutex);
+    /* FW 2017-2-12: disabled; no blocking ops in IRQ context! */
+    /*sys_lockMutex(s->sys, s->_mutex);*/
 }
 
 void MutexStack_destroy(struct MutexStack_t* s)
 {
-    sys_unlockMutex(s->sys, s->_mutex);
+    (void) s;
+    /*sys_unlockMutex(s->sys, s->_mutex);*/
 }

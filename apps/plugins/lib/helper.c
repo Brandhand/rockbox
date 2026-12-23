@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Peter D'Hoye
  *
@@ -22,20 +21,13 @@
 #include "plugin.h"
 #include "helper.h"
 
-#ifdef CPU_SH
-/* Lookup table for using the BIT_N() macro in plugins */
-const unsigned bit_n_table[32] = {
-    1LU<< 0, 1LU<< 1, 1LU<< 2, 1LU<< 3,
-    1LU<< 4, 1LU<< 5, 1LU<< 6, 1LU<< 7,
-    1LU<< 8, 1LU<< 9, 1LU<<10, 1LU<<11,
-    1LU<<12, 1LU<<13, 1LU<<14, 1LU<<15,
-    1LU<<16, 1LU<<17, 1LU<<18, 1LU<<19,
-    1LU<<20, 1LU<<21, 1LU<<22, 1LU<<23,
-    1LU<<24, 1LU<<25, 1LU<<26, 1LU<<27,
-    1LU<<28, 1LU<<29, 1LU<<30, 1LU<<31
-};
-#endif
+int talk_val(long n, int unit, bool enqueue)
+{
+    #define NODECIMALS 0
+    return rb->talk_value_decimal(n, unit, NODECIMALS, enqueue);
+}
 
+#ifdef HAVE_BACKLIGHT
 /* Force the backlight on */
 void backlight_force_on(void)
 {
@@ -64,7 +56,33 @@ void backlight_use_settings(void)
     rb->backlight_set_timeout_plugged(rb->global_settings->
                                       backlight_timeout_plugged);
 #endif /* CONFIG_CHARGING */
+    rb->backlight_set_on_button_hold(rb->global_settings->backlight_on_button_hold);
 }
+#else /* HAVE_BACKLIGHT */
+/* DUMMY FUNCTIONS */
+void backlight_force_on(void){}
+void backlight_ignore_timeout(void){}
+void backlight_use_settings(void){}
+#endif /* !HAVE_BACKLIGHT */
+
+#ifdef HAVE_SW_POWEROFF
+static bool original_sw_poweroff_state = true;
+
+void sw_poweroff_disable(void)
+{
+    original_sw_poweroff_state = rb->button_get_sw_poweroff_state();
+    rb->button_set_sw_poweroff_state(false);
+}
+
+void sw_poweroff_restore(void)
+{
+    rb->button_set_sw_poweroff_state(original_sw_poweroff_state);
+}
+#else /* HAVE_SW_POWEROFF */
+/* DUMMY FUNCTIONS */
+void sw_poweroff_disable(void){}
+void sw_poweroff_restore(void){}
+#endif /* !HAVE_SW_POWEROFF */
 
 #ifdef HAVE_REMOTE_LCD
 /*  Force the backlight on */
@@ -96,8 +114,16 @@ void remote_backlight_use_settings(void)
     rb->remote_backlight_set_timeout_plugged(rb->global_settings-> 
                                              remote_backlight_timeout_plugged);
 #endif /* CONFIG_CHARGING */
+#ifdef HAS_REMOTE_BUTTON_HOLD
+    rb->remote_backlight_set_on_button_hold(rb->global_settings->remote_backlight_on_button_hold);
+#endif
 }
-#endif /* HAVE_REMOTE_LCD */
+#else /* HAVE_REMOTE_LCD */
+/* DUMMY FUNCTIONS */
+void remote_backlight_force_on(void){}
+void remote_backlight_ignore_timeout(void){}
+void remote_backlight_use_settings(void){}
+#endif /* !HAVE_REMOTE_LCD */
 
 #ifdef HAVE_BUTTON_LIGHT
 /*  Force the buttonlight on */
@@ -124,7 +150,13 @@ void buttonlight_use_settings(void)
 {
     rb->buttonlight_set_timeout(rb->global_settings->buttonlight_timeout);
 }
-#endif /* HAVE_BUTTON_LIGHT */
+#else /* HAVE_BUTTON_LIGHT */
+/* DUMMY FUNCTIONS */
+void buttonlight_force_on(void){}
+void buttonlight_force_off(void){}
+void buttonlight_ignore_timeout(void){}
+void buttonlight_use_settings(void){}
+#endif /* !HAVE_BUTTON_LIGHT */
 
 #ifdef HAVE_BACKLIGHT_BRIGHTNESS
 void backlight_brightness_set(int brightness)
@@ -136,7 +168,15 @@ void backlight_brightness_use_setting(void)
 {
     rb->backlight_set_brightness(rb->global_settings->brightness);
 }
-#endif /* HAVE_BACKLIGHT_BRIGHTNESS */
+#else /* HAVE_BACKLIGHT_BRIGHTNESS */
+/* DUMMY FUNCTIONS */
+void backlight_brightness_set(int brightness)
+{
+    (void)brightness;
+}
+void backlight_brightness_use_setting(void){}
+
+#endif /* !HAVE_BACKLIGHT_BRIGHTNESS */
 
 #ifdef HAVE_BUTTONLIGHT_BRIGHTNESS
 void buttonlight_brightness_set(int brightness)
@@ -148,4 +188,12 @@ void buttonlight_brightness_use_setting(void)
 {
     rb->buttonlight_set_brightness(rb->global_settings->buttonlight_brightness);
 }
-#endif /* HAVE_BUTTONLIGHT_BRIGHTNESS */
+#else /* HAVE_BUTTONLIGHT_BRIGHTNESS */
+/* DUMMY FUNCTIONS */
+void buttonlight_brightness_set(int brightness)
+{
+    (void)brightness;
+}
+
+void buttonlight_brightness_use_setting(void){}
+#endif /* !HAVE_BUTTONLIGHT_BRIGHTNESS */

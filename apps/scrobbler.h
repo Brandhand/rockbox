@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Robert Keevil
  *
@@ -21,6 +20,8 @@
 
 #ifndef __SCROBBLER_H__
 #define __SCROBBLER_H__
+
+#include <stdbool.h>
 
 int scrobbler_init(void);
 void scrobbler_shutdown(bool poweroff);

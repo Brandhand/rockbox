@@ -5,7 +5,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 # Copyright (C) 2006 - 2008 by Daniel Stenberg
 #
@@ -16,17 +15,10 @@ my $LANGUAGE_COOKIE   = 0x1a;
 my $VOICE_COOKIE      = 0x9a;
 my $LANGUAGE_VERSION  = 0x06;
 my $LANGUAGE_FLAG_RTL = 0x01;
+my $LANGUAGE_FLAG_UNITS_FIRST = 0x02;
 
 my $HEADER_SIZE       = 4;
 my $SUBHEADER_SIZE    = 6;
-
-# A note for future users and readers: The original v1 language system allowed
-# the build to create and use a different language than english built-in. We
-# removed that feature from our build-system, but the build scripts still had
-# the ability. But, starting now, this ability is no longer provided since I
-# figured it was boring and unnecessary to write support for now since we
-# don't use it anymore.
-   
 
 if(!$ARGV[0]) {
     print <<MOO
@@ -43,22 +35,13 @@ Usage: genlang [options] <langv2 file>
     Create binary voicestring file named [outfile]. Works like -b and can be
     used the same time.
 
- -u
-    Update language file. Given the translated file and the most recent english
-    file, you\'ll get an updated version sent to stdout. Suitable action to do
-    when you intend to update a translation.
-
  -e=<english lang file>
     Point out the english (original source) file, to use that as master
-    language template. Used in combination with -b, -u or -s.
-
- -s
-    Sort the Update language file in the same order as the strings in the
-    English file.
+    language template. Always required.
 
  -t=<target>
     Specify which target you want the translations/phrases for. Required when
-    -b or -p is used.
+    -b, -o, or -p is used.
 
     The target can in fact be specified as numerous different strings,
     separated with colons. This will make genlang to use all the specified
@@ -77,42 +60,14 @@ MOO
     exit;
 }
 
-# How update works:
-#
-# 1) scan the english file, keep the whole <phrase> for each phrase.
-# 2) read the translated file, for each end of phrase, compare:
-#  A) all source strings, if there's any change there should be a comment about
-#     it output
-#  B) the desc fields
-#
-# 3) output the phrase with the comments from above
-# 4) check which phrases that the translated version didn't have, and spit out
-#    the english version of those
-#
-
 my $prefix = $p;
 my $binary = $b;
-my $update = $u;
-my $sortfile = $s;
 my $binvoice = $c;
-
-my $english = $e;
 my $voiceout = $o;
 
-my $check = ($binary?.5:0) + ($prefix?1:0) + ($update?1:0) + ($voiceout?1:0) + ($sortfile?1:0) + ($binvoice?.5:0);
-
-if($check > 1) {
-    print STDERR "Please use only one of -p, -u, -o, -b, -c and -s\n";
-    exit;
-}
-if(!$check) {
-    print STDERR "Please use at least one of -p, -u, -o, -c, -e and -s\n";
-    exit;
-}
-
-
-if(($binary || $update || $voiceout || $sortfile) && !$english) {
-    print STDERR "Please use -e too when you use -b, -o, -u or -s\n";
+my $english = $e;
+if (!$english) {
+    print STDERR "Please specify the english lang source (with -e)!\n";
     exit;
 }
 
@@ -123,8 +78,18 @@ if($binary && !$target_id) {
 }
 
 my $target = $t;
-if(!$target && !$update && !$sortfile) {
+if(!$target) {
     print STDERR "Please specify a target (with -t)!\n";
+    exit;
+}
+
+my $check = ($binary?.5:0) + ($prefix?1:0) + ($voiceout?1:0) + ($binvoice?.5:0);
+if($check > 1) {
+    print STDERR "Please use only one of -p, -o, -b, and -c\n";
+    exit;
+}
+if(!$check) {
+    print STDERR "Please use at least one of -p, -o, -c, and -e\n";
     exit;
 }
 
@@ -135,15 +100,19 @@ if(!$target && !$update && !$sortfile) {
 # discard any duplicates generated for us in the process of constructing the
 # state machine, so we don't bother to check.
 my $target_regex = "(?:^|,) *(?:\\*";
+my $model_regex = "";  # This matches the player model only!
 foreach my $target_part (split ':', $target) {
     for (my $c=1; $c<=length $target_part; $c++) {
         my $partial = substr $target_part, 0, $c;
         $target_regex .= "|$partial\\*";
     }
     $target_regex .= "|$target_part";
+    $model_regex = $target_regex if (!$model_regex);
 }
 $target_regex .= ") *(?:,|\$)";
 $target_regex = qr/$target_regex/;
+$model_regex .= ") *(?:,|\$)";
+$model_regex = qr/$model_regex/;
 
 my $binpath = "";
 if ($binary =~ m|(.*)/[^/]+|) {
@@ -202,7 +171,8 @@ sub parsetarget {
     my $string;
     if ($n =~ $target_regex) {
         $string = $v;
-        $$strref = $string;
+        # Only override the previously set string if this is a device-specific match
+        $$strref = $string if (!$$strref || $$strref eq 'none' || $n =~ $model_regex);
         return $string;
     }
 }
@@ -239,13 +209,11 @@ if($english) {
 }
 
 sub readenglish {
-    # For the cases where the english file needs to be scanned/read, we do
-    # it before we read the translated file. For -b it isn't necessary, but for
-    # -u it is convenient.
+    # For the cases where the english file needs to be scanned/read, we must
+    # do it before we read the translated file.
 
     my @idnum = ((0));       # start with a true number
-    my @vidnum = ((0x8000)); # first voice id
-
+    my @vidnum = ((0x8001)); # first voice id
 
     if ($binary and file_is_newer("$binpath/english.list", $english)) {
         open(ENG, "<$binpath/english.list") ||
@@ -268,17 +236,14 @@ sub readenglish {
     my $withindest;
     my $numphrases = 0;
     my $numusers = 1; # core is already in the users map
-    
-    while(<ENG>) {
 
+    while(<ENG>) {
         # get rid of DOS newlines
         $_ =~ tr/\r//d;
 
         if($_ =~ /^ *\<phrase\>/) {
             # this is the start of a phrase
-        }
-        elsif($_ =~ /\<\/phrase\>/) {
-
+        } elsif($_ =~ /\<\/phrase\>/) {
             # if id is something, when we count and store this phrase
             if($id) {
                 # voice-only entries get a difference range
@@ -286,12 +251,10 @@ sub readenglish {
                     # Assign an ID number to this entry
                     $idmap[$user]{$id}=$vidnum[$user];
                     $vidnum[$user]++;
-                }
-                else {
+                } else {
                     # Assign an ID number to this entry
                     $idmap[$user]{$id}=$idnum[$user];
                     $idnum[$user]++;
-   #                 print STDERR "DEST: bumped idnum to $idnum[$user]\n";
                 }
 
                 # this is the end of a phrase, add it to the english hash
@@ -299,31 +262,26 @@ sub readenglish {
             }
             undef @phrase;
             $id="";
-        }
-        elsif($_ ne "\n") {
+        } elsif($_ ne "\n") {
             # gather everything related to this phrase
             push @phrase, $_;
             if($_ =~ /^ *\<dest\>/i) {
                 $withindest=1;
                 $deststr="";
-            }
-            elsif($withindest && ($_ =~ /^ *\<\/dest\>/i)) {
+            } elsif($withindest && ($_ =~ /^ *\<\/dest\>/i)) {
                 $withindest=0;
-
-                if($update || ($deststr && ($deststr !~ /^none\z/i))) {
+                if($deststr && ($deststr !~ /^none\z/i)) {
                     # we unconditionally always use all IDs when the "update"
                     # feature is used
                     $id = $maybeid;
     #                print "DEST: use this id $id\n";
-                }
-                else {
+                } else {
     #                print "skip $maybeid for $name\n";
                 }
-            }
-            elsif($withindest && ($_ =~ / *([^:]+): *(.*)/)) {
+            } elsif($withindest && ($_ =~ / *([^:]+): *(.*)/)) {
                 my ($name, $val)=($1, $2);
                 $dest=""; # in case it is left untouched for when the
-                # model name isn't "our"
+                # model name isn't "ours"
                 dest($_, $name, $val);
 
                 if($dest) {
@@ -349,83 +307,6 @@ sub readenglish {
     close(ENG);
 }
 
-# a function that compares the english phrase with the translated one.
-# compare source strings and desc
-
-# Then output the updated version!
-sub compare {
-    my ($idstr, $engref, $locref)=@_;
-    my ($edesc, $ldesc);
-    my ($esource, $lsource);
-    my $mode=0;
-    
-    for my $l (@$engref) {
-        if($l =~ /^ *#/) {
-            # comment
-            next;
-        }
-        if($l =~ /^ *desc: (.*)/) {
-            $edesc=$1;
-        }
-        elsif($l =~ / *\<source\>/i) {
-            $mode=1;
-        }
-        elsif($mode) {
-            if($l =~ / *\<\/source\>/i) {
-                last;
-            }
-            $esource .= "$l\n";
-        }
-    }
-
-    my @show;
-    my @source;
-
-    $mode = 0;
-    for my $l (@$locref) {
-        if($l =~ /^ *desc: (.*)/) {
-            $ldesc=$1;
-            if(trim($edesc) ne trim($ldesc)) {
-                $l = "### The 'desc' field differs from the english!\n### the previously used desc is commented below:\n### desc: $ldesc\n  desc: $edesc\n";
-            }
-            push @show, $l;
-        }
-        elsif($l =~ / *\<source\>/i) {
-            $mode=1;
-            push @show, $l;
-        }
-        elsif($mode) {
-            if($l =~ / *\<\/source\>/i) {
-                $mode = 0;
-                print @show;
-                if(trim($esource) ne trim($lsource)) {
-                    print "### The <source> section differs from the english!\n",
-                    "### the previously used one is commented below:\n";
-                    for(split("\n", $lsource)) {
-                        print "### $_\n";
-                    }
-                    print $esource;
-                }
-                else {
-                    print $lsource;
-                }
-                undef @show; # start over
-
-                push @show, $l;
-            }
-            else {
-                $lsource .= "$l";
-            }
-        }
-        else {
-            push @show, $l;
-        }
-    }
-
-
-    print @show;
-}
-
 my @idcount;           # counter for lang ID numbers
 my @voiceid;           # counter for voice-only ID numbers
 
@@ -440,7 +321,6 @@ for (keys %users) {
 
 open(LANG, "<$input") || die "Error: couldn't read language file named $input\n";
 my @phrase;
-my $header = 1;
 my $langoptions = 0;
 
 while(<LANG>) {
@@ -452,12 +332,14 @@ while(<LANG>) {
 
     if($_ =~ /^( *\#|[ \t\n\r]*\z)/) {
         # comment or empty line - output it if it's part of the header
-        if ($header and ($update || $sortfile)) {
-            print($_);
+        if ($_ =~ /LANGUAGE_IS_RTL/) {
+            $langoptions |= $LANGUAGE_FLAG_RTL;
+        }
+        if ($_ =~ /LANGUAGE_UNITS_FIRST/) {
+            $langoptions |= $LANGUAGE_FLAG_UNITS_FIRST;
         }
         next;
     }
-    $header = 0;
 
     my $ll = $_;
 
@@ -479,20 +361,14 @@ while(<LANG>) {
                 my $idstr = $phrase{'id'};
                 my $idnum;
 
-                if($binary && !$english{$idstr}) {
-                    # $idstr doesn't exist for english, skip it\n";
-                }
-                elsif($dest =~ /^none\z/i) {
+                if($english && !$english{$idstr}) {
+                    # print STDERR "$idstr doesn't exist for english, skip it\n";
+                } elsif($dest =~ /^none\z/i || $src =~ /^none\z/i ) {
                     # "none" as dest (without quotes) means that this entire
                     # phrase is to be ignored
-                }
-                elsif($sortfile) {
+                } elsif($sortfile) {
                     $allphrases{$idstr}=join('',@phrase);
-                }
-                elsif(!$update) {
-                    # we don't do the fully detailed analysis when we "update"
-                    # since we don't do it for a particular target etc
-
+                } else {
                     # allow the keyword 'deprecated' to be used on dest and
                     # voice strings to mark that as deprecated. It will then
                     # be replaced with "".
@@ -517,7 +393,7 @@ while(<LANG>) {
                     if($dest eq '""' && $phrase{'desc'} !~ /deprecated/i && $idstr !~ /^VOICE/) {
                         print STDERR "$input:$line:1: warning: empty dest before line in non-deprecated phrase!\n";
                     }
-                    
+
                     my $userstr = trim($phrase{'user'});
                     my $user = $users{$userstr};
                     if ($userstr eq "") {
@@ -528,8 +404,7 @@ while(<LANG>) {
                         if($english) {
                            print STDERR "$input:$line:1: warning: user was not found in $english!\n";
                            $user = keys %users;  # set to an invalid user so it won't be added
-                        }
-                        else {
+                        } else {
                             # we found a new user, add it to the usermap
                             $user = ++$numusers;
                             $users{$userstr} = $user;
@@ -542,14 +417,17 @@ while(<LANG>) {
 
                     if($idstr =~ /^VOICE/) {
                         $idnum = $voiceid[$user]++;
-                    }
-                    else {
+                    } else {
                         $idnum = $idcount[$user]++;
                     }
-                    
+
+		    # Strip out the magic "Same as english" flag
+		    $dest =~ s/^("?)~+/$1/;
+		    $voice =~ s/^("?)~+/$1/;
+
                     $id{$idstr} = $idnum;
                     $idnum[$user][$idnum]=$idstr;
-                    
+
                     $source{$idstr}=$src;
                     $dest{$idstr}=$dest;
                     $voice{$idstr}=$voice;
@@ -568,30 +446,8 @@ while(<LANG>) {
                     undef $user;
                     undef %phrase;
                 }
-
-                if($update) {
-                    my $e = $english{$idstr};
-
-                    if($e) {
-                        # compare original english with this!
-                        my @eng = split("\n", $english{$idstr});
-
-                        compare($idstr, \@eng, \@phrase);
-
-                        $english{$idstr}=""; # clear it
-                    }
-                    else {
-                        print "### $idstr: The phrase is not used. Skipped\n";
-                    }
-                }
                 undef @phrase;
             } # end of </phrase>
-            elsif($part eq "/options") {
-                # closing the options
-                if ($options{'rtl'}) {
-                    $langoptions |= $LANGUAGE_FLAG_RTL;
-                }
-            } # end of </options>
 
             # starts with a slash, this _ends_ this section
             $m = pop @m; # get back old value, the previous level's tag
@@ -612,19 +468,6 @@ while(<LANG>) {
 }
 close(LANG);
 
-if($update) {
-    my $any=0;
-    for(keys %english) {
-        if($english{$_}) {
-            print "###\n",
-            "### This phrase below was not present in the translated file\n",
-            "<phrase>\n";
-            print $english{$_};
-            print "</phrase>\n";
-        }
-    }
-}
-
 if ($sortfile) {
     for(sort { $sortorder{$a} <=> $sortorder{$b} } keys %allphrases) {
          print $allphrases{$_};
@@ -637,7 +480,7 @@ if($prefix) {
     open(HFILE_CORE, ">$prefix/lang.h") ||
         die "Error: couldn't create file $prefix/lang.h\n";
     open(CFILE_CORE, ">$prefix/lang_core.c") ||
-        die "Error: couldn't create file $prefix/lang_core.c\n";        
+        die "Error: couldn't create file $prefix/lang_core.c\n";
 
    # get header file name
    $headername = "$prefix/lang.h";
@@ -658,6 +501,20 @@ extern unsigned char *language_strings[];
 /* this contains the concatenation of all strings, separated by \\0 chars */
 extern const unsigned char core_language_builtin[];
 
+#include "${prefix}_enum.h"
+
+MOO
+    ;
+
+    close(HFILE_CORE);
+
+    open(HFILE_CORE, ">${prefix}_enum.h") ||
+        die "couldn't create file ${prefix}_enum.h\n";
+
+    print HFILE_CORE <<MOO
+/* This file was automatically generated using genlang */
+#ifndef _LANG_ENUM_H_
+#define _LANG_ENUM_H_
 /* The enum below contains all available strings */
 enum \{
 MOO
@@ -666,7 +523,7 @@ MOO
     print CFILE_CORE <<MOO
 /* This file was automatically generated using genlang, the strings come
    from "$input" */
-   
+
 #include "$headername"
 
 unsigned char *language_strings[LANG_LAST_INDEX_IN_ARRAY];
@@ -678,9 +535,9 @@ MOO
     my $i;
     for $i (0 .. $idcount[$users{"core"}]-1) {
         my $name=$idnum[$users{"core"}][$i]; # get the ID name
-        
+
         $name =~ tr/\"//d; # cut off the quotes
-        
+
         printf HFILE_CORE ("    %s, /* %d */\n", $name, $i);
     }
 
@@ -696,20 +553,26 @@ MOO
 # Output the ID names for the enum in the header file
     for $i (0x8001 .. ($voiceid[$users{"core"}]-1)) {
         my $name=$idnum[$users{"core"}][$i]; # get the ID name
-        
+
         $name =~ tr/\"//d; # cut off the quotes
-        
+
         printf HFILE_CORE ("    %s, /* 0x%x */\n", $name, $i);
     }
 
-    # Output end of enum
-    print HFILE_CORE "\n};\n/* end of generated enum list */\n";
+    # Output end of lang_enum.h
+    print HFILE_CORE <<MOO
+    LANG_LAST_VOICEONLY_INDEX_IN_ARRAY /* this is not a string, this is a marker */
+};
+/* end of generated enum list */
+#endif /* _LANG_ENUM_H_ */
+MOO
+    ;
 
     # Output the target phrases for the source file
     for $i (0 .. $idcount[$users{"core"}]-1) {
         my $name=$idnum[$users{"core"}][$i]; # get the ID
         my $dest = $dest{$name}; # get the destination phrase
-        
+
         $dest =~ s:\"$:\\0\":; # insert a \0 before the second quote
 
         if(!$dest) {
@@ -752,28 +615,43 @@ elsif($binary || $binvoice) {
     }
 
     # output the number of strings for each user
-    my $foffset = $HEADER_SIZE + $SUBHEADER_SIZE * keys(%users);
+    my $foffsetb = $HEADER_SIZE + $SUBHEADER_SIZE * keys(%users);
+    my $foffsetv = $HEADER_SIZE + $SUBHEADER_SIZE * keys(%users);
     for (keys %users) {
-        my $size;
-        for $n (0 .. $idcount[$_]-1) {
-            $size += length(trim($dest{$idnum[$_][$n]})) + 1;
-        }
         if($binary) {
+	    my $sizeb = 0;
+	    for $n (0 .. $idcount[$_]-1) {
+		$sizeb += length(trim($dest{$idnum[$_][$n]})) + 1;
+            }
             printf OUTF ("%c%c%c%c%c%c", ($idcount[$_] >> 8), ($idcount[$_] & 0xff),
-                ($size >> 8), ($size & 0xff), ($foffset >> 8), ($foffset & 0xff));
+			 ($sizeb >> 8), ($sizeb & 0xff), ($foffsetb >> 8), ($foffsetb & 0xff));
+	    $foffsetb += $sizeb;
         }
         if($binvoice) {
-            printf OUTV ("%c%c%c%c%c%c", ($idcount[$_] >> 8), ($idcount[$_] & 0xff),
-                ($size >> 8), ($size & 0xff), ($foffset >> 8), ($foffset & 0xff));
+	    my $sizev = 0;
+	    my $count = 0;
+
+	    # All LANG_* and all VOICE_*
+	    for $n (0 .. $idcount[$_]-1) {
+		$sizev += length(trim($voice{$idnum[$_][$n]})) + 1; # includes quotes so we only need to add NULL
+		$count++;
+	    }
+	    for $n (0x8001 .. $voiceid[$_]-1) {
+		$sizev += length(trim($voice{$idnum[$_][$n]})) + 1; # includes quotes
+		$count++;
+	    }
+            printf OUTV ("%c%c%c%c%c%c", ($count >> 8), ($count & 0xff),
+			 ($sizev >> 8), ($sizev & 0xff), ($foffsetv >> 8), ($foffsetv & 0xff));
+	    $foffsetv += $sizev;
         }
-        $foffset += $size;
     }
 
     for (keys %users) {
         # loop over the target phrases
         # This loops over the strings in the translated language file order
+	# XXX ^^^ this should always be done in the ENGLISH order.  wtf.
         my @ids = ((0 .. ($idcount[$_]-1)));
-        push @ids, (0x8000 .. ($voiceid[$_]-1));
+        push @ids, (0x8001 .. ($voiceid[$_]-1));
         for $n (@ids) {
             my $name=$idnum[$_][$n]; # get the ID
             my $dest = $dest{$name}; # get the destination phrase
@@ -808,66 +686,38 @@ elsif($voiceout) {
 
     my @engl;
 
-    # This loops over the strings in the translated language file order
-    my @ids = ((0 .. ($idcount[$users{"core"}]-1)));
-    push @ids, (0x8000 .. ($voiceid[$users{"core"}]-1));
+    for (keys %users) {
+        # loop over the target phrases
+        # This loops over the strings in the translated language file order
+        my @ids = ((0 .. ($idcount[$_]-1)));
+        push @ids, (0x8001 .. ($voiceid[$_]-1));
+        for $n (@ids) {
+            my $name=$idnum[$_][$n]; # get the ID
+            my $dest = $dest{$name}; # get the destination phrase
+            my $voice = $voice{$name}; # get the destination voice string
 
-    #for my $id (@ids) {
-    #    print "$id\n";
-    #}
-
-    for $i (@ids) {
-        my $name=$idnum[$users{"core"}][$i]; # get the ID
-        my $dest = $voice{$name}; # get the destination voice string
-
-        if($dest) {
-            $dest =~ s/^\"(.*)\"\s*$/$1/g; # cut off quotes
-
-            # Now, make sure we get the number from the english sort order:
-            $idnum = $idmap[$users{"core"}]{$name};
-
-            if(length($idnum)) {
-                $engl[$idnum] = $i;
-
-                #print "Input index $i output index $idnum\n";
+            if($voice) {
+                $voice =~ s/^\"(.*)\"\s*$/$1/g; # cut off quotes
+                # Now, make sure we get the number from the english sort order:
+                $idnum = $idmap[$_]{$name};
+		$engl[$idnum] = "#$idnum ($n)\nid: $name\nvoice: \"$voice\"\n";
             }
-            else {
-                # not used, mark it so
-                $engl[$i] = -1
-            }
-
         }
     }
-    for my $i (@ids) {
-
-        my $o = $engl[$i];
-
-        if(($o < 0) || !length($o)) {
-            if($i < 0x8000) {
-                print "#$i\nid: NOT_USED_$i\nvoice: \"\"\n";
-            }
-            else {
-                print "#$i\nid: VOICE_NOT_USED_$i\nvoice: \"\"\n";
-            }
-            next;
-        }
-
-        my $name=$idnum[$users{"core"}][$o]; # get the ID
-        my $dest = $voice{$name}; # get the destination voice string
-        
-        print "#$i ($o)\nid: $name\nvoice: $dest\n";
+    # Print the list in the the English sort order
+    for (@engl) {
+        print $_;
     }
-    
 }
 
 
 if($verbose) {
     my $num_str = 0;
-    
+
     for (keys %users) {
         $num_str += $idcount[$_];
     }
-    
+
     printf("%d ID strings scanned\n", $num_str);
 
     print "* head *\n";
@@ -880,7 +730,7 @@ if ($binary and !file_is_newer("$binpath/english.list", $english)) {
     open(ENGLIST, ">$binpath/english.list") ||
         die "Failed creating $binpath/english.list";
     for my $user (keys %users) {
-        for my $id (keys %{$idmap[$user]}) {
+        for my $id (sort { $idmap[$user]{$a} <=> $idmap[$user]{$b} } keys %{$idmap[$user]}) {
             print ENGLIST "$user:$id:$idmap[$user]{$id}\n";
         }
     }

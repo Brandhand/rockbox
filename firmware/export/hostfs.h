@@ -37,8 +37,8 @@ extern int  hostfs_init(void);
 extern int  hostfs_flush(void);
 
 #ifdef HAVE_HOTSWAP
-extern bool hostfs_removable(int drive);
-extern bool hostfs_present(int drive);
+extern bool hostfs_removable(IF_MD_NONVOID(int drive));
+extern bool hostfs_present(IF_MD_NONVOID(int drive));
 #endif
 
 /* This has to be repeated here for now for sim's sake since HAVE_HOSTFS
@@ -50,16 +50,21 @@ extern int hostfs_driver_type(int drive);
 # ifdef APPLICATION
 #  define hostfs_driver_type(drive) (STORAGE_HOSTFS_NUM)
 # else /* !APPLICATION */
-#  if (CONFIG_STORAGE & STORAGE_ATA)
+#  if CONFIG_STORAGE_HAS(ATA)
 #   define hostfs_driver_type(drive) (STORAGE_ATA_NUM)
-#  elif (CONFIG_STORAGE & STORAGE_SD)
+#  elif CONFIG_STORAGE_HAS(SD)
 #   define hostfs_driver_type(drive) (STORAGE_SD_NUM)
-#  elif (CONFIG_STORAGE & STORAGE_MMC)
+#  elif CONFIG_STORAGE_HAS(USB)
+#   define hostfs_driver_type(drive) (STORAGE_USB_NUM)
+#  elif CONFIG_STORAGE_HAS(MMC)
 #   define hostfs_driver_type(drive) (STORAGE_MMC_NUM)
-#  elif (CONFIG_STORAGE & STORAGE_NAND)
+#  elif CONFIG_STORAGE_HAS(NAND)
 #   define hostfs_driver_type(drive) (STORAGE_NAND_NUM)
-#  elif (CONFIG_STORAGE & STORAGE_RAMDISK)
+#  elif CONFIG_STORAGE_HAS(RAMDISK)
 #   define hostfs_driver_type(drive) (STORAGE_RAMDISK_NUM)
+/* we may have hostfs without application when building sims for applications! */
+#  elif CONFIG_STORAGE_HAS(HOSTFS)
+#   define hostfs_driver_type(drive) (STORAGE_HOSTFS_NUM)
 #  else
 #   error Unknown storage driver
 #  endif /* CONFIG_STORAGE */

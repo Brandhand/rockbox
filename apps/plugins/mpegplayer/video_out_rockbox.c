@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * mpegplayer video output routines
  *
@@ -47,9 +46,11 @@ struct vo_data
 #if NUM_CORES > 1
 /* Cache aligned and padded to avoid clobbering other processors' cacheable
  * data */
-static uint8_t __vo_data[CACHEALIGN_UP(sizeof(struct vo_data))]
-        CACHEALIGN_ATTR;
-#define vo (*((struct vo_data *)__vo_data))
+static union {
+	uint8_t __vo_data[CACHEALIGN_UP(sizeof(struct vo_data))];
+	struct vo_data vo;
+} vo_raw CACHEALIGN_ATTR;
+#define vo vo_raw.vo
 #else
 static struct vo_data vo;
 #endif
@@ -367,11 +368,13 @@ void stretch_image_plane(const uint8_t * src, uint8_t *dst, int stride,
 bool vo_draw_frame_thumb(uint8_t * const * buf, const struct vo_rect *rc)
 {
     void *mem;
-    size_t bufsize;
+    size_t bufsize = 0;
     uint8_t *yuv[3];
     struct vo_rect thumb_rc;
     int thumb_width, thumb_height;
+#ifdef HAVE_LCD_COLOR
     int thumb_uv_width, thumb_uv_height;
+#endif
 
     /* Obtain rectangle as clipped to the screen */
     vo_rect_set_ext(&thumb_rc, 0, 0, LCD_WIDTH, LCD_HEIGHT);
@@ -386,11 +389,15 @@ bool vo_draw_frame_thumb(uint8_t * const * buf, const struct vo_rect *rc)
 
     thumb_width = rc->r - rc->l;
     thumb_height = rc->b - rc->t;
+#ifdef HAVE_LCD_COLOR
     thumb_uv_width = thumb_width / 2;
     thumb_uv_height = thumb_height / 2;
 
     DEBUGF("thumb: w: %d h: %d uvw: %d uvh: %d\n", thumb_width,
            thumb_height, thumb_uv_width, thumb_uv_height);
+#else
+    DEBUGF("thumb: w: %d h: %d\n", thumb_width, thumb_height);
+#endif
 
     /* Use remaining mpeg2 buffer as temp space */
     mem = mpeg2_get_buf(&bufsize);

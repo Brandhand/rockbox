@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Björn Stenberg
  *
@@ -34,17 +33,17 @@
 #include "profile.h"
 #include "thread.h"
 #endif
-#if (CONFIG_CODEC == SWCODEC)
 #ifdef HAVE_RECORDING
 #include "enc_base.h"
 #endif
 #include "dsp_core.h"
 #include "dsp_misc.h"
 #include "dsp-util.h"
-#endif
 
 #include "gcc_extensions.h"
 #include "load_code.h"
+
+#include <limits.h>
 
 #ifdef CODEC
 #if defined(DEBUG) || defined(SIMULATOR)
@@ -57,10 +56,14 @@
 #define LDEBUGF(...)
 #endif
 
-#ifdef ROCKBOX_HAS_LOGF
 #undef LOGF
+#if defined(LOGF_ENABLE)
+#if defined(ROCKBOX_HAS_LOGF)
 #define LOGF ci->logf
 #else
+#define LOGF DEBUGF
+#endif
+#else /* !LOGF_ENABLE */
 #define LOGF(...)
 #endif
 
@@ -71,13 +74,12 @@
 /* magic for encoder codecs */
 #define CODEC_ENC_MAGIC 0x52454E43 /* RENC */
 
-/* increase this every time the api struct changes */
-#define CODEC_API_VERSION 47
-
-/* update this to latest version if a change to the api struct breaks
-   backwards compatibility (and please take the opportunity to sort in any
-   new function which are "waiting" at the end of the function table) */
-#define CODEC_MIN_API_VERSION 47
+/*
+ * Increment this whenever a change breaks the codec ABI,
+ * when this happens please take the opportunity to sort in
+ * any new functions "waiting" at the end of the list.
+ */
+#define CODEC_API_VERSION 50
 
 /* reasons for calling codec main entrypoint */
 enum codec_entry_call_reason {
@@ -99,6 +101,8 @@ enum codec_command_action {
 #ifdef HAVE_RECORDING
     CODEC_ACTION_STREAM_FINISH = 2,
 #endif
+    CODEC_ACTION_MIN = LONG_MIN,
+    CODEC_ACTION_MAX = LONG_MAX,
 };
 
 /* NOTE: To support backwards compatibility, only add new functions at
@@ -144,12 +148,13 @@ struct codec_api {
     /* Configure different codec buffer parameters. */
     void (*configure)(int setting, intptr_t value);
     /* Obtain command action on what to do next */
-    enum codec_command_action (*get_command)(intptr_t *param);
+    long (*get_command)(intptr_t *param);
     /* Determine whether the track should be looped, if applicable. */
     bool (*loop_track)(void);
+    void (*strip_filesize)(off_t value);
 
     /* kernel/ system */
-#if defined(CPU_ARM) && CONFIG_PLATFORM & PLATFORM_NATIVE
+#if defined(ARM_NEED_DIV0)
     void (*__div0)(void);
 #endif
     unsigned (*sleep)(unsigned ticks);
@@ -218,6 +223,7 @@ struct codec_api {
 
     /* new stuff at the end, sort into place next time
        the API gets incompatible */
+    void (*panicf)(const char *msg, ...);
 };
 
 /* codec header */
@@ -226,6 +232,7 @@ struct codec_header {
     enum codec_status(*entry_point)(enum codec_entry_call_reason reason);
     enum codec_status(*run_proc)(void);
     struct codec_api **api;
+    size_t api_size;
     void * rec_extension[]; /* extension for encoders */
 };
 
@@ -239,15 +246,16 @@ extern unsigned char plugin_end_addr[];
         const struct codec_header __header \
         __attribute__ ((section (".header")))= { \
         { CODEC_MAGIC, TARGET_ID, CODEC_API_VERSION, \
-        plugin_start_addr, plugin_end_addr }, codec_start, \
-        codec_run, &ci };
+          plugin_start_addr, plugin_end_addr }, \
+        codec_start, codec_run, &ci, sizeof(struct codec_api) };
 /* encoders */
 #define CODEC_ENC_HEADER \
         const struct codec_header __header \
         __attribute__ ((section (".header")))= { \
         { CODEC_ENC_MAGIC, TARGET_ID, CODEC_API_VERSION, \
-        plugin_start_addr, plugin_end_addr }, codec_start, \
-        codec_run, &ci, { enc_callback } };
+          plugin_start_addr, plugin_end_addr }, \
+        codec_start, codec_run, &ci, sizeof(struct codec_api), \
+        { enc_callback } };
 
 #else /* def SIMULATOR */
 /* decoders */
@@ -255,13 +263,14 @@ extern unsigned char plugin_end_addr[];
         const struct codec_header __header \
         __attribute__((visibility("default"))) = { \
         { CODEC_MAGIC, TARGET_ID, CODEC_API_VERSION, NULL, NULL }, \
-        codec_start, codec_run, &ci };
+        codec_start, codec_run, &ci, sizeof(struct codec_api) };
 /* encoders */
 #define CODEC_ENC_HEADER \
         const struct codec_header __header \
         __attribute__((visibility("default"))) = { \
         { CODEC_ENC_MAGIC, TARGET_ID, CODEC_API_VERSION, NULL, NULL }, \
-        codec_start, codec_run, &ci, { enc_callback } };
+        codec_start, codec_run, &ci, sizeof(struct codec_api), \
+        { enc_callback } };
 #endif /* SIMULATOR */
 #endif /* CODEC */
 
@@ -273,22 +282,24 @@ void codec_get_full_path(char *path, const char *codec_root_fn);
 void *codec_get_buffer_callback(size_t *size);
 
 /* defined by the codec loader (codec.c) */
+#if defined(HAVE_CODEC_BUFFERING)
 int codec_load_buf(int hid, struct codec_api *api);
+#endif /* HAVE_CODEC_BUFFERING */
 int codec_load_file(const char* codec, struct codec_api *api);
 int codec_run_proc(void);
 int codec_close(void);
-#if CONFIG_CODEC == SWCODEC && defined(HAVE_RECORDING)
+#if defined(HAVE_RECORDING)
 enc_callback_t codec_get_enc_callback(void);
-#else
-#define codec_get_enc_callback()  NULL
 #endif
 
 /* defined by the codec */
 enum codec_status codec_start(enum codec_entry_call_reason reason);
 enum codec_status codec_main(enum codec_entry_call_reason reason);
 enum codec_status codec_run(void);
-#if CONFIG_CODEC == SWCODEC && defined(HAVE_RECORDING)
+#if defined(HAVE_RECORDING)
 int enc_callback(enum enc_callback_reason reason, void *params);
+#else
+#define codec_get_enc_callback()  NULL
 #endif
 
 #endif /* _CODECS_H_ */

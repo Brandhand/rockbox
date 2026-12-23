@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Björn Stenberg
  *
@@ -21,6 +20,7 @@
 #include "config.h"
 #include "system.h"
 
+#include "version.h"
 #include "gcc_extensions.h"
 #include "storage.h"
 #include "disk.h"
@@ -31,21 +31,20 @@
 #include "led.h"
 #include "../kernel-internal.h"
 #include "button.h"
+#include "core_keymap.h"
 #include "tree.h"
 #include "filetypes.h"
 #include "panic.h"
 #include "menu.h"
 #include "usb.h"
+#include "wifi.h"
 #include "powermgmt.h"
-#if !defined(DX50) && !defined(DX90)
 #include "adc.h"
-#endif
 #include "i2c.h"
 #ifndef DEBUG
 #include "serial.h"
 #endif
 #include "audio.h"
-#include "mp3_playback.h"
 #include "settings.h"
 #include "backlight.h"
 #include "status.h"
@@ -78,6 +77,11 @@
 #include "statusbar-skinned.h"
 #include "bootchart.h"
 #include "logdiskf.h"
+#include "bootdata.h"
+#if defined(HAVE_DEVICEDATA)
+#include "devicedata.h"
+#endif
+
 #if (CONFIG_PLATFORM & PLATFORM_ANDROID)
 #include "notification.h"
 #endif
@@ -87,12 +91,10 @@
 #include "iap.h"
 #endif
 
-#if (CONFIG_CODEC == SWCODEC)
 #include "audio_thread.h"
 #include "playback.h"
 #include "tdspeed.h"
-#endif
-#if (CONFIG_CODEC == SWCODEC) && defined(HAVE_RECORDING) && !defined(SIMULATOR)
+#if defined(HAVE_RECORDING) && !defined(SIMULATOR)
 #include "pcm_record.h"
 #endif
 
@@ -105,7 +107,7 @@
 #if CONFIG_TUNER
 #include "radio.h"
 #endif
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
 #include "ata_mmc.h"
 #endif
 
@@ -133,7 +135,13 @@
 #define MAIN_NORETURN_ATTR
 #endif
 
-#if (CONFIG_PLATFORM & (PLATFORM_SDL|PLATFORM_MAEMO|PLATFORM_PANDORA))
+#if (CONFIG_PLATFORM & PLATFORM_HOSTED)
+#ifdef HAVE_MULTIVOLUME
+#include "pathfuncs.h" /* for init_volume_names */
+#endif
+#endif
+
+#if (CONFIG_PLATFORM & PLATFORM_SDL)
 #ifdef SIMULATOR
 #include "sim_tasks.h"
 #endif
@@ -143,9 +151,12 @@
 #if defined(WIN32)
 #undef main
 #endif
-#endif
+#endif /* SDL */
 
-/*#define AUTOROCK*/ /* define this to check for "autostart.rock" on boot */
+// #define AUTOROCK /* define this to check for "autostart.rock" on boot */
+/* Alternatively, you can define autostart plugin path and its argument: */
+// #define AUTOROCK     VIEWERS_DATA_DIR"/imageviewer.rock"
+// #define AUTOROCK_ARG "/jpegs/sample.jpg"
 
 static void init(void);
 /* main(), and various functions called by main() and init() may be
@@ -170,10 +181,11 @@ int main(void)
         screens[i].clear_display();
         screens[i].update();
     }
-#ifdef HAVE_LCD_BITMAP
     list_init();
+    tree_init();
+#if defined(HAVE_DEVICEDATA) && !defined(BOOTLOADER) /* SIMULATOR */
+    verify_device_data();
 #endif
-    tree_gui_init();
     /* Keep the order of this 3
      * Must be done before any code uses the multi-screen API */
 #ifdef HAVE_USBSTACK
@@ -181,28 +193,103 @@ int main(void)
     usb_start_monitoring();
 #endif
 
+#if !defined(DISABLE_ACTION_REMAP) && defined(CORE_KEYREMAP_FILE)
+    if (file_exists(CORE_KEYREMAP_FILE))
+    {
+        int mapct = core_load_key_remap(CORE_KEYREMAP_FILE);
+        if (mapct <= 0)
+            splashf(HZ, "key remap failed: %d,  %s", mapct, CORE_KEYREMAP_FILE);
+    }
+#endif
+
+#if !defined(BOOTLOADER)
+    allocate_playback_log();
+    if (!file_exists(ROCKBOX_DIR"/playername.txt"))
+    {
+        int fd = open(ROCKBOX_DIR"/playername.txt", O_CREAT|O_WRONLY|O_TRUNC, 0666);
+        if(fd >= 0)
+        {
+            fdprintf(fd, "%s", MODEL_NAME);
+            close(fd);
+        }
+    }
+#endif
+
 #ifdef AUTOROCK
     {
-        char filename[MAX_PATH];
-        const char *file =
+        const char *file = ""AUTOROCK;
+        file = *file
+                ? file
+                :
 #ifdef APPLICATION
                                 ROCKBOX_DIR
 #else
                                 PLUGIN_APPS_DIR
 #endif
                                     "/autostart.rock";
-        if(file_exists(file)) /* no complaint if it doesn't exist */
+        if (file_exists(file)) /* no complaint if it doesn't exist */
         {
-            plugin_load(file, NULL); /* start if it does */
+            plugin_load(file,
+#ifdef AUTOROCK_ARG
+                AUTOROCK_ARG
+#else
+                NULL
+#endif
+                ); /* start if it does */
         }
     }
 #endif /* #ifdef AUTOROCK */
 
     global_status.last_volume_change = 0;
+    validate_start_directory_init();
     /* no calls INIT_ATTR functions after this point anymore!
      * see definition of INIT_ATTR in config.h */
     CHART(">root_menu");
     root_menu();
+}
+
+/* The disk isn't ready at boot, rblogo is stored in bin and erased after boot */
+int show_logo_boot( void ) INIT_ATTR;
+int show_logo_boot( void )
+{
+    unsigned char version[32];
+    int font_h, ver_w;
+    snprintf(version, sizeof(version), "Ver. %s", rbversion);
+    ver_w = font_getstringsize(version, NULL, &font_h, FONT_SYSFIXED);
+    lcd_clear_display();
+    lcd_setfont(FONT_SYSFIXED);
+#if defined(SANSA_CLIP) || defined(SANSA_CLIPV2) || defined(SANSA_CLIPPLUS)
+    /* display the logo in the blue area of the screen (bottom 48 pixels) */
+    if (ver_w > LCD_WIDTH)
+        lcd_putsxy(0, 0, rbversion);
+    else
+        lcd_putsxy((LCD_WIDTH/2) - (ver_w/2), 0, version);
+    lcd_bmp(&bm_rockboxlogo, (LCD_WIDTH - BMPWIDTH_rockboxlogo) / 2, 16);
+#else
+    lcd_bmp(&bm_rockboxlogo, (LCD_WIDTH - BMPWIDTH_rockboxlogo) / 2, 10);
+    if (ver_w > LCD_WIDTH)
+        lcd_putsxy(0, LCD_HEIGHT-font_h, rbversion);
+    else
+        lcd_putsxy((LCD_WIDTH/2) - (ver_w/2), LCD_HEIGHT-font_h, version);
+#endif
+    lcd_setfont(FONT_UI);
+    lcd_update();
+#ifdef HAVE_REMOTE_LCD
+    lcd_remote_clear_display();
+    lcd_remote_bmp(&bm_remote_rockboxlogo, 0, 10);
+    lcd_remote_setfont(FONT_SYSFIXED);
+    if (ver_w > LCD_REMOTE_WIDTH)
+        lcd_remote_putsxy(0, LCD_REMOTE_HEIGHT-font_h, rbversion);
+    else
+        lcd_remote_putsxy((LCD_REMOTE_WIDTH/2) - (ver_w/2),
+                      LCD_REMOTE_HEIGHT-font_h, version);
+    lcd_remote_setfont(FONT_UI);
+    lcd_remote_update();
+#endif
+#ifdef SIMULATOR
+    sleep(HZ); /* sim is too fast to see logo */
+#endif
+    return 0;
 }
 
 #ifdef HAVE_DIRCACHE
@@ -238,13 +325,13 @@ static int INIT_ATTR init_dircache(bool preinit)
                 splash(0, str(LANG_SCANNING_DISK));
                 dircache_wait();
                 backlight_on();
-                show_logo();
+                show_logo_boot();
             }
 
             struct dircache_info info;
             dircache_get_info(&info);
             global_status.dircache_size = info.size;
-            status_save();
+            status_save(true);
         }
         /* else don't wait or already enabled by load */
     }
@@ -258,61 +345,20 @@ static void init_tagcache(void) INIT_ATTR;
 static void init_tagcache(void)
 {
     bool clear = false;
-#if 0 /* CONFIG_CODEC == SWCODEC */
+#if 0
     long talked_tick = 0;
 #endif
     tagcache_init();
-
-    while (!tagcache_is_initialized())
-    {
-        int ret = tagcache_get_commit_step();
-
-        if (ret > 0)
-        {
-#if 0 /* FIXME: Audio isn't even initialized yet! */ /* CONFIG_CODEC == SWCODEC */
-            /* hwcodec can't use voice here, as the database commit
-             * uses the audio buffer. */
-            if(global_settings.talk_menu
-               && (talked_tick == 0
-                   || TIME_AFTER(current_tick, talked_tick+7*HZ)))
-            {
-                talked_tick = current_tick;
-                talk_id(LANG_TAGCACHE_INIT, false);
-                talk_number(ret, true);
-                talk_id(VOICE_OF, true);
-                talk_number(tagcache_get_max_commit_step(), true);
-            }
-#endif
-#ifdef HAVE_LCD_BITMAP
-            if (lang_is_rtl())
-            {
-                splashf(0, "[%d/%d] %s", ret, tagcache_get_max_commit_step(),
-                    str(LANG_TAGCACHE_INIT));
-            }
-            else
-            {
-                splashf(0, "%s [%d/%d]", str(LANG_TAGCACHE_INIT), ret,
-                    tagcache_get_max_commit_step());
-            }
-#else
-            lcd_double_height(false);
-            lcd_putsf(0, 1, " DB [%d/%d]", ret,
-                tagcache_get_max_commit_step());
-            lcd_update();
-#endif
-            clear = true;
-        }
-        sleep(HZ/4);
-    }
+    clear = tagcache_splash_build(true, false, false);
     tagtree_init();
 
     if (clear)
     {
         backlight_on();
-        show_logo();
+        show_logo_boot();
     }
 }
-#endif
+#endif /* HAVE_TAGCACHE */
 
 #if (CONFIG_PLATFORM & PLATFORM_HOSTED)
 
@@ -321,7 +367,10 @@ static void init(void)
     system_init();
     core_allocator_init();
     kernel_init();
-#ifdef APPLICATION
+#ifdef HOSTED_USES_STORAGEAPI
+    filesystem_init(); /* Rockbox's own file stack, as on native targets */
+#endif
+#if defined(APPLICATION) && !defined(HOSTED_USES_STORAGEAPI)
     paths_init();
 #endif
     enable_irq();
@@ -329,16 +378,17 @@ static void init(void)
 #ifdef HAVE_REMOTE_LCD
     lcd_remote_init();
 #endif
-#ifdef HAVE_LCD_BITMAP
     FOR_NB_SCREENS(i)
         global_status.font_id[i] = FONT_SYSFIXED;
     font_init();
-#endif
-    show_logo();
+    show_logo_boot();
     button_init();
     powermgmt_init();
     backlight_init();
     unicode_init();
+#ifdef HAVE_MULTIVOLUME
+    init_volume_names();
+#endif
 #ifdef SIMULATOR
     sim_tasks_init();
 #endif
@@ -353,6 +403,8 @@ static void init(void)
 #if CONFIG_TUNER
     radio_init();
 #endif
+    prng_init();
+
     /* Keep the order of this 3 (viewportmanager handles statusbars)
      * Must be done before any code uses the multi-screen API */
     gui_syncstatusbar_init(&statusbars);
@@ -361,13 +413,16 @@ static void init(void)
     viewportmanager_init();
 
     storage_init();
-#if CONFIG_CODEC == SWCODEC
+#ifdef HOSTED_USES_STORAGEAPI
+    if (disk_mount_all() <= 0)
+        panicf("No usable FAT16/FAT32 partition found");
+#endif
     pcm_init();
     dsp_init();
-#endif
     settings_reset();
-    settings_load(SETTINGS_ALL);
+    settings_load();
     settings_apply(true);
+    init_battery_tables();
 #ifdef HAVE_DIRCACHE
     init_dircache(true);
     init_dircache(false);
@@ -379,33 +434,21 @@ static void init(void)
     filetype_init();
     playlist_init();
     shortcuts_init();
-
-#if CONFIG_CODEC != SWCODEC
-    mp3_init( global_settings.volume,
-              global_settings.bass,
-              global_settings.treble,
-              global_settings.balance,
-              global_settings.loudness,
-              global_settings.avc,
-              global_settings.channel_config,
-              global_settings.stereo_width,
-              global_settings.mdb_strength,
-              global_settings.mdb_harmonics,
-              global_settings.mdb_center,
-              global_settings.mdb_shape,
-              global_settings.mdb_enable,
-              global_settings.superbass);
-#endif /* CONFIG_CODEC != SWCODEC */
-
     if (global_settings.audioscrobbler)
         scrobbler_init();
-
     audio_init();
-
+    talk_announce_voice_invalid(); /* notify user w/ voice prompt if voice file invalid */
     settings_apply_skins();
+
+/* do USB last so prompt (if enabled) can work correctly if USB was inserted with device off,
+ * also doesn't hurt that it will display the nice pretty backdrop this way too. */
+#ifndef USB_NONE
+    usb_init();
+    usb_start_monitoring();
+#endif
 }
 
-#else
+#else /* ! (CONFIG_PLATFORM & PLATFORM_HOSTED) */
 
 #include "errno.h"
 
@@ -414,14 +457,18 @@ static void init(void)
 {
     int rc;
     bool mounted = false;
-#if CONFIG_CHARGING && (CONFIG_CPU == SH7034)
-    /* if nobody initialized ATA before, I consider this a cold start */
-    bool coldstart = (PACR2 & 0x4000) != 0; /* starting from Flash */
-#endif
 
     system_init();
     core_allocator_init();
     kernel_init();
+
+#if defined(HAVE_BOOTDATA) && !defined(BOOTLOADER)
+    verify_boot_data();
+#endif
+
+#if defined(HAVE_DEVICEDATA) && !defined(BOOTLOADER)
+    verify_device_data();
+#endif
 
     /* early early early! */
     filesystem_init();
@@ -439,7 +486,7 @@ static void init(void)
     power_init();
 
     enable_irq();
-#ifdef CPU_ARM
+#if defined(CPU_ARM_CLASSIC)
     enable_fiq();
 #endif
     /* current_tick should be ticking by now */
@@ -450,16 +497,14 @@ static void init(void)
 #ifdef HAVE_REMOTE_LCD
     lcd_remote_init();
 #endif
-#ifdef HAVE_LCD_BITMAP
     FOR_NB_SCREENS(i)
         global_status.font_id[i] = FONT_SYSFIXED;
     font_init();
-#endif
 
     settings_reset();
 
     CHART(">show_logo");
-    show_logo();
+    show_logo_boot();
     CHART("<show_logo");
     lang_init(core_language_builtin, language_strings,
               LANG_LAST_INDEX_IN_ARRAY);
@@ -474,11 +519,6 @@ static void init(void)
 
 #if CONFIG_RTC
     rtc_init();
-#endif
-#ifdef HAVE_RTC_RAM
-    CHART(">settings_load(RTC)");
-    settings_load(SETTINGS_RTC); /* early load parts of global_settings */
-    CHART("<settings_load(RTC)");
 #endif
 
     adc_init();
@@ -504,6 +544,7 @@ static void init(void)
 #if CONFIG_TUNER
     radio_init();
 #endif
+    prng_init();  /* After RTC */
 
 #ifdef HAVE_HARDWARE_CLICK
     piezo_init();
@@ -524,38 +565,20 @@ static void init(void)
     viewportmanager_init();
     CHART("<viewportmanager_init");
 
-#if CONFIG_CHARGING && (CONFIG_CPU == SH7034)
-    /* charger_inserted() can't be used here because power_thread()
-       hasn't checked power_input_status() yet */
-    if (coldstart && (power_input_status() & POWER_INPUT_MAIN_CHARGER)
-        && !global_settings.car_adapter_mode
-#ifdef ATA_POWER_PLAYERSTYLE
-        && !ide_powered() /* relies on probing result from bootloader */
-#endif
-        )
-    {
-        rc = charging_screen(); /* display a "charging" screen */
-        if (rc == 1)            /* charger removed */
-            power_off();
-        /* "On" pressed or USB connected: proceed */
-        show_logo();  /* again, to provide better visual feedback */
-    }
-#endif
-
     CHART(">storage_init");
     rc = storage_init();
     CHART("<storage_init");
     if(rc)
     {
-#ifdef HAVE_LCD_BITMAP
         lcd_clear_display();
-        lcd_putsf(0, 1, "ATA error: %d", rc);
-        lcd_puts(0, 3, "Press ON to debug");
+        lcd_putsf(0, 1, "Disk error: %d", rc);
+        lcd_puts(0, 3, "Press button to debug");
         lcd_update();
         while(!(button_get(true) & BUTTON_REL)); /* DO NOT CHANGE TO ACTION SYSTEM */
+#ifdef HAVE_DBG_PORTS
         dbg_ports();
 #endif
-        panicf("ata: %d", rc);
+        panicf("disk: %d", rc);
     }
 
 #if defined(NEED_ATA_POWER_BATT_MEASURE) && \
@@ -579,12 +602,12 @@ static void init(void)
 #endif
         /* enter USB mode early, before trying to mount */
         if (button_get_w_tmo(HZ/10) == SYS_USB_CONNECTED)
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
             if (!mmc_touched() ||
                 (mmc_remove_request() == SYS_HOTSWAP_EXTRACTED))
 #endif
             {
-                gui_usb_screen_run(true);
+                gui_usb_screen_run(true, button_get_data());
                 mounted = true; /* mounting done @ end of USB mode */
             }
 #ifdef HAVE_USB_POWER
@@ -602,55 +625,99 @@ static void init(void)
         CHART("<disk_mount_all");
         if (rc<=0)
         {
+            int line=0;
             lcd_clear_display();
-            lcd_puts(0, 0, "No partition");
-            lcd_puts(0, 1, "found.");
-#ifdef HAVE_LCD_BITMAP
-            lcd_puts(0, 2, "Insert USB cable");
-            lcd_puts(0, 3, "and fix it.");
+            lcd_putsf(0, line++, "No partition found (%d).", rc);
+#ifndef USB_NONE
+            lcd_puts(0, line++, "Insert USB cable");
+            lcd_puts(0, line++, "and fix it.");
+#elif !defined(DEBUG) && !CONFIG_STORAGE_HAS(RAMDISK)
+            lcd_puts(0, line++, "Rebooting in 5s");
 #endif
+            lcd_puts(0, line++, rbversion);
+
+#ifdef STORAGE_GET_INFO
+            struct storage_info sinfo;
+            storage_get_info(0, &sinfo);
+#ifdef MAX_PHYS_SECTOR_SIZE
+            lcd_putsf(0, line++, "id: '%s' s:%u*%u", sinfo.product, sinfo.sector_size, sinfo.phys_sector_mult);
+#else
+            lcd_putsf(0, line++, "id: '%s' s:%u", sinfo.product, sinfo.sector_size);
+#endif
+#endif
+            struct partinfo pinfo;
+            for (int i = 0 ; i < NUM_VOLUMES ; i++) {
+                disk_partinfo(i, &pinfo);
+                if (pinfo.type)
+                    lcd_putsf(0, line++, "P%d T%02x S%llx",
+                              i, pinfo.type, (unsigned long long)pinfo.size);
+            }
             lcd_update();
 
+#if defined(MAX_VIRT_SECTOR_SIZE) && defined(DEFAULT_VIRT_SECTOR_SIZE)
+#ifdef HAVE_MULTIDRIVE
+            for (int i = 0 ; i < NUM_DRIVES ; i++)
+#endif
+                disk_set_sector_multiplier(IF_MD(i,) DEFAULT_VIRT_SECTOR_SIZE/SECTOR_SIZE);
+#endif
+
+#ifndef USB_NONE
+            usb_start_monitoring();
             while(button_get(true) != SYS_USB_CONNECTED) {};
-            gui_usb_screen_run(true);
+            gui_usb_screen_run(true, button_get_data());
+#elif !defined(DEBUG) && !CONFIG_STORAGE_HAS(RAMDISK)
+            sleep(HZ*5);
+#endif
+
+#if !defined(DEBUG) && !CONFIG_STORAGE_HAS(RAMDISK)
             system_reboot();
+#else
+            rc = disk_mount_all();
+            if (rc <= 0) {
+                lcd_putsf(0, 4, "Error mounting: %08x", rc);
+                lcd_update();
+                sleep(HZ*5);
+                system_reboot();
+            }
+#endif
         }
     }
 
-#if CONFIG_CODEC == SWCODEC
     pcm_init();
     dsp_init();
-#endif
 
-#if defined(SETTINGS_RESET) || (CONFIG_KEYPAD == IPOD_4G_PAD) || \
+    CHART(">settings_load");
+    settings_load();
+    CHART("<settings_load");
+
+#if defined(BUTTON_REC) || \
+    (CONFIG_KEYPAD == GIGABEAT_PAD) || \
+    (CONFIG_KEYPAD == IPOD_4G_PAD) || \
     (CONFIG_KEYPAD == IRIVER_H10_PAD)
+    if (global_settings.clear_settings_on_hold &&
 #ifdef SETTINGS_RESET
     /* Reset settings if holding the reset button. (Rec on Archos,
        A on Gigabeat) */
-    if ((button_status() & SETTINGS_RESET) == SETTINGS_RESET)
+    ((button_status() & SETTINGS_RESET) == SETTINGS_RESET))
 #else
     /* Reset settings if the hold button is turned on */
-    if (button_hold())
+    (button_hold()))
 #endif
     {
         splash(HZ*2, str(LANG_RESET_DONE_CLEAR));
         settings_reset();
     }
-    else
 #endif
-    {
-        CHART(">settings_load(ALL)");
-        settings_load(SETTINGS_ALL);
-        CHART("<settings_load(ALL)");
-    }
-
+    CHART(">init_battery_tables");
+    init_battery_tables();
+    CHART("<init_battery_tables");
 #ifdef HAVE_DIRCACHE
     CHART(">init_dircache(true)");
     rc = init_dircache(true);
     CHART("<init_dircache(true)");
 #ifdef HAVE_TAGCACHE
     if (rc < 0)
-        remove(TAGCACHE_STATEFILE);
+        tagcache_remove_statefile();
 #endif /* HAVE_TAGCACHE */
 #endif /* HAVE_DIRCACHE */
 
@@ -682,33 +749,19 @@ static void init(void)
     tree_mem_init();
     filetype_init();
 
-    if (global_settings.audioscrobbler)
-        scrobbler_init();
-
     shortcuts_init();
 
-#if CONFIG_CODEC != SWCODEC
-    /* No buffer allocation (see buffer.c) may take place after the call to
-       audio_init() since the mpeg thread takes the rest of the buffer space */
-    mp3_init( global_settings.volume,
-              global_settings.bass,
-              global_settings.treble,
-              global_settings.balance,
-              global_settings.loudness,
-              global_settings.avc,
-              global_settings.channel_config,
-              global_settings.stereo_width,
-              global_settings.mdb_strength,
-              global_settings.mdb_harmonics,
-              global_settings.mdb_center,
-              global_settings.mdb_shape,
-              global_settings.mdb_enable,
-              global_settings.superbass);
-#endif /* CONFIG_CODEC != SWCODEC */
+    if (global_settings.audioscrobbler)
+        scrobbler_init();
 
     CHART(">audio_init");
     audio_init();
     CHART("<audio_init");
+    talk_announce_voice_invalid(); /* notify user w/ voice prompt if voice file invalid */
+
+#ifdef HAVE_WIFI
+    wifi_init();
+#endif
 
     /* runtime database has to be initialized after audio_init() */
     cpu_boost(false);
@@ -759,4 +812,4 @@ void cop_main(void)
 }
 #endif /* CPU_PP */
 
-#endif /* SIMULATOR */
+#endif /* CONFIG_PLATFORM & PLATFORM_HOSTED */

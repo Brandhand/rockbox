@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  * Physical interface of the SI4700 in the Gigabeat S
  *
  * Copyright (C) 2008 by Nils Wallménius
@@ -26,10 +25,9 @@
 #include "thread.h"
 #include "mc13783.h"
 #include "iomuxc-imx31.h"
-#include "gpio-imx31.h"
+#include "gpio-target.h"
 #include "i2c-imx31.h"
 #include "fmradio_i2c.h"
-#include "rds.h"
 #include "tuner.h"
 
 static struct i2c_node si4700_i2c_node =
@@ -126,71 +124,39 @@ bool si4700_st(void)
     return (GPIO1_DR & (1 << 28)) >> 28;
 }
 
-
 /* Low-level RDS Support */
-
-/* Transfer descriptor for RDS async operations */
-static struct si4700_i2c_transfer_desc
-{
-    struct i2c_transfer_desc xfer;
-    unsigned char regbuf[32];
-} si4700_xfer =
-{
-    .xfer = { .node = &si4700_i2c_node }
-};
-
-static void si4700_rds_read_raw_callback(struct i2c_transfer_desc *xfer)
-{
-    struct si4700_i2c_transfer_desc *xf =
-        (struct si4700_i2c_transfer_desc *)xfer;
-
-    if (xfer->rxcount != 0)
-        return; /* Read didn't finish */
-
-    uint16_t rds_data[4];
-
-    si4700_rds_read_raw_async_complete(xf->regbuf, rds_data);
-
-    if (rds_process(rds_data))
-        si4700_rds_set_event();
-}
-
-/* Callback from si4700_rds_read_raw to execute the read */
-void si4700_read_raw_async(int count)
-{
-    si4700_xfer.xfer.txdata = NULL;
-    si4700_xfer.xfer.txcount = 0;
-    si4700_xfer.xfer.rxdata = si4700_xfer.regbuf;
-    si4700_xfer.xfer.rxcount = count;
-    si4700_xfer.xfer.callback = si4700_rds_read_raw_callback;
-    si4700_xfer.xfer.next = NULL;
-
-    i2c_transfer(&si4700_xfer.xfer);
-}
+static struct semaphore rds_sema;
+static uint32_t rds_stack[DEFAULT_STACK_SIZE/sizeof(uint32_t)];
 
 /* RDS GPIO interrupt handler - start RDS data read */
-void si4700_stc_rds_event(void)
+void INT_SI4700_RDS(void)
 {
-    /* read and clear the interrupt */
-    SI4700_GPIO_STC_RDS_ISR = (1ul << SI4700_GPIO_STC_RDS_LINE);
-    si4700_rds_read_raw_async(); 
+    gpio_int_clear(SI4700_EVENT_ID);
+    semaphore_release(&rds_sema);
+}
+
+/* Captures RDS data and processes it */
+static void NORETURN_ATTR rds_thread(void)
+{
+    while (true) {
+        semaphore_wait(&rds_sema, TIMEOUT_BLOCK);
+        si4700_rds_process();
+    }
 }
 
 /* Called with on=true after full radio power up, and with on=false before
    powering down */
 void si4700_rds_powerup(bool on)
 {
-    gpio_disable_event(SI4700_STC_RDS_EVENT_ID);
-
-    if (on)
-    {
-        SI4700_GPIO_STC_RDS_ISR = (1ul << SI4700_GPIO_STC_RDS_LINE);
-        gpio_enable_event(SI4700_STC_RDS_EVENT_ID);
-    }
+    gpio_int_disable(SI4700_EVENT_ID);
+    gpio_int_clear(SI4700_EVENT_ID);
+    gpio_enable_event(SI4700_EVENT_ID, on);
 }
 
 /* One-time RDS init at startup */
 void si4700_rds_init(void)
 {
-    rds_init();
+    semaphore_init(&rds_sema, 1, 0);
+    create_thread(rds_thread, rds_stack, sizeof(rds_stack), 0, "rds"
+                  IF_PRIO(, PRIORITY_REALTIME) IF_COP(, CPU));
 }

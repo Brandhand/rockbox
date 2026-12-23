@@ -5,31 +5,45 @@ before beginning there are a few important things to know.
 
 \section{Before Starting}
 
-\opt{e200}{\fixme{NOTE: These instructions will not work on the 
-``Rhapsody'' version of the E200 series (also known as E200R). Please 
-follow the instructions at 
-\url{http://www.rockbox.org/twiki/bin/view/Main/SansaE200RInstallation}.}}
+\opt{e200}{\fixme{NOTE: These instructions will not work on the
+``Rhapsody'' version of the E200 series (also known as E200R). Please
+follow the instructions at
+\wikilink{SansaE200RInstallation}.}}
 
-\opt{ipodnano,ipodnano2g,ipodvideo,e200,c200,c200v2,e200v2,clipv1,clipv2,cowond2,fuze,fuzev2}{
-\begin{description}  
-\item[Supported hardware versions.] 
-    \opt{ipodnano,ipodnano2g}{
+\opt{ipodnano,ipodnano2g,ipodnano3g,ipodvideo,ipod6g,e200,c200,c200v2,e200v2,clipv1,clipv2,cowond2,fuze,fuzev2}{
+\begin{description}
+\item[Supported hardware versions.]
+    \opt{ipodnano,ipodnano2g,ipodnano3g}{
     The \playertype{} is available in multiple versions, not
-    all of which run Rockbox.  Rockbox presently runs only on 
-    the first and second generation Ipod Nano. Rockbox does
-    \emph{not} run on the third, fourth or fifth generation Ipod Nano.
-    For information on identifying which Ipod you own, see this page on
+    all of which run Rockbox.  Rockbox presently runs on the first,
+    second and third generation iPod Nano. Rockbox does
+    \emph{not} run on the fourth, fifth, sixth or seventh generation
+    iPod Nano.
+    For information on identifying which iPod you own, see this page on
     Apple's website: \url{http://www.info.apple.com/kbnum/n61688}.
+  }
+  \opt{ipodnano3g}{
+    The \playertype{} referred to by this manual is the third generation
+    model, the short and wide one with a \dapdisplaywidth{}x%
+    \dapdisplayheight{} screen. It came with 4GB and 8GB of flash storage.
+    Apple fitted several different NAND chips, and Rockbox so far supports
+    the models with Hynix NAND, 4GB and 8GB: on any other chip the
+    bootloader says so and starts Apple's firmware instead. The
+    installation section below says how to have your player's chip added.
   }
   \opt{ipodvideo}{
     The \playertype{} is the 5th/5.5th generation \playerman{} only.
-    Rockbox does \emph{not} run on the newer, 6th/Classic generation Ipod. 
-    For information on identifying which Ipod you own, see this page on Apple's 
+    For information on identifying which iPod you own, see this page on Apple's
     website: \url{http://www.info.apple.com/kbnum/n61688}.
+  }
+  \opt{ipod6g}{
+    The \playertype{} refers to the 6th generation model of the
+    \playerman{}. It comes with disk sizes of 80GB, 120GB, and 160GB
+    in ``thick'' and ``slim'' versions.
   }
   \opt{c200,c200v2,e200,e200v2}{
     The \playertype{} is available in multiple versions, and you need to make
-    sure which you have by checking the Sandisk firmware version number under 
+    sure which you have by checking the Sandisk firmware version number under
     Settings $\rightarrow$ Info. The v1 firmware is named 01.xx.xx, while the
     v2 firmware begins with 03. Make sure that you are following the
     instructions from the correct manual.
@@ -74,6 +88,17 @@ follow the instructions at
     \end{itemize}
 \end{description}
 }
+\opt{creativezen}{
+\begin{description}
+  \item[Current limitations.] The \daps{} original firmware (OF) and Rockbox use
+    incompatible file systems for the internal storage. As a consequence, if
+    you format the internal flash for the OF, Rockbox can't use it and if you
+    format for Rockbox, OF can't boot. That means that installing Rockbox will
+    require you to reformat your entire disk and you will loose all its content.
+    The SD card will stay untouched. You can install Rockbox entirely on the
+    SD card if you wish to dual-boot.
+\end{description}
+}
 \opt{ondavx777}{
 \begin{description}
   \item[Current limitations.] Most Rockbox functions are usable on the
@@ -93,22 +118,61 @@ follow the instructions at
 \end{description}
 }
 \opt{iriverh300}{
-\begin{description}  
+\begin{description}
   \item[DRM capability.] If your \dap{} has a US firmware, then by installing Rockbox you will
   \emph{permanently} lose the ability to playback files with DRM.
 \end{description}
 }
 
-\opt{sansaAMS,fuzeplus}{
-\begin{description}  
+\opt{sansaAMS,fuzeplus,creativezen}{
+\begin{description}
   \item[DRM capability.] It is possible that installation of the bootloader
   may lead to you \emph{permanently} losing the ability to playback files
   with DRM.
 \end{description}
 }
 
-\nopt{gigabeats}{
-\begin{description}  
+\opt{fiiom3k,shanlingq1,agptekrocker,agptekrockernative,xduoox3ii,xduoox20,aigoerosq,erosqnative}{
+Although Rockbox is considered fully functional on the \playername{}, there are
+a few limitations compared to the original firmware which you should be aware
+of before installing.
+\begin{description}
+  \item[Filesystem support.] Rockbox only supports the FAT32 filesystem. Other
+    filesystems such as exFAT or NTFS are not supported.
+    \opt{erosqnative}{
+      \note{Many SD cards come with exFAT on them from the
+            factory. The original firmware can be used to reformat them to FAT
+            by going to: \fname{System Settings --> Reset --> Format TF Card}.}
+      \note{The SD card that sometimes come bundled with these players are usually
+      of substandard quality and are not to be trusted. It is recommended to source
+      a card of a reputable brand, from a reputable source, such as direct from
+      the manufacturer. Do check the bundled card for any update file which may
+      be included, though. It may be useful for the community if it is a new version.}
+    }
+  \item[USB DAC.] This feature is not supported by Rockbox, but you can
+    dual-boot the original firmware if you want to use it.
+  \opt{shanlingq1,agptekrocker,agptekrockernative,xduoox3ii,xduoox20,aigoerosq,erosqnative}{\item[Wireless.] There is no support for Bluetooth\opt{shanlingq1}{ or WiFi}.
+    You can dual-boot the original firmware to use wireless functionality.}
+  \item[Hotswapping SD cards.] Rockbox runs from the SD card, not the internal
+    flash memory. Hotswapping is technically possible, but you need to install
+    the same version of Rockbox to each SD card.
+
+    Some features might not work correctly after hotswapping and you may
+    experience crashes or instability. Removing the SD card while data is being
+    written is liable to cause crashes and data loss, and possibly corrupt your
+    filesystem.
+  \opt{shanlingq1}{\item[Touchscreen.] There is only basic touchscreen support.
+    Further work is required to make the UI more usable with a touchscreen in
+    general.
+    \note{The touchscreen can be used in two modes, either a 3$\times$3 grid mode
+      which divides the screen into areas to emulate a set of physical
+      buttons (the default setting), or ``absolute point'' mode where the
+      touchscreen is used to point to items on the screen.\\}}
+\end{description}
+}
+
+\nopt{gigabeats,fiiom3k,shanlingq1}{
+\begin{description}
 
 \nopt{ipod1g2g}{
   \item[USB connection.]
@@ -117,18 +181,18 @@ follow the instructions at
   \item[Firewire connection.]
 }
   To transfer Rockbox to your \dap{} you need to
-  connect it to your computer. For manual installation/uninstallation, or 
-  should autodetection fail during automatic installation, you need to know 
-  where to access the \dap{}. On Windows this means you need to know 
+  connect it to your computer. \nopt{rgnano}{For manual installation/uninstallation, or
+  should autodetection fail during automatic installation, you need to know
+  where to access the \dap{}.} On Windows this means you need to know
   the drive letter associated with the \dap{}. On Linux you need to know
   the mount point of your \dap{}. On Mac OS X you need to know the volume
   name of your \dap{}.
 
   \opt{ipod}{
-    If you have Itunes installed and it is configured to open automatically
+    If you have iTunes installed and it is configured to open automatically
     when your \dap{} is attached (the default behaviour), then wait for it to
     open and then quit it. You also need to ensure the ``Enable use as disk''
-    option is enabled for your \dap{} in Itunes. Your \dap{} should then enter
+    option is enabled for your \dap{} in iTunes. Your \dap{} should then enter
     disk mode automatically when connected to a computer via
     \nopt{ipod1g2g}{USB.}\opt{ipod1g2g}{Firewire.} If your computer does not
     recognise your \dap{}, you may need to enter disk mode manually. Disconnect
@@ -185,7 +249,7 @@ follow the instructions at
   }
   \opt{gigabeatf}{The installation requires you to change a setting in the
       original firmware.  Make sure the option under \setting{Setup
-      $\rightarrow$ Connections $\rightarrow$ PC Connections} is set to 
+      $\rightarrow$ Connections $\rightarrow$ PC Connections} is set to
       \setting{gigabeat room}. Also, during installation, do not connect your
       \dap{} using the cradle but plug the USB cable directly to the \dap{}.
   }
@@ -205,7 +269,7 @@ follow the instructions at
 }
 
 \opt{ipod,sansa}{
-\begin{description}  
+\begin{description}
   \item[Administrator/Root rights.] Installing the bootloader portion of Rockbox
   requires you to have administrative (Windows) or root (Linux) rights.
   Consequently when doing either the automatic or manual bootloader install,
@@ -215,37 +279,110 @@ follow the instructions at
 
 \opt{ipod}{
 \begin{description}
-  \item[File system format.] Rockbox only works on Ipods formatted with
-  the FAT32 filesystem (i.e. Ipods initialised by Itunes
-  for Windows). It does not work with the HFS+ filesystem (i.e. Ipods
-  initialised by Itunes for the Mac). More information and instructions for
-  converting an Ipod to FAT32 can be found on the
+  \item[File system format.] Rockbox only works on iPods formatted with
+  the FAT32 filesystem (i.e. iPods initialised by iTunes
+  for Windows). It does not work with the HFS+ filesystem (i.e. iPods
+  initialised by iTunes for the Mac). More information and instructions for
+  converting an iPod to FAT32 can be found on the
   \wikilink{IpodConversionToFAT32} wiki
   page on the Rockbox website. Note that after conversion, you can still use
-  a FAT32 Ipod with a Mac.
+  a FAT32 iPod with a Mac.
 \end{description}
 }
 
-\section{Installing Rockbox}\label{sec:installing_rockbox}\index{Installation}
-There are two ways to install Rockbox: automated and manual. The automated
-way is the preferred method of installing Rockbox for the majority of
-people. Rockbox Utility is a graphical application that does almost everything
-for you. However, should you encounter a problem, then the manual way is
-still available to you.\\
+\nopt{rgnano}{
+  \subsection{Storage/Capacity Limits}\label{sec:storage_limits}
+}
 
-\opt{gigabeats}{\note{The automated install is not yet available for the
+\opt{disk_storage}{
+Rockbox supports very large drive (over 2\,TiB) capacities when used with GPT partitioning on \dap{}s that utilize ATA storage, but due to the limitations of the FAT32 filesystem, individual paritions cannot exceed 2\,TiB. Additionally, there may be underlying platform limitations that make it difficult, if not impossible, utilize a drive larger than some arbitrary size or boot from a drive using GPT partitioning.
+
+\opt{ipod6g}{
+For example, the stock Apple firmware on earlier 6th generation iPod Classic models\footnote{MB029, MB145, MB147, MB150} is limited to drives no larger than 128\,GiB, and booting into the Apple firmware firmware with larger drive sizes will result in massive data corruption.  Later 6th generation iPod Classic models\footnote{MB562, MB565, MC293, MC297} (sometimes referred to as ``7th gen'') do not have this issue.  Rockbox itself will function correctly on all 6th/7th generation iPod Classic models.
+}
+
+\note{In practice, no Rockbox-capable \dap{} can currently handle total drive capacities exceeding 2\,TiB.}
+}
+
+\opt{sd_storage}{
+  Rockbox does not currently support SDUC cards, i.e. those with capacities
+  exceeding 2\,TiB.  However, this is purely a software limitation with
+  Rockbox's SD controller drivers, and will be addressed in a future release.
+
+  \note{SD cards exceeding 32\,GiB are pre-formated using the exFAT filesystem with GPT partitioning.
+    Before they can be used with Rockbox, they must be reformatted with FAT32.}
+}
+
+\opt{disk_storage,sd_storage}{
+\note{The disk format utility included with all versions Microsoft Windows released to date will refuse to create/format FAT32 partitons exceeding 32\,GiB, so users of larger storage devices will need an alternative tool. Options include GParted Live\footnote{\url{https://gparted.org/}}\opt{ipod}{ or performing a restore using iTunes on Windows}. \opt{sd_storage}{Additionally, devices that support removable storage typically have a built-in format tool that can be used.}}
+}
+
+\opt{disk_storage}{
+\subsection{Flash/SSD mods}
+  It is common to replace the device's original mechanical hard drive with
+  some sort of solid-state storage. Older versions of Rockbox (3.15 or prior) do \emph{not} work properly with many
+  of these so-called ``flash mods'', the most common symptom being data corruption on write-heavy operations.  All
+  known data integrity issues have been resolved, but each type of adapter still has its own quirks:
+\begin{description}
+\item[Compact Flash.]  True Compact Flash cards \emph{natively} implement the ATA command set, including
+  advanced power management and the \emph{removeable} attribute. They are performant, reliable, and physically
+  robust, but tend to be expensive and not available in larger sizes.
+\item[SATA.] These are fast, reliable, and available in high capacities, but are typically optimized for high performance
+  at the expense of power consumption. However, as they implement the full ATA command set, we are able
+  to minimize their power consumption and power them down when not being actively used.
+\item[Single Secure Digital (SD).] While these adapters come in different form factors from multiple vendors,
+  they are all based on the same basic design. The ATA command set is incompletely emulated, notably lacking
+  support for several \emph{mandatory} ATA power management commands that Rockbox uses to safely
+  transition the device in and out of low power states.  Additionally, SD cards vary widely in quality
+  and power consumption with the resultant effects on data longevity and battery life. Finally, to date, none
+  of these SD adapters support 2\,TiB or larger SDUC cards.
+\item[Dual/Quad SD.]  These are similar to the above, only allowing use of mulitiple SD cards to
+  increase the overall storage capacity. While typically described as JBOD\footnote{Just a Bunch Of Disks}, this is not accurate as each card is not individually accessable.  Instead, the adapter claims to be a single logical drive of the combined capacity of the individual cards in a RAID0-like manner. Consquently, if any one card fails, all data on all other cards may be rendered inacessible.  Given the quality concerns mentioned earlier, this means use of multiple SD cards in one of these adapters is the least reliable/robust of the various SSD mods.  Finally, in another violation of the ATA specification, these ATA-SD adapters fail to properly support LBA48 addressing, meaning that no matter what combination of cards is used, if their combined capacity exceeds 2\,TiB, the extra capacity will not be usable, and the device may even present as having (considerably) less space.
+\end{description}
+
+\note{All of these flash/SSD mods take up less physical space in the device enclosure than the original hard drive, so care must be taken to ensure they are securely mounted and resistant to the vibration and impacts that typically occur in portable devices.  Ribbon cables are particularly vulnerable.}
+
+It is also worth noting that data transfer rates are not likely to be improved when using solid-state storage; the underlying \dap{} hardware is simply too slow to materially benefit. However, the improved access times should help the \dap{} to feel much more responsive.
+}
+
+\section{Installing Rockbox}\label{sec:installing_rockbox}\index{Installation}
+\nopt{rgnano}{
+  There are two ways to install Rockbox: automated and manual. The automated
+  way is the preferred method of installing Rockbox for the majority of
+  people. Rockbox Utility is a graphical application that does almost everything
+  for you. However, should you encounter a problem, then the manual way is
+  still available to you.\\
+}
+
+\opt{rgnano}{
+  Before installing Rockbox in your \dap{} it needs to be updated to the latest
+  DrUm78's FunKey OS CFW release, for this a microSD card reader is required, to update:
+
+  \begin{itemize}
+    \item Download the latest release of DrUm78's FunKey OS from \url{https://github.com/DrUm78/FunKey-OS/releases}, make sure to download the file named \\
+    \fname{FunKey-sdcard-DrUm78\_RG\_Nano.img}.
+    \item Download balenaEtcher for your preferred OS (Windows, macOS or Linux) from \url{https://etcher.balena.io/\#download-etcher}.
+    \item Remove the microSD card from your \dap{} and insert it into the microSD card reader.
+    \item Run balenaEtcher, click on \fname{Flash from file} and select the previously downloaded \fname{FunKey-sdcard-DrUm78\_RG\_Nano.img}.
+    \item Click on \fname{Select target} and select the microSD card previously inserted.
+    \item Click on \fname{Flash!} and wait for the process to finish.
+    \item Once the flashing process is done remove the microSD card from the reader, insert it into your \dap{} and long press the power button to power it up.
+  \end{itemize}
+}
+
+\opt{gigabeats,fiiom3k,shanlingq1,ipodnano3g,creativezen,irivere150}{
+  \note{The automated install is not yet available for the
   \playerlongtype{}. For now you can use the manual method to install Rockbox.
   Please still read the section on the automatic install as it explains
   various important aspects of Rockbox, such as the different versions
   available.\\}}
 
-\opt{hwcodec}{Rockbox itself comes as a single package. There is no need
-  to install additional software to run Rockbox.}
-\opt{swcodec} {
   \opt{HAVE_RB_BL_ON_DISK}{There are three separate components,
     two of which need to be installed in order to run Rockbox:}
   \opt{HAVE_RB_BL_IN_FLASH}{There are two separate components
     which need to be installed in order to run Rockbox:}
+  \opt{rgnano}{There is one main component which needs to be
+    installed in order to run Rockbox:}
 
 \begin{description}
 \opt{HAVE_RB_BL_ON_DISK}{
@@ -256,6 +393,7 @@ still available to you.\\
   memory in your \playerman{} and comes factory-installed. It is not necessary
   to modify this in order to install Rockbox.}
 
+\opt{HAVE_RB_BL_ON_DISK,HAVE_RB_BL_IN_FLASH}{
 \item[The Rockbox bootloader.] \index{Bootloader}
   \opt{HAVE_RB_BL_ON_DISK}{The Rockbox bootloader is loaded from disk by
   the \playerman{} bootloader. It is responsible for loading the Rockbox
@@ -277,28 +415,44 @@ still available to you.\\
   most of the Rockbox code is contained in a
   ``build'' that resides on your \daps{} drive. This makes it easy to
   update Rockbox. The build consists of a directory called
-  \fname{.rockbox} which contains all of the Rockbox files, and is 
+  \fname{.rockbox} which contains all of the Rockbox files, and is
   located in the root of your \daps{} drive.
+}
+
+\opt{rgnano}{
+\item[The Rockbox application.]
+All of the Rockbox code is contained in an .opk file. This makes it easy to
+  update Rockbox. When launcing the .opk it installs a directory called
+  \fname{rockbox} which contains all of the Rockbox files, and is
+  located in the \fname{FunKey} folder of your \daps{} microSD card.
+}
 \end{description}
-}
 
-\nopt{player} {
-    Apart from the required parts there are some addons you might be interested
-    in installing.
-    \begin{description}
-    \item[Fonts.] Rockbox can load custom fonts. The fonts are
-        distributed as a separate package and thus need to be installed
-        separately. They are not required to run Rockbox itself but
-        a lot of themes require the fonts package to be installed.
+Apart from the required parts there are some addons you might be interested
+in installing.
+\begin{description}
+\item[Fonts.] Rockbox can load custom fonts. The fonts are
+    distributed as a separate package and thus need to be installed
+    separately. They are not required to run Rockbox itself but
+    a lot of themes require the fonts package to be installed.
 
-    \item[Themes.] The appearance of Rockbox can be customised by themes. Depending
-        on your taste you might want to install additional themes to change
-        the look of Rockbox.
-    \end{description}
-}
+\item[Themes.] The appearance of Rockbox can be customised by themes. Depending
+    on your taste you might want to install additional themes to change
+    the look of Rockbox.
+
+\item[Speech files.] Please see \reference{sec:enabling_speech_support} below.
+
+\item[Plugin Data.] Several plugins require additional data files that must be
+    downloaded separately.
+
+\end{description}
 
 \subsection{Automated Installation}
 
+\opt{gigabeats,ondavx777,fiiom3k,shanlingq1,erosqnative,agptekrockernative,creativezen,irivere150}{
+\note{Rockbox Utility does not currently support the \playertype{} and you will
+therefore need to follow the manual install instructions.}}
+\nopt{erosqnative,agptekrockernative}{
 To automatically install Rockbox, download the official installer and
 housekeeping tool \caps{Rockbox Utility}. It allows you to:
 \begin{itemize}
@@ -306,7 +460,7 @@ housekeeping tool \caps{Rockbox Utility}. It allows you to:
         (``Minimal Installation'').
 \item Automatically install all suggested components (``Complete Installation'').
 \item Selectively install optional components.
-\nopt{player}{\item Install additional fonts and themes.}
+\item Install additional fonts and themes.
 \item Install voice files and generate talk clips.
 \item Uninstall all components you installed using Rockbox Utility.
 \end{itemize}
@@ -314,18 +468,19 @@ housekeeping tool \caps{Rockbox Utility}. It allows you to:
 Prebuilt binaries for Windows, Linux and Mac OS X are
 available at the \wikilink{RockboxUtility} wiki page.\\
 
-\opt{gigabeats,ondavx777}{\note{Rockbox Utility does not currently support the
-\playertype{} and you will therefore need to follow the manual install
-instructions below.\\}}
-
 When first starting \caps{Rockbox Utility} run ``Autodetect'',
 found in the configuration dialog (File $\rightarrow$ Configure). Autodetection
-can detect most player types. If autodetection fails or is unable to detect 
+can detect most player types. If autodetection fails or is unable to detect
 the mountpoint, make sure to enter the correct values. The mountpoint indicates
 the location of the \dap{} in your filesystem. On Windows, this is the drive
 letter the \dap{} gets assigned, on other systems this is a path in the
 filesystem.\\*
 
+\opt{erosqnative}{
+  Due to some quirks with the original firmware on the \playertype{}, you will need
+  to match the brand and original firmware version in \caps{Rockbox Utility} to your
+  player. This, unfortunately, cannot be done automatically by \caps{Rockbox Utility}.
+}
 
 \opt{iriverh100,iriverh300}{
   Rockbox Utility will ask you for a compatible copy of the original
@@ -333,18 +488,18 @@ filesystem.\\*
   the bootloader directly. Instead, we have to patch the Iriver firmware
   with the Rockbox bootloader.
 
-  Download a supported version of the Iriver firmware for your 
-  \playername{} from the Iriver website, links can be found on 
+  Download a supported version of the Iriver firmware for your
+  \playername{} from the Iriver website, links can be found on
   \wikilink{IriverBoot}.
- 
-  Supported Iriver firmware versions currently include 
-  \opt{iriverh100}{1.63US, 1.63EU, 1.63K, 1.65US, 1.65EU, 1.65K, 1.66US, 
+
+  Supported Iriver firmware versions currently include
+  \opt{iriverh100}{1.63US, 1.63EU, 1.63K, 1.65US, 1.65EU, 1.65K, 1.66US,
     1.66EU and 1.66K. Note that the H140 uses the same firmware as the H120;
     H120 and H140 owners should use the firmware called \fname{ihp\_120.hex}.
-    Likewise, the iHP110 and iHP115 use the same firmware, called 
-    \fname{ihp\_100.hex}. Be sure to use the correct firmware file for 
+    Likewise, the iHP110 and iHP115 use the same firmware, called
+    \fname{ihp\_100.hex}. Be sure to use the correct firmware file for
     your player.}
-    \opt{iriverh300}{1.28K, 1.28EU, 1.28J, 1.29K, 1.29J and 1.30EU.
+    \opt{iriverh300}{1.28K, 1.28EU, 1.28J, 1.29K, 1.29J, 1.30EU and 1.31K.
     \note{The US \playername{} firmware is not supported and cannot be
     patched to be used with the bootloader. If you wish to install Rockbox
     on a US \playername{}, you must first install a non-US version of the
@@ -353,11 +508,11 @@ filesystem.\\*
     \warn{Installing a non-US firmware on a US \playername{} will
     \emph{permanently} remove DRM support from the player.}}
 
-  If the file that you downloaded is a \fname{.zip} file, use an unzip 
+  If the file that you downloaded is a \fname{.zip} file, use an unzip
   utility like mentioned in the prerequisites section to extract
   the \fname{.hex} from the \fname{.zip} file
-  to your desktop. Likewise, if the file that you downloaded is an 
-  \fname{.exe} file, double-click on the \fname{.exe} file to extract 
+  to your desktop. Likewise, if the file that you downloaded is an
+  \fname{.exe} file, double-click on the \fname{.exe} file to extract
   the \fname{.hex} file to your desktop.
   When running Linux you should be able to extract \fname{.exe}
   files using \fname{unzip}.
@@ -369,8 +524,8 @@ filesystem.\\*
   the bootloader directly. Instead, we have to patch the MPIO firmware
   with the Rockbox bootloader.
 
-  Download a supported version of the MPIO firmware for your 
-  \playername{} from the MPIO website, links can be found on 
+  Download a supported version of the MPIO firmware for your
+  \playername{} from the MPIO website, links can be found on
   \opt{mpiohd200}{\wikilink{MPIOHD200Port}}%
   \opt{mpiohd300}{\wikilink{MPIOHD300Port}}.
 
@@ -403,6 +558,7 @@ filesystem.\\*
     utility like mentioned in the prerequisites section to extract the
     \fname{firmware.sb} from the \fname{.zip} file to your desktop.}
 }
+}
 \subsubsection{Choosing a Rockbox version}\label{sec:choosing_version}
 
 There are three different versions of Rockbox available from the
@@ -415,27 +571,33 @@ select either ``Minimal Installation'' or ``Complete Installation'' from the
 release version of Rockbox. Using the ``Installation'' tab will allow you
 to select which version you wish to install.
 
+\opt{erosqnative,agptekrockernative}{
+\note{\textbf{There are two different versions of Rockbox for the \playertype{}. This manual only
+refers to the \playertype{} Native version, and thus when downloading Rockbox, ensure
+that the download name includes ``native''!}}
+}
+
 \begin{description}
 
 \item[Release.] The release version is the latest stable release, free
    of known critical bugs. For a manual install, the current stable release of Rockbox is
-   available at \url{http://www.rockbox.org/download/}.
-  
+   available at \url{https://www.rockbox.org/download/}.
+
 \item[Development Build.] The development build is built at each change to
   the Rockbox source code repository and represents the current state of Rockbox
   development. This means that the build could contain bugs but most of
-  the time is safe to use. For a manual install, you can download the current build from  
-  \url{http://build.rockbox.org/}.
+  the time is safe to use. For a manual install, you can download the current build from
+  \url{https://www.rockbox.org/download/devbuilds.html}.
 
-\item[Archived Build.] In addition to the release version and the current build,
+\item[Archived Daily Build.] In addition to the release version and the current build,
   there is also an archive of daily builds available for download. These are
   built once a day from the latest source code in the repository. For a manual install,
-  you can download archived builds from \url{http://www.rockbox.org/daily.shtml}.
+  you can download archived builds from \url{https://www.rockbox.org/download/daily.shtml}.
 
 \end{description}
 
-\note{Because current and archived builds are development versions that 
-      change frequently, they may behave differently than described in this manual, 
+\note{Because current and archived builds are development versions that
+      change frequently, they may behave differently than described in this manual,
       or they may introduce new (and potentially annoying) bugs. Unless you wish to
       try the latest and greatest features at the price of possibly greater instability,
       or you wish to help with development, you should stick with the release.\\*}
@@ -444,71 +606,119 @@ Please now go to \reference{ref:finish_install} to complete the installation pro
 
 \subsection{Manual Installation}
 
+\nopt{erosqnative,agptekrockernative}{
 The manual installation method is still available to you, should you need or desire it
 by following the instructions below. If you have used Rockbox Utility
 to install Rockbox, then you do not need to follow the next section and can skip
-straight to \reference{ref:finish_install}
-
-\opt{gigabeats}{\subsubsection{Installing the bootloader}
-    \input{getting_started/gigabeats_install.tex}
+straight to \reference{ref:finish_install}.
 }
 
-\subsubsection{Installing the firmware}\label{sec:installing_firmware}
+\opt{gigabeats,erosqnative,agptekrockernative}{\subsubsection{Installing the bootloader}
+    \opt{gigabeats}{\input{getting_started/gigabeats_install.tex}}
+    \opt{erosqnative,agptekrockernative}{\input{getting_started/hibyos_nativeinstall.tex}}
+}
+
+\nopt{rgnano}{\subsubsection{Installing the firmware}\label{sec:installing_firmware}}
+\opt{rgnano}{\subsubsection{Installing the application}\label{sec:installing_firmware}}
 
 \opt{gigabeats}{\note{When your \dap{} is in the Rockbox USB or bootloader
-USB mode, you will see two visible partitions - the 150~MB firmware
+USB mode, you will see two visible partitions -- the 150~MB firmware
 partition (containing at least a file called \fname{nk.bin}) and
 the main data partition. Rockbox \emph{must} be installed onto the main
 data partition.}}
 
-\begin{enumerate} 
+\opt{erosqnative,agptekrockernative}{
+  Rockbox itself is installed to the SD card, and unlike the Bootloader,
+  the installation of it does not modify the device \textit{at all}.
+  Please follow the instructions below to install it to your SD card.
+
+  \note{Remember that this operation will need to be repeated if you switch to a different SD card!}
+}
+
+\begin{enumerate}
 \item Download your chosen version of Rockbox from the links in the
   previous section.
 
-\item Connect your \dap{} to the computer via USB 
-  \opt{sansa,sansaAMS,iriverh10,iriverh10_5gb,vibe500,fuzeplus,samsungyh}
-  { in MSC mode }
-  \opt{ipod3g,ipod4g,ipodmini,ipodcolor}{ or Firewire }as described in
-  the manual that came with your \dap{}.
+  \opt{erosqnative,agptekrockernative}{
+    \note{\textbf{There are two different versions of Rockbox for the \playertype{}. This manual only
+      refers to the \playertype{} Native version, and thus when downloading Rockbox, ensure
+      that the download name includes ``native''!}}
+
+    \item Ensure that your SD card is formatted as FAT32, \textit{not exFAT!} Reformat
+      the SD card with the original firmware's formatting tool by doing the following:
+
+      \begin{enumerate}
+        \item Insert the SD card into the \dap{}.
+        \item With the player OFF, boot the \dap{} into the original firmware by
+          holding \ActionBootOFPlayer{} and \ButtonPower{}.
+        \item Ensure that any files on the card you want to save are backed up,
+          as this operation will wipe the drive entirely.
+        \item Go to \fname{System Settings --> Reset --> Format TF Card} in the stock
+          firmware to format the SD card to FAT32.
+      \end{enumerate}
+  }
+
+\item Connect your \dap{} to the computer via USB%
+  \nopt{erosqnative,agptekrockernative}{
+    \opt{sansa,sansaAMS,iriverh10,iriverh10_5gb,vibe500,fuzeplus,samsungyh}%
+    {in MSC mode }%
+    \opt{ipod3g,ipod4g,ipodmini,ipodcolor}{ or Firewire }%
+    as described in the manual that came with your \dap{}.
+  }
+  \opt{erosqnative}{by, with the player OFF, holding \ButtonPlay{} and \ButtonPower{}
+    to boot into the original firmware, and then plugging in the USB cable.
+  }
+
+\opt{creativezen}{
+\item If you want to use the internal storage from Rockbox, you first must
+  format the internal storage to FAT32, because the \playerman{} firmware
+  use an incompatible file system. This means that \textbf{you will loose
+  all your data} on the \dap{}.
+  Alternatively you can install Rockbox entirely on the external SD card.
+  Make sure the card is formatted as FAT32 (not exFAT, see
+  \reference{sec:storage_limits}), or Rockbox will not be able to use it.
+}
 
 \item Take the \fname{.zip} file that you downloaded and use
- the ``Extract all'' command of your unzip program to extract 
- the files onto
- \opt{gigabeats,fuzeplus}{the main data partition of }
- \opt{cowond2}{either an SD card or the internal memory of }
- \opt{ondavx777}{the MicroSD of }
+ the ``Extract all'' command of your unzip program to extract
+ the files onto %
+ \opt{gigabeats,fuzeplus}{the main data partition of }%
+ \opt{cowond2}{either an SD card or the internal memory of }%
+ \opt{ondavx777}{the MicroSD of }%
+ \opt{rgnano}{the root of the microSD card of }%
+ \opt{irivere150}{the internal memory of }%
  your \dap{}.
+ \opt{irivere150}{\note{Rockbox can also be extracted to an SD card. It
+     starts from there when it is not on the internal memory; when it is on
+     both, hold \ButtonVolUp{} while turning the \dap{} on to start the one
+     on the SD card.}}
  \opt{cowond2}{\note{If you have chosen to extract to the internal memory, it
      will not be possible to save settings.}}
 \end{enumerate}
 
-\note{The entire contents of the \fname{.zip} file should be extracted 
+\note{The entire contents of the \fname{.zip} file should be extracted
 directly to the root of your \daps{} drive. Do not try to
 create a separate directory on your \dap{} for the Rockbox
 files! The \fname{.zip} file already contains the internal
-structure that Rockbox needs.\\}
+structure that Rockbox needs.}
 
-\opt{archos}{
- If the contents of the \fname{.zip} file are extracted correctly, you will
- have a file called \fname{\firmwarefilename} in the main directory of your
- \daps{} drive, and also a directory called \fname{.rockbox}, which contains a
- number of other directories and system files needed by Rockbox.
+\nopt{rgnano}{
+If the contents of the \fname{.zip} file are extracted correctly, you will
+have a directory called \fname{.rockbox}, which contains all the files needed
+by Rockbox, in the main directory of your \daps{} drive.
 }
 
-% This has nothing to do with swcodec, just that these players need our own
-% bootloader so we can decide where we want the main binary.
-\opt{swcodec}{
- If the contents of the \fname{.zip} file are extracted correctly, you will
- have a directory called \fname{.rockbox}, which contains all the files needed
- by Rockbox, in the main directory of your \daps{} drive.
-}
-
-\opt{swcodec}{%
-    \nopt{gigabeats}{%
+    \nopt{gigabeats,erosqnative,agptekrockernative,rgnano}{%
     \subsubsection{Installing the bootloader}
         \opt{iriverh100,iriverh300}{\input{getting_started/iriver_install.tex}}
         \opt{mpiohd200,mpiohd300}{\input{getting_started/mpio_install.tex}}
-        \opt{ipod}{\input{getting_started/ipod_install.tex}}
+        \opt{ipod}{
+          \nopt{ipod6g,ipodnano3g} {
+            \input{getting_started/ipod_install.tex}}
+          \opt{ipod6g} {
+            \input{getting_started/ipod6g_install.tex}}
+          \opt{ipodnano3g} {
+            \input{getting_started/ipodnano3g_install.tex}} }
         \opt{iaudio}{\input{getting_started/iaudio_install.tex}}
         \opt{iriverh10,iriverh10_5gb}{\input{getting_started/h10_install.tex}}
         \opt{gigabeatf}{\input{getting_started/gigabeat_install.tex}}
@@ -520,38 +730,43 @@ structure that Rockbox needs.\\}
         \opt{ondavx777}{\input{getting_started/ondavx777_install.tex}}
         \opt{IMX233}{\input{getting_started/IMX233_install.tex}}
         \opt{samsungyh}{\input{getting_started/samsungyh_install.tex}}
+        \opt{xduoox3}{\input{getting_started/xduoox3_install.tex}}
+        \opt{xduoox3ii,xduoox20,agptekrocker,aigoerosq}{\input{getting_started/hibyos_install.tex}}
+        \opt{fiiom3k,shanlingq1}{\input{getting_started/jztool_install.tex}}
+        \opt{creativezen}{\input{getting_started/creativezen_install.tex}}
+        \opt{irivere150}{\input{getting_started/irivere150_install.tex}}
     }
-}
 
 \subsection{Finishing the install}\label{ref:finish_install}
 
 \opt{gigabeatf}{
-  After installing you \emph{need} to power-cycle the 
+  After installing you \emph{need} to power-cycle the
   \dap{} by doing the following steps. Failure to do so may result in problems.
   \begin{itemize}
   \item Safely eject / unmount your \dap{} and unplug the USB cable.
   \item Unplug any power adapter.
   \item Hold the \ButtonPower{} button to turn off the \dap{}.
-  \item Slide the battery switch located on the bottom of the \dap{} from 
+  \item Slide the battery switch located on the bottom of the \dap{} from
   `on' to `off'.
   \item Slide the battery switch back from `off' to `on'.
   \end{itemize}
 }
 
 \opt{iaudiom3,iaudiom5,iaudiox5}{
-  After installing you \emph{need} to power-cycle the 
+  After installing you \emph{need} to power-cycle the
   \dap{} by doing the following steps.
   \begin{itemize}
   \item Safely eject / unmount your \dap{} and unplug the USB cable.
   \item Hold the
      \opt{IAUDIO_X5_PAD}{\ButtonPower}
      \opt{IAUDIO_M3_PAD}{\ButtonPlay}
-     button to turn off the \dap{}. 
+     button to turn off the \dap{}.
   \item Insert the charger. The Rockbox bootloader will automatically be flashed.
   \end{itemize}
 }
 
-\opt{iriverh10,iriverh10_5gb,ipod,mrobe100,sansa,archos,cowond2,vibe500,ondavx777,samsungyh}{
+\opt{iriverh10,iriverh10_5gb,ipod,mrobe100,sansa,cowond2,vibe500,ondavx777,
+     samsungyh,creativezen}{
   Safely eject / unmount the USB drive, unplug the cable and restart.
 }
 
@@ -560,21 +775,21 @@ structure that Rockbox needs.\\}
   Don't try to power off the device, it will shutdown by itself after a minute.
 }
 
-\opt{gigabeats}{
+\opt{gigabeats,rgnano}{
   Safely eject / unmount your \dap{}.
 }
 
 \opt{iriverh100,iriverh300}{
   \begin{itemize}
   \item Safely eject / unmount your \dap{}.
-  
+
   \item \warn{Before proceeding further, make sure that your player has a full charge
   or that it is connected to the power adapter. Interrupting the next step
   due to a power failure most likely will brick your \dap{}.}
   Update your \daps{} firmware with the patched bootloader. To do this, turn
   the jukebox on. Press and hold the \ButtonSelect{} button to enter the main menu,
   and navigate to \setting{General $\rightarrow$ Firmware Upgrade}. Select
-  \setting{Yes} when asked to confirm if you want to upgrade the 
+  \setting{Yes} when asked to confirm if you want to upgrade the
   firmware. The \playerman{} will display a message indicating that the
   firmware update is in progress. Do \emph{not} interrupt this process. When the
   firmware update is complete the player will turn itself off. (The update
@@ -586,7 +801,7 @@ structure that Rockbox needs.\\}
     Interrupting the next step due to a power failure most likely
     will brick your \dap{}.
   }
-  \note{If you are updating/reinstalling the bootloader on a previouslsy
+  \note{If you are updating/reinstalling the bootloader on a previously
     rockbox installed bootloader you will need to boot into the original
     firmware in order to perform the following step. See \reference{ref:Dualboot}
     for details on how to do so
@@ -615,13 +830,16 @@ structure that Rockbox needs.\\}
 }
 \opt{e200}{Your e200 will automatically reboot and Rockbox should load.}
 
+\opt{fiiom3k,shanlingq1,erosqnative,agptekrockernative}{
+  Safely eject / unmount your \dap{} and reboot it.
+}
 
 
 \subsection{Enabling Speech Support (optional)}\label{sec:enabling_speech_support}
 \index{Speech}\index{Installation!Optional Steps}
 If you wish to use speech support you will also need a voice file. Voice files
 allow Rockbox to speak the user interface to you. Rockbox Utility can install
-an English voice file, or you can download it from \url{http://www.rockbox.org/daily.shtml} 
+an English voice file, or you can download it from \url{https://www.rockbox.org/daily.shtml}
 and unzip it to the root of your \dap{}.
 Rockbox Utility can also aid you in the creation of voice files with different voices
 or in other languages if you have a suitable speech engine installed on your computer.
@@ -632,9 +850,9 @@ Rockbox Utility can also aid in the production of talk files, which allow Rockbo
 to speak file and folder names.
 
 \section{Running Rockbox}
-\nopt{ipod,gigabeats,cowond2}{When
+\nopt{ipod,gigabeats,cowond2,rgnano}{When
 you turn the unit on, Rockbox should load.}
-\opt{ipod}{Hard reset the Ipod by holding
+\opt{ipod}{Hard reset the iPod by holding
   \opt{IPOD_4G_PAD}{\ButtonMenu{} and \ButtonSelect{} simultaneously}%
   \opt{IPOD_3G_PAD}{\ButtonMenu{} and \ButtonPlay{} simultaneously}
   for a couple of seconds until the \dap{} resets. Now Rockbox should load.
@@ -645,7 +863,7 @@ you turn the unit on, Rockbox should load.}
   \note{
     If you have loaded music onto your \dap{} using the \playerman{}
     firmware, you will not be able to see your music properly in the
-    \setting{File Browser} as MTP mode changes the location and file names. 
+    \setting{File Browser} as MTP mode changes the location and file names.
     Files placed on your \dap{} using the \playerman{} firmware can be
     viewed by initialising and using Rockbox's database.
     See \reference{ref:database} for more information.}
@@ -662,11 +880,11 @@ you turn the unit on, Rockbox should load.}
 
 \opt{ipod}{
   \note{
-    If you have loaded music onto your \dap{} using Itunes, 
-    you will not be able to see your music properly in the \setting{File Browser}. 
-    This is because Itunes changes your files' names and hides them in 
-    directories in the \fname{Ipod\_Control} directory. Files placed on your 
-    \dap{} using Itunes can be viewed by initialising and using Rockbox's database.
+    If you have loaded music onto your \dap{} using iTunes,
+    you will not be able to see your music properly in the \setting{File Browser}.
+    This is because iTunes changes your files' names and hides them in
+    directories in the \fname{iPod\_Control} directory. Files placed on your
+    \dap{} using iTunes can be viewed by initialising and using Rockbox's database.
     See \reference{ref:database} for more information.
   }
 }
@@ -675,9 +893,20 @@ you turn the unit on, Rockbox should load.}
   \fixme{Add a note about the charging trick and place it here?}
 }
 
+\opt{rgnano}{
+  Start Rockbox from the \fname{Applications} category in gmenu2x.
+}
+
 \section{Updating Rockbox}
-Rockbox can be easily updated with Rockbox Utility.
-You can also update Rockbox manually -- download a Rockbox build
+
+\nopt{erosqnative,agptekrockernative}{
+Rockbox can be easily updated with Rockbox Utility. You can also update Rockbox
+}
+\opt{erosqnative,agptekrockernative}{
+The Native Port to \playername{} is not supported by Rockbox Utility yet, so Rockbox Utility cannot update it.
+Rockbox is easily updated
+}
+manually -- download a Rockbox build
 as detailed above, and unzip the build to the root directory
 of your \dap{} as in the manual installation stage. If your unzip
 program asks you whether to overwrite files, choose the ``Yes to all'' option.
@@ -691,39 +920,44 @@ The new build will be installed over your current build.\\
   data partition.\\}
 }
 
-\nopt{hwcodec}{
-  The bootloader only changes rarely, and should not normally
-  need to be updated.\\
+\nopt{erosqnative,agptekrockernative,rgnano}{
+The bootloader only changes rarely, and should not normally
+need to be updated.\\
 }
 
+\nopt{erosqnative,agptekrockernative}{
 \note{If you use Rockbox Utility be aware that it cannot detect manually
-        installed components.}
+        installed components.\\}
+}
+
+\opt{rgnano}{
+  Rockbox also can be updated manually by replacing the \fname{rockbox-funkey-s.opk}
+  file in the \fname{Applications} folder of the microSD card with a newer version.
+}
 
 \section{Uninstalling Rockbox}\index{Installation!uninstall}
 
-\nopt{gigabeatf,iaudiom3,iaudiom5,iaudiox5,archos,mrobe100,gigabeats,fuzeplus}{
-  \note{The Rockbox bootloader allows you to choose between Rockbox and 
+\nopt{gigabeatf,iaudiom3,iaudiom5,iaudiox5,mrobe100,gigabeats,fuzeplus,
+      erosqnative,agptekrockernative,rgnano,creativezen}{
+  \note{The Rockbox bootloader allows you to choose between Rockbox and
   the original firmware. (See \reference{ref:Dualboot} for more information.)}
 }
 
 \subsection{Automatic Uninstallation}
-\opt{gigabeats}{\note{Rockbox can only be uninstalled manually for now.}}
+\opt{gigabeats,erosqnative,agptekrockernative,rgnano,creativezen,irivere150}{\note{Rockbox can only be uninstalled manually from the \playername{} for now.}}
 
-You can uninstall Rockbox automatically by using Rockbox Utility. If you
-installed Rockbox manually you can still use Rockbox Utility for uninstallation
-but will not be able to do this selectively.
+\nopt{erosqnative,agptekrockernative,rgnano,irivere150}{
+  You can uninstall Rockbox automatically by using Rockbox Utility. If you
+  installed Rockbox manually you can still use Rockbox Utility for uninstallation
+  but will not be able to do this selectively.
+}
 
-\opt{iriverh100,iriverh300,fuzeplus}{\note{Rockbox Utility cannot uninstall the bootloader due to
+\opt{iriverh100,iriverh300,fuzeplus,creativezen}
+{\note{Rockbox Utility cannot uninstall the bootloader due to
 the fact that it requires a flashing procedure. To uninstall the bootloader
 completely follow the manual uninstallation instructions below.}}
 
 \subsection{Manual Uninstallation}
-
-\opt{archos}{
-  If you would like to go back to using the original \playerman{} software,
-  connect the \dap{} to your computer, and delete the
-  \fname{\firmwarefilename} file.
-}
 
 \opt{iriverh10,iriverh10_5gb,mrobe100,vibe500,samsungyh}{
   If you would like to go back to using the original \playerman{} software,
@@ -745,10 +979,16 @@ completely follow the manual uninstallation instructions below.}}
 }
 
 \optv{ipod}{
-  To uninstall Rockbox and go back to using just the original Ipod software, connect
-  the \dap{} to your computer and follow the instructions to install 
-  the bootloader but, when prompted by ipodpatcher, enter \texttt{u} for uninstall 
+  \nopt{ipodnano3g}{
+  To uninstall Rockbox and go back to using just the original iPod software, connect
+  the \dap{} to your computer and follow the instructions to install
+  the bootloader but, when prompted by ipodpatcher, enter \texttt{u} for uninstall
   instead of \texttt{i} for install.
+  }
+  \opt{ipodnano3g}{
+    Follow the DFU-mode steps above, then run
+    \fname{mks5lboot --bl-uninst ipodnano3g} to remove the bootloader.
+  }
 }
 
 \opt{iaudiom3,iaudiom5,iaudiox5}{
@@ -777,7 +1017,7 @@ completely follow the manual uninstallation instructions below.}}
 }
 
     \opt{sansaAMS,fuzeplus}{
-      Copy an unmodified original firmware to your player, and then reboot into 
+      Copy an unmodified original firmware to your player, and then reboot into
       the Sandisk firmware. See \reference{ref:Dualboot} for more information.
 }
 
@@ -786,11 +1026,63 @@ completely follow the manual uninstallation instructions below.}}
     \playerman{} firmware.
 }
 
-\nopt{gigabeats}{
+\opt{irivere150}{
+    To remove the Rockbox bootloader, install an unmodified \fname{E150.HEX}
+    the same way as the patched one: start the original firmware by holding
+    \ButtonVolDown{} while turning the \dap{} on, connect it to your
+    computer, copy \fname{E150.HEX} to the root of the internal memory, then
+    safely eject the \dap{} and unplug the USB cable. The original firmware
+    installs the update and restarts.
+
+    Then delete the \fname{.rockbox} directory from the internal memory
+    (and from the SD card, if you installed Rockbox there too).
+}
+
+\opt{fiiom3k,shanlingq1}{
+    If you want to remove the Rockbox bootloader, copy an original firmware
+    update to your microSD card and run the \playerman{} update by
+    \opt{erosqnative,agptekrockernative}{running it from the Original Firmware's System Settings menu.}
+    \nopt{erosqnative,agptekrockernative}{holding \ActionBootOFRecovery{} while powering on the \dap{}.}
+
+    Alternatively, if you took a backup of the original \playerman{} bootloader
+    you can copy the backup file, \bootbackupfilename{}, to your SD card and
+    select \emph{Restore bootloader} from the recovery menu. The recovery menu
+    can be accessed by holding \ActionBootRecoveryMenu{} when powering on. If
+    your \dap{} won't boot, use \fname{jztool} to load the bootloader over USB
+    and enter the recovery menu -- see \reference{ref:jztool_load_bootloader}.
+}
+
+\opt{erosqnative,agptekrockernative}{
+    If you want to remove the Rockbox bootloader, you will need to acquire the correct
+    update file for your brand player and original firmware version number. The
+    uninstallation procedure can then be done as follows:
+
+    \begin{enumerate}
+      \item If the update file is unmodified, use \fname{tools/hibyos\_nativepatcher/hibyos\_nativepatcher.sh} to mark the original bootloader for updating
+      \item Place the update file on the SD card and ensure it is named \emph{exactly} \fname{update.upt}
+      \item Boot into the Rockbox bootloader menu: With the player off, hold \ActionBootOFRecovery{} + \ButtonPower{}
+      \item Select ``Aigo Recovery''
+    \end{enumerate}
+}
+
+\opt{creativezen}{
+    If you would like to go back to using the original \playername{} software,
+    download the original \playertype{} firmware from the \playerman{} website.
+    Restart your \dap{} in recovery mode (pressing \ButtonBack), select
+    ``Upgrade firmware'' in the recovery menu and connect the \dap{} to your
+    computer.
+    Under Windows, start the \fname{ZEN\_PCFW\_L22\_1\_21\_03e.exe} file
+    you downloaded earlier, and follow the instructions given by the update
+    tool.
+    \fixme{Recovery instructions for Linux missing.}
+}
+
+\nopt{gigabeats,rgnano}{
   If you wish to clean up your disk, you may also wish to delete the
   \fname{.rockbox} directory and its contents.
-  \nopt{iaudiom3,iaudiom5,iaudiox5}{Turn the \playerman{} off.
-    Turn the \dap{} back on and the original \playerman{} software will load.}
+  \nopt{iaudiom3,iaudiom5,iaudiox5,fiiom3k,shanlingq1}{
+    Turn the \playerman{} off. Turn the \dap{} back on and the original
+    \playerman{} software will load.}
 }
 
 \opt{gigabeats}{
@@ -814,12 +1106,38 @@ completely follow the manual uninstallation instructions below.}}
   \end{itemize}
 
   \note{From Windows, you can also run \fname{gbs\_update\_1\_2\_us.exe}
-  directly to restore your \dap{}. This will format your \dap{}, 
+  directly to restore your \dap{}. This will format your \dap{},
   removing all files.}
 }
 
+\opt{rgnano}{
+  You can uninstall Rockbox simply by removing:
+  \begin{itemize}
+  \item The \fname{Applications/rockbox-funkey-s.opk} file.
+  \item The \fname{FunKey/.rockbox} folder.
+  \end{itemize}
+  in the microSD card of your \dap{}.
+}
+
 \section{Troubleshooting}
-\begin{description} 
+\opt{erosqnative}{
+  For common troubleshooting issues, please see wiki page ErosQNativeTroubleshooting
+  at \url{https://www.rockbox.org/wiki/ErosQNativeTroubleshooting.html}.
+
+  For more detailed information about this device, please see the wiki page AIGOErosQK
+  at \url{https://www.rockbox.org/wiki/AIGOErosQK}.}
+\begin{description}
+
+\opt{irivere150}{
+  \item[Recovery mode]
+  If the \dap{} does not start any more, hold \ButtonVolUp{} and
+  \ButtonVolDown{} while plugging in the USB cable. The \dap{} then enters
+  the recovery mode of its boot ROM, in which it shows up on the computer as
+  a USB device with the ID \texttt{10d6:ff96}, and its firmware can be
+  written again with a flashing tool for Actions based players. The tools
+  in \fname{utils/atj2137/} of the Rockbox source work with this mode.
+}
+
 \opt{sansa,ipod}{
   \item[Bootloader install problems]
   If you have trouble installing the bootloader,
@@ -843,19 +1161,37 @@ completely follow the manual uninstallation instructions below.}}
   the update if the filename is correct, including case. Make sure that the patched
   Iriver firmware is called \fname{.hex}.}
 
-\nopt{iriverh100,iriverh300,mpiohd200}{\item[``File Not Found'']}
-\opt{iriverh100,iriverh300,mpiohd200}{\item[``-1 error'']}
-  If you receive a
-  \nopt{iriverh100,iriverh300,mpiohd200}{``File Not Found''}
-  \opt{iriverh100,iriverh300,mpiohd200}{``-1 error''} 
-  from the bootloader, then the bootloader cannot find the Rockbox firmware. 
-  This is usually a result of not extracting the contents of the \fname{.zip} 
-  file to the proper location, and should not happen when Rockbox has been
-  installed with Rockbox Utility.
+\nopt{rgnano}{
+  \nopt{iriverh100,iriverh300,mpiohd200}{\item[``File Not Found'']}
+  \opt{iriverh100,iriverh300,mpiohd200}{\item[``$-1$ error'']}
+    If you receive a
+    \nopt{iriverh100,iriverh300,mpiohd200,rgnano}{``File Not Found''}
+    \opt{iriverh100,iriverh300,mpiohd200}{``$-1$ error''}
+    from the bootloader, then the bootloader cannot find the Rockbox firmware.
+    This is usually a result of not extracting the contents of the \fname{.zip}
+    file to the proper location\nopt{erosqnative}{, and should not happen when Rockbox has been
+    installed with Rockbox Utility.}\opt{erosqnative}{. It could also be due to the SD card
+    not being formatted correctly to FAT32.}
 
-  To fix this, either install Rockbox with the Rockbox Utility which will take care
-  of this for you, or recheck the Manual Install section to see where the files
-  need to be located.
+    \nopt{erosqnative,agptekrockernative}{
+    To fix this, either install Rockbox with the Rockbox Utility which will take care
+    of this for you, or recheck the Manual Install section to see where the files
+    need to be located.
+    }
+    \opt{erosqnative,agptekrockernative}{
+      To fix this, ensure that the SD card is formatted to FAT32 (the original firmware
+      can be used to do this easily), re-copy the entirety of the \fname{.zip} file's
+      contents to the root of the SD card and reboot the device.
+    }
+}
+
+\opt{rgnano}{
+  \item [Rockbox doesn't show up in gmenu2x.]
+  If rockbox doesn't show up in gmenu2x after installing it means you're still running
+  the stock Anbernic FunKey OS firmware and need to update to the latest DrUm78's
+  FunKey OS CFW as described in \reference{sec:installing_rockbox}.
+}
+
 \end{description}
 
 \optv{gigabeats}{
@@ -870,7 +1206,7 @@ before installing will resolve this problem. The appropriate format command is:
     mkdosfs -f 2 -F 32 -S 512 -s 64 -v -n TFAT /path/to/partition/device
 \end{code}
 \warn{This will remove all your files.}
-  
+
 \item Copying a \fname{tar}. If you have a Rockbox build environment
 then you can try generating \fname{rockbox.tar} instead of
 \fname{rockbox.zip} as follows:

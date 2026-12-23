@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id: timer-s5l8700.c 23103 2009-10-11 11:35:14Z theseven $
 *
 * Copyright (C) 2009 Bertrik Sikken
 *
@@ -22,7 +21,7 @@
 #include "config.h"
 
 #include "inttypes.h"
-#include "s5l8702.h"
+#include "s5l87xx.h"
 #include "system.h"
 #include "timer.h"
 

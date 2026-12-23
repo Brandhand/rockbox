@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2013 by Amaury Pouly
  *
@@ -24,11 +23,6 @@
 #include "cpu.h"
 #include "system.h"
 #include "system-target.h"
-
-#include "regs/regs-emi.h"
-#include "regs/regs-dram.h"
-
-#define HW_DRAM_CTLxx(xx) (*(&HW_DRAM_CTL00 + (xx)))
 
 struct imx233_emi_info_t
 {

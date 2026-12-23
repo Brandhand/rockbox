@@ -1,5 +1,4 @@
 /*
-** $Id: lundump.c,v 2.7.1.4 2008/04/04 19:51:41 roberto Exp $
 ** load precompiled Lua chunks
 ** See Copyright Notice in lua.h
 */
@@ -20,6 +19,8 @@
 #include "lundump.h"
 #include "lzio.h"
 
+#ifndef LUA_DISABLE_BYTECODE
+
 typedef struct {
  lua_State* L;
  ZIO* Z;
@@ -28,8 +29,8 @@ typedef struct {
 } LoadState;
 
 #ifdef LUAC_TRUST_BINARIES
-#define IF(c,s)
-#define error(S,s)
+#define IF(c,s)    if (c) error(S,s)
+#define error(S,s) {(void) S; (void) s;}
 #else
 #define IF(c,s)		if (c) error(S,s)
 
@@ -138,9 +139,18 @@ static void LoadDebug(LoadState* S, Proto* f)
 {
  int i,n;
  n=LoadInt(S);
+#ifdef LUA_OPTIMIZE_DEBUG
+ if(n) {
+   f->packedlineinfo=luaM_newvector(S->L,n,unsigned char);
+   LoadBlock(S,f->packedlineinfo,n);
+ } else {
+   f->packedlineinfo=NULL;
+ }
+#else
  f->lineinfo=luaM_newvector(S->L,n,int);
  f->sizelineinfo=n;
  LoadVector(S,f->lineinfo,n,sizeof(int));
+#endif
  n=LoadInt(S);
  f->locvars=luaM_newvector(S->L,n,LocVar);
  f->sizelocvars=n;
@@ -225,3 +235,14 @@ void luaU_header (char* h)
  *h++=(char)sizeof(lua_Number);
  *h++=(char)(((lua_Number)0.5)==0);		/* is lua_Number integral? */
 }
+
+#else /* LUA_DISABLE_BYTECODE */
+#include "lauxlib.h"
+Proto* luaU_undump (lua_State* L, ZIO* Z, Mbuffer* buff, const char* name)
+{
+ (void) Z;
+ (void) buff;
+ luaL_error(L, LUA_QL("%s") " bytecode not supported", name);
+ return NULL;
+}
+#endif

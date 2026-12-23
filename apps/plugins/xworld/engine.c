@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2014 Franklin Wei, Benjamin Brown
  * Copyright (C) 2004 Gregory Montoir
@@ -61,6 +60,9 @@ void engine_run(struct Engine* e) {
         engine_processInput(e);
 
         vm_hostFrame(&e->vm);
+
+        /* only yield() in the whole game :P */
+        rb->yield();
     }
 
 }
@@ -166,7 +168,8 @@ bool engine_loadStringTable(struct Engine* e)
          * this gives verbose warnings while loadFontFile doesn't because the font looks similar
          * enough to pass for the "original", but the strings don't
          */
-        warning("Unable to find string table, falling back to alternate strings");
+        /* FW 2017-2-12: eliminated obnoxious warning */
+        /*warning("Unable to find string table, falling back to alternate strings");*/
         goto fail;
     }
 
@@ -259,11 +262,11 @@ void engine_init(struct Engine* e) {
     player_init(&e->player);
 
     /* Init virtual machine, legacy way */
-    /* vm_initForPart(&e->vm, GAME_PART_FIRST); // This game part is the protection screen */
+    vm_initForPart(&e->vm, GAME_PART_FIRST); // This game part is the protection screen */
 
     /*  Try to cheat here. You can jump anywhere but the VM crashes afterward. */
     /*  Starting somewhere is probably not enough, the variables and calls return are probably missing. */
-    /* vm_initForPart(&e->vm, GAME_PART2);  Skip protection screen and go directly to intro */
+    /* vm_initForPart(&e->vm, GAME_PART2); Skip protection screen and go directly to intro */
     /* vm_initForPart(&e->vm, GAME_PART3);  CRASH */
     /* vm_initForPart(&e->vm, GAME_PART4);  Start directly in jail but then crash */
     /* vm->initForPart(&e->vm, GAME_PART5);   CRASH */
@@ -289,7 +292,7 @@ void engine_processInput(struct Engine* e) {
         e->sys->input.save = false;
     }
     if (e->sys->input.fastMode) {
-        e->vm._fastMode = !&e->vm._fastMode;
+        e->vm._fastMode = !e->vm._fastMode;
         e->sys->input.fastMode = false;
     }
     if (e->sys->input.stateSlot != 0) {
@@ -301,6 +304,8 @@ void engine_processInput(struct Engine* e) {
         e->sys->input.stateSlot = 0;
     }
 }
+
+#undef strncpy
 
 void engine_makeGameStateName(struct Engine* e, uint8_t slot, char *buf, int sz) {
     (void) e;
@@ -321,7 +326,7 @@ void engine_saveGameState(struct Engine* e, uint8_t slot, const char *desc) {
         file_writeUint16BE(&f, CUR_VER);
         file_writeUint16BE(&f, 0);
         char hdrdesc[32];
-        strncpy(hdrdesc, desc, sizeof(hdrdesc) - 1);
+        rb->strncpy(hdrdesc, desc, sizeof(hdrdesc) - 1);
         file_write(&f, hdrdesc, sizeof(hdrdesc));
         /* contents */
         struct Serializer s;

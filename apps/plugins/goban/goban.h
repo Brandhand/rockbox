@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007-2009 Joshua Simmons <mud at majidejima dot com>
  *
@@ -297,39 +296,29 @@
 #define  GBN_BUTTON_CONTEXT            BUTTON_PLAY | BUTTON_REPEAT
 /* no next var */
 
-#elif (CONFIG_KEYPAD == RECORDER_PAD)
+#elif (CONFIG_KEYPAD == SAMSUNG_YH92X_PAD)
 #define  GBN_BUTTON_UP                 BUTTON_UP
 #define  GBN_BUTTON_DOWN               BUTTON_DOWN
 #define  GBN_BUTTON_LEFT               BUTTON_LEFT
 #define  GBN_BUTTON_RIGHT              BUTTON_RIGHT
-#define  GBN_BUTTON_RETREAT            BUTTON_F1
-#define  GBN_BUTTON_ADVANCE            BUTTON_F3
-#define  GBN_BUTTON_MENU               BUTTON_F2
+#define  GBN_BUTTON_RETREAT            BUTTON_FFWD | BUTTON_LEFT
+#define  GBN_BUTTON_ADVANCE            BUTTON_FFWD | BUTTON_RIGHT
+#define  GBN_BUTTON_MENU               BUTTON_REW
 #define  GBN_BUTTON_PLAY               BUTTON_PLAY | BUTTON_REL
 #define  GBN_BUTTON_CONTEXT            BUTTON_PLAY | BUTTON_REPEAT
-#define  GBN_BUTTON_NEXT_VAR           BUTTON_ON
+#define  GBN_BUTTON_NEXT_VAR           BUTTON_FFWD | BUTTON_UP
 
-#elif (CONFIG_KEYPAD == ONDIO_PAD)
+#elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD)
 #define  GBN_BUTTON_UP                 BUTTON_UP
 #define  GBN_BUTTON_DOWN               BUTTON_DOWN
 #define  GBN_BUTTON_LEFT               BUTTON_LEFT
 #define  GBN_BUTTON_RIGHT              BUTTON_RIGHT
-#define  GBN_BUTTON_MENU               BUTTON_MENU | BUTTON_REPEAT
-#define  GBN_BUTTON_PLAY               BUTTON_MENU | BUTTON_REL
-#define  GBN_BUTTON_NAV_MODE           BUTTON_OFF
-
-#elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
-#define  GBN_BUTTON_UP                 BUTTON_UP
-#define  GBN_BUTTON_DOWN               BUTTON_DOWN
-#define  GBN_BUTTON_LEFT               BUTTON_LEFT
-#define  GBN_BUTTON_RIGHT              BUTTON_RIGHT
-#define  GBN_BUTTON_RETREAT            BUTTON_REW
-#define  GBN_BUTTON_ADVANCE            BUTTON_FFWD
-#define  GBN_BUTTON_MENU               BUTTON_PLAY | BUTTON_LEFT
-#define  GBN_BUTTON_PLAY               BUTTON_PLAY
-#define  GBN_BUTTON_CONTEXT            BUTTON_PLAY | BUTTON_DOWN
-#define  GBN_BUTTON_NEXT_VAR           BUTTON_PLAY | BUTTON_UP
+#define  GBN_BUTTON_RETREAT            BUTTON_REC | BUTTON_LEFT
+#define  GBN_BUTTON_ADVANCE            BUTTON_REC | BUTTON_RIGHT
+#define  GBN_BUTTON_MENU               BUTTON_REW
+#define  GBN_BUTTON_PLAY               BUTTON_PLAY | BUTTON_REL
+#define  GBN_BUTTON_CONTEXT            BUTTON_PLAY | BUTTON_REPEAT
+#define  GBN_BUTTON_NEXT_VAR           BUTTON_REC | BUTTON_UP
 
 #elif (CONFIG_KEYPAD == PBELL_VIBE500_PAD)
 #define  GBN_BUTTON_UP                 BUTTON_UP
@@ -431,6 +420,126 @@
 
 #elif (CONFIG_KEYPAD == DX50_PAD)
 #define  GBN_BUTTON_MENU               (BUTTON_POWER|BUTTON_REL)
+
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+#define  GBN_BUTTON_UP                 BUTTON_UP
+#define  GBN_BUTTON_DOWN               BUTTON_DOWN
+#define  GBN_BUTTON_LEFT               BUTTON_LEFT
+#define  GBN_BUTTON_RIGHT              BUTTON_RIGHT
+#define  GBN_BUTTON_MENU               BUTTON_POWER
+#define  GBN_BUTTON_PLAY               (BUTTON_SELECT | BUTTON_REL)
+#define  GBN_BUTTON_NAV_MODE           BUTTON_VOLUP
+
+#elif (CONFIG_KEYPAD == XDUOO_X3_PAD)
+#define  GBN_BUTTON_UP                 BUTTON_HOME
+#define  GBN_BUTTON_DOWN               BUTTON_OPTION
+#define  GBN_BUTTON_LEFT               BUTTON_PREV
+#define  GBN_BUTTON_RIGHT              BUTTON_NEXT
+#define  GBN_BUTTON_RETREAT            BUTTON_VOL_DOWN
+#define  GBN_BUTTON_ADVANCE            BUTTON_VOL_UP
+#define  GBN_BUTTON_MENU               BUTTON_POWER
+#define  GBN_BUTTON_PLAY               BUTTON_PLAY | BUTTON_REL
+#define  GBN_BUTTON_CONTEXT            BUTTON_PLAY | BUTTON_REPEAT
+#define  GBN_BUTTON_NEXT_VAR           BUTTON_HOME | BUTTON_PWRALT
+
+#elif (CONFIG_KEYPAD == XDUOO_X3II_PAD) || (CONFIG_KEYPAD == XDUOO_X20_PAD)
+#define  GBN_BUTTON_UP                 BUTTON_HOME
+#define  GBN_BUTTON_DOWN               BUTTON_OPTION
+#define  GBN_BUTTON_LEFT               BUTTON_PREV
+#define  GBN_BUTTON_RIGHT              BUTTON_NEXT
+#define  GBN_BUTTON_RETREAT            BUTTON_VOL_DOWN
+#define  GBN_BUTTON_ADVANCE            BUTTON_VOL_UP
+#define  GBN_BUTTON_MENU               BUTTON_POWER
+#define  GBN_BUTTON_PLAY               BUTTON_PLAY | BUTTON_REL
+#define  GBN_BUTTON_CONTEXT            BUTTON_PLAY | BUTTON_REPEAT
+#define  GBN_BUTTON_NEXT_VAR           BUTTON_HOME | BUTTON_POWER
+
+#elif (CONFIG_KEYPAD == IHIFI_770_PAD) || (CONFIG_KEYPAD == IHIFI_800_PAD)
+
+#define  GBN_BUTTON_UP                 BUTTON_PREV
+#define  GBN_BUTTON_DOWN               BUTTON_NEXT
+#define  GBN_BUTTON_LEFT               BUTTON_HOME
+#define  GBN_BUTTON_RIGHT              BUTTON_VOL_DOWN
+#define  GBN_BUTTON_RETREAT            BUTTON_POWER | BUTTON_VOL_DOWN
+#define  GBN_BUTTON_ADVANCE            BUTTON_POWER | BUTTON_VOL_UP
+#define  GBN_BUTTON_MENU               BUTTON_POWER
+#define  GBN_BUTTON_PLAY               BUTTON_PLAY | BUTTON_REL
+#define  GBN_BUTTON_CONTEXT            BUTTON_PLAY | BUTTON_REPEAT
+#define  GBN_BUTTON_NEXT_VAR           BUTTON_POWER | BUTTON_HOME
+
+#elif (CONFIG_KEYPAD == EROSQ_PAD)
+#define  GBN_BUTTON_UP                 BUTTON_PREV
+#define  GBN_BUTTON_DOWN               BUTTON_NEXT
+#define  GBN_BUTTON_LEFT               BUTTON_SCROLL_BACK
+#define  GBN_BUTTON_RIGHT              BUTTON_SCROLL_FWD
+#define  GBN_BUTTON_RETREAT            BUTTON_VOL_DOWN
+#define  GBN_BUTTON_ADVANCE            BUTTON_VOL_UP
+#define  GBN_BUTTON_MENU               BUTTON_MENU
+#define  GBN_BUTTON_PLAY               BUTTON_PLAY
+#define  GBN_BUTTON_CONTEXT            BUTTON_MENU | BUTTON_REPEAT
+#define  GBN_BUTTON_NEXT_VAR           BUTTON_BACK
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+#define  GBN_BUTTON_UP              BUTTON_UP
+#define  GBN_BUTTON_DOWN            BUTTON_DOWN
+#define  GBN_BUTTON_LEFT            BUTTON_LEFT
+#define  GBN_BUTTON_RIGHT           BUTTON_RIGHT
+#define  GBN_BUTTON_RETREAT         BUTTON_VOL_DOWN
+#define  GBN_BUTTON_ADVANCE         BUTTON_VOL_UP
+#define  GBN_BUTTON_MENU            BUTTON_MENU
+#define  GBN_BUTTON_PLAY            BUTTON_PLAY
+#define  GBN_BUTTON_CONTEXT         (BUTTON_SELECT|BUTTON_REPEAT)
+#define  GBN_BUTTON_NEXT_VAR        BUTTON_BACK
+
+#elif CONFIG_KEYPAD == MA_PAD
+#define  GBN_BUTTON_UP              BUTTON_UP
+#define  GBN_BUTTON_DOWN            BUTTON_DOWN
+#define  GBN_BUTTON_LEFT            BUTTON_LEFT
+#define  GBN_BUTTON_RIGHT           BUTTON_RIGHT
+#define  GBN_BUTTON_MENU            BUTTON_MENU
+#define  GBN_BUTTON_PLAY            BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+#define GBN_BUTTON_UP               BUTTON_UP
+#define GBN_BUTTON_DOWN             BUTTON_DOWN
+#define GBN_BUTTON_LEFT             BUTTON_LEFT
+#define GBN_BUTTON_RIGHT            BUTTON_RIGHT
+#define GBN_BUTTON_RETREAT          BUTTON_L
+#define GBN_BUTTON_ADVANCE          BUTTON_R
+#define GBN_BUTTON_MENU             BUTTON_B
+#define GBN_BUTTON_PLAY             BUTTON_A
+#define GBN_BUTTON_CONTEXT          BUTTON_X
+#define GBN_BUTTON_NEXT_VAR         BUTTON_Y
+
+#elif (CONFIG_KEYPAD == N3DS_PAD)
+#define  GBN_BUTTON_UP              BUTTON_UP
+#define  GBN_BUTTON_DOWN            BUTTON_DOWN
+#define  GBN_BUTTON_LEFT            BUTTON_LEFT
+#define  GBN_BUTTON_RIGHT           BUTTON_RIGHT
+#define  GBN_BUTTON_RETREAT         BUTTON_BACK
+#define  GBN_BUTTON_ADVANCE         BUTTON_USER
+#define  GBN_BUTTON_PLAY            BUTTON_SELECT
+#define  GBN_BUTTON_MENU            BUTTON_MENU
+
+#elif (CONFIG_KEYPAD == ECHO_R1_PAD)
+#define  GBN_BUTTON_UP              BUTTON_UP
+#define  GBN_BUTTON_DOWN            BUTTON_DOWN
+#define  GBN_BUTTON_LEFT            BUTTON_LEFT
+#define  GBN_BUTTON_RIGHT           BUTTON_RIGHT
+#define  GBN_BUTTON_RETREAT         BUTTON_X
+#define  GBN_BUTTON_ADVANCE         BUTTON_Y
+#define  GBN_BUTTON_PLAY            BUTTON_A
+#define  GBN_BUTTON_MENU            BUTTON_POWER
+
+#elif (CONFIG_KEYPAD == PSP_PAD)
+#define  GBN_BUTTON_UP              BUTTON_UP
+#define  GBN_BUTTON_DOWN            BUTTON_DOWN
+#define  GBN_BUTTON_LEFT            BUTTON_LEFT
+#define  GBN_BUTTON_RIGHT           BUTTON_RIGHT
+#define  GBN_BUTTON_RETREAT         BUTTON_BACK
+#define  GBN_BUTTON_ADVANCE         BUTTON_USER
+#define  GBN_BUTTON_PLAY            BUTTON_SELECT
+#define  GBN_BUTTON_MENU            BUTTON_MENU
 
 #else
 #error Unsupported keypad

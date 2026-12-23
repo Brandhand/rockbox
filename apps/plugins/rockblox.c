@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Eli Sherer
  *
@@ -25,7 +24,6 @@
 #include "lib/helper.h"
 #include "lib/highscore.h"
 #include "lib/playback_control.h"
-#include "lib/playergfx.h"
 #include "lib/mylcd.h"
 
 
@@ -34,7 +32,7 @@
     (CONFIG_KEYPAD == IPOD_3G_PAD) ||           \
     (CONFIG_KEYPAD == IPOD_1G2G_PAD)
 
-#define ROCKBLOX_OFF           (BUTTON_MENU | BUTTON_SELECT)
+#define ROCKBLOX_OFF           (BUTTON_SELECT | BUTTON_REPEAT)
 #define ROCKBLOX_ROTATE_CCW    BUTTON_SCROLL_BACK
 #define ROCKBLOX_ROTATE_CCW2   (BUTTON_MENU | BUTTON_REL)
 #define ROCKBLOX_ROTATE_CW     BUTTON_SCROLL_FWD
@@ -42,6 +40,7 @@
 #define ROCKBLOX_RIGHT         BUTTON_RIGHT
 #define ROCKBLOX_DOWN          BUTTON_PLAY
 #define ROCKBLOX_RESTART       (BUTTON_SELECT | BUTTON_PLAY)
+#define ROCKBLOX_DROP_PRE      BUTTON_SELECT
 #define ROCKBLOX_DROP          (BUTTON_SELECT | BUTTON_REL)
 
 #elif (CONFIG_KEYPAD == IRIVER_H100_PAD) ||     \
@@ -57,54 +56,6 @@
 #define ROCKBLOX_RESTART       BUTTON_ON
 
 #define ROCKBLOX_RC_OFF       BUTTON_RC_STOP
-
-#elif CONFIG_KEYPAD == RECORDER_PAD
-
-#define ROCKBLOX_OFF           BUTTON_OFF
-#define ROCKBLOX_ROTATE_CCW    BUTTON_UP
-#define ROCKBLOX_ROTATE_CW     BUTTON_PLAY
-#define ROCKBLOX_DOWN          BUTTON_DOWN
-#define ROCKBLOX_LEFT          BUTTON_LEFT
-#define ROCKBLOX_RIGHT         BUTTON_RIGHT
-#define ROCKBLOX_DROP          BUTTON_ON
-#define ROCKBLOX_RESTART       BUTTON_F1
-
-#elif CONFIG_KEYPAD == ARCHOS_AV300_PAD
-
-#define ROCKBLOX_OFF           BUTTON_OFF
-#define ROCKBLOX_ROTATE_CCW    BUTTON_UP
-#define ROCKBLOX_ROTATE_CW     BUTTON_SELECT
-#define ROCKBLOX_DOWN          BUTTON_DOWN
-#define ROCKBLOX_LEFT          BUTTON_LEFT
-#define ROCKBLOX_RIGHT         BUTTON_RIGHT
-#define ROCKBLOX_DROP          BUTTON_ON
-#define ROCKBLOX_RESTART       BUTTON_F1
-
-#elif CONFIG_KEYPAD == PLAYER_PAD
-
-#define ROCKBLOX_OFF_PRE       BUTTON_STOP
-#define ROCKBLOX_OFF           (BUTTON_STOP|BUTTON_REL)
-#define ROCKBLOX_ROTATE_CCW    BUTTON_PLAY
-#define ROCKBLOX_ROTATE_CW     (BUTTON_ON|BUTTON_PLAY)
-#define ROCKBLOX_DOWN          BUTTON_MENU
-#define ROCKBLOX_LEFT          BUTTON_LEFT
-#define ROCKBLOX_RIGHT         BUTTON_RIGHT
-#define ROCKBLOX_DROP_PRE      BUTTON_ON
-#define ROCKBLOX_DROP          (BUTTON_ON|BUTTON_REL)
-#define ROCKBLOX_RESTART       (BUTTON_STOP|BUTTON_MENU)
-
-#elif CONFIG_KEYPAD == ONDIO_PAD
-
-#define ROCKBLOX_OFF_PRE       BUTTON_OFF
-#define ROCKBLOX_OFF           (BUTTON_OFF|BUTTON_REL)
-#define ROCKBLOX_ROTATE_CCW    BUTTON_UP
-#define ROCKBLOX_ROTATE_CW     (BUTTON_MENU|BUTTON_UP)
-#define ROCKBLOX_DOWN          BUTTON_DOWN
-#define ROCKBLOX_LEFT          BUTTON_LEFT
-#define ROCKBLOX_RIGHT         BUTTON_RIGHT
-#define ROCKBLOX_DROP_PRE      BUTTON_MENU
-#define ROCKBLOX_DROP          (BUTTON_MENU|BUTTON_REL)
-#define ROCKBLOX_RESTART       (BUTTON_OFF|BUTTON_MENU)
 
 #elif CONFIG_KEYPAD == IAUDIO_X5M5_PAD
 
@@ -201,17 +152,6 @@
 #define ROCKBLOX_DROP          BUTTON_SELECT
 #define ROCKBLOX_RESTART       BUTTON_A
 
-#elif CONFIG_KEYPAD == IRIVER_IFP7XX_PAD
-
-#define ROCKBLOX_OFF           BUTTON_PLAY
-#define ROCKBLOX_ROTATE_CCW    BUTTON_UP
-#define ROCKBLOX_ROTATE_CW     BUTTON_SELECT
-#define ROCKBLOX_DOWN          BUTTON_DOWN
-#define ROCKBLOX_LEFT          BUTTON_LEFT
-#define ROCKBLOX_RIGHT         BUTTON_RIGHT
-#define ROCKBLOX_DROP          BUTTON_MODE
-#define ROCKBLOX_RESTART       BUTTON_EQ
-
 #elif CONFIG_KEYPAD == MROBE500_PAD
 #define ROCKBLOX_OFF           BUTTON_POWER
 
@@ -252,17 +192,6 @@
 #elif CONFIG_KEYPAD == COWON_D2_PAD
 
 #define ROCKBLOX_OFF           BUTTON_POWER
-#define ROCKBLOX_RESTART       BUTTON_MENU
-
-#elif CONFIG_KEYPAD == IAUDIO67_PAD
-
-#define ROCKBLOX_OFF           BUTTON_POWER
-#define ROCKBLOX_ROTATE_CCW    BUTTON_VOLDOWN
-#define ROCKBLOX_ROTATE_CW     BUTTON_VOLUP
-#define ROCKBLOX_DOWN          BUTTON_STOP
-#define ROCKBLOX_LEFT          BUTTON_LEFT
-#define ROCKBLOX_RIGHT         BUTTON_RIGHT
-#define ROCKBLOX_DROP          BUTTON_PLAY
 #define ROCKBLOX_RESTART       BUTTON_MENU
 
 #elif CONFIG_KEYPAD == CREATIVEZVM_PAD
@@ -328,17 +257,26 @@
 #elif CONFIG_KEYPAD == ONDAVX777_PAD
 #define ROCKBLOX_OFF           BUTTON_POWER
 
-#elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) ||   \
-    (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
+#elif CONFIG_KEYPAD == SAMSUNG_YH92X_PAD
 
-#define ROCKBLOX_OFF           BUTTON_REC
+#define ROCKBLOX_OFF           BUTTON_FFWD
 #define ROCKBLOX_ROTATE_CCW    BUTTON_UP
 #define ROCKBLOX_ROTATE_CW     BUTTON_DOWN
 #define ROCKBLOX_DOWN          BUTTON_REW
 #define ROCKBLOX_LEFT          BUTTON_LEFT
 #define ROCKBLOX_RIGHT         BUTTON_RIGHT
 #define ROCKBLOX_DROP          BUTTON_PLAY
-#define ROCKBLOX_RESTART       BUTTON_FFWD
+
+#elif CONFIG_KEYPAD == SAMSUNG_YH820_PAD
+
+#define ROCKBLOX_OFF           BUTTON_REW
+#define ROCKBLOX_ROTATE_CCW    BUTTON_UP
+#define ROCKBLOX_ROTATE_CW     BUTTON_DOWN
+#define ROCKBLOX_DOWN          BUTTON_FFWD
+#define ROCKBLOX_LEFT          BUTTON_LEFT
+#define ROCKBLOX_RIGHT         BUTTON_RIGHT
+#define ROCKBLOX_DROP          BUTTON_PLAY
+#define ROCKBLOX_RESTART       BUTTON_REC
 
 #elif CONFIG_KEYPAD == PBELL_VIBE500_PAD
 
@@ -457,6 +395,127 @@
 #define ROCKBLOX_DROP          BUTTON_VOL_DOWN
 #define ROCKBLOX_RESTART       BUTTON_VOL_UP
 
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+#define ROCKBLOX_OFF           BUTTON_POWER
+#define ROCKBLOX_ROTATE        BUTTON_MENU
+
+#elif (CONFIG_KEYPAD == AGPTEK_ROCKER_PAD) || (CONFIG_KEYPAD == IRIVER_E150_PAD)
+#define ROCKBLOX_OFF           BUTTON_POWER
+#define ROCKBLOX_LEFT          BUTTON_LEFT
+#define ROCKBLOX_RIGHT         BUTTON_RIGHT
+#define ROCKBLOX_DROP          BUTTON_UP
+#define ROCKBLOX_RESTART       (BUTTON_SELECT|BUTTON_LEFT)
+#define ROCKBLOX_ROTATE_CW    BUTTON_VOLUP
+#define ROCKBLOX_ROTATE_CCW    BUTTON_VOLDOWN
+#define ROCKBLOX_DOWN          BUTTON_DOWN
+
+#elif (CONFIG_KEYPAD == XDUOO_X3_PAD) || (CONFIG_KEYPAD == XDUOO_X3II_PAD) || (CONFIG_KEYPAD == XDUOO_X20_PAD)
+
+#define ROCKBLOX_OFF           BUTTON_POWER
+#define ROCKBLOX_ROTATE_CCW    BUTTON_HOME
+#define ROCKBLOX_ROTATE_CCW2   BUTTON_VOL_DOWN
+#define ROCKBLOX_ROTATE_CW     BUTTON_VOL_UP
+#define ROCKBLOX_DOWN          BUTTON_OPTION
+#define ROCKBLOX_LEFT          BUTTON_PREV
+#define ROCKBLOX_RIGHT         BUTTON_NEXT
+#define ROCKBLOX_DROP          (BUTTON_PLAY|BUTTON_REL)
+#define ROCKBLOX_RESTART       (BUTTON_PLAY|BUTTON_REPEAT)
+
+#elif (CONFIG_KEYPAD == IHIFI_770_PAD) || (CONFIG_KEYPAD == IHIFI_800_PAD)
+
+#define ROCKBLOX_OFF           BUTTON_POWER
+#define ROCKBLOX_ROTATE_CCW    BUTTON_HOME
+#define ROCKBLOX_ROTATE_CCW2   BUTTON_VOL_DOWN
+#define ROCKBLOX_ROTATE_CW     BUTTON_VOL_UP
+#define ROCKBLOX_DOWN          BUTTON_PLAY
+#define ROCKBLOX_LEFT          BUTTON_PREV
+#define ROCKBLOX_RIGHT         BUTTON_NEXT
+#define ROCKBLOX_DROP          (BUTTON_POWER|BUTTON_PLAY)
+#define ROCKBLOX_RESTART       (BUTTON_POWER|BUTTON_REPEAT)
+
+#elif CONFIG_KEYPAD == EROSQ_PAD
+#define ROCKBLOX_OFF           BUTTON_POWER
+#define ROCKBLOX_ROTATE_CCW    BUTTON_SCROLL_BACK
+#define ROCKBLOX_ROTATE_CW     BUTTON_SCROLL_FWD
+#define ROCKBLOX_DOWN          BUTTON_MENU
+#define ROCKBLOX_LEFT          BUTTON_PREV
+#define ROCKBLOX_RIGHT         BUTTON_NEXT
+#define ROCKBLOX_DROP          BUTTON_PLAY
+#define ROCKBLOX_RESTART       BUTTON_BACK
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+#define ROCKBLOX_OFF            BUTTON_POWER
+#define ROCKBLOX_ROTATE_CCW     BUTTON_UP
+#define ROCKBLOX_ROTATE_CW      BUTTON_DOWN
+#define ROCKBLOX_DOWN           BUTTON_SELECT
+#define ROCKBLOX_LEFT           BUTTON_LEFT
+#define ROCKBLOX_RIGHT          BUTTON_RIGHT
+#define ROCKBLOX_DROP           BUTTON_PLAY
+#define ROCKBLOX_RESTART        BUTTON_BACK
+#define ROCKBLOX_SCROLL_ENABLED 1
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+/* use touchscreen */
+
+#elif CONFIG_KEYPAD == MA_PAD
+#define ROCKBLOX_OFF            (BUTTON_BACK|BUTTON_REPEAT)
+#define ROCKBLOX_ROTATE_CCW     BUTTON_UP
+#define ROCKBLOX_ROTATE_CW      BUTTON_DOWN
+#define ROCKBLOX_DOWN           BUTTON_PLAY
+#define ROCKBLOX_LEFT           BUTTON_LEFT
+#define ROCKBLOX_RIGHT          BUTTON_RIGHT
+#define ROCKBLOX_DROP           BUTTON_MENU
+#define ROCKBLOX_RESTART        BUTTON_BACK
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+
+#define ROCKBLOX_OFF           BUTTON_START
+#define ROCKBLOX_ROTATE_CCW    BUTTON_X
+#define ROCKBLOX_ROTATE_CW     BUTTON_Y
+#define ROCKBLOX_ROTATE        BUTTON_UP
+#define ROCKBLOX_DOWN          BUTTON_DOWN
+#define ROCKBLOX_LEFT          BUTTON_LEFT
+#define ROCKBLOX_RIGHT         BUTTON_RIGHT
+#define ROCKBLOX_DROP          BUTTON_A
+#define ROCKBLOX_RESTART       BUTTON_B
+
+#elif CONFIG_KEYPAD == N3DS_PAD
+
+#define ROCKBLOX_OFF           BUTTON_BACK
+#define ROCKBLOX_ROTATE_CCW    BUTTON_POWER
+#define ROCKBLOX_ROTATE_CW     BUTTON_MENU
+#define ROCKBLOX_ROTATE        BUTTON_UP
+#define ROCKBLOX_DOWN          BUTTON_DOWN
+#define ROCKBLOX_LEFT          BUTTON_LEFT
+#define ROCKBLOX_RIGHT         BUTTON_RIGHT
+#define ROCKBLOX_DROP          BUTTON_SELECT
+#define ROCKBLOX_RESTART       BUTTON_USER
+
+#elif CONFIG_KEYPAD == ECHO_R1_PAD
+
+#define ROCKBLOX_OFF           BUTTON_POWER
+#define ROCKBLOX_LEFT          BUTTON_LEFT
+#define ROCKBLOX_RIGHT         BUTTON_RIGHT
+#define ROCKBLOX_ROTATE_CCW    BUTTON_UP
+#define ROCKBLOX_ROTATE_CW     BUTTON_DOWN
+#define ROCKBLOX_ROTATE_CCW2   BUTTON_Y
+#define ROCKBLOX_ROTATE_CW2    BUTTON_B
+#define ROCKBLOX_DOWN          BUTTON_X
+#define ROCKBLOX_DROP          BUTTON_A
+#define ROCKBLOX_RESTART       BUTTON_START
+
+#elif CONFIG_KEYPAD == PSP_PAD
+
+#define ROCKBLOX_OFF           BUTTON_BACK
+#define ROCKBLOX_ROTATE_CCW    BUTTON_POWER
+#define ROCKBLOX_ROTATE_CW     BUTTON_MENU
+#define ROCKBLOX_ROTATE        BUTTON_UP
+#define ROCKBLOX_DOWN          BUTTON_DOWN
+#define ROCKBLOX_LEFT          BUTTON_LEFT
+#define ROCKBLOX_RIGHT         BUTTON_RIGHT
+#define ROCKBLOX_DROP          BUTTON_SELECT
+#define ROCKBLOX_RESTART       BUTTON_USER
+
 #else
 #error No keymap defined!
 #endif
@@ -498,8 +557,6 @@
 
 #define BOARD_WIDTH 10
 
-#ifdef HAVE_LCD_BITMAP
-
 #define BOARD_HEIGHT 20
 
 #if (LCD_WIDTH == 640) && (LCD_HEIGHT == 480)
@@ -515,7 +572,7 @@
 #define LEVEL_Y 140
 #define LINES_Y 210
 
-#elif (LCD_WIDTH == 480) && (LCD_HEIGHT == 640)
+#elif (LCD_WIDTH == 480) && (LCD_HEIGHT >= 640)
 
 #define BLOCK_WIDTH 30
 #define BLOCK_HEIGHT 30
@@ -528,15 +585,63 @@
 #define LEVEL_Y 142
 #define LINES_Y 218
 
-#elif (LCD_WIDTH == 320) && (LCD_HEIGHT == 240)
+#elif (LCD_WIDTH == 480) && (LCD_HEIGHT == 272)
 
+#define BLOCK_WIDTH 10
+#define BLOCK_HEIGHT 10
+#define BOARD_X 219
+#define BOARD_Y 13
+#define PREVIEW_X 154
+#define PREVIEW_Y 151
+#define LABEL_X 148
+#define SCORE_Y 43
+#define LEVEL_Y 78
+#define LINES_Y 106
+
+#elif (LCD_WIDTH == 360) && (LCD_HEIGHT == 640)
+
+/* 10x20 board of 24px blocks = 240x480, leaving a 100px label column */
+#define BLOCK_WIDTH 24
+#define BLOCK_HEIGHT 24
+#define BOARD_X 8
+#define BOARD_Y 40
+#define LABEL_X 258
+#define SCORE_Y 60
+#define LEVEL_Y 140
+#define LINES_Y 220
+#define HIGH_LABEL_X   258
+#define HIGH_SCORE_Y   320
+#define HIGH_LEVEL_Y   400
+#define PREVIEW_X 258
+#define PREVIEW_Y 480
+
+#elif (LCD_WIDTH == 360) && (LCD_HEIGHT == 400)
+
+#define BLOCK_WIDTH 19
+#define BLOCK_HEIGHT 19
+#define BOARD_X 27
+#define BOARD_Y 0
+#define LABEL_X 258
+#define SCORE_Y 40
+#define LEVEL_Y 92
+#define LINES_Y 140
+#define HIGH_LABEL_X   258
+#define HIGH_SCORE_Y   200
+#define HIGH_LEVEL_Y   258
+#define PREVIEW_X 258
+#define PREVIEW_Y 300
+
+#elif ((LCD_WIDTH == 320) || (LCD_WIDTH == 400)) && (LCD_HEIGHT == 240)
+
+/* 400x240: the 320x240 layout, centred */
+#define LAYOUT_X ((LCD_WIDTH - 320) / 2)
 #define BLOCK_WIDTH 12
 #define BLOCK_HEIGHT 12
-#define BOARD_X 86
+#define BOARD_X (LAYOUT_X + 86)
 #define BOARD_Y 0
-#define PREVIEW_X 12
+#define PREVIEW_X (LAYOUT_X + 12)
 #define PREVIEW_Y 11
-#define LABEL_X 242
+#define LABEL_X (LAYOUT_X + 242)
 #define SCORE_Y 25
 #define LEVEL_Y 70
 #define LINES_Y 105
@@ -556,6 +661,22 @@
 #define HIGH_LABEL_X   172
 #define HIGH_SCORE_Y   163
 #define HIGH_LEVEL_Y   172
+
+#elif (LCD_WIDTH == 240) && (LCD_HEIGHT == 240)
+
+#define BLOCK_WIDTH 12
+#define BLOCK_HEIGHT 12
+#define BOARD_X 20
+#define BOARD_Y 0
+#define PREVIEW_X 176
+#define PREVIEW_Y 187
+#define LABEL_X 172
+#define SCORE_Y 19
+#define LEVEL_Y 51
+#define LINES_Y 84
+#define HIGH_LABEL_X 172
+#define HIGH_SCORE_Y 122
+#define HIGH_LEVEL_Y 172
 
 #elif (LCD_WIDTH == 220) && (LCD_HEIGHT == 176)
 
@@ -723,6 +844,9 @@
 #define LEVEL_X 58
 #define LINES_Y 62
 #define LINES_X 58
+
+#else
+#error "lcd screen size not defined!"
 #endif
 
 #ifndef LEVEL_X
@@ -735,18 +859,19 @@
 
 extern const fb_data rockblox_background[];
 
-#else /* HAVE_LCD_CHARCELLS */
-
-#define BOARD_HEIGHT 14
-
-#define BLOCK_WIDTH  1
-#define BLOCK_HEIGHT 1
-#define BOARD_X      5
-#define BOARD_Y      0
-#define PREVIEW_X    15
-#define PREVIEW_Y    1
-
+#ifndef LAYOUT_X
+#define LAYOUT_X 0
 #endif
+
+/* the background, which spans the layout - not the screen, when the
+ * layout is a smaller one centred */
+static void draw_background(void)
+{
+    if (LAYOUT_X > 0)
+        rb->lcd_clear_display();
+    rb->lcd_bitmap(rockblox_background, LAYOUT_X, 0,
+                   LCD_WIDTH - 2 * LAYOUT_X, LCD_HEIGHT);
+}
 
 #ifndef HIGHSCORE_SPACE
 #define HIGHSCORE_SPACE " "
@@ -804,7 +929,12 @@ static void new_block(void);
 
 #ifdef HAVE_SCROLLWHEEL
 int wheel_events = 0, last_wheel_event = 0;
-bool wheel_enabled = false;
+#ifdef ROCKBLOX_SCROLL_ENABLED
+    /* Bugfix M3K has a scrollpad that is also up down buttons */
+    bool wheel_enabled = true;
+#else
+    bool wheel_enabled = false;
+#endif
 #endif
 
 static const short scoring[4] = {  /* scoring for each number of lines */
@@ -949,7 +1079,6 @@ static void init_board (void)
 /* show the score, level and lines */
 static void show_details (void)
 {
-#ifdef HAVE_LCD_BITMAP
 #if LCD_DEPTH >= 2
     rb->lcd_set_foreground (LCD_BLACK);
     rb->lcd_set_background (LCD_WHITE);
@@ -957,11 +1086,6 @@ static void show_details (void)
     rb->lcd_putsxyf (LABEL_X, SCORE_Y, "%d", rockblox_status.score);
     rb->lcd_putsxyf (LEVEL_X, LEVEL_Y, "%d", rockblox_status.level);
     rb->lcd_putsxyf (LINES_X, LINES_Y, "%d", rockblox_status.lines);
-#else  /* HAVE_LCD_CHARCELLS */
-    rb->lcd_putsf (5, 0, "L%d/%d", rockblox_status.level,
-                   rockblox_status.lines);
-    rb->lcd_putsf (5, 1, "S%d", rockblox_status.score);
-#endif
 }
 
 #ifdef HIGH_SCORE_Y
@@ -1029,18 +1153,7 @@ static void init_rockblox (bool resume)
                  tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday,
                  tm->tm_hour, tm->tm_min, tm->tm_sec);
 
-#ifdef HAVE_LCD_BITMAP
-    rb->lcd_bitmap (rockblox_background, 0, 0, LCD_WIDTH, LCD_HEIGHT);
-#else  /* HAVE_LCD_CHARCELLS */
-    pgfx_display (0, 0);
-    pgfx_display_block (3, 0, 3, 1);
-    pgfx_display_block (4, 0, 3, 0);
-    rb->lcd_puts(4, 1, " ");
-    pgfx_clear_display();
-    pgfx_fillrect (3, 0, 2, 14);
-    pgfx_fillrect (15, 7, 2, 7);
-    pgfx_update();
-#endif
+    draw_background();
     if (!resume)
     {
         rockblox_status.level = 1;
@@ -1137,7 +1250,6 @@ static void refresh_board (void)
         for (j = 0; j < BOARD_HEIGHT; j++) {
             block = rockblox_status.board[j][i];
             if (block != EMPTY_BLOCK) {
-#ifdef HAVE_LCD_BITMAP
 #if LCD_DEPTH >= 2
                 /* middle drawing */
                 rb->lcd_set_foreground (figures[block].color[1]);
@@ -1165,9 +1277,6 @@ static void refresh_board (void)
                 rb->lcd_hline (BOARD_X + i * BLOCK_WIDTH + 1,
                                BOARD_X + (i + 1) * BLOCK_WIDTH - 1,
                                BOARD_Y + (j + 1) * BLOCK_HEIGHT - 1);
-#else  /* HAVE_LCD_CHARCELLS */
-                pgfx_drawpixel (BOARD_X + i, BOARD_Y + j);
-#endif
             }
         }
 
@@ -1184,7 +1293,6 @@ static void refresh_board (void)
             + rockblox_status.cx;
         y = getRelativeY (rockblox_status.cf, i, rockblox_status.co)
             + ghost_y;
-#ifdef HAVE_LCD_BITMAP
 #if LCD_DEPTH >= 2
         /* middle drawing */
         rb->lcd_set_foreground (ghost_colors[rockblox_status.cf][0]);
@@ -1211,9 +1319,6 @@ static void refresh_board (void)
         rb->lcd_hline (BOARD_X + x * BLOCK_WIDTH + 1,
                        BOARD_X + (x + 1) * BLOCK_WIDTH - 1,
                        BOARD_Y + (y + 1) * BLOCK_HEIGHT - 1);
-#else /* HAVE_LCD_CHARCELLS */
-        pgfx_drawpixel (BOARD_X + x, BOARD_Y + y);
-#endif
     }
 
     /* draw current piece */
@@ -1223,7 +1328,6 @@ static void refresh_board (void)
             + rockblox_status.cx;
         y = getRelativeY (rockblox_status.cf, i, rockblox_status.co)
             + rockblox_status.cy;
-#ifdef HAVE_LCD_BITMAP
 #if LCD_DEPTH >= 2
         /* middle drawing */
         rb->lcd_set_foreground (figures[rockblox_status.cf].color[1]);
@@ -1250,9 +1354,6 @@ static void refresh_board (void)
         rb->lcd_hline (BOARD_X + x * BLOCK_WIDTH + 1,
                        BOARD_X + (x + 1) * BLOCK_WIDTH - 1,
                        BOARD_Y + (y + 1) * BLOCK_HEIGHT - 1);
-#else /* HAVE_LCD_CHARCELLS */
-        pgfx_drawpixel (BOARD_X + x, BOARD_Y + y);
-#endif
     }
 
     mylcd_update ();
@@ -1295,7 +1396,6 @@ static void draw_next_block (void)
     for (i = 0; i < 4; i++) {
         rx = getRelativeX (rockblox_status.nf, i, 0) + 2;
         ry = getRelativeY (rockblox_status.nf, i, 0) + 2;
-#ifdef HAVE_LCD_BITMAP
 #if LCD_DEPTH >= 2
         rb->lcd_set_foreground (figures[rockblox_status.nf].color[1]);  /* middle drawing */
 #endif
@@ -1320,9 +1420,6 @@ static void draw_next_block (void)
         rb->lcd_hline (PREVIEW_X + rx * BLOCK_WIDTH + 1,
                        PREVIEW_X + (rx + 1) * BLOCK_WIDTH - 1,
                        PREVIEW_Y + (ry + 1) * BLOCK_HEIGHT - 1);
-#else /* HAVE_LCD_CHARCELLS */
-        pgfx_drawpixel (PREVIEW_X + rx, PREVIEW_Y + ry);
-#endif
     }
 
 }
@@ -1424,24 +1521,23 @@ static bool rockblox_help(void)
         LAST_STYLE_ITEM
     };
 
-#ifdef HAVE_LCD_BITMAP
     rb->lcd_setfont(FONT_UI);
-#endif
 #ifdef HAVE_LCD_COLOR
     rb->lcd_set_background(LCD_BLACK);
     rb->lcd_set_foreground(LCD_WHITE);
 #endif
     if (display_text(ARRAYLEN(help_text), help_text, formation, NULL, true))
         return true;
-#ifdef HAVE_LCD_BITMAP
     rb->lcd_setfont(FONT_SYSFIXED);
-#endif
 
     return false;
 }
 
-static int rockblox_menu_cb(int action, const struct menu_item_ex *this_item)
+static int rockblox_menu_cb(int action,
+                            const struct menu_item_ex *this_item,
+                            struct gui_synclist *this_list)
 {
+    (void)this_list;
     int i = ((intptr_t)this_item);
     if(action == ACTION_REQUEST_MENUITEM
        && !resume && (i==0 || i==5))
@@ -1453,7 +1549,7 @@ static int rockblox_menu(void)
 {
     int selected = 0;
 
-    MENUITEM_STRINGLIST(main_menu, "Rockblox Menu", rockblox_menu_cb,
+    MENUITEM_STRINGLIST(main_menu, "Rockblox", rockblox_menu_cb,
                         "Resume Game", "Start New Game",
                         "Help", "High Scores", "Playback Control",
                         "Quit without Saving", "Quit");
@@ -1521,12 +1617,11 @@ static int rockblox_loop (void)
             rb->splash(0, "Paused");
             while (rb->button_hold ())
                 rb->sleep(HZ/10);
-
             /* Turn off backlight timeout */
             backlight_ignore_timeout();
 
             /* get rid of the splash text */
-            rb->lcd_bitmap (rockblox_background, 0, 0, LCD_WIDTH, LCD_HEIGHT);
+            draw_background();
             show_details ();
 #ifdef HIGH_SCORE_Y
             show_highscores ();
@@ -1683,7 +1778,7 @@ enum plugin_status plugin_start (const void *parameter)
 
     (void) parameter;
 
-    rb->srand (*rb->current_tick);
+
 
     /* Load HighScore if any */
     highscore_load(SCORE_FILE, highscores, NUM_SCORES);
@@ -1692,18 +1787,11 @@ enum plugin_status plugin_start (const void *parameter)
     rb->lcd_set_backdrop(NULL);
 #endif
 
-#ifdef HAVE_LCD_BITMAP
     rb->lcd_setfont (FONT_SYSFIXED);
-#else
-    if (!pgfx_init(4, 2))
-    {
-        rb->splash(HZ*2, "Old LCD :(");
-        return PLUGIN_OK;
-    }
-#endif
 
     /* Turn off backlight timeout */
     backlight_ignore_timeout();
+
     load_game();
     resume_file = resume;
 
@@ -1749,11 +1837,9 @@ enum plugin_status plugin_start (const void *parameter)
         }
     }
 
-#ifndef HAVE_LCD_BITMAP
-    pgfx_release();
-#endif
     /* Save user's HighScore */
     highscore_save(SCORE_FILE, highscores, NUM_SCORES);
+
     backlight_use_settings();
 
     return PLUGIN_OK;

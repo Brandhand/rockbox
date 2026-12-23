@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id: skin_buffer.c 25962 2010-05-12 09:31:40Z jdgordon $
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing
  * Copyright (C) 2009 Jonathan Gordon
@@ -29,7 +28,7 @@ void skin_buffer_init(char* buffer, size_t size);
 /* Allocate size bytes from the buffer */
 
 #ifndef __PCTOOL__
-#define INVALID_OFFSET (-1)
+#define INVALID_OFFSET (-1L)
 #define IS_VALID_OFFSET(o) ((o) >= 0)
 long skin_buffer_to_offset(void *pointer);
 void* skin_buffer_from_offset(long offset);

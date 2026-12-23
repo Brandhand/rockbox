@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Dave Chapman
  *
@@ -42,6 +41,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#include "md5.h"
 #if defined(_MSC_VER)
 #include "pstdint.h"
 #else
@@ -99,6 +99,23 @@ mknkboot.c appends two images:
 #define DISABLE_INSN    0xe3a00001
 #define DISABLE_SUM     (0xe3+0xa0+0x00+0x01)  
 
+// firmware table struct
+struct firmentry
+{
+    int version;
+    uint8_t sum[16];
+};
+
+// firmware table
+static const struct firmentry firmtable[] =
+{
+    {0x0102, {0xdc, 0xd8, 0xe9, 0x04, 0x2c, 0x4d, 0x14, 0x84,
+              0x85, 0xbe, 0xef, 0x9c, 0xa5, 0xe6, 0x7b, 0x90}},
+    {0x0103, {0x19, 0x9f, 0x97, 0x5b, 0x5e, 0xef, 0x66, 0xf8,
+              0x91, 0x2c, 0x34, 0xf2, 0x11, 0x4c, 0xb1, 0xb4}},
+    {},
+};
+
 /* Code to dual-boot - this is inserted at NK_ENTRY_POINT */
 static uint32_t dualboot[] = 
 {
@@ -119,7 +136,6 @@ static uint32_t dualboot[] =
     BL_ENTRY_POINT   /* RB bootloader load address/entry point */
 };
 
-
 static void put_uint32le(uint32_t x, unsigned char* p)
 {
     p[0] = (unsigned char)(x & 0xff);
@@ -128,7 +144,65 @@ static void put_uint32le(uint32_t x, unsigned char* p)
     p[3] = (unsigned char)((x >> 24) & 0xff);
 }
 
-#if !defined(BEASTPATCHER)
+static uint32_t calc_csum(const unsigned char* pb, int cb)
+{
+    uint32_t l = 0;
+    while (cb--)
+        l += *pb++;
+    return l;
+}
+
+/* Create a single-boot nk.bin that runs only the Rockbox bootloader.
+   Based on tools/gigabeats.c by Will Robertson. */
+int mknkboot_single(const struct filebuf *bootdata, struct filebuf *outdata)
+{
+    unsigned char* buf;
+    int bootlen = bootdata->len;
+
+    /* 15 bytes for header, 16 for signature bypass,
+     * 12 for record header, size of bootloader, 12 for footer */
+    outdata->len = 15 + 16 + 12 + bootlen + 12;
+    outdata->buf = malloc(outdata->len);
+
+    if (outdata->buf == NULL) {
+        fprintf(stderr, "[ERR]  Could not allocate memory, aborting\n");
+        outdata->len = 0;
+        return -1;
+    }
+
+    buf = outdata->buf;
+
+    /* Step 1: Copy bootloader image. */
+    memcpy(buf + 43, bootdata->buf, bootlen);
+
+    /* Step 2: Create the file header */
+    memcpy(buf, "B000FF\n", 7);
+    put_uint32le(NK_ENTRY_POINT, buf+7);
+
+    /* If the value below is too small, the update will attempt to flash.
+     * Be careful when changing this (leaving it as is won't cause issues) */
+    put_uint32le(0xCC0CD8, buf+11);
+
+    /* Step 3: Add the signature bypass record */
+    put_uint32le(DISABLE_ADDR, buf+15);
+    put_uint32le(4, buf+19);
+    put_uint32le(DISABLE_INSN, buf+27);
+    put_uint32le(calc_csum(buf+27, 4), buf+23);
+
+    /* Step 4: Create a record for the actual code */
+    put_uint32le(BL_ENTRY_POINT, buf+31);
+    put_uint32le(bootlen, buf+35);
+    put_uint32le(calc_csum(buf + 43, bootlen), buf+39);
+
+    /* Step 5: Write the footer */
+    put_uint32le(0, buf+outdata->len-12);
+    put_uint32le(BL_ENTRY_POINT, buf+outdata->len-8);
+    put_uint32le(0, buf+outdata->len-4);
+
+    return 0;
+}
+
+#if !defined(BEASTPATCHER) && !defined(MKNKBOOT_LIBRARY)
 static off_t filesize(int fd) {
     struct stat buf;
 
@@ -141,6 +215,29 @@ static off_t filesize(int fd) {
 }
 #endif
 
+int verifyfirm(const struct filebuf* firmdata)
+{
+    md5_context ctx;
+    uint8_t sum[16];
+
+    md5_starts(&ctx);
+    md5_update(&ctx, firmdata->buf, firmdata->len);
+    md5_finish(&ctx, sum);
+
+    for(int i = 0; firmtable[i].version; i++)
+    {
+        if(memcmp(firmtable[i].sum, sum, 16) == 0)
+        {
+            fprintf(stderr, "[INFO]  Firmware file version %d.%d\n",
+                    firmtable[i].version >> 8, firmtable[i].version & 0xff);
+            return firmtable[i].version;
+        }
+    }
+
+    fprintf(stderr, "[ERR]  Unknown firmware file!\n");
+
+    return -1;
+}
 
 int mknkboot(const struct filebuf *indata, const struct filebuf *bootdata,
              struct filebuf *outdata)
@@ -158,7 +255,7 @@ int mknkboot(const struct filebuf *indata, const struct filebuf *bootdata,
 
     if (outdata->buf==NULL)
     {
-        printf("[ERR]  Could not allocate memory, aborting\n");
+        fprintf(stderr, "[ERR]  Could not allocate memory, aborting\n");
         return -1;
     }
 
@@ -217,10 +314,10 @@ int mknkboot(const struct filebuf *indata, const struct filebuf *bootdata,
     return 0;
 }
 
-#if !defined(BEASTPATCHER)
+#if !defined(BEASTPATCHER) && !defined(MKNKBOOT_LIBRARY)
 static void usage(void)
 {
-    printf("Usage: mknkboot <firmware file> <boot file> <output file>\n");
+    fprintf(stderr, "Usage: mknkboot <firmware file> <boot file> <output file>\n");
 
     exit(1);
 }
@@ -264,25 +361,30 @@ int main(int argc, char* argv[])
     bootdata.buf = (unsigned char*)malloc(bootdata.len);
     if(indata.buf == NULL || bootdata.buf == NULL)
     {
-        printf("[ERR]  Could not allocate memory, aborting\n");
+        fprintf(stderr, "[ERR]  Could not allocate memory, aborting\n");
         result = 4;
         goto quit;
     }
     n = read(fdin, indata.buf, indata.len);
     if (n != indata.len)
     {
-        printf("[ERR]  Could not read from %s\n",infile);
+        fprintf(stderr, "[ERR]  Could not read from %s\n",infile);
         result = 5;
         goto quit;
     }
     n = read(fdboot, bootdata.buf, bootdata.len);
     if (n != bootdata.len)
     {
-        printf("[ERR]  Could not read from %s\n",bootfile);
+        fprintf(stderr, "[ERR]  Could not read from %s\n",bootfile);
         result = 6;
         goto quit;
     }
 
+    if (verifyfirm(&indata) < 0)
+    {
+        result = 7;
+        goto quit;
+    }
     result = mknkboot(&indata, &bootdata, &outdata);
     if(result != 0)
     {
@@ -292,15 +394,15 @@ int main(int argc, char* argv[])
     if (fdout < 0)
     {
         perror(outfile);
-        result = 7;
+        result = 8;
         goto quit;
     }
 
     n = write(fdout, outdata.buf, outdata.len);
     if (n != outdata.len)
     {
-        printf("[ERR] Could not write output file %s\n",outfile);
-        result = 8;
+        fprintf(stderr, "[ERR] Could not write output file %s\n",outfile);
+        result = 9;
         goto quit;
     }
 

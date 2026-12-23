@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Copyright (C) 2009 by Michael Sevakis
 *
@@ -22,10 +21,24 @@
 ****************************************************************************/
 #include "plugin.h"
 
-#if defined(CPU_ARM) && (CONFIG_PLATFORM & PLATFORM_NATIVE)
+#if defined(ARM_NEED_DIV0)
 void __attribute__((naked)) __div0(void)
 {
     asm volatile("bx %0" : : "r"(rb->__div0));
+}
+
+#if defined(CPU_ARM_MICRO)
+void __aeabi_idiv0(void) __attribute__((alias("__div0")));
+void __aeabi_ldiv0(void) __attribute__((alias("__div0")));
+#endif
+#endif
+
+#if defined(USE_STACK_PROTECTOR)
+const uint32_t __stack_chk_guard = 0x3BADC0DE;
+
+void __stack_chk_fail(void)
+{
+    rb->panicf("plugin smashed stack");
 }
 #endif
 

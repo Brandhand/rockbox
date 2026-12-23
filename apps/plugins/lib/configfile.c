@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Linus Nielsen Feltzing
  *
@@ -23,6 +22,13 @@
 
 static void get_cfg_filename(char* buf, int buf_len, const char* filename)
 {
+    if (rb->strncmp(filename, ROCKBOX_DIR, sizeof(ROCKBOX_DIR) - 1) == 0)
+    {
+        /* allow the rockbox directory */
+        rb->snprintf(buf, buf_len, "/%s", filename);
+        return;
+    }
+
 #ifdef APPLICATION
     rb->snprintf(buf, buf_len, PLUGIN_DATA_DIR "/%s", filename);
 #else
@@ -42,7 +48,7 @@ static void get_cfg_filename(char* buf, int buf_len, const char* filename)
 #endif
 }
 
-int configfile_save(const char *filename, struct configdata *cfg,
+int configfile_save(const char *filename, const struct configdata *cfg,
                     int num_items, int version)
 {
     int fd;
@@ -51,12 +57,13 @@ int configfile_save(const char *filename, struct configdata *cfg,
 
     get_cfg_filename(buf, MAX_PATH, filename);
     fd = rb->creat(buf, 0666);
+
     if(fd < 0)
         return fd*10 - 1;
 
     /* pre-allocate 10 bytes for INT */
     rb->fdprintf(fd, "file version: %10d\n", version);
-    
+
     for(i = 0;i < num_items;i++) {
         switch(cfg[i].type) {
             case TYPE_INT:
@@ -91,7 +98,7 @@ int configfile_save(const char *filename, struct configdata *cfg,
     return 0;
 }
 
-int configfile_load(const char *filename, struct configdata *cfg,
+int configfile_load(const char *filename, const struct configdata *cfg,
                     int num_items, int min_version)
 {
     int fd;
@@ -118,7 +125,7 @@ int configfile_load(const char *filename, struct configdata *cfg,
                 return -1;
             }
         }
-        
+
         for(i = 0;i < num_items;i++) {
             if(!rb->strcmp(cfg[i].name, name)) {
                 switch(cfg[i].type) {
@@ -149,7 +156,7 @@ int configfile_load(const char *filename, struct configdata *cfg,
             }
         }
     }
-    
+
     rb->close(fd);
     return 0;
 }
@@ -190,13 +197,13 @@ int configfile_update_entry(const char* filename, const char* name, int val)
     int found = 0;
     int line_len = 0;
     int pos = 0;
-    
+
     /* open the current config file */
     get_cfg_filename(path, MAX_PATH, filename);
     fd = rb->open(path, O_RDWR);
     if(fd < 0)
         return -1;
-    
+
     /* read in the current stored settings */
     while((line_len = rb->read_line(fd, buf, 256)) > 0)
     {
@@ -211,13 +218,13 @@ int configfile_update_entry(const char* filename, const char* name, int val)
         }
         pos += line_len;
     }
-    
+
     /* if (name/val) is a new entry just append to file */
     if (found == 0)
         /* pre-allocate 10 bytes for INT */
         rb->fdprintf(fd, "%s: %10d\n", name, val);
-    
+
     rb->close(fd);
-    
+
     return found;
 }

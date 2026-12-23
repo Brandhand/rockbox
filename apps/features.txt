@@ -2,7 +2,7 @@
    when the .lng and .voice files are built. That means that a change in this
    file will break compatibility with older .lng and .voice files and that those
    version numbers should be updated. It also means that changing defines in
-   the various config*.h files could also break back compatibility */  
+   the various config*.h files could also break back compatibility */
 
 #if defined(HAVE_ACCESSORY_SUPPLY)
 accessory_supply
@@ -20,8 +20,8 @@ alarm
 backlight_brightness
 #endif
 
-#if BATTERY_TYPES_COUNT > 1
-battery_types
+#if defined(HAVE_GENERAL_PURPOSE_LED)
+general_purpose_led
 #endif
 
 #if defined(HAVE_BUTTON_LIGHT)
@@ -48,6 +48,10 @@ flash_storage
 headphone_detection
 #endif
 
+#if defined(HAVE_LINEOUT_DETECTION)
+lineout_detection
+#endif
+
 #if defined(HAS_BUTTON_HOLD)
 hold_button
 #endif
@@ -56,9 +60,7 @@ hold_button
 hotkey
 #endif
 
-#if defined(HAVE_LCD_BITMAP)
 lcd_bitmap
-#endif
 
 #if LCD_DEPTH > 1
 lcd_non-mono
@@ -76,16 +78,12 @@ lcd_invert
 lcd_sleep
 #endif
 
-#if (CONFIG_CODEC == MAS3587F) || (CONFIG_CODEC == MAS3539F)
-masf
-#endif
-
-#if (CONFIG_CODEC == MAS3507D)
-masd
-#endif
-
 #if defined(HAVE_MORSE_INPUT)
 morse_input
+#endif
+
+#if defined(HAVE_KBD_POINT_MODE)
+kbd_point_mode
 #endif
 
 #if defined(HAVE_PITCHCONTROL)
@@ -111,25 +109,20 @@ radio_remote
 #endif
 #endif
 
-#if (CONFIG_KEYPAD == RECORDER_PAD)
-recorder_pad
-#if defined(CONFIG_TUNER)
-radio_screen_button_bar
-#endif
+#if defined(HAVE_RDS_CAP)
+rds
 #endif
 
 #if defined(HAVE_RECORDING)
 recording
-#if CONFIG_CODEC == SWCODEC
-recording_swcodec
-#else
-recording_hwcodec
-#endif
 #if defined(HAVE_LINE_IN)
 recording_linein
 #endif
 #if defined(HAVE_MIC_IN)
 recording_mic
+#endif
+#ifdef HAVE_REMOTE_LCD
+recording_remote
 #endif
 #endif
 
@@ -154,10 +147,6 @@ rtc
 serial_port
 #endif
 
-#if defined(ARCHOS_RECORDER) || defined(ARCHOS_PLAYER)
-soft_shutdown
-#endif
-
 #if defined(HAVE_SPDIF_POWER)
 spdif_power
 #endif
@@ -166,11 +155,7 @@ spdif_power
 speaker
 #endif
 
-#if CONFIG_CODEC == SWCODEC
 swcodec
-#else
-hwcodec
-#endif
 
 #if defined(HAVE_TAGCACHE)
 tagcache
@@ -207,6 +192,23 @@ touchpad_deadzone
 depth_3d
 #endif
 
+/* This should be AUDIOHW_HAVE_FILTER_ROLL_OFF but that is only defined later */
+#if defined(DX50) || defined(HAVE_DF1704_CODEC) || defined(HAVE_PCM1792_CODEC) || defined(HAVE_CS4398) || defined(HAVE_WM8740) || defined(HAVE_ES9018)|| defined(HAVE_EROS_QN_CODEC) || defined(HAVE_XDUOO_LINUX_CODEC) || defined(HAVE_AK4376) || defined(HAVE_ES9218) || defined(HAVE_SURFANS_LINUX_CODEC) || defined(HAVE_HIBY_LINUX_CODEC)
+filter_roll_off
+#endif
+
+/* This should be AUDIOHW_HAVE_POWER_MODE but that is not defined yet */
+#if defined(HAVE_AK4376) || defined(HAVE_ES9218)
+dac_power_mode
+#endif
+
+#if defined(HAVE_ES9018) || defined(HAVE_EROS_QN_CODEC)
+es9018
+#endif
+
+#if defined(HAVE_ES9218)
+es9218
+#endif
 
 /* These features are only used by the manual so they won't break binary
  * compatibility
@@ -234,12 +236,12 @@ backlight_fade_bool
 disk_storage
 #endif
 
-#if defined(HAS_REMOTE_BUTTON_HOLD)
-remote_button_hold
+#if CONFIG_STORAGE_HAS(SD)
+sd_storage
 #endif
 
-#if defined(HAVE_LCD_CHARCELLS)
-lcd_charcell
+#if defined(HAS_REMOTE_BUTTON_HOLD)
+remote_button_hold
 #endif
 
 #if defined(HAVE_LCD_FLIP)
@@ -275,6 +277,8 @@ recording_digital
 
 #if MEMORYSIZE <= 2
 lowmem
+#elif MEMORYSIZE > 8
+himem
 #endif
 
 #if defined(HAVE_HARDWARE_CLICK)
@@ -283,4 +287,47 @@ hardware_click
 
 #if defined(HAVE_PLAY_FREQ)
 play_frequency
+#endif
+
+#if defined(HAVE_BOOTDATA)
+boot_data
+#endif
+
+#if defined(HAVE_MULTIBOOT)
+multi_boot
+#endif
+
+#if defined(HIBY_LINUX)
+hibylinux
+#endif
+
+#if defined(BUTTON_REC) || \
+    (CONFIG_KEYPAD == GIGABEAT_PAD) || \
+    (CONFIG_KEYPAD == IPOD_4G_PAD) || \
+    (CONFIG_KEYPAD == IRIVER_H10_PAD)
+clear_settings_on_hold
+#endif
+
+#if defined(HAVE_PERCEPTUAL_VOLUME)
+perceptual_volume
+#endif
+
+#if defined(CODEC_AAC_SBR_DEC)
+codec_aac_he
+#endif
+
+#if defined(USE_LTO)
+lto
+#endif
+
+#if defined(USB_ENABLE_AUDIO) || defined(HAVE_HOST_USB_AUDIO)
+usbdac
+#endif
+
+#if defined(UTF8PROC_EXPORTS)
+utf8proc
+#endif
+
+#if defined(HAVE_COMPOSITE_VIDEO_OUT)
+videoout
 #endif

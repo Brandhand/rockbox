@@ -64,12 +64,18 @@ unsigned char *vdest;
 fb_data *vdest;
 #endif
 
+static fb_data* get_framebuffer(void)
+{
+    struct viewport *vp_main = *(rb->screens[SCREEN_MAIN]->current_viewport);
+    return vp_main->buffer->fb_ptr;
+}
+
 #ifndef ASM_UPDATEPATPIX
 static void updatepatpix(void) ICODE_ATTR;
 static void updatepatpix(void)
 {
     int i, j;
-#if ((CONFIG_CPU != SH7034) && !defined(CPU_COLDFIRE))
+#if !defined(CPU_COLDFIRE)
     int k, a, c;
 #endif
     byte *vram = lcd.vbank[0];
@@ -83,76 +89,7 @@ static void updatepatpix(void)
         patdirty[i] = 0;
         for (j = 0; j < 8; j++)
         {
-#if CONFIG_CPU == SH7034
-            asm volatile (
-                "mov.w   @%2,r1         \n"
-                "swap.b  r1,r2          \n"
-
-                "mov     #0,r0          \n"
-                "shlr    r1             \n"
-                "rotcl   r0             \n"
-                "shlr    r2             \n"
-                "rotcl   r0             \n"
-                "mov.b   r0,@%0         \n"
-                "mov.b   r0,@(7,%1)     \n"
-                "mov     #0,r0          \n"
-                "shlr    r1             \n"
-                "rotcl   r0             \n"
-                "shlr    r2             \n"
-                "rotcl   r0             \n"
-                "mov.b   r0,@(1,%0)     \n"
-                "mov.b   r0,@(6,%1)     \n"
-                "mov     #0,r0          \n"
-                "shlr    r1             \n"
-                "rotcl   r0             \n"
-                "shlr    r2             \n"
-                "rotcl   r0             \n"
-                "mov.b   r0,@(2,%0)     \n"
-                "mov.b   r0,@(5,%1)     \n"
-                "mov     #0,r0          \n"
-                "shlr    r1             \n"
-                "rotcl   r0             \n"
-                "shlr    r2             \n"
-                "rotcl   r0             \n"
-                "mov.b   r0,@(3,%0)     \n"
-                "mov.b   r0,@(4,%1)     \n"
-                "mov     #0,r0          \n"
-                "shlr    r1             \n"
-                "rotcl   r0             \n"
-                "shlr    r2             \n"
-                "rotcl   r0             \n"
-                "mov.b   r0,@(4,%0)     \n"
-                "mov.b   r0,@(3,%1)     \n"
-                "mov     #0,r0          \n"
-                "shlr    r1             \n"
-                "rotcl   r0             \n"
-                "shlr    r2             \n"
-                "rotcl   r0             \n"
-                "mov.b   r0,@(5,%0)     \n"
-                "mov.b   r0,@(2,%1)     \n"
-                "mov     #0,r0          \n"
-                "shlr    r1             \n"
-                "rotcl   r0             \n"
-                "shlr    r2             \n"
-                "rotcl   r0             \n"
-                "mov.b   r0,@(6,%0)     \n"
-                "mov.b   r0,@(1,%1)     \n"
-                "mov     #0,r0          \n"
-                "shlr    r1             \n"
-                "rotcl   r0             \n"
-                "shlr    r2             \n"
-                "rotcl   r0             \n"
-                "mov.b   r0,@(7,%0)     \n"
-                "mov.b   r0,@%1         \n"
-                : /* outputs */
-                : /* inputs */
-                /* %0 */ "r"(patpix[i+1024][j]),
-                /* %1 */ "r"(patpix[i][j]),
-                /* %2 */ "r"(&vram[(i<<4)|(j<<1)])
-                : /* clobbers */
-                "r0", "r1", "r2"
-            );
-#elif defined(CPU_COLDFIRE)
+#if defined(CPU_COLDFIRE)
             asm volatile (
                 "move.b  (%2),%%d2      \n"
                 "move.b  (1,%2),%%d1    \n"
@@ -229,85 +166,7 @@ static void updatepatpix(void)
                     patpix[i+1024][j][7-k];
 #endif
         }
-#if CONFIG_CPU == SH7034
-        asm volatile (
-            "mov.l   @%0,r0         \n"
-            "mov.l   @(4,%0),r1     \n"
-            "mov.l   r0,@(56,%1)    \n"
-            "mov.l   r1,@(60,%1)    \n"
-            "mov.l   @(8,%0),r0     \n"
-            "mov.l   @(12,%0),r1    \n"
-            "mov.l   r0,@(48,%1)    \n"
-            "mov.l   r1,@(52,%1)    \n"
-            "mov.l   @(16,%0),r0    \n"
-            "mov.l   @(20,%0),r1    \n"
-            "mov.l   r0,@(40,%1)    \n"
-            "mov.l   r1,@(44,%1)    \n"
-            "mov.l   @(24,%0),r0    \n"
-            "mov.l   @(28,%0),r1    \n"
-            "mov.l   r0,@(32,%1)    \n"
-            "mov.l   r1,@(36,%1)    \n"
-            "mov.l   @(32,%0),r0    \n"
-            "mov.l   @(36,%0),r1    \n"
-            "mov.l   r0,@(24,%1)    \n"
-            "mov.l   r1,@(28,%1)    \n"
-            "mov.l   @(40,%0),r0    \n"
-            "mov.l   @(44,%0),r1    \n"
-            "mov.l   r0,@(16,%1)    \n"
-            "mov.l   r1,@(20,%1)    \n"
-            "mov.l   @(48,%0),r0    \n"
-            "mov.l   @(52,%0),r1    \n"
-            "mov.l   r0,@(8,%1)     \n"
-            "mov.l   r1,@(12,%1)    \n"
-            "mov.l   @(56,%0),r0    \n"
-            "mov.l   @(60,%0),r1    \n"
-            "mov.l   r0,@%1         \n"
-            "mov.l   r1,@(4,%1)     \n"
-
-            "add     %2,%0          \n"
-            "add     %2,%1          \n"
-
-            "mov.l   @%0,r0         \n"
-            "mov.l   @(4,%0),r1     \n"
-            "mov.l   r0,@(56,%1)    \n"
-            "mov.l   r1,@(60,%1)    \n"
-            "mov.l   @(8,%0),r0     \n"
-            "mov.l   @(12,%0),r1    \n"
-            "mov.l   r0,@(48,%1)    \n"
-            "mov.l   r1,@(52,%1)    \n"
-            "mov.l   @(16,%0),r0    \n"
-            "mov.l   @(20,%0),r1    \n"
-            "mov.l   r0,@(40,%1)    \n"
-            "mov.l   r1,@(44,%1)    \n"
-            "mov.l   @(24,%0),r0    \n"
-            "mov.l   @(28,%0),r1    \n"
-            "mov.l   r0,@(32,%1)    \n"
-            "mov.l   r1,@(36,%1)    \n"
-            "mov.l   @(32,%0),r0    \n"
-            "mov.l   @(36,%0),r1    \n"
-            "mov.l   r0,@(24,%1)    \n"
-            "mov.l   r1,@(28,%1)    \n"
-            "mov.l   @(40,%0),r0    \n"
-            "mov.l   @(44,%0),r1    \n"
-            "mov.l   r0,@(16,%1)    \n"
-            "mov.l   r1,@(20,%1)    \n"
-            "mov.l   @(48,%0),r0    \n"
-            "mov.l   @(52,%0),r1    \n"
-            "mov.l   r0,@(8,%1)     \n"
-            "mov.l   r1,@(12,%1)    \n"
-            "mov.l   @(56,%0),r0    \n"
-            "mov.l   @(60,%0),r1    \n"
-            "mov.l   r0,@%1         \n"
-            "mov.l   r1,@(4,%1)     \n"
-            : /* outputs */
-            : /* inputs */
-            /* %0 */ "r"(patpix[i][0]),
-            /* %1 */ "r"(patpix[i+2048][0]),
-            /* %2 */ "r"(1024*64)
-            : /* clobbers */
-            "r0", "r1"
-        );
-#elif defined(CPU_COLDFIRE)
+#if defined(CPU_COLDFIRE)
         asm volatile (
             "movem.l (%0),%%d0-%%d3     \n"
             "move.l  %%d0,%%d4          \n"
@@ -888,10 +747,11 @@ static void spr_scan(void)
 
 void lcd_begin(void)
 {
+    fb_data *lcd_fb = get_framebuffer();
 #if defined(HAVE_LCD_MODES) && (HAVE_LCD_MODES & LCD_MODE_PAL256)
-    vdest=(unsigned char*)rb->lcd_framebuffer;
+    vdest=(unsigned char*)lcd_fb;
 #else
-    vdest=rb->lcd_framebuffer;
+    vdest=lcd_fb;
 #endif
 
 #ifdef HAVE_LCD_COLOR
@@ -1025,6 +885,9 @@ void lcd_refreshline(void)
         return;
 #endif
 
+#if defined(HAVE_LCD_MODES) && (HAVE_LCD_MODES & LCD_MODE_PAL256)
+    fb_data *lcd_fb = get_framebuffer();
+#endif
     updatepatpix();
 
     L = R_LY;
@@ -1122,9 +985,9 @@ void lcd_refreshline(void)
 
 #if defined(HAVE_LCD_MODES) && (HAVE_LCD_MODES & LCD_MODE_PAL256)
         if(options.scaling==3) {
-            rb->lcd_blit_pal256((unsigned char*)rb->lcd_framebuffer,(LCD_WIDTH-160)/2, (LCD_HEIGHT-144)/2, (LCD_WIDTH-160)/2, (LCD_HEIGHT-144)/2, 160, 144);
+            rb->lcd_blit_pal256((unsigned char*)lcd_fb,(LCD_WIDTH-160)/2, (LCD_HEIGHT-144)/2, (LCD_WIDTH-160)/2, (LCD_HEIGHT-144)/2, 160, 144);
         } else {
-            rb->lcd_blit_pal256((unsigned char*)rb->lcd_framebuffer,0,0,0,0,LCD_WIDTH,LCD_HEIGHT);
+            rb->lcd_blit_pal256((unsigned char*)lcd_fb,0,0,0,0,LCD_WIDTH,LCD_HEIGHT);
         }
 #else
         if(options.scaling==3) {
@@ -1157,21 +1020,23 @@ static void updatepalette(int i)
     fb_data px;
 
     c = (lcd.pal[i<<1] | ((int)lcd.pal[(i<<1)|1] << 8)) & 0x7FFF;
+#if LCD_PIXELFORMAT == RGB565 || LCD_PIXELFORMAT == RGB565SWAPPED
+    /* extract color channels to 5 bit red and blue, and 6 bit green */
+    r = c & 0x001F;
+    g = (c & 0x03E0) >> 4;
+    b = c >> 10;
+    g |= (g >> 5);
+    px = FB_RGBPACK_LCD(r, g, b);
+#else
+    /* extract color channels and normalize to 8-bit */
     r = (c & 0x001F) << 3;
     g = (c & 0x03E0) >> 2;
-    b = (c & 0x7C00) >> 7;
+    b = c >> 7;
     r |= (r >> 5);
     g |= (g >> 5);
     b |= (b >> 5);
-
-    r = (r >> fb.cc[0].r) << fb.cc[0].l;
-    g = (g >> fb.cc[1].r) << fb.cc[1].l;
-    b = (b >> fb.cc[2].r) << fb.cc[2].l;
-
-    c = r|g|b;
-
-    px = FB_SCALARPACK_LCD(c);
-
+    px = FB_RGBPACK(r, g, b);
+#endif
     /* updatepalette might get called, but the pallete does not necessarily
      *  need to be updated.
      */

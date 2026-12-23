@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by David Bryant
  *
@@ -38,6 +37,7 @@
 
 #include "config.h"
 
+        .syntax         unified
         .text
         .align
         .global         decorr_stereo_pass_cont_arm

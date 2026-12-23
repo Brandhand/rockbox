@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Marcin Bukat
  *
@@ -538,10 +537,4 @@ void main(void)
         last_event = event;
     }
 
-}
-
-/* These functions are present in the firmware library, but we reimplement
-   them here because the originals do a lot more than we want */
-void screen_dump(void)
-{
 }

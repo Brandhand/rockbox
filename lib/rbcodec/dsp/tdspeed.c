@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Nicolas Pitre <nico@cam.org>
  * Copyright (C) 2006-2007 by Stéphane Doyon <s.doyon@videotron.ca>
@@ -27,6 +26,9 @@
 #include "dsp-util.h"
 #include "dsp_proc_entry.h"
 #include "tdspeed.h"
+#if defined(ROCKBOX) && !defined(WARBLE)
+#include "settings.h"
+#endif
 
 #ifndef assert
 #define assert(cond)
@@ -41,7 +43,6 @@
 #define MAX_INPUTCOUNT       512 /* Max input count so dst doesn't overflow */
 #define FIXED_BUFCOUNT      3072 /* 48KHz factor 3.0 */
 #define FIXED_OUTBUFCOUNT   4096
-#define NBUFFERS 4
 
 enum tdspeed_ops
 {
@@ -65,9 +66,9 @@ static struct tdspeed_state_s
     int32_t *ovl_buff[2];   /* overlap buffer (L+R) */
 } tdspeed_state;
 
-static int32_t *buffers[NBUFFERS] = { NULL, NULL, NULL, NULL };
+static int32_t *buffers[TDSPEED_NBUFFERS] = { NULL, NULL, NULL, NULL };
 
-static const int buffer_sizes[NBUFFERS] =
+static const int buffer_sizes[TDSPEED_NBUFFERS] =
 {
     FIXED_BUFCOUNT * sizeof(int32_t),
     FIXED_BUFCOUNT * sizeof(int32_t),
@@ -403,6 +404,9 @@ void dsp_set_timestretch(int32_t percent)
 
     struct dsp_config *dsp = dsp_get_config(CODEC_IDX_AUDIO);
     dsp_configure(dsp, TIMESTRETCH_SET_FACTOR, percent);
+#if defined(ROCKBOX) && !defined(WARBLE) /* filter out invalid by grabbing the value actually set */
+    global_status.resume_speed = st->factor;
+#endif
 }
 
 /* Return the timestretch ratio */
@@ -522,9 +526,12 @@ static intptr_t tdspeed_new_format(struct dsp_proc_entry *this,
     (void)this;
 }
 
-static void INIT_ATTR tdspeed_dsp_init(struct tdspeed_state_s *st,
-                                       enum dsp_ids dsp_id)
+void dsp_timestretch_init(struct dsp_config *dsp, unsigned int dsp_id)
 {
+    (void)dsp;
+
+    struct tdspeed_state_s *st = &tdspeed_state;
+
     /* everything is at 100% until dsp_set_timestretch is called with
        some other value and timestretch is enabled at the time */
     if (dsp_id == CODEC_IDX_AUDIO)
@@ -543,16 +550,12 @@ static intptr_t tdspeed_configure(struct dsp_proc_entry *this,
 
     switch (setting)
     {
-    case DSP_INIT:
-        tdspeed_dsp_init(st, (enum dsp_ids)value);
-        break;
-
     case DSP_FLUSH:
         tdspeed_flush();
         break;
 
     case DSP_PROC_INIT:
-        if (!tdspeed_alloc_buffers(buffers, buffer_sizes, NBUFFERS))
+        if (!tdspeed_alloc_buffers(buffers, buffer_sizes, TDSPEED_NBUFFERS))
             return -1; /* fail the init */
 
         st->this = this;
@@ -564,7 +567,7 @@ static intptr_t tdspeed_configure(struct dsp_proc_entry *this,
         st->this = NULL;
         st->factor = PITCH_SPEED_100;
         dsp_outbuf.remcount = 0;
-        tdspeed_free_buffers(buffers, NBUFFERS);
+        tdspeed_free_buffers(buffers, TDSPEED_NBUFFERS);
         break;
 
     case DSP_PROC_NEW_FORMAT:

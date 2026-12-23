@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Stepan Moskovchenko
  *
@@ -25,32 +24,7 @@
 
 #define BUF_SIZE 16384 /* 64 kB output buffers */
 #define NBUF   2
-
-#ifndef SIMULATOR
-
-#if (HW_SAMPR_CAPS & SAMPR_CAP_22)  /* use 22050Hz if we can */
-#define SAMPLE_RATE SAMPR_22        /* 22050 */
-#else
-#define SAMPLE_RATE SAMPR_44        /* 44100 */
-#endif
-
-/* Some of the pp based targets can't handle too many voices
-   mainly because they have to use 44100Hz sample rate, this could be
-   improved to increase MAX_VOICES for targets that can do 22kHz */
-#ifdef CPU_PP
-#define MAX_VOICES 16
-#elif (CONFIG_PLATFORM & PLATFORM_HOSTED)
-#define MAX_VOICES 48
-#else
-#define MAX_VOICES 24 /* Note: 24 midi channels is the minimum general midi spec implementation */
-#endif /* CPU_PP */
-
-#else   /* Simulator requires 44100Hz, and we can afford to use more voices */
-
-#define SAMPLE_RATE SAMPR_44
-#define MAX_VOICES 48
-
-#endif
+#define MAX_SAMPLES 512
 
 #define BYTE unsigned char
 
@@ -153,7 +127,7 @@ void * readData(int file, int len);
 #define malloc(n) my_malloc(n)
 void * my_malloc(int size);
 
-extern struct SynthObject voices[MAX_VOICES];
+extern struct SynthObject voices[48]; /* 48: maximum possible max_voices */
 
 extern int chVol[16];       /* Channel volume                */
 extern int chPan[16];       /* Channel panning               */
@@ -171,6 +145,8 @@ extern struct GPatch * drumSet[128];
 
 extern struct MIDIfile * mf;
 
+extern int sample_rate;
+extern int max_voices;
 extern int number_of_samples;
 extern int playing_time IBSS_ATTR;
 extern int samples_this_second IBSS_ATTR;

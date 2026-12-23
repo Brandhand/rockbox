@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Linus Nielsen Feltzing
  *
@@ -37,6 +36,7 @@ struct configdata
         int *int_p;
         bool *bool_p;
         char *string;
+        int32_t *int32_p;
     };             /* Pointer to value, a union of the possible types */
     char *name;    /* Pointer to the name of the item */
     char **values; /* List of strings for enums, NULL if not enum */
@@ -45,10 +45,10 @@ struct configdata
 /* configfile_save - Given configdata entries this function will
    create a config file with these entries, destroying any
    previous config file of the same name */
-int configfile_save(const char *filename, struct configdata *cfg,
+int configfile_save(const char *filename, const struct configdata *cfg,
                     int num_items, int version);
 
-int configfile_load(const char *filename, struct configdata *cfg,
+int configfile_load(const char *filename, const struct configdata *cfg,
                     int num_items, int min_version);
 
 /* configfile_get_value - Given a key name, this function will

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 by Tomer Shalev
  *
@@ -21,20 +20,12 @@
 #ifndef USB_HID_H
 #define USB_HID_H
 
-#include "usb_ch9.h"
 #include "usb_core.h"
+#include "usb_class_driver.h"
 #include "usb_hid_usage_tables.h"
-
-int usb_hid_request_endpoints(struct usb_class_driver *drv);
-int usb_hid_set_first_interface(int interface);
-int usb_hid_get_config_descriptor(unsigned char *dest, int max_packet_size);
-void usb_hid_init_connection(void);
-void usb_hid_init(void);
-void usb_hid_disconnect(void);
-void usb_hid_transfer_complete(int ep, int dir, int status, int length);
-bool usb_hid_control_request(struct usb_ctrlrequest* req, unsigned char* dest);
 
 void usb_hid_send(usage_page_t usage_page, int id);
 
-#endif
+extern struct usb_class_driver usb_cdrv_hid;
 
+#endif

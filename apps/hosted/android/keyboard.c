@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Jonathan Gordon
  *
@@ -82,8 +81,9 @@ static void kdb_init(void)
         sleep(HZ/10);
 }
 
-int kbd_input(char* text, int buflen)
+int kbd_input(char* text, int buflen, ucschar_t *kbd)
 {
+	(void)kbd;
     JNIEnv e            = *env_ptr;
     jstring str         = e->NewStringUTF(env_ptr, text);
     jstring ok_text     = e->NewStringUTF(env_ptr, str(LANG_KBD_OK));
@@ -99,14 +99,14 @@ int kbd_input(char* text, int buflen)
     if (accepted)
     {
         utf8_string = e->GetStringUTFChars(env_ptr, new_string, 0);
-        strlcpy(text, utf8_string, buflen);
+        strmemccpy(text, utf8_string, buflen);
         e->ReleaseStringUTFChars(env_ptr, new_string, utf8_string);
         e->DeleteGlobalRef(env_ptr, new_string);
     }
     e->DeleteLocalRef(env_ptr, str);
     e->DeleteLocalRef(env_ptr, ok_text);
     e->DeleteLocalRef(env_ptr, cancel_text);
-    
+
     return !accepted; /* return 0 on success */
 }
 

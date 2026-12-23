@@ -4,7 +4,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 
 TLSFLIB_DIR := $(ROOTDIR)/lib/tlsf
@@ -15,7 +14,8 @@ TLSFLIB := $(BUILDDIR)/lib/libtlsf.a
 OTHER_SRC += $(TLSFLIB_SRC)
 INCLUDES += -I$(TLSFLIB_DIR)/src
 
-TLSFLIBFLAGS = $(CFLAGS) -fstrict-aliasing -ffunction-sections $(SHARED_CFLAGS)
+TLSFLIBFLAGS = $(CFLAGS) -fstrict-aliasing -ffunction-sections $(SHARED_CFLAGS) $(MODULE_CFLAGS) \
+               -DHAVE_CONFIG_H
 
 # Enable statistics in the sim
 ifneq ($(findstring sdl-sim, $(APP_TYPE)), sdl-sim)

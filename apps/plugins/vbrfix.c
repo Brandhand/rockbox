@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2004 Linus Nielsen Feltzing
  *
@@ -26,11 +25,21 @@ static char   *audiobuf;
 static size_t audiobuflen;
 unsigned char xingbuf[1500];
 char tmpname[MAX_PATH];
+static long last_talk = 0;
 
 static void xingupdate(int percent)
 {
     rb->lcd_putsf(0, 1, "%d%%", percent);
     rb->lcd_update();
+    if (rb->global_settings->talk_menu)
+    {
+        long now = *(rb->current_tick) / HZ;
+        if (now - last_talk >= 5)
+        {
+            rb->talk_value_decimal(percent, UNIT_PERCENT, 0, false);
+            last_talk = now;
+        }
+    }
 }
 
 static int insert_data_in_file(const char *fname, int fpos, char *buf, int num_bytes)
@@ -38,7 +47,7 @@ static int insert_data_in_file(const char *fname, int fpos, char *buf, int num_b
     int readlen;
     int rc;
     int orig_fd, fd;
-    
+
     rb->snprintf(tmpname, MAX_PATH, "%s.tmp", fname);
 
     orig_fd = rb->open(fname, O_RDONLY);
@@ -60,7 +69,7 @@ static int insert_data_in_file(const char *fname, int fpos, char *buf, int num_b
             rb->close(orig_fd);
             return 10*readlen - 3;
         }
-        
+
         rc = rb->write(fd, audiobuf, readlen);
         if(rc < 0) {
             rb->close(fd);
@@ -68,7 +77,7 @@ static int insert_data_in_file(const char *fname, int fpos, char *buf, int num_b
             return 10*rc - 4;
         }
     }
-    
+
     /* Now insert the data into the file */
     rc = rb->write(fd, buf, num_bytes);
     if(rc < 0) {
@@ -93,7 +102,7 @@ static int insert_data_in_file(const char *fname, int fpos, char *buf, int num_b
             return 10*rc - 8;
         }
     } while(readlen > 0);
-    
+
     rb->close(fd);
     rb->close(orig_fd);
 
@@ -108,13 +117,19 @@ static int insert_data_in_file(const char *fname, int fpos, char *buf, int num_b
     if(rc < 0) {
         return 10*rc - 9;
     }
-    
+
     return 0;
 }
 
 static void fileerror(int rc)
 {
-    rb->splashf(HZ*2, "File error: %d", rc);
+    if (rb->global_settings->talk_menu) {
+        rb->talk_id(LANG_FILE_ERROR, true);
+        rb->talk_value_decimal(rc, UNIT_INT, 0, true);
+        rb->talk_force_enqueue_next();
+    }
+
+    rb->splashf(HZ*2, rb->str(LANG_FILE_ERROR), rc); /* (voiced above) */
 }
 
 static const unsigned char empty_id3_header[] =
@@ -128,7 +143,6 @@ static bool vbr_fix(const char *selected_file)
     struct mp3entry entry;
     int fd;
     int rc;
-    int flen;
     int num_frames;
     int numbytes;
     int framelen;
@@ -140,33 +154,31 @@ static bool vbr_fix(const char *selected_file)
 
     xingupdate(0);
 
-    rc = rb->mp3info(&entry, selected_file);
-    if(rc < 0) {
+    rc = rb->get_metadata(&entry, -1, selected_file);
+    if(!rc) {
         fileerror(rc);
         return true;
     }
-    
+
     fd = rb->open(selected_file, O_RDWR);
     if(fd < 0) {
         fileerror(fd);
         return true;
     }
 
-    flen = rb->lseek(fd, 0, SEEK_END);
-
     xingupdate(0);
 
     num_frames = rb->count_mp3_frames(fd, entry.first_frame_offset,
-                                      flen, xingupdate, audiobuf, audiobuflen);
+                                      entry.filesize, xingupdate, audiobuf, audiobuflen);
 
     if(num_frames) {
         /* Note: We don't need to pass a template header because it will be
            taken from the mpeg stream */
         framelen = rb->create_xing_header(fd, entry.first_frame_offset,
-                                          flen, xingbuf, num_frames, 0,
+                                          entry.filesize, xingbuf, num_frames, 0,
                                           0, xingupdate, true,
                                           audiobuf, audiobuflen);
-        
+
         /* Try to fit the Xing header first in the stream. Replace the existing
            VBR header if there is one, else see if there is room between the
            ID3 tag and the first MP3 frame. */
@@ -184,7 +196,7 @@ static bool vbr_fix(const char *selected_file)
 
             unused_space =
                 entry.first_frame_offset - entry.id3v2len - framelen;
-            
+
             /* Fill the unused space with 0's (using the MP3 buffer)
                and write it to the file */
             if(unused_space)
@@ -205,55 +217,57 @@ static bool vbr_fix(const char *selected_file)
                 fileerror(rc);
                 return true;
             }
-            
+
             rb->close(fd);
         } else {
             /* If not, insert some space. If there is an ID3 tag in the
                file we only insert just enough to squeeze the Xing header
                in. If not, we insert an additional empty ID3 tag of 4K. */
-            
+
             rb->close(fd);
-            
+
             /* Nasty trick alert! The insert_data_in_file() function
                uses the MP3 buffer when copying the data. We assume
                that the ID3 tag isn't longer than 1MB so the xing
                buffer won't be overwritten. */
-            
+
             if(entry.first_frame_offset) {
                 DEBUGF("Inserting %d bytes\n", framelen);
                 numbytes = framelen;
             } else {
                 DEBUGF("Inserting 4096+%d bytes\n", framelen);
                 numbytes = 4096 + framelen;
-                
+
                 rb->memset(audiobuf + 0x100000, 0, numbytes);
-                
+
                 /* Insert the ID3 header */
                 rb->memcpy(audiobuf + 0x100000, empty_id3_header,
                            sizeof(empty_id3_header));
             }
-            
+
             /* Copy the Xing header */
             rb->memcpy(audiobuf + 0x100000 + numbytes - framelen,
                        xingbuf, framelen);
-            
+
             rc = insert_data_in_file(selected_file,
                                      entry.first_frame_offset,
                                      audiobuf + 0x100000, numbytes);
-            
+
             if(rc < 0) {
                 fileerror(rc);
                 return true;
             }
         }
-        
+
         xingupdate(100);
     }
     else
     {
+        rb->close(fd);
+
         /* Not a VBR file */
         DEBUGF("Not a VBR file\n");
-        rb->splash(HZ*2, "Not a VBR file");
+        rb->splash(HZ*2, ID2P(LANG_NOT_A_VBR_FILE));
     }
 
     return false;
@@ -261,12 +275,16 @@ static bool vbr_fix(const char *selected_file)
 
 enum plugin_status plugin_start(const void *parameter)
 {
+    last_talk = *(rb->current_tick) / HZ;
 
     if (!parameter)
         return PLUGIN_ERROR;
 
+    if (!rb->yesno_pop_confirm(ID2P(LANG_REALLY_OVERWRITE)))
+        return PLUGIN_OK;
+
     audiobuf = rb->plugin_get_audio_buffer(&audiobuflen);
-    
+
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
     rb->cpu_boost(true);
 #endif

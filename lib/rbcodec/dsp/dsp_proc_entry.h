@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2012 Michael Sevakis
  *
@@ -103,7 +102,7 @@ typedef void (*dsp_proc_fn_type)(struct dsp_proc_entry *this,
  *
  * default settings:
  *  .data    = 0
- *  .process = NULL
+ *  .process = dsp_empty_process (dsp_core.c)
  *
  * DSP_PROC_INIT handler just has to change what it needs to change. It may
  * also be modified at any time to implement the stage's demands.
@@ -127,6 +126,8 @@ typedef intptr_t (*dsp_proc_config_fn_type)(struct dsp_proc_entry *this,
                                             struct dsp_config *dsp,
                                             unsigned int setting,
                                             intptr_t value);
+typedef void (*dsp_proc_init_fn_type)(struct dsp_config *dsp,
+                                      unsigned int dsp_id);
 
 /* Enable/disable a processing stage - not to be called during processing
  * by processing code! */
@@ -158,7 +159,7 @@ void dsp_proc_set_in_place(struct dsp_config *dsp, enum dsp_proc_ids id,
 #define DSP_PRINT_FORMAT(id, format) \
     DEBUGF("DSP format- " #id "\n"                      \
            "  ver:%u ch:%u fb:%u os:%u hz:%u chz:%u\n", \
-           (unsigned int)(format).version               \
+           (unsigned int)(format).version,              \
            (unsigned int)(format).num_channels,         \
            (unsigned int)(format).frac_bits,            \
            (unsigned int)(format).output_scale,         \

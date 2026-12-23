@@ -1,0 +1,7 @@
+Files under this directory were imported from libiap
+(https://github.com/mojyack/libiap) at commit
+ad06cdfc66f5db55d16b741df265269309105af3.
+
+libiap is no longer developed there. Rockbox is now its upstream, so make
+changes here, and do not sync from that repository: doing so would revert
+the changes made in Rockbox since the import.

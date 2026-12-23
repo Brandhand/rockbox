@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Daniel Ankers
  * Copyright (C) 2009 Rob Purchase
@@ -19,17 +18,13 @@
  * KIND, either express or implied.
  *
  ****************************************************************************/
-#include "sd.h"
+#include "config.h"
 #include "system.h"
 #include <string.h>
 #include "gcc_extensions.h"
 #include "sdmmc.h"
 #include "storage.h"
 #include "led.h"
-#include "thread.h"
-#include "disk.h"
-#include "ata_idle_notify.h"
-#include "usb.h"
 
 #if defined(HAVE_INTERNAL_SD) && defined(HAVE_HOTSWAP)
 #define CARD_NUM_INTERNAL 0
@@ -55,9 +50,6 @@
 /* for compatibility */
 static long last_disk_activity = -1;
 
-/** static, private data **/ 
-static bool initialized = false;
-
 static long next_yield = 0;
 #define MIN_YIELD_PERIOD 1000
 
@@ -80,14 +72,13 @@ static struct sd_card_status sd_status[NUM_DRIVES] =
 #endif
 };
 
-/* Shoot for around 75% usage */
-static long sd_stack [(DEFAULT_STACK_SIZE*2 + 0x1c0)/sizeof(long)];
-static const char         sd_thread_name[] = "sd";
 static struct mutex       sd_mtx SHAREDBSS_ATTR;
-static struct event_queue sd_queue;
 
+#ifdef CONFIG_STORAGE_MULTI
 static int sd_first_drive = 0;
-
+#else
+#define sd_first_drive 0
+#endif
 
 static bool sd_poll_status(unsigned int trigger, long timeout)
 {
@@ -112,19 +103,19 @@ static bool sd_poll_status(unsigned int trigger, long timeout)
     return true;
 }
 
-static int sd_command(unsigned int cmd, unsigned int arg, 
+static int sd_command(unsigned int cmd, unsigned int arg,
                       unsigned long* response, unsigned int resp_type)
 {
     int sdi_cmd = cmd;
-    
+
     sdi_cmd |= (127<<12) | (1<<11); /* max wait time | enable */
-    
+
     if (resp_type)
     {
         /* response type & response required flag */
         sdi_cmd |= (resp_type<<7) | (1<<6);
     }
-    
+
     if (cmd == SD_READ_SINGLE_BLOCK ||
         cmd == SD_READ_MULTIPLE_BLOCK ||
         cmd == SD_WRITE_BLOCK ||
@@ -132,18 +123,18 @@ static int sd_command(unsigned int cmd, unsigned int arg,
     {
         sdi_cmd |= (1<<10); /* request data transfer */
     }
-    
+
     if (!sd_poll_status(SDISTATUS_CMD_PATH_RDY, 100000))
         return -EC_COMMAND;
-    
+
     SDIARGU = arg;
     SDICMD = sdi_cmd;
-    
+
     udelay(10);
-    
+
     if (response == NULL)
         return 0;
-    
+
     if (!sd_poll_status(SDISTATUS_RESP_RCVD, 100000))
         return -EC_COMMAND;
 
@@ -158,7 +149,7 @@ static int sd_command(unsigned int cmd, unsigned int arg,
     {
         response[0] = SDIRSPARGU0;
     }
-    
+
     return 0;
 }
 
@@ -216,22 +207,19 @@ static inline bool card_detect_target(void)
 
 static int sd1_oneshot_callback(struct timeout *tmo)
 {
-    (void)tmo;
-
     /* This is called only if the state was stable for 300ms - check state
      * and post appropriate event. */
-    if (card_detect_target())
-        queue_broadcast(SYS_HOTSWAP_INSERTED, 0);
-    else
-        queue_broadcast(SYS_HOTSWAP_EXTRACTED, 0);
-
+    queue_broadcast(card_detect_target() ? SYS_HOTSWAP_INSERTED :
+                                           SYS_HOTSWAP_EXTRACTED,
+                    sd_first_drive + CARD_NUM_SLOT);
     return 0;
+    (void)tmo;
 }
 
 void EXT0(void)
 {
     static struct timeout sd1_oneshot;
-    
+
     timeout_register(&sd1_oneshot, sd1_oneshot_callback, (3*HZ/10), 0);
 }
 
@@ -259,7 +247,7 @@ bool sd_removable(IF_MD_NONVOID(int card_no))
     const int card_no = 0;
 #endif
     (void)card_no;
-    
+
     return false;
 }
 
@@ -270,7 +258,7 @@ static void sd_init_device(int card_no)
 {
     int ret;
     unsigned long response;
-    
+
     /* Initialise card data as blank */
     memset(currcard, 0, sizeof(*currcard));
 
@@ -293,7 +281,7 @@ static void sd_init_device(int card_no)
 #endif
 
     ret = sd_command(SD_GO_IDLE_STATE, 0, NULL, SDICMD_RES_TYPE1);
-    
+
     if (ret < 0)
         goto card_init_error;
 
@@ -301,30 +289,30 @@ static void sd_init_device(int card_no)
     SDICLK = (1<<12) | 59;
 
     sd_command(SD_SEND_IF_COND, 0x1aa, &response, SDICMD_RES_TYPE3);
-    
+
     if (!sd_poll_status(SDISTATUS_CMD_PATH_RDY, 100000))
         goto card_init_error;
-    
+
     currcard->ocr = 0;
-    
+
     long start_tick = current_tick;
-    
+
     while ((currcard->ocr & (1<<31)) == 0
             && TIME_BEFORE(current_tick, start_tick + HZ))
     {
         udelay(100);
         sd_command(SD_APP_CMD, 0, NULL, SDICMD_RES_TYPE1);
-        
+
         int arg = 0x100000 | ((response == 0x1aa) ? (1<<30):0);
         sd_command(SD_APP_OP_COND, arg, &currcard->ocr, SDICMD_RES_TYPE3);
     }
-    
+
     if ((currcard->ocr & (1<<31)) == 0)
     {
         ret = -EC_POWER_UP;
         goto card_init_error;
     }
-    
+
     ret = sd_command
         (SD_ALL_SEND_CID, 0, currcard->cid, SDICMD_RES_TYPE2);
 
@@ -333,39 +321,39 @@ static void sd_init_device(int card_no)
 
     ret = sd_command
         (SD_SEND_RELATIVE_ADDR, 0, &currcard->rca, SDICMD_RES_TYPE1);
-    
+
     if (ret < 0)
         goto card_init_error;
-    
+
     ret = sd_command
         (SD_SEND_CSD, currcard->rca, currcard->csd, SDICMD_RES_TYPE2);
-    
+
     if (ret < 0)
         goto card_init_error;
-    
+
     sd_parse_csd(currcard);
 
     ret = sd_command
         (SD_SELECT_CARD, currcard->rca, NULL, SDICMD_RES_TYPE1);
-    
+
     if (ret < 0)
         goto card_init_error;
 
     ret = sd_command
         (SD_APP_CMD, currcard->rca, NULL, SDICMD_RES_TYPE1);
-    
+
     if (ret < 0)
         goto card_init_error;
 
     ret = sd_command             /* 4 bit */
         (SD_SET_BUS_WIDTH, currcard->rca | 2, NULL, SDICMD_RES_TYPE1);
-    
+
     if (ret < 0)
         goto card_init_error;
 
     ret = sd_command
         (SD_SET_BLOCKLEN, currcard->blocksize, NULL, SDICMD_RES_TYPE1);
-    
+
     if (ret < 0)
         goto card_init_error;
 
@@ -397,7 +385,7 @@ static void sd_select_device(int card_no)
     }
 }
 
-int sd_read_sectors(IF_MD(int card_no,) unsigned long start, int incount,
+int sd_read_sectors(IF_MD(int card_no,) sector_t start, int incount,
                      void* inbuf)
 {
 #ifndef HAVE_MULTIDRIVE
@@ -427,23 +415,24 @@ sd_read_retry:
         ret = currcard->initialized;
         goto sd_read_error;
     }
-    
+
     last_disk_activity = current_tick;
 
     ret = sd_wait_for_state(SD_TRAN, EC_TRAN_READ_ENTRY);
-    
+
     if (ret < 0)
         goto sd_read_error;
-    
+
     /* Use full SD clock for data transfer (PCK_SDMMC) */
     SDICLK = (1<<13) | (1<<12); /* bypass divider | enable */
-            
+
     /*  Block count | FIFO count | Block size (2^9) | 4-bit bus */
     SDIDCTRL = (incount << 13) | (4<<8) | (9<<4) | (1<<2);
     SDIDCTRL |= (1<<12);    /* nReset */
-    
+
     SDIDCTRL2 = (1<<2); /* multi block, read */
 
+    // XXX 64-bit
     if (currcard->ocr & (1<<30))
         ret = sd_command(SD_READ_MULTIPLE_BLOCK, start, NULL, SDICMD_RES_TYPE1);
     else
@@ -511,7 +500,7 @@ sd_read_error:
     }
 }
 
-int sd_write_sectors(IF_MD(int card_no,) unsigned long start, int count,
+int sd_write_sectors(IF_MD(int card_no,) sector_t start, int count,
                       const void* outbuf)
 {
 /* Write support is not finished yet */
@@ -549,21 +538,22 @@ sd_write_retry:
         ret = currcard->initialized;
         goto sd_write_error;
     }
-    
+
     ret = sd_wait_for_state(SD_TRAN, EC_TRAN_WRITE_ENTRY);
-    
+
     if (ret < 0)
         goto sd_write_error;
 
     /* Use full SD clock for data transfer (PCK_SDMMC) */
     SDICLK = (1<<13) | (1<<12); /* bypass divider | enable */
-            
+
     /* Block count | FIFO count | Block size (2^9) | 4-bit bus */
     SDIDCTRL = (count<<13) | (4<<8) | (9<<4) | (1<<2);
     SDIDCTRL |= (1<<12);    /* nReset */
-    
+
     SDIDCTRL2 = (1<<2) | (1<<1); /* multi block, write */
 
+    // XXX 64-bit
     if (currcard->ocr & (1<<30))
         ret = sd_command(SD_WRITE_MULTIPLE_BLOCK, start, NULL, SDICMD_RES_TYPE1);
     else
@@ -589,7 +579,7 @@ sd_write_retry:
         else
         {
             int tmp_buf[4];
-            
+
             memcpy(tmp_buf, outbuf, 16);
 
             SDIWDATA = tmp_buf[0];
@@ -642,71 +632,6 @@ sd_write_error:
     }
 }
 
-static void sd_thread(void) NORETURN_ATTR;
-static void sd_thread(void)
-{
-    struct queue_event ev;
-    bool idle_notified = false;
-    
-    while (1)
-    {
-        queue_wait_w_tmo(&sd_queue, &ev, HZ);
-
-        switch ( ev.id ) 
-        {
-#ifdef HAVE_HOTSWAP
-        case SYS_HOTSWAP_INSERTED:
-        case SYS_HOTSWAP_EXTRACTED:;
-            int success = 1;
-
-            /* Release "by force" */
-            disk_unmount(sd_first_drive + CARD_NUM_SLOT); 
-
-            mutex_lock(&sd_mtx); /* lock-out card activity */
-
-            /* Force card init for new card, re-init for re-inserted one or
-             * clear if the last attempt to init failed with an error. */
-            card_info[CARD_NUM_SLOT].initialized = 0;
-            sd_status[CARD_NUM_SLOT].retry = 0; 
-
-            mutex_unlock(&sd_mtx);
-
-            if (ev.id == SYS_HOTSWAP_INSERTED)
-                success = disk_mount(sd_first_drive + CARD_NUM_SLOT);
-
-            if (success)
-                queue_broadcast(SYS_FS_CHANGED, 0);
-
-            break;
-#endif /* HAVE_HOTSWAP */
-
-        case SYS_TIMEOUT:
-            if (TIME_BEFORE(current_tick, last_disk_activity+(3*HZ)))
-            {
-                idle_notified = false;
-            }
-            else
-            {
-                /* never let a timer wrap confuse us */
-                next_yield = USEC_TIMER;
-
-                if (!idle_notified)
-                {
-                    call_storage_idle_notifys(false);
-                    idle_notified = true;
-                }
-            }
-            break;
-
-        case SYS_USB_CONNECTED:
-            usb_acknowledge(SYS_USB_CONNECTED_ACK);
-            /* Wait until the USB cable is extracted again */
-            usb_wait_for_disconnect(&sd_queue);
-            break;
-        }
-    }
-}
-
 void sd_enable(bool on)
 {
     if(on)
@@ -722,15 +647,14 @@ void sd_enable(bool on)
         PCLK_SDMMC &= ~PCK_EN;
     }
 }
-    
+
 int sd_init(void)
 {
+    static bool initialized = false;
     int ret = 0;
-    
+
     if (!initialized)
         mutex_init(&sd_mtx);
-
-    mutex_lock(&sd_mtx);
 
     led(false);
 
@@ -754,13 +678,8 @@ int sd_init(void)
         /* Configure card power(?) GPIO as output */
         GPIOC_DIR |= (1<<24);
 
-        queue_init(&sd_queue, true);
-        create_thread(sd_thread, sd_stack, sizeof(sd_stack), 0,
-            sd_thread_name IF_PRIO(, PRIORITY_USER_INTERFACE)
-            IF_COP(, CPU));
-        
         sleep(HZ/10);
-        
+
 #ifdef HAVE_HOTSWAP
         /* Configure interrupts for the card slot */
         TMODE &= ~EXT0_IRQ_MASK; /* edge-triggered */
@@ -768,8 +687,6 @@ int sd_init(void)
         IEN |= EXT0_IRQ_MASK; /* enable the interrupt */
 #endif
     }
-
-    mutex_unlock(&sd_mtx);
 
     return ret;
 }
@@ -780,7 +697,7 @@ long sd_last_disk_activity(void)
 }
 
 tCardInfo *card_get_info_target(int card_no)
-{    
+{
     return &card_info[card_no];
 }
 
@@ -790,16 +707,12 @@ int sd_num_drives(int first_drive)
 {
     /* Store which logical drive number(s) we have been assigned */
     sd_first_drive = first_drive;
-    
+
 #if defined(HAVE_INTERNAL_SD) && defined(HAVE_HOTSWAP)
     return 2;
 #else
     return 1;
 #endif
-}
-
-void sd_sleepnow(void)
-{
 }
 
 bool sd_disk_is_active(void)
@@ -818,3 +731,28 @@ int sd_spinup_time(void)
 }
 
 #endif /* CONFIG_STORAGE_MULTI */
+
+int sd_event(long id, intptr_t data)
+{
+    int rc = 0;
+
+    switch (id)
+    {
+#ifdef HAVE_HOTSWAP
+    case SYS_HOTSWAP_INSERTED:
+    case SYS_HOTSWAP_EXTRACTED:
+        mutex_lock(&sd_mtx);
+        /* Force card init for new card, re-init for re-inserted one or
+         * clear if the last attempt to init failed with an error. */
+        card_info[data].initialized = 0;
+        sd_status[data].retry = 0;
+        mutex_unlock(&sd_mtx);
+        break;
+#endif /* HAVE_HOTSWAP */
+    default:
+        rc = storage_event_default_handler(id, data, last_disk_activity, STORAGE_SD_BIT);
+        break;
+    }
+
+    return rc;
+}

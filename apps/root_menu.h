@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Copyright (C) 2007 Jonathan Gordon
 *
@@ -55,7 +54,7 @@ enum {
     GO_TO_FM,
 #endif
     GO_TO_RECENTBMARKS,
-    GO_TO_PICTUREFLOW,
+    GO_TO_PLUGIN,
     /* Do Not add any items above here unless you want it to be able to 
        be the "start screen" after a boot up. The setting in settings_list.c
        will need editing if this is the case. */

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing
  *
@@ -48,18 +47,14 @@
 #define FAT_MAX_TRANSFER_SIZE 256
 #endif
 
-/* still experimental? */
-/* increasing this will increase the total memory used by the cache; the
-   cache, as noted in disk_cache.h, has other minimum requirements that may
-   prevent reducing its number of entries in order to compensate */
-#ifndef SECTOR_SIZE
-#define SECTOR_SIZE 512
-#endif
-
 /**
  ****************************************************************************/
 
+#ifdef STORAGE_64BIT_SECTOR
+#define INVALID_SECNUM     (0xfffffffffffffffeull) /* sequential, not FAT */
+#else
 #define INVALID_SECNUM     (0xfffffffeul) /* sequential, not FAT */
+#endif
 #define FAT_MAX_FILE_SIZE  (0xfffffffful) /* 2^32-1 bytes */
 #define MAX_DIRENTRIES     65536
 #define MAX_DIRECTORY_SIZE (MAX_DIRENTRIES*32) /* 2MB max size */
@@ -97,13 +92,15 @@ struct fat_direntry
 
 /* cursor structure used for scanning directories; holds the last-returned
    entry information */
+#define FAT_DIRSCAN_RW_VAL (0u - 1u)
+
 struct fat_dirscan_info
 {
     unsigned int entry;         /* short dir entry index in parent */
     unsigned int entries;       /* number of dir entries used */
 };
 
-#define FAT_RW_VAL  (0u - 1)
+#define FAT_FILE_RW_VAL  (0ul - 1ul)
 
 /* basic FAT file information about where to find a file and who houses it */
 struct fat_file
@@ -121,7 +118,7 @@ struct fat_filestr
 {
     struct fat_file *fatfilep;  /* common file information */
     long          lastcluster;  /* cluster of last access */
-    unsigned long lastsector;   /* sector of last access */
+    sector_t lastsector;   /* sector of last access */
     long          clusternum;   /* cluster number of last access */
     unsigned long sectornum;    /* sector number within current cluster */
     bool          eof;          /* end-of-file reached */
@@ -133,7 +130,6 @@ int fat_create_file(struct fat_file *parent, const char *name,
                     struct fat_direntry *fatent);
 bool fat_dir_is_parent(const struct fat_file *dir, const struct fat_file *file);
 bool fat_file_is_same(const struct fat_file *file1, const struct fat_file *file2);
-int fat_fstat(struct fat_file *file, struct fat_direntry *entry);
 int fat_open(const struct fat_file *parent, long startcluster,
              struct fat_file *file);
 int fat_open_rootdir(IF_MV(int volume,) struct fat_file *dir);
@@ -146,16 +142,26 @@ enum fat_remove_op           /* what should fat_remove(), remove? */
 int fat_remove(struct fat_file *file, enum fat_remove_op what);
 int fat_rename(struct fat_file *parent, struct fat_file *file,
                const unsigned char *newname);
+int fat_modtime(struct fat_file *parent, struct fat_file *file,
+                time_t modtime);
+
+#if defined(MAX_VARIABLE_LOG_SECTOR)
+int fat_file_sector_size(IF_MV_NONVOID(const struct fat_file *file));
+#else
+#define fat_file_sector_size(__file) SECTOR_SIZE
+#endif
 
 /** File stream functions **/
 int fat_closewrite(struct fat_filestr *filestr, uint32_t size,
                    struct fat_direntry *fatentp);
 void fat_filestr_init(struct fat_filestr *filestr, struct fat_file *file);
-unsigned long fat_query_sectornum(const struct fat_filestr *filestr);
+sector_t fat_query_sectornum(const struct fat_filestr *filestr);
 long fat_readwrite(struct fat_filestr *filestr, unsigned long sectorcount,
                    void *buf, bool write);
 void fat_rewind(struct fat_filestr *filestr);
 int fat_seek(struct fat_filestr *filestr, unsigned long sector);
+void fat_seek_to_stream(struct fat_filestr *filestr,
+                        const struct fat_filestr *filestr_seek_to);
 int fat_truncate(const struct fat_filestr *filestr);
 
 /** Directory stream functions **/
@@ -170,15 +176,14 @@ int fat_mount(IF_MV(int volume,) IF_MD(int drive,) unsigned long startsector);
 int fat_unmount(IF_MV_NONVOID(int volume));
 
 /** Debug screen stuff **/
-#ifdef MAX_LOG_SECTOR_SIZE
+#if defined(MAX_VIRT_SECTOR_SIZE) || defined(MAX_VARIABLE_LOG_SECTOR)
 int fat_get_bytes_per_sector(IF_MV_NONVOID(int volume));
-#endif /* MAX_LOG_SECTOR_SIZE */
+#endif /* MAX_VIRT_SECTOR_SIZE || MAX_VARIABLE_LOG_SECTOR */
 unsigned int fat_get_cluster_size(IF_MV_NONVOID(int volume));
 void fat_recalc_free(IF_MV_NONVOID(int volume));
-bool fat_size(IF_MV(int volume,) unsigned long *size, unsigned long *free);
+bool fat_size(IF_MV(int volume,) sector_t *size, sector_t *free);
 
 /** Misc. **/
-time_t fattime_mktime(uint16_t fatdate, uint16_t fattime);
 void fat_empty_fat_direntry(struct fat_direntry *entry);
 void fat_init(void);
 

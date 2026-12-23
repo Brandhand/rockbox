@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by James Espinoza
  *
@@ -21,17 +20,21 @@
 #ifndef __IMX31L_H__
 #define __IMX31L_H__
 
+#if !defined(__ASSEMBLER__)
+#include <stdint.h>
+#endif
+
 /* Most(if not all) of these defines are copied from Nand-Boot v4 provided w/ the Imx31 Linux Bsp*/
 
-#define REG8_PTR_T  volatile unsigned char *
-#define REG16_PTR_T volatile unsigned short *
-#define REG32_PTR_T volatile unsigned long *
+#define REG8_PTR_T  volatile uint8_t *
+#define REG16_PTR_T volatile uint16_t *
+#define REG32_PTR_T volatile uint32_t *
 
 /* Place in the section with the framebuffer */
 #define TTB_BASE_ADDR (CSD0_BASE_ADDR + (MEMORYSIZE*0x100000) - TTB_SIZE)
 #define TTB_SIZE      (0x4000)
 #define IRAM_SIZE     (0x4000)
-#define TTB_BASE      ((unsigned long *)TTB_BASE_ADDR)
+#define TTB_BASE      ((uint32_t *)TTB_BASE_ADDR)
 #define FRAME_SIZE    (240*320*2)
 /* Rockbox framebuffer address, not retail OS */
 #define FRAME_PHYS_ADDR (TTB_BASE_ADDR - FRAME_SIZE)
@@ -78,7 +81,7 @@
 #define UART5_BASE_ADDR         0x43FB4000
 #define ECT_IP1_BASE_ADDR       0x43FB8000
 #define ECT_IP2_BASE_ADDR       0x43FBC000
- 
+
 /*
  * SPBA
  */
@@ -1160,7 +1163,9 @@
 #define L2_CACHE_INV_LINE_REG           0x770
 #define L2_CACHE_INV_WAY_REG            0x77C
 #define L2_CACHE_CLEAN_LINE_REG         0x7B0
+#define L2_CACHE_CLEAN_WAY_REG          0x7BC
 #define L2_CACHE_CLEAN_INV_LINE_REG     0x7F0
+#define L2_CACHE_CLEAN_INV_WAY_REG      0x7FC
 
 #define L2CC_CACHE_SYNC                 (*(REG32_PTR_T)(L2CC_BASE_ADDR+L2_CACHE_SYNC_REG))
 
@@ -1803,14 +1808,14 @@
 #define MX31EVB_CS_UART_BASE        (CS4_BASE_ADDR + 0x00010000)
 
 #define REDBOOT_IMAGE_SIZE              0x40000
- 
+
 #define SDRAM_WORKAROUND_FULL_PAGE
- 
+
 #define ARMHIPG_208_52_52         /* ARM: 208MHz, HCLK=IPG=52MHz*/
 #define ARMHIPG_52_52_52          /* ARM: 52MHz, HCLK=IPG=52MHz*/
 #define ARMHIPG_399_66_66
 #define ARMHIPG_399_133_66
- 
+
 /* MX31 EVB SDRAM is from 0x80000000, 64M */
 #define SDRAM_BASE_ADDR                 CSD0_BASE_ADDR
 #define SDRAM_SIZE                      0x04000000
@@ -1829,5 +1834,7 @@
 /* Timer frequency */
 /* timer is based on ipg_clk */
 #define TIMER_FREQ (66000000)
+
+#define HAVE_DBG_PORTS
 
 #endif /* __IMX31L_H__ */

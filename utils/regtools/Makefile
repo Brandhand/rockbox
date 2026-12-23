@@ -2,8 +2,9 @@ DEFINES=
 CC?=gcc
 CXX?=g++
 LD?=g++
-CFLAGS=-g -std=c99 -Wall $(DEFINES) -Ilib
-CXXFLAGS=-g -Wall $(DEFINES) -Ilib
+INCLUDE=-Iinclude/
+CFLAGS=-g -std=c99 -Wall $(DEFINES) $(INCLUDE)
+CXXFLAGS=-g -std=c++11 -Wall $(DEFINES) $(INCLUDE)
 LDFLAGS=-Llib -lsocdesc `xml2-config --libs`
 SRC=$(wildcard *.c)
 SRCXX=$(wildcard *.cpp)
@@ -23,3 +24,4 @@ $(LIB):
 
 clean:
 	rm -fr $(EXEC)
+	make -C lib clean

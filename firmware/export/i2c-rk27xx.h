@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 by Bertrik Sikken
  *
@@ -24,7 +23,7 @@
 
 #include "config.h"
 
-void i2c_init(void);
+void i2c_init(void) INIT_ATTR;
 int i2c_write(unsigned char slave, int address, int len, const unsigned char *data);
 int i2c_read(unsigned char slave, int address, int len, unsigned char *data);
 

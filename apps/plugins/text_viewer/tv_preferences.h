@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Gilles Roux
  *               2003 Garrett Derner
@@ -93,10 +92,11 @@ struct tv_preferences {
 
     bool statusbar;
 
-#ifdef HAVE_LCD_BITMAP
+    bool night_mode;
+
     unsigned char font_name[MAX_PATH];
     int font_id;
-#endif
+
     unsigned char file_name[MAX_PATH];
 };
 

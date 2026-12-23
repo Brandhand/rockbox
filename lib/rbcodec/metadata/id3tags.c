@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Daniel Stenberg
  *
@@ -20,7 +19,7 @@
  ****************************************************************************/
 /*
  * Parts of this code has been stolen from the Ample project and was written
- * by David H�deman. It has since been extended and enhanced pretty much by
+ * by David Härdeman. It has since been extended and enhanced pretty much by
  * all sorts of friendly Rockbox people.
  *
  */
@@ -43,9 +42,7 @@
 
 #include "metadata.h"
 #include "mp3data.h"
-#if CONFIG_CODEC == SWCODEC
 #include "metadata_common.h"
-#endif
 #include "metadata_parsers.h"
 #include "misc.h"
 
@@ -91,9 +88,6 @@ static const char* const genres[] = {
     "Synthpop"
 };
 
-#if CONFIG_CODEC != SWCODEC
-static
-#endif
 char* id3_get_num_genre(unsigned int genre_num)
 {
     if (genre_num < ARRAYLEN(genres))
@@ -166,7 +160,8 @@ struct tag_resolver {
 
 static bool global_ff_found;
 
-static int unsynchronize(char* tag, int len, bool *ff_found)
+#define unsynchronize id3_unsynchronize
+int id3_unsynchronize(char* tag, int len, bool *ff_found)
 {
     int i;
     unsigned char c;
@@ -191,7 +186,7 @@ static int unsynchronize(char* tag, int len, bool *ff_found)
             wp++;
         }
     }
-    return (long)wp - (long)tag;
+    return (intptr_t)wp - (intptr_t)tag;
 }
 
 static int unsynchronize_frame(char* tag, int len)
@@ -247,7 +242,12 @@ static int skip_unsynched(int fd, int len)
 /* parse numeric value from string */
 static int parsetracknum( struct mp3entry* entry, char* tag, int bufferpos )
 {
-    entry->tracknum = atoi( tag );
+    if (strlen(tag)) {
+        char *p = NULL;
+        int tracknum = strtol(tag, &p, 10);
+        if (!(tracknum == 0 && (errno || *p)))
+            entry->tracknum = tracknum;
+    }
     return bufferpos;
 }
 
@@ -304,33 +304,34 @@ static int parsealbumart( struct mp3entry* entry, char* tag, int bufferpos )
     if(entry->has_embedded_albumart)
         return bufferpos;
 
-    /* we currently don't support unsynchronizing albumart */
-    if (entry->albumart.type == AA_TYPE_UNSYNC)
-        return bufferpos;
+    bool unsync = entry->albumart.type == AA_FLAG_ID3_UNSYNC;
 
     entry->albumart.type = AA_TYPE_UNKNOWN;
 
     char *start = tag;
     /* skip text encoding */
     tag += 1;
+    static const char *img_options[] = {"jpeg", "jpg", "png", NULL};
 
     if (memcmp(tag, "image/", 6) == 0)
     {
         /* ID3 v2.3+ */
         tag += 6;
-        if (strcmp(tag, "jpeg") == 0)
+        int tg_op = string_option(tag, img_options, false);
+
+        if (tg_op == 0) /*jpeg*/
         {
             entry->albumart.type = AA_TYPE_JPG;
             tag += 5;
         }
-        else if (strcmp(tag, "jpg") == 0)
+        else if (tg_op == 1) /*jpg*/
         {
             /* image/jpg is technically invalid, but it does occur in
              * the wild */
             entry->albumart.type = AA_TYPE_JPG;
             tag += 4;
         }
-        else if (strcmp(tag, "png") == 0)
+        else if (tg_op == 2) /*png*/
         {
             entry->albumart.type = AA_TYPE_PNG;
             tag += 4;
@@ -346,15 +347,53 @@ static int parsealbumart( struct mp3entry* entry, char* tag, int bufferpos )
         tag += 3;
     }
 
+    /* what was read of the frame ends with a nil, at end */
+    char *end = entry->id3v2buf + bufferpos - 1;
+
     if (entry->albumart.type != AA_TYPE_UNKNOWN)
     {
         /* skip picture type */
         tag += 1;
-        /* skip description */
-        tag = strchr(tag, '\0') + 1;
-        /* fixup offset&size for image data */
-        entry->albumart.pos  += tag - start;
+        /* skip description: in UTF-16 (encodings 1 and 2) it ends with
+         * two nils at an even offset, otherwise with one */
+        if (*start == 0x01 || *start == 0x02)
+        {
+            while (tag + 1 < end && (tag[0] != '\0' || tag[1] != '\0'))
+                tag += 2;
+            tag += 2;
+        }
+        else if (tag < end)
+        {
+            tag = strchr(tag, '\0') + 1;
+        }
+        else
+        {
+            tag = end + 1;
+        }
+        /* no end found before the end of what was read */
+        if (tag > end)
+            entry->albumart.type = AA_TYPE_UNKNOWN;
+    }
+
+    if (entry->albumart.type != AA_TYPE_UNKNOWN)
+    {
+        /* fixup offset&size for image data; in the file, an unsynchronised
+         * frame has a 0x00 after each 0xFF here that is followed by 0x00 or
+         * by 0xE0 and above */
+        int skip = tag - start;
+        if (unsync)
+        {
+            for (char *p = start; p < tag; p++)
+                if ((unsigned char)p[0] == 0xFF
+                    && ((unsigned char)p[1] >= 0xE0 || p[1] == 0))
+                    skip++;
+        }
+        entry->albumart.pos  += skip;
         entry->albumart.size -= tag - start;
+        if (unsync)
+        {
+            entry->albumart.type |= AA_FLAG_ID3_UNSYNC;
+        }
         /* check for malformed tag with no picture data */
         entry->has_embedded_albumart = (entry->albumart.size != 0);
     }
@@ -363,7 +402,7 @@ static int parsealbumart( struct mp3entry* entry, char* tag, int bufferpos )
 }
 #endif
 
-/* parse user defined text, looking for album artist and replaygain 
+/* parse user defined text, looking for album artist and replaygain
  * information.
  */
 static int parseuser( struct mp3entry* entry, char* tag, int bufferpos )
@@ -376,23 +415,20 @@ static int parseuser( struct mp3entry* entry, char* tag, int bufferpos )
         /* At least part of the value was read, so we can safely try to
          * parse it */
         value = tag + desc_len + 1;
-        
+
         if (!strcasecmp(tag, "ALBUM ARTIST")) {
             length = strlen(value) + 1;
             strlcpy(tag, value, length);
             entry->albumartist = tag;
-#if CONFIG_CODEC == SWCODEC
         } else {
             /* Call parse_replaygain(). */
             parse_replaygain(tag, value, entry);
-#endif
         }
     }
 
     return tag - entry->id3v2buf + length;
 }
 
-#if CONFIG_CODEC == SWCODEC
 /* parse RVA2 binary data and convert to replaygain information. */
 static int parserva2( struct mp3entry* entry, char* tag, int bufferpos)
 {
@@ -404,7 +440,7 @@ static int parserva2( struct mp3entry* entry, char* tag, int bufferpos)
     /* Only parse RVA2 replaygain tags if tag version == 2.4 and channel
      * type is master volume.
      */
-    if (entry->id3version == ID3_VER_2_4 && end_pos < bufferpos 
+    if (entry->id3version == ID3_VER_2_4 && end_pos < bufferpos
             && *value++ == 1) {
         long gain = 0;
         long peak = 0;
@@ -415,12 +451,12 @@ static int parserva2( struct mp3entry* entry, char* tag, int bufferpos)
         /* The RVA2 specification is unclear on some things (id string and
          * peak volume), but this matches how Quod Libet use them.
          */
-            
+
         gain = (int16_t) ((value[0] << 8) | value[1]);
         value += 2;
         peakbits = *value++;
         peakbytes = (peakbits + 7) / 8;
-    
+
         /* Only use the topmost 24 bits for peak volume */
         if (peakbytes > 3) {
             peakbytes = 3;
@@ -434,17 +470,19 @@ static int parserva2( struct mp3entry* entry, char* tag, int bufferpos)
                 peak <<= 8;
                 peak += *value++;
             }
-    
+
             peak <<= shift;
-    
+
             if (peakbits > 24) {
                 peak += *value >> (8 - shift);
             }
         }
-    
-        if (strcasecmp(tag, "album") == 0) {
+
+        static const char *tg_options[] = {"album", "track", NULL};
+        int tg_op = string_option(tag, tg_options, true);
+        if (tg_op == 0) { /*album*/
             album = true;
-        } else if (strcasecmp(tag, "track") != 0) {
+        } else if (tg_op != 1) { /*!track*/
             /* Only accept non-track values if we don't have any previous
              * value.
              */
@@ -452,13 +490,12 @@ static int parserva2( struct mp3entry* entry, char* tag, int bufferpos)
                 return start_pos;
             }
         }
-            
+
         parse_replaygain_int(album, gain, peak * 2, entry);
     }
 
     return start_pos;
 }
-#endif
 
 static int parsembtid( struct mp3entry* entry, char* tag, int bufferpos )
 {
@@ -466,7 +503,7 @@ static int parsembtid( struct mp3entry* entry, char* tag, int bufferpos )
     int desc_len = strlen(tag);
     /*DEBUGF("MBID len: %d\n", desc_len);*/
     /* Musicbrainz track IDs are always 36 chars long */
-    const size_t mbtid_len = 36; 
+    const size_t mbtid_len = 36;
 
     if ((tag - entry->id3v2buf + desc_len + 2) < bufferpos)
     {
@@ -505,8 +542,8 @@ static const struct tag_resolver taglist[] = {
     { "TP2",  3, offsetof(struct mp3entry, albumartist), NULL, false },
     { "TIT1", 4, offsetof(struct mp3entry, grouping), NULL, false },
     { "TT1",  3, offsetof(struct mp3entry, grouping), NULL, false },
-    { "COMM", 4, offsetof(struct mp3entry, comment), NULL, false }, 
-    { "COM",  3, offsetof(struct mp3entry, comment), NULL, false }, 
+    { "COMM", 4, offsetof(struct mp3entry, comment), NULL, false },
+    { "COM",  3, offsetof(struct mp3entry, comment), NULL, false },
     { "TCON", 4, offsetof(struct mp3entry, genre_string), &parsegenre, false },
     { "TCO",  3, offsetof(struct mp3entry, genre_string), &parsegenre, false },
 #ifdef HAVE_ALBUMART
@@ -514,9 +551,7 @@ static const struct tag_resolver taglist[] = {
     { "PIC",  3, 0, &parsealbumart, true },
 #endif
     { "TXXX", 4, 0, &parseuser, false },
-#if CONFIG_CODEC == SWCODEC
     { "RVA2", 4, 0, &parserva2, true },
-#endif
     { "UFID", 4, 0, &parsembtid, false },
 };
 
@@ -545,84 +580,174 @@ static int unicode_len(char encoding, const void* string)
     return len;
 }
 
-/* Checks to see if the passed in string is a 16-bit wide Unicode v2
+/* Checks if passed string can be treated as utf-8 string and process it accordingly */
+static bool parse_as_utf8(char* string, int *len)
+{
+    switch (string[0])
+    {
+        case 0x01: /* Unicode with or without BOM */
+        case 0x02:
+            return false;
+
+        case 0x00: /* Type 0x00 is ordinary ISO 8859-1 */
+            if (get_codepage() != UTF_8)
+                return false;
+        // fallthrough
+        case 0x03: /* UTF-8 encoded string */
+            (*len)--;
+            memmove(string, string + 1, *len);
+            return true;
+
+        default: /* Plain old string */
+            if (get_codepage() == UTF_8)
+            {
+                return true;
+            }
+            return false;
+    }
+}
+
+/* Must be called after parse_as_utf8. Checks to see if the passed in string is a 16-bit wide Unicode v2
    string.  If it is, we convert it to a UTF-8 string.  If it's not unicode,
-   we convert from the default codepage */
-static int unicode_munge(char* string, char* utf8buf, int *len) {
-    long tmp;
-    bool le = false;
-    int i = 0;
-    unsigned char *str = (unsigned char *)string;
-    int templen = 0;
-    unsigned char* utf8 = (unsigned char *)utf8buf;
+   we convert from the default codepage
+   NOTE: real UTF-8 buffer size is expected to be utf8buf_size + 1 (additional byte for string terminator) */
+static void unicode_munge(unsigned char* string, unsigned char* utf8buf, int *len, int utf8buf_size) {
+    unsigned char *str = string;
+    unsigned char* utf8 = utf8buf;
 
     switch (str[0]) {
-        case 0x00: /* Type 0x00 is ordinary ISO 8859-1 */
-            str++;
-            (*len)--;
-            utf8 = iso_decode(str, utf8, -1, *len);
-            *utf8 = 0;
-            *len = (unsigned long)utf8 - (unsigned long)utf8buf;
-            break;
-
         case 0x01: /* Unicode with or without BOM */
         case 0x02:
             (*len)--;
             str++;
-
+            bool le;
+            int i = 0;
             /* Handle frames with more than one string
                (needed for TXXX frames).*/
             do {
-                tmp = bytes2int(0, 0, str[0], str[1]);
-
-                /* Now check if there is a BOM
-                   (zero-width non-breaking space, 0xfeff)
-                   and if it is in little or big endian format */
-                if(tmp == 0xfffe) { /* Little endian? */
-                    le = true;
-                    str += 2;
-                    (*len)-=2;
-                } else if(tmp == 0xfeff) { /* Big endian? */
-                    str += 2;
-                    (*len)-=2;
-                } else
-                /* If there is no BOM (which is a specification violation),
-                   let's try to guess it. If one of the bytes is 0x00, it is
-                   probably the most significant one. */
-                    if(str[1] == 0)
-                        le = true;
+                if (utf16_has_bom(str, &le))
+                {
+                    str += BOM_UTF_16_SIZE;
+                    *len -= BOM_UTF_16_SIZE;
+                }
+                string = str;
 
                 while ((i < *len) && (str[0] || str[1])) {
-                    if(le)
-                        utf8 = utf16LEdecode(str, utf8, 1);
-                    else
-                        utf8 = utf16BEdecode(str, utf8, 1);
-
                     str+=2;
                     i += 2;
                 }
 
+                utf8 = utf16decode(string, utf8, (str-string)>>1 /*(str-string)/2*/, utf8buf_size, le);
                 *utf8++ = 0; /* Terminate the string */
-                templen += (strlen(&utf8buf[templen]) + 1);
+                utf8buf_size -= utf8 - utf8buf;
                 str += 2;
-                i+=2;
-            } while(i < *len);
-            *len = templen - 1;
+                i += 2;
+            } while(i < *len && utf8buf_size > 0);
+            *len = utf8 - utf8buf  - 1;
             break;
 
-        case 0x03: /* UTF-8 encoded string */
-            for(i=0; i < *len; i++)
-                utf8[i] = str[i+1];
+        /* case 0x03:  UTF-8 encoded string handled by parse_as_utf8 */
+
+        case 0x00: /* Type 0x00 is ordinary ISO 8859-1 */
+            str++;
             (*len)--;
-            break;
-
+        //fallthrough
         default: /* Plain old string */
-            utf8 = iso_decode(str, utf8, -1, *len);
+            utf8 = iso_decode_ex(str, utf8, -1, *len, utf8buf_size);
             *utf8 = 0;
-            *len = (unsigned long)utf8 - (unsigned long)utf8buf;
+            *len = utf8 - utf8buf;
             break;
     }
-    return 0;
+}
+
+/* Read the 10-byte header of the next of the "*size" bytes of ID3v2.3 or
+ * 2.4 frames at the file position.  Returns the size of the frame after
+ * the header, or -1 at the end. */
+static long id3_next_frame(int fd, long *size, bool v24,
+                           unsigned char *header)
+{
+    if (*size < 10 || read(fd, header, 10) != 10)
+        return -1;
+
+    long len = v24 ? (long)unsync(header[4], header[5], header[6], header[7])
+                   : (long)bytes2int(header[4], header[5],
+                                     header[6], header[7]);
+    *size -= 10 + len;
+    return (len < 0 || *size < 0) ? -1 : len;
+}
+
+#define ID3_CHAP_BUF 256
+
+/* Find the TIT2 frame in the "size" bytes of frames inside a CHAP frame and
+ * decode it into "title" (ID3_CHAP_BUF bytes), or leave it empty */
+static void id3_chapter_title(int fd, long size, bool v24,
+                              unsigned char *buf, unsigned char *title)
+{
+    long len;
+    while ((len = id3_next_frame(fd, &size, v24, buf)) >= 0)
+    {
+        if (!memcmp(buf, "TIT2", 4) && !buf[9] && len > 1)
+        {
+            int n = read(fd, buf, MIN(len, ID3_CHAP_BUF));
+            if (n <= 1)
+                return;
+
+            /* unicode_munge may look one UTF-16 unit past the end */
+            buf[n] = buf[n + 1] = 0;
+            if (parse_as_utf8((char *)buf, &n))
+            {
+                n = MIN(n, ID3_CHAP_BUF - 1);
+                memcpy(title, buf, n);
+                title[n] = 0;
+            }
+            else
+            {
+                unicode_munge(buf, title, &n, ID3_CHAP_BUF - 1);
+            }
+            return;
+        }
+
+        lseek(fd, len, SEEK_CUR);
+    }
+}
+
+/* Read the chapters from the "size" bytes of ID3v2.3 or 2.4 frames at the
+ * file position, as setid3v2title() found them, and call add() with the
+ * start in ms and the UTF-8 title of each.  Frames other than CHAP, and
+ * CHAP frames with format flags such as compression, are skipped. */
+void id3_read_chapters(int fd, int size, bool v24, chapter_add_fn *add,
+                       void *ctx)
+{
+    unsigned char buf[ID3_CHAP_BUF + 2];
+    unsigned char title[ID3_CHAP_BUF];
+    long left = size;
+    long len;
+
+    while ((len = id3_next_frame(fd, &left, v24, buf)) >= 0)
+    {
+        off_t next = lseek(fd, 0, SEEK_CUR) + len;
+
+        if (!memcmp(buf, "CHAP", 4) && !buf[9])
+        {
+            /* An element ID, then the start and end in ms and in bytes,
+             * then frames such as the title */
+            int n = read(fd, buf, MIN(len, ID3_CHAP_BUF));
+            unsigned char *id_end = n > 0 ? memchr(buf, 0, n) : NULL;
+            long used = id_end ? id_end + 17 - buf : len + 1;
+
+            if (used <= n)
+            {
+                unsigned long ms = bytes2int(id_end[1], id_end[2],
+                                             id_end[3], id_end[4]);
+                title[0] = 0;
+                lseek(fd, next - len + used, SEEK_SET);
+                id3_chapter_title(fd, len - used, v24, buf, title);
+                add(ctx, ms, (char *)title);
+            }
+        }
+
+        lseek(fd, next, SEEK_SET);
+    }
 }
 
 /*
@@ -670,15 +795,20 @@ bool setid3v1title(int fd, struct mp3entry *entry)
                 break;
 
             case 3:
+            {
+                /* the comment is 30 characters in v1.0, 28 in v1.1,
+                 * where a nil at 125 says the track number follows */
+                int len = buffer[125] ? 30 : 28;
                 /* kill trailing space in strings */
-                for (j=27; j && (ptr[j]==0 || ptr[j]==' '); j--)
+                for (j=len-1; j && (ptr[j]==0 || ptr[j]==' '); j--)
                     ptr[j] = 0;
                 /* convert string to utf8 */
                 utf8 = (unsigned char *)entry->id3v1buf[3];
-                utf8 = iso_decode(ptr, utf8, -1, 28);
+                utf8 = iso_decode(ptr, utf8, -1, len);
                 /* make sure string is terminated */
                 *utf8 = 0;
                 break;
+            }
 
             case 4:
                 ptr[4] = 0;
@@ -709,6 +839,54 @@ bool setid3v1title(int fd, struct mp3entry *entry)
     return true;
 }
 
+static bool is_cuesheet(char *tag, unsigned char *char_enc, unsigned char *cuesheet_offset)
+{
+    *char_enc = CHAR_ENC_ISO_8859_1;
+    /* [enc type]+"CUESHEET\0" = 10 */
+    *cuesheet_offset = 10;
+    const char* key = "CUESHEET";
+    const int key_size = 8;
+    // check and skip encoding type
+    switch (*(tag++))
+    {
+        case 0x01:
+        {
+            bool le;
+            if (!utf16_has_bom(tag, &le))
+                return false;
+
+            *char_enc = le ? CHAR_ENC_UTF_16_LE: CHAR_ENC_UTF_16_BE;
+            tag+= BOM_UTF_16_SIZE;
+            /* \1 + BOM(2) + C0U0E0S0H0E0E0T000 = 21 */
+            *cuesheet_offset = 21;
+            break;
+        }
+
+        case 0x02:
+            *char_enc = CHAR_ENC_UTF_16_BE;
+            /* \2 + 0C0U0E0S0H0E0E0T00 = 19 */
+            *cuesheet_offset = 19;
+            break;
+
+        case 0x03:
+            *char_enc = CHAR_ENC_UTF_8;
+        //fallthrough
+        case 0x00:
+            return !strncmp(tag, key, key_size);
+
+        default:
+            return false;
+    }
+
+    // check if UTF-16 string is variation of C0U0E0S0H0E0E0T or 0C0U0E0S0H0E0E0T
+    for (int i =0; i < key_size; ++i)
+    {
+        const char* utf16_char = &tag[(i << 1)];
+        if (*utf16_char + *(utf16_char + 1) != key[i])
+            return false;
+    }
+    return true;
+}
 
 /*
  * Sets the title of an MP3 entry based on its ID3v2 tag.
@@ -717,6 +895,9 @@ bool setid3v1title(int fd, struct mp3entry *entry)
  *            entry - the entry to set the title in
  *
  * Returns: true if a title was found and created, else false
+ *
+ * Assumes that the offset of file is at the start of the ID3 header.
+ * (if the header is at the begining of the file getid3v2len() will ensure this.)
  */
 void setid3v2title(int fd, struct mp3entry *entry)
 {
@@ -728,16 +909,16 @@ void setid3v2title(int fd, struct mp3entry *entry)
     unsigned char version;
     char *buffer = entry->id3v2buf;
     int bytesread = 0;
-    int buffersize = sizeof(entry->id3v2buf);
+    int buffersize;
     unsigned char global_flags;
     int flags;
     bool global_unsynch = false;
     bool unsynch = false;
-    int i, j;
+    int i;
     int rc;
-#if CONFIG_CODEC == SWCODEC
     bool itunes_gapless = false;
-#endif
+    int chapters = 0;
+    off_t chapters_pos = 0;
 
 #ifdef HAVE_ALBUMART
     entry->has_embedded_albumart = false;
@@ -749,8 +930,9 @@ void setid3v2title(int fd, struct mp3entry *entry)
     if(entry->id3v2len < 10)
         return;
 
-    /* Read the ID3 tag version from the header */
-    lseek(fd, 0, SEEK_SET);
+
+    /* Read the ID3 tag version from the header.
+       Assumes fd is already at the begining of the header */
     if(10 != read(fd, header, 10))
         return;
 
@@ -779,7 +961,7 @@ void setid3v2title(int fd, struct mp3entry *entry)
             return;
     }
     entry->id3version = version;
-    entry->tracknum = entry->year = entry->discnum = 0;
+    entry->year = entry->discnum = 0;
     entry->title = entry->artist = entry->album = NULL; /* FIXME incomplete */
 
     global_flags = header[5];
@@ -816,11 +998,26 @@ void setid3v2title(int fd, struct mp3entry *entry)
         global_unsynch = true;
     }
 
+    bool limit_tag_size = false;
+    uint32_t initial_pos = lseek(fd, 0, SEEK_CUR);
+    int  initial_size = size;
+
+retry_with_limit:
+    buffersize = sizeof(entry->id3v2buf) + sizeof(entry->id3v1buf);
+
+    if (limit_tag_size)
+    {
+        bufferpos = 0;
+        size = initial_size;
+        lseek(fd, initial_pos, SEEK_SET);
+        memset(buffer, 0, buffersize);
+    }
+
     /*
      * We must have at least minframesize bytes left for the
      * remaining frames to be interesting
      */
-    while (size >= minframesize && bufferpos < buffersize - 1) {
+    while (size >= minframesize) {
         flags = 0;
 
         /* Read frame header and check length */
@@ -844,6 +1041,28 @@ void setid3v2title(int fd, struct mp3entry *entry)
                  * size */
                 framelen = bytes2int(header[4], header[5],
                                      header[6], header[7]);
+            }
+
+            /* Chapters are read by the cuesheet code, from the first CHAP
+             * frame to the end of the last.  One chapter gives nothing
+             * to skip between.  A cuesheet tag takes precedence. */
+            if (!memcmp(header, "CHAP", 4) && !(flags & 0xff)
+                && !global_unsynch && framelen > 0)
+            {
+                enum character_encoding enc = version >= ID3_VER_2_4 ?
+                    CHAR_ENC_ID3V24_CHAP : CHAR_ENC_ID3V23_CHAP;
+                off_t end = lseek(fd, 0, SEEK_CUR) + framelen;
+
+                if (chapters++ == 0)
+                    chapters_pos = end - framelen - 10;
+                else if (!entry->has_embedded_cuesheet
+                         || entry->embedded_cuesheet.encoding == enc)
+                {
+                    entry->has_embedded_cuesheet = true;
+                    entry->embedded_cuesheet.pos = chapters_pos;
+                    entry->embedded_cuesheet.size = end - chapters_pos;
+                    entry->embedded_cuesheet.encoding = enc;
+                }
             }
         } else {
             if(6 != read(fd, header, 6))
@@ -899,13 +1118,13 @@ void setid3v2title(int fd, struct mp3entry *entry)
                 }
             }
         }
-        
+
         if (framelen == 0)
             continue;
 
         if (framelen < 0)
             return;
-        
+
         /* Keep track of the remaining frame size */
         totframelen = framelen;
 
@@ -917,7 +1136,7 @@ void setid3v2title(int fd, struct mp3entry *entry)
         /* Limit the maximum length of an id3 data item to ID3V2_MAX_ITEM_SIZE
            bytes. This reduces the chance that the available buffer is filled
            by single metadata items like large comments. */
-        if (ID3V2_MAX_ITEM_SIZE < framelen)
+        if (limit_tag_size && ID3V2_MAX_ITEM_SIZE < framelen)
             framelen = ID3V2_MAX_ITEM_SIZE;
 
         logf("id3v2 frame: %.4s", header);
@@ -955,8 +1174,22 @@ void setid3v2title(int fd, struct mp3entry *entry)
 
             if( !memcmp( header, tr->tag, tr->tag_length ) ) {
 
-                /* found a tag matching one in tagList, and not yet filled */
+                if (bufferpos >= buffersize - 1)
+                {
+                    if (limit_tag_size)
+                        return;
+
+                    limit_tag_size = true;
+                    goto retry_with_limit;
+                }
+
+                /* found a tag matching one in tagList */
                 tag = buffer + bufferpos;
+#ifdef HAVE_ALBUMART
+                /* where the frame starts: what read_unsynched() reads of
+                   the file can be longer than the framelen it returns */
+                off_t frame_pos = lseek(fd, 0, SEEK_CUR);
+#endif
 
                 if(global_unsynch && version <= ID3_VER_2_3)
                     bytesread = read_unsynched(fd, tag, framelen);
@@ -971,23 +1204,22 @@ void setid3v2title(int fd, struct mp3entry *entry)
                 if(unsynch || (global_unsynch && version >= ID3_VER_2_4))
                     bytesread = unsynchronize_frame(tag, bytesread);
 
-                /* the COMM frame has a 3 char field to hold an ISO-639-1 
+                /* the COMM frame has a 3 char field to hold an ISO-639-1
                  * language string and an optional short description;
                  * remove them so unicode_munge can work correctly
                  */
 
-                if((tr->tag_length == 4 && !memcmp( header, "COMM", 4)) ||
-                   (tr->tag_length == 3 && !memcmp( header, "COM", 3))) {
+                if (tr->offset == offsetof(struct mp3entry, comment)) {
                     int offset;
+                    if (buffersize - bufferpos <= 4)
+                        return; /* Error ?? */
+
                     if(bytesread >= 8 && !strncmp(tag+4, "iTun", 4)) {
-#if CONFIG_CODEC == SWCODEC
                         /* check for iTunes gapless information */
                         if(bytesread >= 12 && !strncmp(tag+4, "iTunSMPB", 8))
                             itunes_gapless = true;
                         else
-#endif
-                        /* ignore other with iTunes tags */
-                        break;
+                            break; /* ignore other with iTunes tags */
                     }
 
                     offset = 3 + unicode_len(*tag, tag + 4);
@@ -1000,60 +1232,43 @@ void setid3v2title(int fd, struct mp3entry *entry)
                 /* Attempt to parse Unicode string only if the tag contents
                    aren't binary */
                 if(!tr->binary) {
-                    /* UTF-8 could potentially be 3 times larger */
-                    /* so we need to create a new buffer         */
-                    char utf8buf[(3 * bytesread) + 1];
-
-                    unicode_munge( tag, utf8buf, &bytesread );
-
-                    if(bytesread >= buffersize - bufferpos)
-                        bytesread = buffersize - bufferpos - 1;
-
                     if ( /* Is it an embedded cuesheet? */
-                       (tr->tag_length == 4 && !memcmp(header, "TXXX", 4)) &&
-                       (bytesread >= 14 && !strncmp(utf8buf, "CUESHEET", 8))
+                       (ptag == NULL && tr->tag_length == 4 && !memcmp(header, "TXXX", 4)) &&
+                       (bytesread >= 14)
                     ) {
-                        unsigned char char_enc = 0;
-                        /* [enc type]+"CUESHEET\0" = 10 */
-                        unsigned char cuesheet_offset = 10;
-                        switch (tag[0]) {
-                            case 0x00:
-                                char_enc = CHAR_ENC_ISO_8859_1;
-                                break;
-                            case 0x01:
-                                tag++;
-                                if (!memcmp(tag,
-                                   BOM_UTF_16_BE, BOM_UTF_16_SIZE)) {
-                                    char_enc = CHAR_ENC_UTF_16_BE;
-                                } else if (!memcmp(tag,
-                                          BOM_UTF_16_LE, BOM_UTF_16_SIZE)) {
-                                    char_enc = CHAR_ENC_UTF_16_LE;
-                                }
-                                /* \1 + BOM(2) + C0U0E0S0H0E0E0T000 = 21 */
-                                cuesheet_offset = 21;
-                                break;
-                            case 0x02:
-                                char_enc = CHAR_ENC_UTF_16_BE;
-                                /* \2 + 0C0U0E0S0H0E0E0T00 = 19 */
-                                cuesheet_offset = 19;
-                                break;
-                            case 0x03:
-                                char_enc = CHAR_ENC_UTF_8;
-                                break;
+                        unsigned char char_enc;
+                        unsigned char cuesheet_offset;
+                        if (is_cuesheet(tag, &char_enc, &cuesheet_offset))
+                        {
+                            if (char_enc > 0) {
+                                entry->has_embedded_cuesheet = true;
+                                entry->embedded_cuesheet.pos = lseek(fd, 0, SEEK_CUR)
+                                    - framelen + cuesheet_offset;
+                                entry->embedded_cuesheet.size = totframelen
+                                    - cuesheet_offset;
+                                entry->embedded_cuesheet.encoding = char_enc;
+                            }
+                            break;
                         }
-                        if (char_enc > 0) {
-                            entry->has_embedded_cuesheet = true;
-                            entry->embedded_cuesheet.pos = lseek(fd, 0, SEEK_CUR)
-                                - framelen + cuesheet_offset;
-                            entry->embedded_cuesheet.size = totframelen
-                                - cuesheet_offset;
-                            entry->embedded_cuesheet.encoding = char_enc;
-                        }
-                        break;
                     }
 
-                    for (j = 0; j < bytesread; j++)
-                        tag[j] = utf8buf[j];
+                    if (!parse_as_utf8(tag, &bytesread))
+                    {
+                        /* UTF-8 could potentially be 4 times larger */
+                        /* so we need to create a new buffer         */
+                        int utf8_size = (4 * bytesread);
+                        if (utf8_size > ID3V2_BUF_SIZE)
+                        {
+                            //limit stack allocation to avoid stack overflow
+                            utf8_size = ID3V2_BUF_SIZE;
+                        }
+                        unsigned char utf8buf[utf8_size + 1];
+                        unicode_munge( (unsigned char *)tag, utf8buf, &bytesread, utf8_size);
+                        if(bytesread >= buffersize - bufferpos)
+                            bytesread = buffersize - bufferpos - 1;
+
+                        memcpy(tag, utf8buf, bytesread);
+                    }
 
                     /* remove trailing spaces */
                     while ( bytesread > 0 && isspace(tag[bytesread-1]))
@@ -1065,17 +1280,17 @@ void setid3v2title(int fd, struct mp3entry *entry)
                     break;
 
                 tag[bytesread] = 0;
-                bufferpos += bytesread + 1;
 
-#if CONFIG_CODEC == SWCODEC
                 /* parse the tag if it contains iTunes gapless info */
                 if (itunes_gapless)
                 {
                     itunes_gapless = false;
                     entry->lead_trim = get_itunes_int32(tag, 1);
                     entry->tail_trim = get_itunes_int32(tag, 2);
+                    break;
                 }
-#endif
+
+                bufferpos += bytesread + 1;
 
                 /* Note that parser functions sometimes set *ptag to NULL, so
                  * the "!*ptag" check here doesn't always have the desired
@@ -1092,14 +1307,11 @@ void setid3v2title(int fd, struct mp3entry *entry)
                     ((tr->tag_length == 4 && !memcmp( header, "APIC", 4)) ||
                      (tr->tag_length == 3 && !memcmp( header, "PIC" , 3))))
                 {
-                    if (unsynch || (global_unsynch && version <= ID3_VER_2_3))
-                        entry->albumart.type = AA_TYPE_UNSYNC;
-                    else
-                    {
-                        entry->albumart.pos = lseek(fd, 0, SEEK_CUR) - framelen;
-                        entry->albumart.size = totframelen;
-                        entry->albumart.type = AA_TYPE_UNKNOWN;
-                    }
+                    entry->albumart.pos = frame_pos;
+                    entry->albumart.size = totframelen;
+                    entry->albumart.type = (unsynch || (global_unsynch && version <= ID3_VER_2_3))
+                                           ? AA_FLAG_ID3_UNSYNC
+                                           : AA_TYPE_UNKNOWN;
                 }
 #endif
                 if( tr->ppFunc )
@@ -1109,7 +1321,7 @@ void setid3v2title(int fd, struct mp3entry *entry)
         }
 
         if( i == TAGLIST_SIZE ) {
-            /* no tag in tagList was found, or it was a repeat.
+            /* no tag in tagList was found,
                skip it using the total size */
 
             if(global_unsynch && version <= ID3_VER_2_3) {
@@ -1135,6 +1347,29 @@ void setid3v2title(int fd, struct mp3entry *entry)
 }
 
 /*
+ * Calculates the size of the ID3v1 tag if any.
+ *
+ * Arguments: file - the file to search for a tag.
+ *
+ * Returns: the size of the tag or 0 if none was found
+ */
+int getid3v1len(int fd)
+{
+    char buf[4];
+
+    if (-1 == lseek(fd, -128, SEEK_END))
+        return 0;
+
+    if (read(fd, buf, 3) != 3)
+        return 0;
+
+    if (strncmp(buf, "TAG", 3))
+        return 0;
+
+    return 128;
+}
+
+/*
  * Calculates the size of the ID3v2 tag.
  *
  * Arguments: file - the file to search for a tag.
@@ -1154,12 +1389,15 @@ int getid3v2len(int fd)
 
     /* Now check what the ID3v2 size field says */
     else
+    {
         if(read(fd, buf, 4) != 4)
             offset = 0;
         else
             offset = unsync(buf[0], buf[1], buf[2], buf[3]) + 10;
+    }
 
     logf("ID3V2 Length: 0x%x", offset);
+    lseek(fd, -10, SEEK_CUR);
     return offset;
 }
 
@@ -1180,7 +1418,7 @@ int main(int argc, char **argv)
     for(i=1; i<argc; i++) {
         struct mp3entry mp3;
         mp3.album = "Bogus";
-        if(mp3info(&mp3, argv[i], false)) {
+        if(!get_metadata(&mp3, -1, argv[i])) {
             printf("Failed to get %s\n", argv[i]);
             return 0;
         }

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006-2007 Robert Keevil
  *
@@ -43,22 +42,22 @@ static inline void piezo_hw_init(void)
 {
 #ifndef SIMULATOR
     /*logf("PIEZO: hw_init");*/
-    outl(inl(0x70000010) & ~0xc, 0x70000010);
-    outl(inl(0x6000600c) | 0x20000, 0x6000600c);    /* enable device */
+    DEV_INIT1 &= ~0xc;
+    DEV_EN |= DEV_PWM;
 #endif
 }
 
 static void piezo_hw_tick(unsigned int form_and_period)
 {
 #ifndef SIMULATOR
-    outl(0x80000000 | form_and_period, 0x7000a000); /* set pitch */
+    PWM0_CTRL = 0x80000000 | form_and_period;
 #endif
 }
 
 static inline void piezo_hw_stop(void)
 {
 #ifndef SIMULATOR
-    outl(0x0, 0x7000a000);    /* piezo off */
+    PWM0_CTRL = 0;
 #endif
 }
 
@@ -108,7 +107,7 @@ static void piezo_thread(void)
                 /*logf("USB: Piezo core");*/
                 piezo_hw_stop();
                 queue_clear(&piezo_queue);
-                usb_acknowledge(SYS_USB_CONNECTED_ACK);
+                usb_acknowledge(SYS_USB_CONNECTED_ACK, ev.data);
                 usb_wait_for_disconnect(&piezo_queue);
                 break ;
 #endif

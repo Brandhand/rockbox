@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2012 by Amaury Pouly
  *
@@ -25,7 +24,7 @@
 #include "backlight.h"
 #include "backlight-target.h"
 #include "pwm-imx233.h"
-#include "mpr121.h"
+#include "mpr121-zenxfi3.h"
 
 void backlight_hw_brightness(int brightness)
 {

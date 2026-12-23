@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Jonathan Gordon
  *
@@ -30,13 +29,15 @@
 #include "menu.h"
 #include "tree.h"
 #include "list.h"
-#ifdef HAVE_LCD_BITMAP
 #include "peakmeter.h"
-#endif
 #include "talk.h"
 #include "lcd.h"
 #ifdef HAVE_REMOTE_LCD
 #include "lcd-remote.h"
+#endif
+#ifdef HAVE_BACKLIGHT
+#include "mask_select.h"
+#include "splash.h"
 #endif
 #ifdef HAVE_TOUCHSCREEN
 #include "screens.h"
@@ -46,9 +47,32 @@
 #include "rbunicode.h"
 
 #ifdef HAVE_BACKLIGHT
-static int filterfirstkeypress_callback(int action,const struct menu_item_ex *this_item)
+static int selectivebacklight_callback(int action,
+                                       const struct menu_item_ex *this_item,
+                                       struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
+    switch (action)
+    {
+        case ACTION_EXIT_MENUITEM:
+        case ACTION_STD_MENU:
+        case ACTION_STD_CANCEL:
+            set_selective_backlight_actions(
+                                       global_settings.bl_selective_actions,
+                                       global_settings.bl_selective_actions_mask,
+                                       global_settings.bl_filter_first_keypress);
+            break;
+    }
+
+    return action;
+}
+
+static int filterfirstkeypress_callback(int action,
+                                        const struct menu_item_ex *this_item,
+                                        struct gui_synclist *this_list)
+{
+    /*(void)this_item;REMOVED*/
     switch (action)
     {
         case ACTION_EXIT_MENUITEM:
@@ -56,17 +80,50 @@ static int filterfirstkeypress_callback(int action,const struct menu_item_ex *th
 #ifdef HAVE_REMOTE_LCD
             set_remote_backlight_filter_keypress(
                                 global_settings.remote_bl_filter_first_keypress);
-#endif
-        
+#endif /* HAVE_REMOTE_LCD */
+            selectivebacklight_callback(action,this_item, this_list);/*uses Filter First KP*/
             break;
     }
+
     return action;
 }
+
+static int selectivebacklight_set_mask(void* param)
+{
+    (void)param;
+     int mask = global_settings.bl_selective_actions_mask;
+            struct s_mask_items maskitems[]={
+                                       {ID2P(LANG_ACTION_VOLUME)   , SEL_ACTION_VOL},
+                                       {ID2P(LANG_ACTION_PLAY), SEL_ACTION_PLAY},
+                                       {ID2P(LANG_ACTION_SEEK), SEL_ACTION_SEEK},
+                                       {ID2P(LANG_ACTION_SKIP), SEL_ACTION_SKIP},
+                     {ID2P(LANG_ACTION_DISABLE_UNMAPPED), SEL_ACTION_NOUNMAPPED}
+#if CONFIG_CHARGING
+                        ,{ID2P(LANG_ACTION_DISABLE_EXT_POWER), SEL_ACTION_NOEXT}
 #endif
+                                            };
+
+            mask = mask_select(mask, ID2P(LANG_BACKLIGHT_SELECTIVE)
+                                   , maskitems, ARRAYLEN(maskitems));
+
+            if (mask == SEL_ACTION_NONE ||  mask == SEL_ACTION_NOEXT)
+                global_settings.bl_selective_actions = false;
+            else if (global_settings.bl_selective_actions_mask != mask)
+                global_settings.bl_selective_actions = true;
+
+            global_settings.bl_selective_actions_mask = mask;
+
+    return true;
+}
+
+#endif /* HAVE_BACKLIGHT */
 #ifdef HAVE_LCD_FLIP
-static int flipdisplay_callback(int action,const struct menu_item_ex *this_item)
+static int flipdisplay_callback(int action,
+                                const struct menu_item_ex *this_item,
+                                struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
     switch (action)
     {
         case ACTION_EXIT_MENUITEM:
@@ -88,22 +145,34 @@ static int flipdisplay_callback(int action,const struct menu_item_ex *this_item)
 #ifdef HAVE_BACKLIGHT
 MENUITEM_SETTING(backlight_timeout, &global_settings.backlight_timeout, NULL);
 #if CONFIG_CHARGING
-MENUITEM_SETTING(backlight_timeout_plugged, 
+MENUITEM_SETTING(backlight_timeout_plugged,
                 &global_settings.backlight_timeout_plugged, NULL);
 #endif
-#ifdef HAS_BUTTON_HOLD
-MENUITEM_SETTING(backlight_on_button_hold, 
+
+MENUITEM_SETTING(backlight_on_button_hold,
                 &global_settings.backlight_on_button_hold, NULL);
-#endif
+
 MENUITEM_SETTING(caption_backlight, &global_settings.caption_backlight, NULL);
 #if    defined(HAVE_BACKLIGHT_FADING_INT_SETTING) \
     || defined(HAVE_BACKLIGHT_FADING_BOOL_SETTING)
 MENUITEM_SETTING(backlight_fade_in, &global_settings.backlight_fade_in, NULL);
 MENUITEM_SETTING(backlight_fade_out, &global_settings.backlight_fade_out, NULL);
 #endif
-MENUITEM_SETTING(bl_filter_first_keypress, 
-                    &global_settings.bl_filter_first_keypress, 
+MENUITEM_SETTING(bl_filter_first_keypress,
+                    &global_settings.bl_filter_first_keypress,
                     filterfirstkeypress_callback);
+
+MENUITEM_SETTING(bl_selective_actions,
+                 &global_settings.bl_selective_actions,
+                                                    selectivebacklight_callback);
+
+MENUITEM_FUNCTION(sel_backlight_mask, 0, ID2P(LANG_SETTINGS),
+                  selectivebacklight_set_mask, selectivebacklight_callback,
+                  Icon_Menu_setting);
+
+MAKE_MENU(sel_backlight, ID2P(LANG_BACKLIGHT_SELECTIVE),
+          NULL, Icon_Menu_setting, &bl_selective_actions, &sel_backlight_mask);
+
 #ifdef HAVE_LCD_SLEEP_SETTING
 MENUITEM_SETTING(lcd_sleep_after_backlight_off,
                 &global_settings.lcd_sleep_after_backlight_off, NULL);
@@ -111,18 +180,20 @@ MENUITEM_SETTING(lcd_sleep_after_backlight_off,
 #ifdef HAVE_BACKLIGHT_BRIGHTNESS
 MENUITEM_SETTING(brightness_item, &global_settings.brightness, NULL);
 #endif
+#ifdef HAVE_COMPOSITE_VIDEO_OUT
+MENUITEM_SETTING(composite_video_output,
+                 &global_settings.composite_video_output, NULL);
+#endif
 #endif /* HAVE_BACKLIGHT */
 #ifdef HAVE_LCD_CONTRAST
 MENUITEM_SETTING(contrast, &global_settings.contrast, NULL);
 #endif
-#ifdef HAVE_LCD_BITMAP
 #ifdef HAVE_LCD_INVERT
 MENUITEM_SETTING(invert, &global_settings.invert, NULL);
 #endif
 #ifdef HAVE_LCD_FLIP
 MENUITEM_SETTING(flip_display, &global_settings.flip_display, flipdisplay_callback);
 #endif
-#endif /* HAVE_LCD_BITMAP */
 
 /* now the actual menu */
 MAKE_MENU(lcd_settings,ID2P(LANG_LCD_MENU),
@@ -132,15 +203,14 @@ MAKE_MENU(lcd_settings,ID2P(LANG_LCD_MENU),
 # if CONFIG_CHARGING
             ,&backlight_timeout_plugged
 # endif
-# ifdef HAS_BUTTON_HOLD
             ,&backlight_on_button_hold
-# endif
             ,&caption_backlight
 #if    defined(HAVE_BACKLIGHT_FADING_INT_SETTING) \
     || defined(HAVE_BACKLIGHT_FADING_BOOL_SETTING)
             ,&backlight_fade_in, &backlight_fade_out
 #endif
             ,&bl_filter_first_keypress
+            ,&sel_backlight
 # ifdef HAVE_LCD_SLEEP_SETTING
             ,&lcd_sleep_after_backlight_off
 # endif
@@ -148,17 +218,18 @@ MAKE_MENU(lcd_settings,ID2P(LANG_LCD_MENU),
             ,&brightness_item
 # endif
 #endif /* HAVE_BACKLIGHT */
+#ifdef HAVE_COMPOSITE_VIDEO_OUT
+            ,&composite_video_output
+#endif
 #ifdef HAVE_LCD_CONTRAST
             ,&contrast
 #endif
-#ifdef HAVE_LCD_BITMAP
 # ifdef HAVE_LCD_INVERT
             ,&invert
 # endif
 # ifdef HAVE_LCD_FLIP
             ,&flip_display
 # endif
-#endif /* HAVE_LCD_BITMAP */
          );
 /*    LCD MENU                    */
 /***********************************/
@@ -167,38 +238,41 @@ MAKE_MENU(lcd_settings,ID2P(LANG_LCD_MENU),
 /********************************/
 /* Remote LCD settings menu     */
 #ifdef HAVE_REMOTE_LCD
-MENUITEM_SETTING(remote_backlight_timeout, 
+MENUITEM_SETTING(remote_backlight_timeout,
                     &global_settings.remote_backlight_timeout, NULL);
 
 #if CONFIG_CHARGING
-MENUITEM_SETTING(remote_backlight_timeout_plugged, 
+MENUITEM_SETTING(remote_backlight_timeout_plugged,
                     &global_settings.remote_backlight_timeout_plugged, NULL);
 #endif
 
 #ifdef HAS_REMOTE_BUTTON_HOLD
-MENUITEM_SETTING(remote_backlight_on_button_hold, 
+MENUITEM_SETTING(remote_backlight_on_button_hold,
                     &global_settings.remote_backlight_on_button_hold, NULL);
 #endif
 
-MENUITEM_SETTING(remote_caption_backlight, 
+MENUITEM_SETTING(remote_caption_backlight,
                     &global_settings.remote_caption_backlight, NULL);
-MENUITEM_SETTING(remote_bl_filter_first_keypress, 
-                    &global_settings.remote_bl_filter_first_keypress, 
+MENUITEM_SETTING(remote_bl_filter_first_keypress,
+                    &global_settings.remote_bl_filter_first_keypress,
                     filterfirstkeypress_callback);
-MENUITEM_SETTING(remote_contrast, 
+MENUITEM_SETTING(remote_contrast,
                     &global_settings.remote_contrast, NULL);
-MENUITEM_SETTING(remote_invert, 
+MENUITEM_SETTING(remote_invert,
                     &global_settings.remote_invert, NULL);
-   
-#ifdef HAVE_LCD_FLIP                    
-MENUITEM_SETTING(remote_flip_display, 
+
+#ifdef HAVE_LCD_FLIP
+MENUITEM_SETTING(remote_flip_display,
                     &global_settings.remote_flip_display, flipdisplay_callback);
 #endif
 
 #ifdef HAVE_REMOTE_LCD_TICKING
-static int ticking_callback(int action,const struct menu_item_ex *this_item)
+static int ticking_callback(int action,
+                            const struct menu_item_ex *this_item,
+                            struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
     switch (action)
     {
         case ACTION_EXIT_MENUITEM:
@@ -207,7 +281,7 @@ static int ticking_callback(int action,const struct menu_item_ex *this_item)
     }
     return action;
 }
-MENUITEM_SETTING(remote_reduce_ticking, 
+MENUITEM_SETTING(remote_reduce_ticking,
                     &global_settings.remote_reduce_ticking, ticking_callback);
 #endif
 
@@ -222,7 +296,7 @@ MAKE_MENU(lcd_remote_settings, ID2P(LANG_LCD_REMOTE_MENU),
 #endif
             &remote_caption_backlight, &remote_bl_filter_first_keypress,
             &remote_contrast, &remote_invert
-            
+
 #ifdef HAVE_LCD_FLIP
             ,&remote_flip_display
 #endif
@@ -240,10 +314,8 @@ MAKE_MENU(lcd_remote_settings, ID2P(LANG_LCD_REMOTE_MENU),
 MENUITEM_SETTING_W_TEXT(scroll_speed, &global_settings.scroll_speed,
                          ID2P(LANG_SCROLL), NULL);
 MENUITEM_SETTING(scroll_delay, &global_settings.scroll_delay, NULL);
-#ifdef HAVE_LCD_BITMAP
 MENUITEM_SETTING_W_TEXT(scroll_step, &global_settings.scroll_step,
                         ID2P(LANG_SCROLL_STEP_EXAMPLE), NULL);
-#endif
 MENUITEM_SETTING(bidir_limit, &global_settings.bidir_limit, NULL);
 #ifdef HAVE_REMOTE_LCD
 MENUITEM_SETTING_W_TEXT(remote_scroll_speed, &global_settings.remote_scroll_speed,
@@ -264,37 +336,26 @@ MENUITEM_SETTING(list_accel_start_delay,
                  &global_settings.list_accel_start_delay, NULL);
 MENUITEM_SETTING(list_accel_wait, &global_settings.list_accel_wait, NULL);
 #endif /* HAVE_WHEEL_ACCELERATION */
-#ifdef HAVE_LCD_BITMAP
-static int screenscroll_callback(int action,const struct menu_item_ex *this_item)
-{
-    (void)this_item;
-    switch (action)
-    {
-        case ACTION_EXIT_MENUITEM:
-            gui_list_screen_scroll_out_of_view(global_settings.offset_out_of_view);
-            break;
-    }
-    return action;
-}
-MENUITEM_SETTING(offset_out_of_view, &global_settings.offset_out_of_view,
-                 screenscroll_callback);
+MENUITEM_SETTING(offset_out_of_view, &global_settings.offset_out_of_view, NULL);
+MENUITEM_SETTING(disable_mainmenu_scrolling, &global_settings.disable_mainmenu_scrolling, NULL);
 MENUITEM_SETTING(screen_scroll_step, &global_settings.screen_scroll_step, NULL);
-#endif
 MENUITEM_SETTING(scroll_paginated, &global_settings.scroll_paginated, NULL);
+MENUITEM_SETTING(list_wraparound, &global_settings.list_wraparound, NULL);
+MENUITEM_SETTING(list_order, &global_settings.list_order, NULL);
 
 MAKE_MENU(scroll_settings_menu, ID2P(LANG_SCROLL_MENU), 0, Icon_NOICON,
           &scroll_speed, &scroll_delay,
-#ifdef HAVE_LCD_BITMAP
           &scroll_step,
-#endif
           &bidir_limit,
 #ifdef HAVE_REMOTE_LCD
           &remote_scroll_sets,
 #endif
-#ifdef HAVE_LCD_BITMAP
-          &offset_out_of_view, &screen_scroll_step,
-#endif
+          &offset_out_of_view,
+          &disable_mainmenu_scrolling,
+          &screen_scroll_step,
           &scroll_paginated,
+          &list_wraparound,
+          &list_order,
 #ifndef HAVE_WHEEL_ACCELERATION
           &list_accel_start_delay, &list_accel_wait
 #endif
@@ -305,10 +366,12 @@ MAKE_MENU(scroll_settings_menu, ID2P(LANG_SCROLL_MENU), 0, Icon_NOICON,
 /***********************************/
 /*    PEAK METER MENU              */
 
-#ifdef HAVE_LCD_BITMAP
-static int peakmeter_callback(int action,const struct menu_item_ex *this_item)
+static int peakmeter_callback(int action,
+                              const struct menu_item_ex *this_item,
+                              struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
     switch (action)
     {
         case ACTION_EXIT_MENUITEM:
@@ -319,15 +382,15 @@ static int peakmeter_callback(int action,const struct menu_item_ex *this_item)
     }
     return action;
 }
-MENUITEM_SETTING(peak_meter_hold, 
+MENUITEM_SETTING(peak_meter_hold,
                  &global_settings.peak_meter_hold, peakmeter_callback);
-MENUITEM_SETTING(peak_meter_clip_hold, 
+MENUITEM_SETTING(peak_meter_clip_hold,
                  &global_settings.peak_meter_clip_hold, peakmeter_callback);
 #ifdef HAVE_RECORDING
 MENUITEM_SETTING(peak_meter_clipcounter,
                  &global_settings.peak_meter_clipcounter, NULL);
 #endif
-MENUITEM_SETTING(peak_meter_release, 
+MENUITEM_SETTING(peak_meter_release,
                  &global_settings.peak_meter_release, peakmeter_callback);
 /**
  * Menu to select wether the scale of the meter
@@ -356,7 +419,7 @@ static int peak_meter_scale(void) {
             /* we only store -dBfs */
             global_settings.peak_meter_min = -peak_meter_get_min() / 100;
             global_settings.peak_meter_max = -peak_meter_get_max() / 100;
-            
+
             /* limit the returned value to the allowed range */
             if(global_settings.peak_meter_min > 89)
                 global_settings.peak_meter_min = 89;
@@ -461,23 +524,22 @@ static bool history_interval(void)
 
     return set_option(str(LANG_HISTOGRAM_INTERVAL),
                           &global_settings.histogram_interval,
-                          INT, names, 4, NULL );
+                          RB_INT, names, 4, NULL );
 }
 
-MENUITEM_FUNCTION(histogram, 0,
-                  ID2P(LANG_HISTOGRAM_INTERVAL),
-                  history_interval, NULL, NULL, Icon_Menu_setting);
+MENUITEM_FUNCTION(histogram, 0, ID2P(LANG_HISTOGRAM_INTERVAL),
+                  history_interval, NULL, Icon_Menu_setting);
 
 #endif
 
 MENUITEM_FUNCTION(peak_meter_scale_item, 0, ID2P(LANG_PM_SCALE),
-                    peak_meter_scale, NULL, NULL, Icon_NOICON);
-MENUITEM_FUNCTION(peak_meter_min_item, 0, ID2P(LANG_PM_MIN), 
-                    peak_meter_min, NULL, NULL, Icon_NOICON);
-MENUITEM_FUNCTION(peak_meter_max_item, 0, ID2P(LANG_PM_MAX), 
-                    peak_meter_max, NULL, NULL, Icon_NOICON);
+                  peak_meter_scale, NULL, Icon_NOICON);
+MENUITEM_FUNCTION(peak_meter_min_item, 0, ID2P(LANG_PM_MIN),
+                  peak_meter_min, NULL, Icon_NOICON);
+MENUITEM_FUNCTION(peak_meter_max_item, 0, ID2P(LANG_PM_MAX),
+                  peak_meter_max, NULL, Icon_NOICON);
 MAKE_MENU(peak_meter_menu, ID2P(LANG_PM_MENU), NULL, Icon_NOICON,
-          &peak_meter_release, &peak_meter_hold, 
+          &peak_meter_release, &peak_meter_hold,
           &peak_meter_clip_hold,
 #ifdef HAVE_RECORDING
           &peak_meter_clipcounter,
@@ -486,15 +548,17 @@ MAKE_MENU(peak_meter_menu, ID2P(LANG_PM_MENU), NULL, Icon_NOICON,
           &histogram,
 #endif
           &peak_meter_scale_item, &peak_meter_min_item, &peak_meter_max_item);
-#endif /*  HAVE_LCD_BITMAP */
 /*    PEAK METER MENU              */
 /***********************************/
 
 
 #ifdef HAVE_TOUCHSCREEN
-static int touch_mode_callback(int action,const struct menu_item_ex *this_item)
+static int touch_mode_callback(int action,
+                               const struct menu_item_ex *this_item,
+                               struct gui_synclist *this_list)
 {
     (void)this_item;
+    (void)this_list;
     switch (action)
     {
         case ACTION_EXIT_MENUITEM: /* on exit */
@@ -504,32 +568,44 @@ static int touch_mode_callback(int action,const struct menu_item_ex *this_item)
     return action;
 }
 
-static int line_padding_callback(int action,const struct menu_item_ex *this_item)
+static int line_padding_callback(int action,
+                                 const struct menu_item_ex *this_item,
+                                 struct gui_synclist *this_list)
 {
     (void)this_item;
-
+    (void)this_list;
     if (action == ACTION_EXIT_MENUITEM)
         viewportmanager_theme_changed(THEME_LISTS);
     return action;
 }
 
 MENUITEM_SETTING(touch_mode, &global_settings.touch_mode, touch_mode_callback);
+MENUITEM_SETTING(touch_enable_flick_shortcuts,
+                 &global_settings.touch_enable_flick_shortcuts, NULL);
 
-MENUITEM_FUNCTION(touchscreen_menu_calibrate, 0, ID2P(LANG_TOUCHSCREEN_CALIBRATE), calibrate,
-                    NULL, NULL, Icon_NOICON);
-MENUITEM_FUNCTION(touchscreen_menu_reset_calibration, 0, ID2P(LANG_TOUCHSCREEN_RESET_CALIBRATION), reset_mapping,
-                    NULL, NULL, Icon_NOICON);
+MENUITEM_FUNCTION(touchscreen_menu_calibrate, 0,
+	              ID2P(LANG_TOUCHSCREEN_CALIBRATE), calibrate, NULL, Icon_NOICON);
+MENUITEM_FUNCTION(touchscreen_menu_reset_calibration, 0,
+	              ID2P(LANG_TOUCHSCREEN_RESET_CALIBRATION),
+	              reset_mapping, NULL, Icon_NOICON);
 MENUITEM_SETTING(list_line_padding, &global_settings.list_line_padding, line_padding_callback);
 
-MAKE_MENU(touchscreen_menu, ID2P(LANG_TOUCHSCREEN_SETTINGS), NULL, Icon_NOICON, &list_line_padding, &touch_mode,
-            &touchscreen_menu_calibrate, &touchscreen_menu_reset_calibration);
+MAKE_MENU(touchscreen_menu, ID2P(LANG_TOUCHSCREEN_SETTINGS), NULL, Icon_NOICON,
+          &touch_mode,
+          &touch_enable_flick_shortcuts,
+          &list_line_padding,
+          &touchscreen_menu_calibrate,
+          &touchscreen_menu_reset_calibration);
 #endif
 
-static int codepage_callback(int action, const struct menu_item_ex *this_item)
+static int codepage_callback(int action,
+                             const struct menu_item_ex *this_item,
+                             struct gui_synclist *this_list)
 {
+    (void)this_item;
+    (void)this_list;
     static int old_codepage;
     int new_codepage = global_settings.default_codepage;
-    (void)this_item;
     switch (action)
     {
         case ACTION_ENTER_MENUITEM:
@@ -553,9 +629,7 @@ MAKE_MENU(display_menu, ID2P(LANG_DISPLAY),
             &lcd_remote_settings,
 #endif
             &scroll_settings_menu,
-#ifdef HAVE_LCD_BITMAP
             &peak_meter_menu,
-#endif
             &codepage_setting,
 #ifdef HAVE_TOUCHSCREEN
             &touchscreen_menu,

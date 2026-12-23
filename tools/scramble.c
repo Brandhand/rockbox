@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 - 2007 by Björn Stenberg
  *
@@ -35,24 +34,6 @@
 static int iaudio_encode(char *iname, char *oname, char *idstring);
 static int ipod_encode(char *iname, char *oname, int fw_ver, bool fake_rsrc);
 static int ccpmp_encode(char *iname, char *oname);
-
-enum
-{
-    ARCHOS_PLAYER, /* and V1 recorder */
-    ARCHOS_V2RECORDER,
-    ARCHOS_FMRECORDER,
-    ARCHOS_ONDIO_SP,
-    ARCHOS_ONDIO_FM
-};
-
-static unsigned int size_limit[] =
-{
-    0x32000, /* ARCHOS_PLAYER */
-    0x64000, /* ARCHOS_V2RECORDER */
-    0x64000, /* ARCHOS_FMRECORDER */
-    0x64000, /* ARCHOS_ONDIO_SP */
-    0x64000  /* ARCHOS_ONDIO_FM */
-};
 
 void short2le(unsigned short val, unsigned char* addr)
 {
@@ -91,23 +72,18 @@ void short2be(unsigned short val, unsigned char* addr)
 
 void usage(void)
 {
-    printf("usage: scramble [options] <input file> <output file> [xor string]\n");
+    printf("usage: scramble [options] <input file> <output file>\n");
     printf("options:\n"
-           "\t-fm     Archos FM recorder format\n"
-           "\t-v2     Archos V2 recorder format\n"
-           "\t-ofm    Archos Ondio FM recorder format\n"
-           "\t-osp    Archos Ondio SP format\n"
            "\t-neo    SSI Neo format\n"
-           "\t-mm=X   Archos Multimedia format (X values: A=JBMM, B=AV1xx, C=AV3xx)\n"
            "\t-iriver iRiver format\n"
            "\t-iaudiox5 iAudio X5 format\n"
            "\t-iaudiox5v iAudio X5V format\n"
            "\t-iaudiom5 iAudio M5 format\n"
            "\t-iaudiom3 iAudio M3 format\n");
-    printf("\t-ipod3g ipod firmware partition format (3rd Gen)\n"
-           "\t-ipod4g ipod firmware partition format (4th Gen, Mini, Nano, Photo/Color)\n"
-           "\t-ipod5g ipod firmware partition format (5th Gen - aka Video)\n"
-           "\t-creative=X [-no-ciff] Creative firmware structure format\n"
+    printf("\t-ipod3g iPod firmware partition format (3rd Gen)\n"
+           "\t-ipod4g iPod firmware partition format (4th Gen, Mini, Nano, Photo/Color)\n"
+           "\t-ipod5g iPod firmware partition format (5th Gen - aka Video)\n"
+           "\t-creative=X [-no-ciff|-rockbox] Creative firmware format\n"
            "\t            (X values: zvm, zvm60, zenvision, zenv, zen,\n"
            "\t             zenxfi, zenmozaic)\n");
     printf("\t-gigabeat Toshiba Gigabeat F/X format\n"
@@ -129,67 +105,33 @@ void usage(void)
            "\t                   m2v4, fuze, c2v2, clv2, y820, y920, y925, x747,\n"
            "\t                   747p, x777, nn2g, m244, cli+, fuz2, hd20, hd30,\n"
            "\t                   ip6g, rk27, clzp, zxf2, zxf3, fuz+, e370, e360,\n"
-           "\t                   zxfi, zmoz, zen, zenv, ypz5, zxfs)\n");
-    printf("\nNo option results in Archos standard player/recorder format.\n");
+           "\t                   zxfi, zmoz, zen, zenv, zxfs, e450, e460,\n"
+           "\t                   e470, e580, a10, a20, a860, s750, e350, xdx3,\n"
+           "\t                   nn3g, nn4g)\n");
+    printf("\nNo option results in nothing being done.\n");
 
     exit(1);
 }
 
 int main (int argc, char** argv)
 {
-    unsigned long length,i,slen=0;
+    unsigned long length,i;
     unsigned char *inbuf,*outbuf;
     unsigned short crc=0;
     unsigned long chksum=0; /* 32 bit checksum */
     unsigned char header[24];
     char *iname = argv[1];
     char *oname = argv[2];
-    char *xorstring=NULL;
     int headerlen = 6;
     FILE* file;
     int version=0;
     unsigned long modelnum;
     char modelname[5];
-    int model_id;
-    enum { none, scramble, xor, tcc_sum, tcc_crc, rkw, add } method = scramble;
-    bool creative_enable_ciff;
+    enum { none, tcc_sum, tcc_crc, rkw, add } method = none;
+    const char *creative_ciff_name;
 
-    model_id = ARCHOS_PLAYER;
-    
     if (argc < 3) {
         usage();
-    }
-
-    if(!strcmp(argv[1], "-fm")) {
-        headerlen = 24;
-        iname = argv[2];
-        oname = argv[3];
-        version = 4;
-        model_id = ARCHOS_FMRECORDER;
-    }
-    
-    else if(!strcmp(argv[1], "-v2")) {
-        headerlen = 24;
-        iname = argv[2];
-        oname = argv[3];
-        version = 2;
-        model_id = ARCHOS_V2RECORDER;
-    }
-
-    else if(!strcmp(argv[1], "-ofm")) {
-        headerlen = 24;
-        iname = argv[2];
-        oname = argv[3];
-        version = 8;
-        model_id = ARCHOS_ONDIO_FM;
-    }
-
-    else if(!strcmp(argv[1], "-osp")) {
-        headerlen = 24;
-        iname = argv[2];
-        oname = argv[3];
-        version = 16;
-        model_id = ARCHOS_ONDIO_SP;
     }
 
     else if(!strcmp(argv[1], "-neo")) {
@@ -197,19 +139,6 @@ int main (int argc, char** argv)
         iname = argv[2];
         oname = argv[3];
         method = none;
-    }
-    else if(!strncmp(argv[1], "-mm=", 4)) {
-        headerlen = 16;
-        iname = argv[2];
-        oname = argv[3];
-        method = xor;
-        version = argv[1][4];
-        if (argc > 4)
-            xorstring = argv[4];
-        else {
-            printf("Multimedia needs an xor string\n");
-            return -1;
-        }
     }
     else if(!strncmp(argv[1], "-tcc=", 4)) {
         headerlen = 0;
@@ -230,6 +159,7 @@ int main (int argc, char** argv)
         oname = argv[4];
         modelnum = 0;
 
+        /* NOTE:  This MUST match MODEL_NUMBER in configs/target.h */
         if(!strncmp(argv[2], "-modelnum=", 10)) {
             modelnum = atoi(&argv[2][10]);
         }
@@ -248,6 +178,7 @@ int main (int argc, char** argv)
         oname = argv[3];
         method = add;
 
+        /* NOTE:  This MUST match MODEL_NUMBER in configs/target.h */
         if(!strcmp(&argv[1][5], "h120"))
             modelnum = 0;
         else if(!strcmp(&argv[1][5], "h140"))
@@ -302,8 +233,8 @@ int main (int argc, char** argv)
             modelnum = 25;
         else if (!strcmp(&argv[1][5], "m200"))
             modelnum = 29;
-        else if(!strcmp(&argv[1][5], "c100")) 
-            modelnum = 30;            
+        else if(!strcmp(&argv[1][5], "c100"))
+            modelnum = 30;
         else if(!strcmp(&argv[1][5], "1630")) /* Philips HDD1630 */
             modelnum = 31;
         else if (!strcmp(&argv[1][5], "i7"))
@@ -366,8 +297,6 @@ int main (int argc, char** argv)
             modelnum = 82;
         else if (!strcmp(&argv[1][5], "zxf3")) /* Creative Zen X-Fi3 */
             modelnum = 83;
-        else if (!strcmp(&argv[1][5], "ypz5")) /* Samsung YP-Z5 */
-            modelnum = 84;
         else if (!strcmp(&argv[1][5], "zenv")) /* Creative Zen V */
             modelnum = 85;
         else if (!strcmp(&argv[1][5], "zxfi")) /* Creative ZEN X-Fi */
@@ -382,6 +311,42 @@ int main (int argc, char** argv)
             modelnum = 90;
         else if (!strcmp(&argv[1][5], "zxfs")) /* Creative ZEN X-Fi Style */
             modelnum = 94;
+        else if (!strcmp(&argv[1][5], "xdx3")) /* xDuoo X3 */
+            modelnum = 96;
+        else if (!strcmp(&argv[1][5], "e450")) /* Sony NWZ-E450 series */
+            modelnum = 100;
+        else if (!strcmp(&argv[1][5], "e460")) /* Sony NWZ-E460 series */
+            modelnum = 101;
+        else if (!strcmp(&argv[1][5], "e580")) /* Sony NWZ-E580 series */
+            modelnum = 102;
+        else if (!strcmp(&argv[1][5], "e470")) /* Sony NWZ-E470 series */
+            modelnum = 103;
+        else if (!strcmp(&argv[1][5], "a10")) /* Sony NWZ-A10 series */
+            modelnum = 104;
+        else if (!strcmp(&argv[1][5], "a20")) /* Sony NW-A20 series */
+            modelnum = 106;
+        else if (!strcmp(&argv[1][5], "a860")) /* Sony NWZ-A860 series */
+            modelnum = 107;
+        else if (!strcmp(&argv[1][5], "s750")) /* Sony NWZ-S750 series */
+            modelnum = 108;
+        else if (!strcmp(&argv[1][5], "e350")) /* Sony NWZ-E350 series */
+            modelnum = 109;
+        else if (!strcmp(&argv[1][5], "fiiom3k")) /* FiiO M3K */
+            modelnum = 114;
+        else if (!strcmp(&argv[1][5], "shq1")) /* Shanling Q1 */
+            modelnum = 115;
+        else if (!strcmp(&argv[1][5], "erosqnative")) /* Aigo Eros Q Native */
+            modelnum = 116;
+        else if (!strcmp(&argv[1][5], "rkrn")) /* Agptek Rocker Native */
+            modelnum = 133;
+        else if (!strcmp(&argv[1][5], "nn3g")) /* iPod Nano 3rd Gen */
+            modelnum = 117;
+        else if (!strcmp(&argv[1][5], "nn4g")) /* iPod Nano 4th Gen */
+            modelnum = 118;
+        else if (!strcmp(&argv[1][5], "hbr1")) /* HiBy R1 (native) */
+            modelnum = 126;
+        else if (!strcmp(&argv[1][5], "e150")) /* Iriver e150 */
+            modelnum = 128;
         else {
             fprintf(stderr, "unsupported model: %s\n", &argv[1][5]);
             return 2;
@@ -446,32 +411,40 @@ int main (int argc, char** argv)
         return ipod_encode(iname, oname, 3, true);  /* Firmware image v3 */
     }
     else if(!strncmp(argv[1], "-creative=", 10)) {
+        /* CIFF block name: the bootloader's by default, -rockbox for the
+         * main image, -no-ciff for a plain EDOC file */
         if(!strcmp(argv[2], "-no-ciff"))
         {
-            creative_enable_ciff = false;
+            creative_ciff_name = NULL;
+            iname = argv[3];
+            oname = argv[4];
+        }
+        else if(!strcmp(argv[2], "-rockbox"))
+        {
+            creative_ciff_name = "Hrockbox.jrm";
             iname = argv[3];
             oname = argv[4];
         }
         else
         {
-            creative_enable_ciff = true;
+            creative_ciff_name = "Hjukebox2.jrm";
             iname = argv[2];
             oname = argv[3];
         }
         if(!strcmp(&argv[1][10], "zvm"))
-            return zvm_encode(iname, oname, ZENVISIONM, creative_enable_ciff);
+            return zvm_encode(iname, oname, ZENVISIONM, creative_ciff_name);
         else if(!strcmp(&argv[1][10], "zvm60"))
-            return zvm_encode(iname, oname, ZENVISIONM60, creative_enable_ciff);
+            return zvm_encode(iname, oname, ZENVISIONM60, creative_ciff_name);
         else if(!strcmp(&argv[1][10], "zenvision"))
-            return zvm_encode(iname, oname, ZENVISION, creative_enable_ciff);
+            return zvm_encode(iname, oname, ZENVISION, creative_ciff_name);
         else if(!strcmp(&argv[1][10], "zenv"))
-            return zvm_encode(iname, oname, ZENV, creative_enable_ciff);
+            return zvm_encode(iname, oname, ZENV, creative_ciff_name);
         else if(!strcmp(&argv[1][10], "zen"))
-            return zvm_encode(iname, oname, ZEN, creative_enable_ciff);
+            return zvm_encode(iname, oname, ZEN, creative_ciff_name);
         else if(!strcmp(&argv[1][10], "zenxfi"))
-            return zvm_encode(iname, oname, ZENXFI, creative_enable_ciff);
+            return zvm_encode(iname, oname, ZENXFI, creative_ciff_name);
         else if(!strcmp(&argv[1][10], "zenmozaic"))
-            return zvm_encode(iname, oname, ZENMOZAIC, creative_enable_ciff);
+            return zvm_encode(iname, oname, ZENMOZAIC, creative_ciff_name);
         else
         {
             fprintf(stderr, "unsupported Creative device: %s\n", &argv[1][10]);
@@ -487,7 +460,7 @@ int main (int argc, char** argv)
         int mi4magic;
         char model[4] = "";
         char type[4] = "";
-        
+
         if(!strcmp(&argv[1][4], "v2")) {
             mi4magic = MI4_MAGIC_DEFAULT;
             version = 0x00010201;
@@ -507,12 +480,12 @@ int main (int argc, char** argv)
 
         iname = argv[2];
         oname = argv[3];
-        
+
         if(!strncmp(argv[2], "-model=", 7)) {
             iname = argv[3];
             oname = argv[4];
             strncpy(model, &argv[2][7], 4);
-            
+
             if(!strncmp(argv[3], "-type=", 6)) {
                 iname = argv[4];
                 oname = argv[5];
@@ -522,7 +495,7 @@ int main (int argc, char** argv)
 
         return mi4_encode(iname, oname, version, mi4magic, model, type);
     }
-    
+
     /* open file */
     file = fopen(iname,"rb");
     if (!file) {
@@ -532,21 +505,11 @@ int main (int argc, char** argv)
     fseek(file,0,SEEK_END);
     length = ftell(file);
     length = (length + 3) & ~3; /* Round up to nearest 4 byte boundary */
-    
-    if ((method == scramble) &&
-        ((length + headerlen) >= size_limit[model_id])) {
-        printf("error: firmware image is %ld bytes while max size is %u!\n",
-               length + headerlen,
-               size_limit[model_id]);
-        fclose(file);
-        return -1;
-    }
 
-    fseek(file,0,SEEK_SET); 
+
+    fseek(file,0,SEEK_SET);
     inbuf = malloc(length);
-    if (method == xor)
-        outbuf = malloc(length*2);
-    else if(method == add)
+    if(method == add)
         outbuf = malloc(length + 8);
     else
         outbuf = malloc(length);
@@ -576,32 +539,13 @@ int main (int argc, char** argv)
                 chksum += inbuf[i];
             }
             break;
-        case scramble:
-            slen = length/4;
-            for (i = 0; i < length; i++) {
-                unsigned long addr = (i >> 2) + ((i % 4) * slen);
-                unsigned char data = inbuf[i];
-                data = ~((data << 1) | ((data >> 7) & 1)); /* poor man's ROL */
-                outbuf[addr] = data;
-            }
-            break;
-
-        case xor:
-            /* "compress" */
-            slen = 0;
-            for (i=0; i<length; i++) {
-                if (!(i&7))
-                    outbuf[slen++] = 0xff; /* all data is uncompressed */
-                outbuf[slen++] = inbuf[i];
-            }
-            break;
         case none:
         default:
             /* dummy case just to silence picky compilers */
             break;
     }
 
-    if((method == none) || (method == scramble) || (method == xor)) {
+    if(method == none) {
         /* calculate checksum */
         for (i=0;i<length;i++)
             crc += inbuf[i];
@@ -628,50 +572,6 @@ int main (int argc, char** argv)
             memcpy(outbuf, inbuf, length); /* the input buffer to output*/
             telechips_encode_crc(outbuf, length);
             break;
-
-        case scramble:
-            if (headerlen == 6) {
-                int2be(length, header);
-                header[4] = (crc >> 8) & 0xff;
-                header[5] = crc & 0xff;
-            }
-            else {
-                header[0] =
-                    header[1] =
-                    header[2] =
-                    header[3] = 0xff; /* ??? */
-                
-                header[6] = (crc >> 8) & 0xff;
-                header[7] = crc & 0xff;
-                
-                header[11] = version;
-                
-                header[15] = headerlen; /* really? */
-                
-                int2be(length, &header[20]);
-            }
-            break;
-
-        case xor:
-        {
-            int xorlen = strlen(xorstring);
-
-            /* xor data */
-            for (i=0; i<slen; i++)
-                outbuf[i] ^= xorstring[i & (xorlen-1)];
-            
-            /* calculate checksum */
-            for (i=0; i<slen; i++)
-                crc += outbuf[i];
-
-            header[0] = header[2] = 'Z';
-            header[1] = header[3] = version;
-            int2le(length, &header[4]);
-            int2le(slen, &header[8]);
-            int2le(crc, &header[12]);
-            length = slen;
-            break;
-        }
 
 #define MY_FIRMWARE_TYPE "Rockbox"
 #define MY_HEADER_VERSION 1
@@ -702,10 +602,10 @@ int main (int argc, char** argv)
        return -1;
     }
     fclose(file);
-    
+
     free(inbuf);
     free(outbuf);
-    
+
     return 0;
 }
 
@@ -717,7 +617,7 @@ static int iaudio_encode(char *iname, char *oname, char *idstring)
     unsigned char *outbuf;
     int i;
     unsigned char sum = 0;
-    
+
     file = fopen(iname, "rb");
     if (!file) {
        perror(iname);
@@ -725,8 +625,8 @@ static int iaudio_encode(char *iname, char *oname, char *idstring)
     }
     fseek(file,0,SEEK_END);
     length = ftell(file);
-    
-    fseek(file,0,SEEK_SET); 
+
+    fseek(file,0,SEEK_SET);
     outbuf = malloc(length+0x1030);
 
     if ( !outbuf ) {
@@ -739,10 +639,10 @@ static int iaudio_encode(char *iname, char *oname, char *idstring)
         perror(iname);
         return -2;
     }
-    
+
     memset(outbuf, 0, 0x1030);
     strcpy((char *)outbuf, idstring);
-    memcpy(outbuf+0x20, iaudio_bl_flash, 
+    memcpy(outbuf+0x20, iaudio_bl_flash,
            BMPWIDTH_iaudio_bl_flash * (BMPHEIGHT_iaudio_bl_flash/8) * 2);
     short2be(BMPWIDTH_iaudio_bl_flash, &outbuf[0x10]);
     short2be((BMPHEIGHT_iaudio_bl_flash/8), &outbuf[0x12]);
@@ -761,7 +661,7 @@ static int iaudio_encode(char *iname, char *oname, char *idstring)
        perror(oname);
        return -3;
     }
-    
+
     len = fwrite(outbuf, 1, length+0x1030, file);
     if(len < (size_t)length) {
         perror(oname);
@@ -773,34 +673,34 @@ static int iaudio_encode(char *iname, char *oname, char *idstring)
 }
 
 
-/* Create an ipod firmware partition image 
+/* Create an ipod firmware partition image
 
    fw_ver = 2 for 3rd Gen ipods, 3 for all later ipods including 5g.
 
    This function doesn't yet handle the Broadcom resource image for the 5g,
    so the resulting images won't be usable.
 
-   This has also only been tested on an ipod Photo 
+   This has also only been tested on an ipod Photo
 */
 
 static int ipod_encode(char *iname, char *oname, int fw_ver, bool fake_rsrc)
 {
-    static const char *apple_stop_sign = "{{~~  /-----\\   "\
-                                         "{{~~ /       \\  "\
-                                         "{{~~|         | "\
-                                         "{{~~| S T O P | "\
-                                         "{{~~|         | "\
-                                         "{{~~ \\       /  "\
-                                         "{{~~  \\-----/   "\
-                                         "Copyright(C) 200"\
-                                         "1 Apple Computer"\
-                                         ", Inc.----------"\
-                                         "----------------"\
-                                         "----------------"\
-                                         "----------------"\
-                                         "----------------"\
-                                         "----------------"\
-                                         "---------------";
+    static const char apple_stop_sign[] = "{{~~  /-----\\   "\
+                                          "{{~~ /       \\  "\
+                                          "{{~~|         | "\
+                                          "{{~~| S T O P | "\
+                                          "{{~~|         | "\
+                                          "{{~~ \\       /  "\
+                                          "{{~~  \\-----/   "\
+                                          "Copyright(C) 200"\
+                                          "1 Apple Computer"\
+                                          ", Inc.----------"\
+                                          "----------------"\
+                                          "----------------"\
+                                          "----------------"\
+                                          "----------------"\
+                                          "----------------"\
+                                          "---------------";
     size_t len;
     int length;
     int rsrclength;
@@ -819,7 +719,7 @@ static int ipod_encode(char *iname, char *oname, int fw_ver, bool fake_rsrc)
     }
     fseek(file,0,SEEK_END);
     length = ftell(file);
-    
+
     fseek(file,0,SEEK_SET);
 
     bufsize=(length+0x4600);
@@ -841,7 +741,7 @@ static int ipod_encode(char *iname, char *oname, int fw_ver, bool fake_rsrc)
     }
     fclose(file);
 
-    /* Calculate checksum for later use in header */    
+    /* Calculate checksum for later use in header */
     for(i = 0x4600; i < 0x4600+length;i++)
         sum += outbuf[i];
 
@@ -890,7 +790,7 @@ static int ipod_encode(char *iname, char *oname, int fw_ver, bool fake_rsrc)
        perror(oname);
        return -3;
     }
-    
+
     len = fwrite(outbuf, 1, length+0x4600, file);
     if(len < (size_t)length) {
         perror(oname);
@@ -917,7 +817,7 @@ static int ccpmp_encode(char *iname, char *oname)
     }
     fseek(file,0,SEEK_END);
     length = ftell(file);
-    
+
     fseek(file,0,SEEK_SET);
 
     outbuf = malloc(CCPMP_SIZE);
@@ -945,7 +845,7 @@ static int ccpmp_encode(char *iname, char *oname)
        perror(oname);
        return -3;
     }
-    
+
     len = fwrite(outbuf, 1, CCPMP_SIZE, file);
     if(len < (size_t)length) {
         perror(oname);
@@ -956,4 +856,3 @@ static int ccpmp_encode(char *iname, char *oname)
 
     return 0;
 }
-

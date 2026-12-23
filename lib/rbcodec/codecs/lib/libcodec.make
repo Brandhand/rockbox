@@ -4,7 +4,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 
 CODECLIB := $(CODECDIR)/libcodec.a
@@ -16,19 +15,16 @@ $(CODECLIB): $(CODECLIB_OBJ)
 	$(SILENT)$(shell rm -f $@)
 	$(call PRINTS,AR $(@F))$(AR) rcs $@ $^ >/dev/null
 
-CODECLIBFLAGS = $(filter-out -O%,$(CODECFLAGS))
-
-ifeq ($(MEMORYSIZE),2)
-    CODECLIBFLAGS += -Os
-else ifeq ($(ARCH),arch_m68k)
-    CODECLIBFLAGS += -O2
-else
-    CODECLIBFLAGS += -O1
-endif
+CODECLIBFLAGS = $(CODECFLAGS)
 
 # Do not use '-ffunction-sections' when compiling sdl-sim
 ifneq ($(findstring sdl-sim, $(APP_TYPE)), sdl-sim)
     CODECLIBFLAGS += -ffunction-sections
+endif
+
+ifdef USE_LTO
+# We do NOT want LTO on the GCC support file
+$(CODECDIR)/lib/codeclib.o: CODECLIBFLAGS += -fno-lto
 endif
 
 $(CODECDIR)/lib/%.o: $(RBCODECLIB_DIR)/codecs/lib/%.c

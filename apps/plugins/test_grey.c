@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 Jens Arnold
  *
@@ -221,6 +220,8 @@ enum plugin_status plugin_start(const void* parameter)
     }
 
     grey_release();
+
     backlight_use_settings();
+
     return PLUGIN_OK;
 }

@@ -1,13 +1,12 @@
-% $Id$ %
 \chapter{Browsing and playing}
 \section{\label{ref:file_browser}File Browser}
 \screenshot{rockbox_interface/images/ss-file-browser}{The file browser}{}
-Rockbox lets you browse your music in either of two ways. The 
-\setting{File Browser} lets you navigate through the files and directories on 
+Rockbox lets you browse your music in either of two ways. The
+\setting{File Browser} lets you navigate through the files and directories on
 your \dap, entering directories and executing the default action on each file.
-To help differentiate files, each file format is displayed with an icon. 
+To help differentiate files, each file format is displayed with an icon.
 
-The \setting{Database Browser}, on the other hand, allows you to navigate 
+The \setting{Database Browser}, on the other hand, allows you to navigate
 through the music on your player using categories like album, artist, genre,
 etc.
 
@@ -16,24 +15,13 @@ You can select whether to browse using the \setting{File Browser} or the
 \setting{Database} in the \setting{Main Menu}.
 If you choose the \setting{File Browser}, the \setting{Show Files} setting
 lets you select what types of files you wish to view. See
-\reference{ref:ShowFiles} for more information on the \setting{Show Files}
+\reference{ref:FileView} for more information on the \setting{Show Files}
 setting.
 
 \note{The \setting{File Browser} allows you to manipulate your files in ways
 that are not available within the \setting{Database Browser}. Read more about
 \setting{Database} in \reference{ref:database}. The remainder of this section
 deals with the \setting{File Browser}.}
-
-\opt{ondio}{
-Unlike the Archos Firmware, Rockbox provides multivolume support for the
-MultiMediaCard, this means the \dap{} can access both data volumes (internal
-memory and the MMC), thus being able to for instance, build playlists with
-files from both volumes.
-In the \setting{File Browser} a new directory will appear as soon as the device
-has read the content after inserting the card. This new directory's name is
-generated as \fname{<MMC1>}, and will behave exactly as any other directory
-on the \dap{}.
-}
 
 \opt{iriverh10,iriverh10_5gb}{\note{
 If your \dap{} is a MTP model, the Music directory where all your music is stored
@@ -46,10 +34,10 @@ the \setting{Show Files} setting to all.
 \begin{btnmap}
       \ActionStdPrev{}/\ActionStdNext{}
       \opt{HAVEREMOTEKEYMAP}{& \ActionRCStdPrev{}/\ActionRCStdNext{}}
-         & Go to previous/next item in list. If you are on the first/last 
+         & Go to previous/next item in list. If you are on the first/last
            entry, the cursor will wrap to the last/first entry.\\
       %
-      \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,RECORDER_PAD}
+      \opt{IRIVER_H100_PAD,IRIVER_H300_PAD}
         {
           \ButtonOn+\ButtonUp{}/ \ButtonDown
           \opt{HAVEREMOTEKEYMAP}{&
@@ -72,14 +60,14 @@ the \setting{Show Files} setting to all.
       & Execute the default action on the selected file or enter a
         directory.\\
       %
-      \ActionTreeWps 
+      \ActionTreeWps
       \opt{HAVEREMOTEKEYMAP}{& \ActionRCTreeWps}
          & If there is an audio file playing, return to the
          \setting{While Playing Screen} (WPS) without stopping playback.\\
       %
-      \nopt{player,SANSA_C200_PAD}%
+      \nopt{player,SANSA_C200_PAD,erosqnative,irivere150}%
         {%
-          \ActionTreeStop 
+          \ActionTreeStop
           \opt{HAVEREMOTEKEYMAP}{& \ActionRCTreeStop}
           & Stop audio playback.\\%
         }%
@@ -88,19 +76,23 @@ the \setting{Show Files} setting to all.
       \opt{HAVEREMOTEKEYMAP}{& \ActionRCStdContext}
       & Enter the \setting{Context Menu}.\\
       %
-      \ActionStdMenu{}
-      \opt{HAVEREMOTEKEYMAP}{& \ActionRCStdMenu}
-      & Enter the \setting{Main Menu}.\\
-      %
-      \opt{quickscreen}{
-        \ActionStdQuickScreen
-        \opt{HAVEREMOTEKEYMAP}{& \ActionRCStdQuickScreen}
-        & Switch to the \setting{Quick Screen}
-        (see \reference{ref:QuickScreen}). \\
+      \nopt{irivere150}{
+        \ActionStdMenu{}
+        \opt{HAVEREMOTEKEYMAP}{& \ActionRCStdMenu}
+        & Enter the \setting{Main Menu}.\\
       }
-      \opt{RECORDER_PAD}{
-        \ButtonFThree & Switch to the \setting{Quick Screen}.\\ 
-        %
+      \opt{irivere150}{
+        \ActionTreeParentDirectory{} in the top directory
+        & Return to the \setting{Main Menu}.\\
+      }
+      %
+      \nopt{erosqnative,irivere150}{
+        \opt{quickscreen}{
+          \ActionStdQuickScreen
+          \opt{HAVEREMOTEKEYMAP}{& \ActionRCStdQuickScreen}
+          & Switch to the \setting{Quick Screen}
+          (see \reference{ref:QuickScreen}). \\
+        }
       }
       %
       \opt{SANSA_E200_PAD}{
@@ -118,32 +110,29 @@ the \setting{Show Files} setting to all.
       }}
 \end{btnmap}
 
-\opt{RECORDER_PAD}{
-  The functions of the F keys are also summarised on the button bar at the
-  bottom of the screen.
-}
-
 \subsection{\label{ref:Contextmenu}\label{ref:PartIISectionFM}Context Menu}
 \screenshot{rockbox_interface/images/ss-context-menu}{The Context Menu}{}
 
-The \setting{Context Menu} allows you to perform certain operations on files or 
-directories.  To access the \setting{Context Menu}, position the selector over a file 
+The \setting{Context Menu} allows you to perform certain operations on files or
+directories.  To access the \setting{Context Menu}, position the selector over a file
 or directory and access the context menu with \ActionStdContext{}.\\
 
-\note{The \setting{Context Menu} is a context sensitive menu.  If the 
-\setting{Context Menu} is invoked on a file, it will display options available 
-for files.  If the \setting{Context Menu} is invoked on a directory, 
+\note{The \setting{Context Menu} is a context sensitive menu.  If the
+\setting{Context Menu} is invoked on a file, it will display options available
+for files.  If the \setting{Context Menu} is invoked on a directory,
 it will display options for directories.\\}
 
-The \setting{Context Menu} contains the following options (unless otherwise noted, 
+The \setting{Context Menu} contains the following options (unless otherwise noted,
 each option pertains both to files and directories):
 
 \begin{description}
-\item [Playlist.]
-  Enters the \setting{Playlist Submenu} (see \reference{ref:playlist_submenu}).
-\item [Playlist Catalogue.]
-  Enters the \setting{Playlist Catalogue Submenu} (see 
-  \reference{ref:playlist_catalogue}).
+\item [View.]
+  Displays the contents of the selected playlist file.
+\item [Playing Next...]
+  Enters the \setting{Playing Next Submenu} (see \reference{ref:playingnext_submenu}).
+\item [Add to Playlist...]
+  Enters the \setting{Add to Playlist Submenu} (see
+  \reference{ref:addtoplaylist_submenu}).
 \item [Rename.]
   This function lets the user modify the name of a file or directory.
 \item [Cut.]
@@ -159,16 +148,13 @@ each option pertains both to files and directories):
   Deletes the currently selected file. This option applies only to files, and
   not to directories. Rockbox will ask for confirmation before deleting a file.
   Press \ActionYesNoAccept{}
-  to confirm deletion or any other key to cancel.
+  to confirm deletion or any other key to cancel. When deleting a currently
+  playing file, the part of the file that has already been buffered (i.e. read
+  into the \daps\ memory) will continue playing. This may even be the whole track.
 \item [Delete Directory.]
   Deletes the currently selected directory and all of the files and subdirectories
   it may contain. Deleted directories cannot be recovered. Use this feature with
   caution!
-\opt{lcd_non-mono}{
-\item [Set As Backdrop.]
-  Set the selected \fname{bmp} file as background image. The bitmaps need to meet the
-  conditions explained in \reference{ref:LoadingBackdrops}.
-}
 \item [Open with.]
   Runs a viewer plugin on the file. Normally, when a file is selected in Rockbox,
   Rockbox automatically detects the file type and runs the appropriate plugin.
@@ -180,35 +166,66 @@ each option pertains both to files and directories):
   for more details on viewers.
 \item [Create Directory.]
   Create a new directory in the current directory on the disk.
-\item [Properties.]
+\item [Properties / Show Track Info.]
   Shows properties such as size and the time and date of the last modification
   for the selected file. If used on a directory, the number of files and
-  subdirectories will be shown, as well as the total size.
-\opt{recording}{
-  \item [Set As Recording Directory.]
-    Save recordings in the selected directory.
+  subdirectories will be shown, as well as the total size. If used on a supported
+  audio file, its metadata will be displayed.
+\opt{lcd_non-mono}{
+\item [Set As Backdrop.]
+  Set the selected \fname{bmp} file as background image. The bitmaps need to meet the
+  conditions explained in \reference{ref:LoadingBackdrops}.
 }
-\item [\label{ref:StartFileBrowserHere}Start File Browser Here.]
-  This option allows users to set the currently selected directory as the default
-  start directory for the file browser. This option is not available for files.
-  \note{If you have \setting{Auto-Change Directory} and
-  \setting{Constrain Auto-Change} enabled, the directories returned will
-  be constrained to the directory you have chosen here and those below it.
-  See \reference{ref:ConstrainAutoChange}}
 \item [Add to Shortcuts.]
-  Adds a link to the selected item in the \fname{shortcuts.link} file.
-  If the file does not already exist it will be created in the root directory.
+  Adds a link to the selected item in the \fname{shortcuts.txt} file
+  (see \reference{ref:MainMenuShortcuts}).
+  If the file does not already exist it will be created in your Rockbox directory.
   Note that if you create a shortcut to a file, Rockbox will not open it upon
   selecting, but simply bring you to its location in the \setting{File Browser}.
 \end{description}
 
+\subsubsection{\label{ref:SetAs}Set As...}
+\begin{description}
+  \item [Playlist Directory.]
+     Set as default playlist directory. Playlists from this directory will appear
+     when you select \setting{Playlists} from the main menu
+     (see \reference{ref:playlistoptions}).
+  \opt{tagcache}{
+  \item [Database Directory.]
+     Rockbox usually stores database files in the \fname{/.rockbox} folder.
+     You can choose another location for the database using this setting.
+     This is mainly useful for multiboot targets, so the same database can
+     be shared among several builds without needing to rebuild it each time.
+  }
+  \opt{recording}{
+    \item [Recording Directory.]
+     Save recordings in the selected directory.
+  }
+  \item [Start Directory.]
+   Set as default start directory for the File Browser.
+   \note{If you have \setting{Auto-Change Directory} and
+   \setting{Constrain Auto-Change} enabled, the directories returned will
+   be constrained to the directory you have chosen here and those below it.
+   See \reference{ref:ConstrainAutoChange}}
+\end{description}
+
 \subsection{\label{sec:virtual_keyboard}Virtual Keyboard}
 \screenshot{rockbox_interface/images/ss-virtual-keyboard}{The virtual keyboard}{}
-This is the virtual keyboard that is used when entering text in Rockbox, for 
+This is the virtual keyboard that is used when entering text in Rockbox, for
 example when renaming a file or creating a new directory.
-\nopt{player}{The virtual keyboard can be easily changed by making a text file
- with the required layout. More information on how to achieve this can be found
- on the Rockbox website at \wikilink{LoadableKeyboardLayouts}.}
+The virtual keyboard can be easily changed by making a text file
+with the required layout. More information on how to achieve this can be found
+on the Rockbox website at \wikilink{LoadableKeyboardLayouts}.
+
+\opt{kbd_point_mode}{
+  On this player the keyboard is laid out for direct touch where the keys are sized
+  for a fingertip and are tapped individually, rather than being selected
+  with the 3\,\texttimes\,3 grid used on other touchscreen targets. By default the
+  characters are spread over three pages with lower case and accented
+  letters, their upper-case forms in the same positions, and a third page
+  of punctuation and additional European characters. Tap
+  \textbf{\textgreater} below the keys to change page.
+}
 
 \opt{morse_input}{
   Also you can switch to Morse code input mode by changing the
@@ -219,14 +236,14 @@ example when renaming a file or creating a new directory.
     { or by pressing \ActionKbdMorseInput{} in the virtual keyboard}%
   .}
 
-\nopt{player}{% no "Actions" yet in the Player's virtual keyboard
+% no "Actions" yet in the Player's virtual keyboard
 
 \note{When the cursor is on the input line, \ActionKbdSelect{} deletes the preceding character}
 
 \begin{btnmap}
-    \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,RECORDER_PAD,GIGABEAT_PAD,GIGABEAT_S_PAD%
+    \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,GIGABEAT_PAD,GIGABEAT_S_PAD%
         ,MROBE100_PAD,SANSA_E200_PAD,SANSA_FUZE_PAD,SANSA_C200_PAD,SANSA_FUZEPLUS_PAD%
-        ,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{
+        ,SAMSUNG_YH820_PAD}{
         \ActionKbdCursorLeft{} / \ActionKbdCursorRight
             &
         \opt{HAVEREMOTEKEYMAP}{\ActionRCKbdCursorLeft{} / \ActionRCKbdCursorRight
@@ -238,6 +255,12 @@ example when renaming a file or creating a new directory.
             &
         \opt{HAVEREMOTEKEYMAP}{
             &}
+        Delete the character before the line cursor.
+            \\
+    }%
+    \opt{IRIVER_E150_PAD}{
+        \ActionKbdBackSpace
+            &
         Delete the character before the line cursor.
             \\
     }%
@@ -258,7 +281,7 @@ example when renaming a file or creating a new directory.
     If you move out of the picker area you get to the line edit mode.
         \\
     %
-    \nopt{IPOD_3G_PAD,IPOD_4G_PAD,IRIVER_H10_PAD,ONDIO_PAD,PBELL_VIBE500_PAD%
+    \nopt{IPOD_3G_PAD,IPOD_4G_PAD,IRIVER_H10_PAD,PBELL_VIBE500_PAD%
          ,SANSA_FUZEPLUS_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{
         \ActionKbdPageFlip
             &
@@ -300,25 +323,8 @@ example when renaming a file or creating a new directory.
         \ActionKbdMorseSelect
         \opt{HAVEREMOTEKEYMAP}{& \ActionRCKbdMorseSelect}
         & Tap to select a character in Morse code input mode. \\
-      } 
+      }
 \end{btnmap}
-}% end of non-Player section
-
-\opt{player}{
-  The current text line to be entered or edited is always listed on the first
-  line of the display. The second line of the display can contain the character
-  selection bar, as in the screenshot above.
-    \begin{btnmap}
-      \ButtonOn & Toggle picker- and line edit mode. \\
-      \ButtonLeft{} / \ButtonRight
-        & Move back and forth in the selected line (picker of input line). \\
-      \ButtonPlay
-        & Pick character in character bar, or act as backspace in the text line. \\
-      Long \ButtonPlay & Accept \\
-      \ButtonStop & Cancel \\
-      \ButtonMenu & Flip picker lines. \\
-    \end{btnmap}
-}
 
 \input{rockbox_interface/tagcache.tex}
 \input{rockbox_interface/wps.tex}

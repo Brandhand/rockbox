@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Maurus Cuelenaere
  *
@@ -26,20 +25,20 @@
  *---------------------------------------------------------------------------
  */
 
-void start_thread(void); /* Provide C access to ASM label */
+void start_thread(void) USED_ATTR; /* Provide C access to ASM label */
 static void USED_ATTR _start_thread(void)
 {
     /* t1 = context */
     asm volatile (
       "start_thread:          \n"
+        ".set push            \n"
         ".set noreorder       \n"
         ".set noat            \n"
         "lw     $8,    4($9)  \n" /* Fetch thread function pointer ($8 = t0, $9 = t1) */
         "lw     $29,  36($9)  \n" /* Set initial sp(=$29) */
         "jalr   $8            \n" /* Start the thread */
         "sw     $0,   44($9)  \n" /* Clear start address */
-        ".set at              \n"
-        ".set reorder         \n"
+        ".set pop             \n"
     );
     thread_exit();
 }
@@ -58,22 +57,41 @@ static void USED_ATTR _start_thread(void)
 static inline void store_context(void* addr)
 {
     asm volatile (
+        ".set push             \n"
         ".set noreorder        \n"
         ".set noat             \n"
-        "sw    $16,  0(%0)     \n" /* s0 */
-        "sw    $17,  4(%0)     \n" /* s1 */
-        "sw    $18,  8(%0)     \n" /* s2 */
-        "sw    $19, 12(%0)     \n" /* s3 */
-        "sw    $20, 16(%0)     \n" /* s4 */
-        "sw    $21, 20(%0)     \n" /* s5 */
-        "sw    $22, 24(%0)     \n" /* s6 */
-        "sw    $23, 28(%0)     \n" /* s7 */
-        "sw    $30, 32(%0)     \n" /* fp */
-        "sw    $29, 36(%0)     \n" /* sp */
-        "sw    $31, 40(%0)     \n" /* ra */
-        ".set at               \n"
-        ".set reorder          \n"
-        : : "r" (addr)
+        "move  $8, %0          \n" /* Store addr in clobbered t0 othrewise
+                                    * compiler could select %0 to be s0-s7
+                                    * during inlining which would break
+                                    * things horribly.
+                                    */
+        "sw    $16,  0($8)     \n" /* s0 */
+        "sw    $17,  4($8)     \n" /* s1 */
+        "sw    $18,  8($8)     \n" /* s2 */
+        "sw    $19, 12($8)     \n" /* s3 */
+        "sw    $20, 16($8)     \n" /* s4 */
+        "sw    $21, 20($8)     \n" /* s5 */
+        "sw    $22, 24($8)     \n" /* s6 */
+        "sw    $23, 28($8)     \n" /* s7 */
+        "sw    $30, 32($8)     \n" /* fp */
+        "sw    $29, 36($8)     \n" /* sp */
+        "sw    $31, 40($8)     \n" /* ra */
+#ifdef SONY_PSP
+        "swc1  $f20, 48($8)    \n" /* f20-f31 */
+        "swc1  $f21, 52($8)    \n"
+        "swc1  $f22, 56($8)    \n"
+        "swc1  $f23, 60($8)    \n"
+        "swc1  $f24, 64($8)    \n"
+        "swc1  $f25, 68($8)    \n"
+        "swc1  $f26, 72($8)    \n"
+        "swc1  $f27, 76($8)    \n"
+        "swc1  $f28, 80($8)    \n"
+        "swc1  $f29, 84($8)    \n"
+        "swc1  $f30, 88($8)    \n"
+        "swc1  $f31, 92($8)    \n"
+#endif
+        ".set pop              \n"
+        : : "r" (addr) : "t0"
     );
 }
 
@@ -84,6 +102,7 @@ static inline void store_context(void* addr)
 static inline void load_context(const void* addr)
 {
     asm volatile (
+        ".set push             \n"
         ".set noat             \n"
         ".set noreorder        \n"
         "lw    $8, 44(%0)      \n" /* Get start address ($8 = t0) */
@@ -92,20 +111,37 @@ static inline void load_context(const void* addr)
         "jr    $8              \n"
         "move  $9, %0          \n" /* t1 = context */
     "running:                  \n"
-        "lw    $16,  0(%0)     \n" /* s0 */
-        "lw    $17,  4(%0)     \n" /* s1 */
-        "lw    $18,  8(%0)     \n" /* s2 */
-        "lw    $19, 12(%0)     \n" /* s3 */
-        "lw    $20, 16(%0)     \n" /* s4 */
-        "lw    $21, 20(%0)     \n" /* s5 */
-        "lw    $22, 24(%0)     \n" /* s6 */
-        "lw    $23, 28(%0)     \n" /* s7 */
-        "lw    $30, 32(%0)     \n" /* fp */
-        "lw    $29, 36(%0)     \n" /* sp */
-        "lw    $31, 40(%0)     \n" /* ra */
-        ".set at               \n"
-        ".set reorder          \n"
+        "move  $8, %0          \n" /* Store addr in clobbered t0 otherwise
+                                    * compiler could select %0 to be s0-s7
+                                    * during inlining which would break
+                                    * things horribly.
+                                    */
+        "lw    $16,  0($8)     \n" /* s0 */
+        "lw    $17,  4($8)     \n" /* s1 */
+        "lw    $18,  8($8)     \n" /* s2 */
+        "lw    $19, 12($8)     \n" /* s3 */
+        "lw    $20, 16($8)     \n" /* s4 */
+        "lw    $21, 20($8)     \n" /* s5 */
+        "lw    $22, 24($8)     \n" /* s6 */
+        "lw    $23, 28($8)     \n" /* s7 */
+        "lw    $30, 32($8)     \n" /* fp */
+        "lw    $29, 36($8)     \n" /* sp */
+        "lw    $31, 40($8)     \n" /* ra */
+#ifdef SONY_PSP
+        "lwc1  $f20, 48($8)    \n" /* f20-f31 */
+        "lwc1  $f21, 52($8)    \n"
+        "lwc1  $f22, 56($8)    \n"
+        "lwc1  $f23, 60($8)    \n"
+        "lwc1  $f24, 64($8)    \n"
+        "lwc1  $f25, 68($8)    \n"
+        "lwc1  $f26, 72($8)    \n"
+        "lwc1  $f27, 76($8)    \n"
+        "lwc1  $f28, 80($8)    \n"
+        "lwc1  $f29, 84($8)    \n"
+        "lwc1  $f30, 88($8)    \n"
+        "lwc1  $f31, 92($8)    \n"
+#endif
+        ".set pop              \n"
         : : "r" (addr) : "t0", "t1"
     );
 }
-

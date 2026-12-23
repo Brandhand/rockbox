@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Yoshihisa Uchida
  *
@@ -97,11 +96,22 @@ void tv_update_extra(int window, int col, const struct tv_screen_pos *pos, int s
  */
 void tv_init_scrollbar(off_t total, bool show_scrollbar);
 
+/* set the SBS title
+ *
+ * return
+ *     true, if title is displayed in SBS
+ *     false, if SBS is hidden or has no title
+ */
+bool tv_set_sbs_title(void);
+
 /* start the display processing  */
 void tv_start_display(void);
 
 /* end the display processing */
 void tv_end_display(void);
+
+/*change color scheme*/
+void tv_night_mode(void);
 
 
 /* layout functions */

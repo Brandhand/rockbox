@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Copyright (C) 2007 by Greg White
 * Copyright (C) 2009 by Bob Cousins
@@ -258,6 +257,11 @@ static void LCD_SPI_powerdown(void)
 
     reset_LCD(false);   /* This makes a big difference on power */
     LCD_CTRL_clock(false);
+}
+
+void lcd_awake(void)
+{
+    /* Nothing to do */
 }
 
 void lcd_sleep(void)

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 Rafaël Carré
  * Copyright (C) 2011 Marcin Bukat
@@ -31,14 +30,17 @@ static inline void mdelay(unsigned msecs)
     udelay(1000 * msecs);
 }
 
-/* Datasheet is very cryptic how to use this.
- * With cache enabled it simpy hangs here
- */
+/* Called with IRQs disabled; returns with them enabled. Stops the core
+ * clock until an interrupt (see system-rk27xx.c). */
+void rk27xx_core_sleep(void);
+
 static inline void core_sleep(void)
 {
-    enable_irq();
-    /* SCU_CPUPD = 0xdeedbabe; */
+    rk27xx_core_sleep();
 }
+
+/* The DWDMA's clock, on while any of its users holds it */
+void rk27xx_dwdma_clock(bool on);
 
 /* Write DCache back to RAM for the given range and remove cache lines
  * from DCache afterwards */
@@ -53,5 +55,6 @@ void commit_discard_idcache(void);
 #define CPUFREQ_MAX     200000000
 
 #define STORAGE_WANTS_ALIGN
+#define STORAGE_NEEDS_BOUNCE_BUFFER
 
 #endif /* SYSTEM_TARGET_H */

@@ -1,3 +1,6 @@
+/* Pull in SoC-specific defines */
+#include "imx233-config.h"
+
 /*
  * This config file is for the Creative ZEN V
  */
@@ -9,12 +12,12 @@
 #define MODEL_NUMBER 92
 #define MODEL_NAME   "Creative ZEN V"
 
-#define HW_SAMPR_CAPS       SAMPR_CAP_ALL
+#define HW_SAMPR_CAPS       SAMPR_CAP_ALL_192
 
 /* define this if you have recording possibility */
 #define HAVE_RECORDING
 
-#define REC_SAMPR_CAPS      SAMPR_CAP_ALL
+#define REC_SAMPR_CAPS      SAMPR_CAP_ALL_96
 
 /* Default recording levels */
 #define DEFAULT_REC_MIC_GAIN    23
@@ -25,8 +28,6 @@
    explicitly if different */
 #define INPUT_SRC_CAPS SRC_CAP_MIC
 
-/* define this if you have a bitmap LCD display */
-#define HAVE_LCD_BITMAP
 /* define this if you have a colour LCD */
 #define HAVE_LCD_COLOR
 
@@ -82,13 +83,13 @@
 /* There is no hardware tone control */
 #define HAVE_SW_TONE_CONTROLS
 
-#define CONFIG_KEYPAD CREATIVE_ZEN_PAD
+#define CONFIG_KEYPAD CREATIVE_ZENV_PAD
 
 /* Define this to enable morse code input */
 #define HAVE_MORSE_INPUT
 
-/* Define this if you do software codec */
-#define CONFIG_CODEC SWCODEC
+
+
 
 /* LCD dimensions */
 #define LCD_WIDTH  132
@@ -105,7 +106,7 @@
 #define HAVE_FAT16SUPPORT
 
 /* The number of bytes reserved for loadable codecs */
-#define CODEC_SIZE 0x100000
+#define CODEC_SIZE 0x80000
 
 /* The number of bytes reserved for loadable plugins */
 #define PLUGIN_BUFFER_SIZE 0x80000
@@ -128,14 +129,14 @@
 #define HAVE_FLASH_STORAGE
 
 /* define this if the flash memory uses the SecureDigital Memory Card protocol */
-#define CONFIG_STORAGE STORAGE_ATA
+#define CONFIG_STORAGE STORAGE(0, ATA)
 
 /* todo */
 #define BATTERY_CAPACITY_DEFAULT 550    /* default battery capacity */
 #define BATTERY_CAPACITY_MIN 550        /* min. capacity selectable */
 #define BATTERY_CAPACITY_MAX 550        /* max. capacity selectable */
 #define BATTERY_CAPACITY_INC 0          /* capacity increment */
-#define BATTERY_TYPES_COUNT  1          /* only one type */
+
 
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 
@@ -161,15 +162,10 @@
 #define CURRENT_MAX_CHG   200
 
 /* Define this to the CPU frequency */
-#define CPU_FREQ      454000000
+#define CPU_FREQ      200000000
 
 /* Type of LCD */
 #define CONFIG_LCD LCD_CREATIVEZENV
-
-/* Offset ( in the firmware file's header ) to the file CRC and data. These are
-   only used when loading the old format rockbox.e200 file */
-#define FIRMWARE_OFFSET_FILE_CRC    0x0
-#define FIRMWARE_OFFSET_FILE_DATA   0x8
 
 /* USB On-the-go */
 #define CONFIG_USBOTG USBOTG_ARC
@@ -190,8 +186,5 @@
 
 #define BOOTFILE_EXT    "creative"
 #define BOOTFILE        "rockbox." BOOTFILE_EXT
-#define BOOTDIR "/.rockbox"
 
 #define INCLUDE_TIMEOUT_API
-
- 

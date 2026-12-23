@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 Delyan Kratunov
  *
@@ -32,324 +31,35 @@
 #include "lib/mylcd.h"
 #include "lib/osd.h"
 
-
-
 #ifndef HAVE_LCD_COLOR
+#if defined(SIMULATOR)
+// Use the one in pluginlib/osd
+extern GREY_INFO_STRUCT
+#else
 GREY_INFO_STRUCT
 #endif
-
-#if CONFIG_KEYPAD == ARCHOS_AV300_PAD
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_F3
-#   define FFT_WINDOW       BUTTON_F1
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_QUIT         BUTTON_OFF
-/* Need FFT_FREQ_SCALE key */
-
-#elif (CONFIG_KEYPAD == IRIVER_H100_PAD) || \
-      (CONFIG_KEYPAD == IRIVER_H300_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_REC
-#   define FFT_WINDOW       BUTTON_SELECT
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_OFF
-
-#elif (CONFIG_KEYPAD == IPOD_4G_PAD) || \
-      (CONFIG_KEYPAD == IPOD_3G_PAD) || \
-      (CONFIG_KEYPAD == IPOD_1G2G_PAD)
-#   define MINESWP_SCROLLWHEEL
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  (BUTTON_SELECT | BUTTON_LEFT)
-#   define FFT_WINDOW       (BUTTON_SELECT | BUTTON_RIGHT)
-#   define FFT_AMP_SCALE    BUTTON_MENU
-#   define FFT_FREQ_SCALE   BUTTON_PLAY
-#   define FFT_QUIT         (BUTTON_SELECT | BUTTON_MENU)
-
-#elif (CONFIG_KEYPAD == IAUDIO_X5M5_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_SELECT
-#   define FFT_WINDOW       BUTTON_PLAY
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif (CONFIG_KEYPAD == GIGABEAT_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_ORIENTATION  BUTTON_SELECT
-#   define FFT_WINDOW       BUTTON_A
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif (CONFIG_KEYPAD == SANSA_E200_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_SELECT
-#   define FFT_WINDOW       BUTTON_REC
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif (CONFIG_KEYPAD == SANSA_FUZE_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  (BUTTON_SELECT | BUTTON_LEFT)
-#   define FFT_WINDOW       (BUTTON_SELECT | BUTTON_RIGHT)
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT     (BUTTON_HOME|BUTTON_REPEAT)
-
-#elif (CONFIG_KEYPAD == SANSA_C200_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_UP
-#   define FFT_WINDOW       BUTTON_REC
-#   define FFT_AMP_SCALE    BUTTON_SELECT
-#   define FFT_QUIT         BUTTON_POWER
-/* Need FFT_FREQ_SCALE key */
-#elif (CONFIG_KEYPAD == SANSA_M200_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_UP
-#   define FFT_WINDOW       BUTTON_DOWN
-#   define FFT_AMP_SCALE    BUTTON_SELECT
-#   define FFT_QUIT         BUTTON_POWER
-/* Need FFT_FREQ_SCALE key */
-#elif (CONFIG_KEYPAD == SANSA_CLIP_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_WINDOW       BUTTON_HOME
-#   define FFT_AMP_SCALE    BUTTON_SELECT
-#   define FFT_QUIT         BUTTON_POWER
-/* Need FFT_FREQ_SCALE key */
-#elif (CONFIG_KEYPAD == IRIVER_H10_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_FF
-#   define FFT_WINDOW       BUTTON_SCROLL_UP
-#   define FFT_AMP_SCALE    BUTTON_REW
-#   define FFT_FREQ_SCALE   BUTTON_PLAY
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif (CONFIG_KEYPAD == GIGABEAT_S_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_MENU
-#   define FFT_WINDOW       BUTTON_PREV
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_BACK
-
-#elif (CONFIG_KEYPAD == MROBE100_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_PLAY
-#   define FFT_WINDOW       BUTTON_SELECT
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif CONFIG_KEYPAD == IAUDIO_M3_PAD
-#   define FFT_PREV_GRAPH   BUTTON_RC_REW
-#   define FFT_NEXT_GRAPH   BUTTON_RC_FF
-#   define FFT_ORIENTATION  BUTTON_RC_MODE
-#   define FFT_WINDOW       BUTTON_RC_PLAY
-#   define FFT_AMP_SCALE    BUTTON_RC_VOL_UP
-#   define FFT_QUIT         BUTTON_RC_REC
-/* Need FFT_FREQ_SCALE key */
-#elif (CONFIG_KEYPAD == COWON_D2_PAD)
-#   define FFT_QUIT         BUTTON_POWER
-#   define FFT_PREV_GRAPH   BUTTON_PLUS
-#   define FFT_NEXT_GRAPH   BUTTON_MINUS
-
-#elif CONFIG_KEYPAD == CREATIVE_ZENXFI3_PAD
-#   define FFT_PREV_GRAPH   BUTTON_BACK
-#   define FFT_NEXT_GRAPH   BUTTON_MENU
-#   define FFT_ORIENTATION  (BUTTON_PLAY | BUTTON_LEFT)
-#   define FFT_WINDOW       (BUTTON_PLAY | BUTTON_RIGHT)
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         (BUTTON_PLAY|BUTTON_REPEAT)
-
-#elif CONFIG_KEYPAD == CREATIVEZVM_PAD
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_MENU
-#   define FFT_WINDOW       BUTTON_SELECT
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_BACK
-
-#elif CONFIG_KEYPAD == PHILIPS_HDD1630_PAD
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_SELECT
-#   define FFT_WINDOW       BUTTON_MENU
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif CONFIG_KEYPAD == PHILIPS_HDD6330_PAD
-#   define FFT_PREV_GRAPH   BUTTON_PREV
-#   define FFT_NEXT_GRAPH   BUTTON_NEXT
-#   define FFT_ORIENTATION  BUTTON_PLAY
-#   define FFT_WINDOW       BUTTON_MENU
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif CONFIG_KEYPAD == PHILIPS_SA9200_PAD
-#   define FFT_PREV_GRAPH   BUTTON_PREV
-#   define FFT_NEXT_GRAPH   BUTTON_NEXT
-#   define FFT_ORIENTATION  BUTTON_PLAY
-#   define FFT_WINDOW       BUTTON_MENU
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_UP
-#   define FFT_WINDOW       BUTTON_DOWN
-#   define FFT_AMP_SCALE    BUTTON_FFWD
-#   define FFT_QUIT         BUTTON_PLAY
-/* Need FFT_FREQ_SCALE key */
-#elif (CONFIG_KEYPAD == MROBE500_PAD)
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif (CONFIG_KEYPAD == ONDAVX747_PAD)
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif (CONFIG_KEYPAD == ONDAVX777_PAD)
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif (CONFIG_KEYPAD == PBELL_VIBE500_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_PREV
-#   define FFT_NEXT_GRAPH   BUTTON_NEXT
-#   define FFT_ORIENTATION  BUTTON_MENU
-#   define FFT_WINDOW       BUTTON_OK
-#   define FFT_AMP_SCALE    BUTTON_PLAY
-#   define FFT_QUIT         BUTTON_REC
-/* Need FFT_FREQ_SCALE key */
-#elif CONFIG_KEYPAD == MPIO_HD200_PAD
-#   define FFT_PREV_GRAPH   BUTTON_REW
-#   define FFT_NEXT_GRAPH   BUTTON_FF
-#   define FFT_ORIENTATION  BUTTON_REC
-#   define FFT_WINDOW       BUTTON_FUNC
-#   define FFT_AMP_SCALE    BUTTON_PLAY
-#   define FFT_QUIT        (BUTTON_REC | BUTTON_PLAY)
-/* Need FFT_FREQ_SCALE key */
-#elif CONFIG_KEYPAD == MPIO_HD300_PAD
-#   define FFT_PREV_GRAPH   BUTTON_REW
-#   define FFT_NEXT_GRAPH   BUTTON_FF
-#   define FFT_ORIENTATION  BUTTON_REC
-#   define FFT_WINDOW       BUTTON_ENTER
-#   define FFT_AMP_SCALE    BUTTON_PLAY
-#   define FFT_QUIT        (BUTTON_REC | BUTTON_REPEAT)
-/* Need FFT_FREQ_SCALE key */
-#elif CONFIG_KEYPAD == SANSA_FUZEPLUS_PAD
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_PLAYPAUSE
-#   define FFT_WINDOW       BUTTON_SELECT
-#   define FFT_AMP_SCALE    BUTTON_BOTTOMLEFT
-#   define FFT_FREQ_SCALE   BUTTON_BOTTOMRIGHT
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif (CONFIG_KEYPAD == SANSA_CONNECT_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_SELECT
-#   define FFT_WINDOW       BUTTON_VOL_DOWN
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif CONFIG_KEYPAD == SAMSUNG_YPR0_PAD
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_ORIENTATION  BUTTON_USER
-#   define FFT_WINDOW       BUTTON_MENU
-#   define FFT_AMP_SCALE    BUTTON_SELECT
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_BACK
-
-#elif (CONFIG_KEYPAD == HM60X_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_ORIENTATION  BUTTON_SELECT
-#   define FFT_WINDOW       (BUTTON_POWER|BUTTON_SELECT)
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif (CONFIG_KEYPAD == HM801_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_ORIENTATION  BUTTON_SELECT
-#   define FFT_WINDOW       BUTTON_PLAY
-#   define FFT_QUIT         BUTTON_POWER
-
-#elif (CONFIG_KEYPAD == SONY_NWZ_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_BACK
-#   define FFT_ORIENTATION  BUTTON_POWER
-#   define FFT_WINDOW       BUTTON_PLAY
-
-#elif (CONFIG_KEYPAD == CREATIVE_ZEN_PAD)
-#   define FFT_PREV_GRAPH   BUTTON_LEFT
-#   define FFT_NEXT_GRAPH   BUTTON_RIGHT
-#   define FFT_AMP_SCALE    BUTTON_UP
-#   define FFT_FREQ_SCALE   BUTTON_DOWN
-#   define FFT_QUIT         BUTTON_BACK
-#   define FFT_ORIENTATION  BUTTON_SELECT
-#   define FFT_WINDOW       BUTTON_MENU
-
-#elif (CONFIG_KEYPAD == DX50_PAD)
-#   define FFT_QUIT         (BUTTON_POWER|BUTTON_REL)
-#   define FFT_PREV_GRAPH   BUTTON_VOL_UP
-#   define FFT_NEXT_GRAPH   BUTTON_VOL_DOWN
-
-#elif !defined(HAVE_TOUCHSCREEN)
-#error No keymap defined!
 #endif
 
-#ifdef HAVE_TOUCHSCREEN
-#ifndef FFT_PREV_GRAPH
-#   define FFT_PREV_GRAPH   BUTTON_MIDLEFT
+#include "lib/pluginlib_actions.h"
+
+/* this set the context to use with PLA */
+static const struct button_mapping *plugin_contexts[] = { pla_main_ctx };
+#define FFT_PREV_GRAPH      PLA_LEFT
+#define FFT_NEXT_GRAPH      PLA_RIGHT
+#define FFT_ORIENTATION     PLA_CANCEL
+#define FFT_WINDOW          PLA_SELECT_REL
+#define FFT_AMP_SCALE       PLA_SELECT_REPEAT
+#define FFT_AMP_SCALE_PRE   PLA_SELECT
+#define FFT_FREQ_SCALE      PLA_DOWN
+
+
+#if (CONFIG_KEYPAD == IPOD_1G2G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_3G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_4G_PAD)
+#define FFT_QUIT            PLA_UP
+#else
+#define FFT_QUIT            PLA_EXIT
 #endif
-#ifndef FFT_NEXT_GRAPH
-#   define FFT_NEXT_GRAPH   BUTTON_MIDRIGHT
-#endif
-#ifndef FFT_ORIENTATION
-#   define FFT_ORIENTATION  BUTTON_CENTER
-#endif
-#ifndef FFT_WINDOW
-#   define FFT_WINDOW       BUTTON_TOPLEFT
-#endif
-#ifndef FFT_AMP_SCALE
-#   define FFT_AMP_SCALE    BUTTON_TOPRIGHT
-#endif
-#ifndef FFT_QUIT
-#   define FFT_QUIT         BUTTON_BOTTOMLEFT
-#endif
-/* Need FFT_FREQ_SCALE key */
-#endif /* HAVE_TOUCHSCREEN */
 
 #ifdef HAVE_LCD_COLOR
 #include "pluginbitmaps/fft_colors.h"
@@ -476,7 +186,7 @@ static struct fft_config
     int amp_scale;
     int freq_scale;
     int window_func;
-} fft_disk = 
+} fft_disk =
 {
      /* Defaults */
     .orientation = FFT_OR_VERT,
@@ -593,7 +303,7 @@ static void apply_window_func(enum fft_window_func mode)
 /* Calculates the magnitudes from complex numbers and returns the maximum */
 static unsigned calc_magnitudes(enum fft_amp_scale scale)
 {
-    /* A major assumption made when calculating the Q*MAX constants 
+    /* A major assumption made when calculating the Q*MAX constants
      * is that the maximum magnitude is 29 bits long. */
     unsigned this_max = 0;
     kiss_fft_cpx *this_output = output[output_head] + 1; /* skip DC */
@@ -624,16 +334,16 @@ static unsigned calc_magnitudes(enum fft_amp_scale scale)
                 }
                 else
                 {
-                    d = isqrt(d); /* linear scaling, nothing
-                                     bad should happen */
+                    d = fp_sqrt(d, 0); /* linear scaling, nothing
+                                          bad should happen */
                     d = fp16_log(d << 16); /* the log function
                                               expects s15.16 values */
                 }
             }
             else
             {
-                d = isqrt(d); /* linear scaling, nothing
-                                 bad should happen */
+                d = fp_sqrt(d, 0); /* linear scaling, nothing
+                                      bad should happen */
             }
         }
 
@@ -752,7 +462,7 @@ static void draw_lines_vertical(unsigned this_max, unsigned graph_max)
     {
         int bins_acc = LCD_WIDTH / 2;
         unsigned bins_max = 0;
-        
+
         for(int i = 0, x = 0; i < ARRAYLEN_PLOT; ++i)
         {
             unsigned bin = plot[i];
@@ -1053,7 +763,7 @@ static inline bool fft_get_fft(void)
     /* This block can introduce discontinuities in our data. Meaning, the
      * FFT will not be done a continuous segment of the signal. Which can
      * be bad. Or not.
-     * 
+     *
      * Anyway, this is a demo, not a scientific tool. If you want accuracy,
      * do a proper spectrum analysis.*/
 
@@ -1088,7 +798,7 @@ static inline bool fft_get_fft(void)
 
 #if NUM_CORES > 1
 /* use a worker thread if there is another processor core */
-static volatile bool fft_thread_run SHAREDDATA_ATTR = false;
+static volatile bool fft_thread_run SHAREDBSS_ATTR;
 static unsigned long fft_thread = 0;
 
 static long fft_thread_stack[CACHEALIGN_UP(DEFAULT_STACK_SIZE*4/sizeof(long))]
@@ -1267,7 +977,7 @@ static void fft_osd_format_message(enum fft_setting_flags id)
     case FFT_SETF_VOLUME:
         rb->snprintf(fft_osd_message, sizeof (fft_osd_message),
                      "Volume: %d%s",
-                     rb->sound_val2phys(SOUND_VOLUME, global_settings.volume),
+                     rb->sound_val2phys(SOUND_VOLUME, global_status.volume),
                      rb->sound_unit(SOUND_VOLUME));
         return;
 #endif
@@ -1355,7 +1065,7 @@ static void fft_setting_update(unsigned which)
             [FFT_OR_HORZ] = draw_bars_horizontal,
             [FFT_OR_VERT] = draw_bars_vertical,
         },
-        [FFT_DM_SPECTROGRAM] = 
+        [FFT_DM_SPECTROGRAM] =
         {
             [FFT_OR_HORZ] = draw_spectrogram_horizontal,
             [FFT_OR_VERT] = draw_spectrogram_vertical,
@@ -1479,7 +1189,7 @@ static void fft_cleanup(void)
 {
     myosd_destroy();
 
-    fft_close_fft();    
+    fft_close_fft();
 
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
     rb->cancel_cpu_boost();
@@ -1487,6 +1197,7 @@ static void fft_cleanup(void)
 #ifndef HAVE_LCD_COLOR
     grey_release();
 #endif
+
     backlight_use_settings();
 
     /* save settings if changed */
@@ -1538,6 +1249,7 @@ static bool fft_setup(void)
     mylcd_clear_display();
     myosd_lcd_update();
 #endif
+
     backlight_ignore_timeout();
 
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
@@ -1558,9 +1270,13 @@ enum plugin_status plugin_start(const void* parameter)
     if(!fft_setup())
         return PLUGIN_ERROR;
 
+#if defined(FFT_AMP_SCALE_PRE)
+    int lastbutton = BUTTON_NONE;
+#endif
+
     while(run)
     {
-	    long delay = fft_draw();
+        long delay = fft_draw();
 
         if(delay <= 0)
         {
@@ -1568,7 +1284,7 @@ enum plugin_status plugin_start(const void* parameter)
             rb->yield(); /* tmo = 0 won't yield */
         }
 
-		int button = rb->button_get_w_tmo(delay);
+        int button = pluginlib_getaction(delay, plugin_contexts, ARRAYLEN(plugin_contexts));
 
         switch (button)
         {
@@ -1601,6 +1317,10 @@ enum plugin_status plugin_start(const void* parameter)
                 break;
 
             case FFT_AMP_SCALE:
+#ifdef FFT_AMP_SCALE_PRE
+                if (lastbutton != FFT_AMP_SCALE_PRE)
+                    break;
+#endif
                 if (++fft.amp_scale >= FFT_MAX_AS)
                     fft.amp_scale = FFT_MIN_AS;
 
@@ -1629,6 +1349,11 @@ enum plugin_status plugin_start(const void* parameter)
                 exit_on_usb(button);
                 break;
         }
+
+#if defined(FFT_AMP_SCALE_PRE)
+        if (button != BUTTON_NONE)
+            lastbutton = button;
+#endif
     }
 
     return PLUGIN_OK;

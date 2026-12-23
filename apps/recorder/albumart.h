@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Nicolas Pennequin
  *
@@ -34,12 +33,6 @@
  * Returns true if a bitmap was found, false otherwise */
 bool find_albumart(const struct mp3entry *id3, char *buf, int buflen,
                     const struct dim *dim);
-
-#ifndef PLUGIN
-/* Draw the album art bitmap from the given handle ID onto the given Skin.
-   Call with clear = true to clear the bitmap instead of drawing it. */
-void draw_album_art(struct gui_wps *gwps, int handle_id, bool clear);
-#endif
 
 bool search_albumart_files(const struct mp3entry *id3, const char *size_string,
                            char *buf, int buflen);

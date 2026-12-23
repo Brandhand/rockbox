@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 by Maurus Cuelenaere
  *
@@ -127,11 +126,6 @@ static void display_enabled_clocks(void)
             (clkgr & CPM_CLKGR_UART1) ? "stopped" : "running");
     lcd_putsf(0, line++, "UART0          : %s",
             (clkgr & CPM_CLKGR_UART0) ? "stopped" : "running");
-}
-
-bool dbg_ports(void)
-{
-    return false;
 }
 
 bool dbg_hw_info(void)

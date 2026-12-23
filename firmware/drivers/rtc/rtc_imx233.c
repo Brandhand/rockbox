@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 by Amaury Pouly
  *
@@ -28,8 +27,8 @@
 
 #define YEAR1980    315532800   /* 1980/1/1 00:00:00 in UTC */
 
-#if defined(SANSA_FUZEPLUS) || defined(CREATIVE_ZENXFI3) || defined(SONY_NWZE360) || \
-    defined(SONY_NWZE370)
+#if defined(SANSA_FUZEPLUS) || defined(SONY_NWZE360) || defined(SONY_NWZE370) || \
+    defined(CREATIVE_ZENXFI2) || defined(CREATIVE_ZENXFI3)
 #define USE_PERSISTENT
 #endif
 
@@ -38,7 +37,7 @@ void rtc_init(void)
     /* rtc-imx233 is initialized by the system */
 }
 
-static void seconds_to_datetime(uint32_t seconds, struct tm *tm)
+static void seconds_to_datetime(time_t seconds, struct tm *tm)
 {
 #ifdef USE_PERSISTENT
     /* The OF uses PERSISTENT2 register to keep the adjustment and only changes
@@ -114,9 +113,9 @@ void rtc_enable_alarm(bool enable)
     BF_CLR(RTC_CTRL, ALARM_IRQ_EN);
     BF_CLR(RTC_CTRL, ALARM_IRQ);
     uint32_t val = imx233_rtc_read_persistent(0);
-    BF_WRX(val, RTC_PERSISTENT0, ALARM_EN, enable);
-    BF_WRX(val, RTC_PERSISTENT0, ALARM_WAKE_EN, enable);
-    BF_WRX(val, RTC_PERSISTENT0, ALARM_WAKE, 0);
+    BF_WRX(val, RTC_PERSISTENT0, ALARM_EN(enable));
+    BF_WRX(val, RTC_PERSISTENT0, ALARM_WAKE_EN(enable));
+    BF_WRX(val, RTC_PERSISTENT0, ALARM_WAKE(0));
     imx233_rtc_write_persistent(0, val);
 }
 

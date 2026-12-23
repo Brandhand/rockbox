@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 by Daniel Stenberg
  *
@@ -31,9 +30,10 @@
 
 #define MAX_LOGF_SIZE 16384
 
-extern unsigned char logfbuffer[MAX_LOGF_SIZE];
+extern unsigned char logfbuffer[MAX_LOGF_SIZE + 1];
 extern int logfindex;
 extern bool logfwrap;
+extern bool logfenabled;
 #endif /* __PCTOOL__ */
 
 #define logf _logf

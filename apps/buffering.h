@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Nicolas Pennequin
  *
@@ -36,6 +35,7 @@ enum data_type {
     TYPE_ATOMIC_AUDIO,
     TYPE_CUESHEET,
     TYPE_BITMAP,
+    TYPE_RAW_ATOMIC,
 };
 
 /* Error return values */
@@ -45,7 +45,7 @@ enum data_type {
 #define ERR_FILE_ERROR          -4
 #define ERR_HANDLE_NOT_DONE     -5
 #define ERR_UNSUPPORTED_TYPE    -6
-#define ERR_WRONG_THREAD        -7
+#define ERR_BITMAP_TOO_LARGE    -7
 
 /* Initialise the buffering subsystem */
 void buffering_init(void) INIT_ATTR;
@@ -66,17 +66,13 @@ bool buffering_reset(char *buf, size_t buflen);
  * bufftell  : Return the handle's file read position
  * bufread   : Copy data from a handle to a buffer
  * bufgetdata: Obtain a pointer for linear access to a "size" amount of data
- * bufgettail: Out-of-band get the last size bytes of a handle.
- * bufcuttail: Out-of-band remove the trailing 'size' bytes of a handle.
  *
  * NOTE: bufread and bufgetdata will block the caller until the requested
  * amount of data is ready (unless EOF is reached).
  * NOTE: Tail operations are only legal when the end of the file is buffered.
  ****************************************************************************/
 
-#define BUF_MAX_HANDLES         256
-
-int bufopen(const char *file, size_t offset, enum data_type type,
+int bufopen(const char *file, off_t offset, enum data_type type,
             void *user_data);
 int bufalloc(const void *src, size_t size, enum data_type type);
 bool bufclose(int handle_id);
@@ -84,9 +80,8 @@ int bufseek(int handle_id, size_t newpos);
 int bufadvance(int handle_id, off_t offset);
 off_t bufftell(int handle_id);
 ssize_t bufread(int handle_id, size_t size, void *dest);
+off_t bufstripsize(int handle_id, off_t size);
 ssize_t bufgetdata(int handle_id, size_t size, void **data);
-ssize_t bufgettail(int handle_id, size_t size, void **data);
-ssize_t bufcuttail(int handle_id, size_t size);
 
 /***************************************************************************
  * SECONDARY FUNCTIONS
@@ -102,17 +97,19 @@ ssize_t bufcuttail(int handle_id, size_t size);
  * buf_back_off_storage: tell buffering thread to take it easy
  ****************************************************************************/
 
-enum data_type buf_handle_data_type(int handle_id);
-ssize_t buf_handle_remaining(int handle_id);
 bool buf_is_handle(int handle_id);
-ssize_t buf_handle_offset(int handle_id);
-void buf_set_base_handle(int handle_id);
-size_t buf_length(void);
-size_t buf_used(void);
+int buf_handle_data_type(int handle_id);
+off_t buf_filesize(int handle_id);
+off_t buf_handle_offset(int handle_id);
+off_t buf_handle_remaining(int handle_id);
 bool buf_pin_handle(int handle_id, bool pin);
 bool buf_signal_handle(int handle_id, bool signal);
 
+size_t buf_length(void);
+size_t buf_used(void);
+
 /* Settings */
+void buf_set_base_handle(int handle_id);
 void buf_set_watermark(size_t bytes);
 size_t buf_get_watermark(void);
 

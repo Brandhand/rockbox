@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Karl Kurbjun
  *
@@ -29,7 +28,6 @@
 #include "kernel.h"
 #include "system.h"
 #include "string-extra.h" /* memset16() */
-#include "mmu-arm.h"
 #include "system-target.h"
 #include "lcd.h"
 #include "lcd-target.h"
@@ -38,7 +36,7 @@
 
 #if CONFIG_ORIENTATION == SCREEN_PORTRAIT
 #define LCD_USE_DMA
-#elif defined(LCD_STRIDEFORMAT) && LCD_STRIDEFORMAT == VERTICAL_STRIDE
+#elif LCD_STRIDEFORMAT == VERTICAL_STRIDE
 #define LCD_USE_DMA
 #endif
 
@@ -119,17 +117,17 @@ void lcd_enable_composite(bool enable)
     {
         IO_GIO_BITCLR2   = 0x80;
         vidtemp |= 0x2015;
-        IO_VID_ENC_DCLKCTL  = 0x0800;   
+        IO_VID_ENC_DCLKCTL  = 0x0800;
         IO_VID_ENC_DCLKPTN0 = 0x0001;
     }
-    
+
     IO_VID_ENC_VMOD = vidtemp;
 }
 
 /* Note this is expecting a screen size of 480x640 or 240x320, other screen
  * sizes need to be considered for fudge factors
  */
-#define LCD_FUDGE       LCD_NATIVE_WIDTH%32
+//#define LCD_FUDGE       LCD_NATIVE_WIDTH%32
 
 /* LCD init - based on code from ingenient-bsp/bootloader/board/dm320/splash.c
  *  and code by Catalin Patulea from the M:Robe 500i linux port
@@ -489,7 +487,7 @@ void lcd_update_rect(int x, int y, int width, int height)
 #if CONFIG_ORIENTATION == SCREEN_PORTRAIT
 
 #if defined(LCD_USE_DMA)
-    dma_start_transfer16( (char *)lcd_framebuffer, x, y, LCD_WIDTH, 
+    dma_start_transfer16( (char *)FBADDR(0,0), x, y, LCD_WIDTH, 
         x, y, width, height, 2);
 #else
     register fb_data *dst;
@@ -511,10 +509,10 @@ void lcd_update_rect(int x, int y, int width, int height)
 
 #else
 
-#if   defined(LCD_STRIDEFORMAT) && LCD_STRIDEFORMAT == VERTICAL_STRIDE
+#if LCD_STRIDEFORMAT == VERTICAL_STRIDE
 
 #if defined(LCD_USE_DMA)
-    dma_start_transfer16( (char *)lcd_framebuffer, x, y, LCD_HEIGHT, 
+    dma_start_transfer16( (char *)FBADDR(0,0), x, y, LCD_HEIGHT, 
         x, y, width, height, 2);
 #else
     fb_data *src;

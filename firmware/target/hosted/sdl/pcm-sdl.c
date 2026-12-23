@@ -1,11 +1,10 @@
 /***************************************************************************
- *             __________               __   ___.                  
- *   Open      \______   \ ____   ____ |  | _\_ |__   _______  ___  
- *   Source     |       _//  _ \_/ ___\|  |/ /| __ \ /  _ \  \/  /  
- *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <   
- *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \  
- *                     \/            \/     \/    \/            \/ 
- * $Id$
+ *             __________               __   ___.
+ *   Open      \______   \ ____   ____ |  | _\_ |__   _______  ___
+ *   Source     |       _//  _ \_/ ___\|  |/ /| __ \ /  _ \  \/  /
+ *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
+ *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
+ *                     \/            \/     \/    \/            \/
  *
  * Copyright (C) 2005 by Nick Lanham
  * Copyright (C) 2010 by Thomas Martitz
@@ -24,6 +23,7 @@
 
 #include <stdlib.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <SDL.h>
 #include "config.h"
 #include "debug.h"
@@ -42,22 +42,30 @@
 #include "pcm.h"
 #include "pcm-internal.h"
 #include "pcm_sampr.h"
+#include "pcm_mixer.h"
+#include "pcm_sink.h"
 
 /*#define LOGF_ENABLE*/
 #include "logf.h"
 
 #ifdef DEBUG
-#include <stdio.h>
 extern bool debug_audio;
 #endif
 
-#if CONFIG_CODEC == SWCODEC
+extern const char      *audiodev;
+
+
 static int cvt_status = -1;
+
+static unsigned long pcm_sampr;
 
 static const void *pcm_data;
 static size_t pcm_data_size;
 static size_t pcm_sample_bytes;
 static size_t pcm_channel_bytes;
+#if SDL_MAJOR_VERSION > 1
+static SDL_AudioDeviceID pcm_devid = 0;
+#endif
 
 static struct pcm_udata
 {
@@ -74,20 +82,82 @@ static SDL_AudioCVT cvt;
 static int audio_locked = 0;
 static SDL_mutex *audio_lock;
 
-void pcm_play_lock(void)
+static void sink_lock(void)
 {
     if (++audio_locked == 1)
         SDL_LockMutex(audio_lock);
 }
 
-void pcm_play_unlock(void)
+static void sink_unlock(void)
 {
     if (--audio_locked == 0)
         SDL_UnlockMutex(audio_lock);
 }
 
-static void pcm_dma_apply_settings_nolock(void)
+#ifndef SDL_AUDIO_ALLOW_SAMPLES_CHANGE
+#define SDL_AUDIO_ALLOW_SAMPLES_CHANGE 0
+#endif
+
+static void sdl_audio_callback(void *handle, Uint8 *stream, int len);
+
+static void sink_set_freq_nolock(uint16_t freq)
 {
+    pcm_sampr = hw_freq_sampr[freq];
+
+    SDL_AudioSpec wanted_spec;
+    wanted_spec.freq = pcm_sampr;
+    wanted_spec.format = AUDIO_S16SYS;
+    wanted_spec.channels = 2;
+    wanted_spec.samples = MIX_FRAME_SAMPLES * 2;  /* Should be 2048, ie ~5ms @44KHz */
+    wanted_spec.callback = sdl_audio_callback;
+    wanted_spec.userdata = &udata;
+
+#if SDL_MAJOR_VERSION > 1
+    if (pcm_devid)
+        SDL_CloseAudioDevice(pcm_devid);
+
+    /* pulseaudio seems to be happier with smaller buffers */
+    if (!strcmp("pulseaudio", SDL_GetCurrentAudioDriver()))
+        wanted_spec.samples = MIX_FRAME_SAMPLES;
+#endif
+
+    /* Open the audio device and start playing sound! */
+#if SDL_MAJOR_VERSION > 1
+    if((pcm_devid = SDL_OpenAudioDevice(audiodev, 0, &wanted_spec, &obtained, SDL_AUDIO_ALLOW_SAMPLES_CHANGE)) == 0) {
+#else
+    if(SDL_OpenAudio(&wanted_spec, &obtained) < 0) {
+#endif
+        panicf("Unable to open audio: %s", SDL_GetError());
+        return;
+    }
+
+    switch (obtained.format)
+    {
+    case AUDIO_U8:
+    case AUDIO_S8:
+        pcm_channel_bytes = 1;
+        break;
+    case AUDIO_U16LSB:
+    case AUDIO_S16LSB:
+    case AUDIO_U16MSB:
+    case AUDIO_S16MSB:
+        pcm_channel_bytes = 2;
+        break;
+#if SDL_MAJOR_VERSION > 1 /* Not supported by SDL 1.2 */
+    case AUDIO_S32MSB:
+    case AUDIO_S32LSB:
+    case AUDIO_F32MSB:
+    case AUDIO_F32LSB:
+        pcm_channel_bytes = 4;
+        break;
+#endif
+    default:
+        panicf("Unknown sample format obtained: %u",
+                (unsigned)obtained.format);
+        return;
+    }
+    pcm_sample_bytes = obtained.channels * pcm_channel_bytes;
+
     cvt_status = SDL_BuildAudioCVT(&cvt, AUDIO_S16SYS, 2, pcm_sampr,
                     obtained.format, obtained.channels, obtained.freq);
 
@@ -96,26 +166,33 @@ static void pcm_dma_apply_settings_nolock(void)
     }
 }
 
-void pcm_dma_apply_settings(void)
+static void sink_set_freq(uint16_t freq)
 {
-    pcm_play_lock();
-    pcm_dma_apply_settings_nolock();
-    pcm_play_unlock();
+    sink_lock();
+    sink_set_freq_nolock(freq);
+    sink_unlock();
 }
 
-void pcm_play_dma_start(const void *addr, size_t size)
+static void sink_dma_start(const void *addr, size_t size)
 {
-    pcm_dma_apply_settings_nolock();
-
     pcm_data = addr;
     pcm_data_size = size;
 
+#if SDL_MAJOR_VERSION > 1
+    SDL_PauseAudioDevice(pcm_devid, 0);
+#else
     SDL_PauseAudio(0);
+#endif
 }
 
-void pcm_play_dma_stop(void)
+static void sink_dma_stop(void)
 {
+#if SDL_MAJOR_VERSION > 1
+    SDL_PauseAudioDevice(pcm_devid, 1);
+#else
     SDL_PauseAudio(1);
+#endif
+
 #ifdef DEBUG
     if (udata.debug != NULL) {
         fclose(udata.debug);
@@ -125,24 +202,11 @@ void pcm_play_dma_stop(void)
 #endif
 }
 
-void pcm_play_dma_pause(bool pause)
-{
-    if (pause)
-        SDL_PauseAudio(1);
-    else
-        SDL_PauseAudio(0);
-}
-
-size_t pcm_get_bytes_waiting(void)
-{
-    return pcm_data_size;
-}
-
 static void write_to_soundcard(struct pcm_udata *udata)
 {
 #ifdef DEBUG
     if (debug_audio && (udata->debug == NULL)) {
-        udata->debug = fopen("audiodebug.raw", "ab");
+        udata->debug = fopen("audiodebug.raw", "abe");
         DEBUGF("Audio debug file open\n");
     }
 #endif
@@ -185,8 +249,7 @@ static void write_to_soundcard(struct pcm_udata *udata)
             }
 #endif
             free(cvt.buf);
-        }
-        else {
+        } else {
             /* Convert is bad, so do silence */
             Uint32 num = wr*obtained.channels;
             udata->num_in = rd;
@@ -228,9 +291,11 @@ static void write_to_soundcard(struct pcm_udata *udata)
     }
 }
 
-static void sdl_audio_callback(struct pcm_udata *udata, Uint8 *stream, int len)
+static void sdl_audio_callback(void *handle, Uint8 *stream, int len)
 {
-    logf("sdl_audio_callback: len %d, pcm %d\n", len, pcm_data_size);
+    struct pcm_udata *udata = handle;
+
+    logf("sdl_audio_callback: len %d, pcm %zd", len, pcm_data_size);
 
     bool new_buffer = false;
     udata->stream = stream;
@@ -250,6 +315,7 @@ static void sdl_audio_callback(struct pcm_udata *udata, Uint8 *stream, int len)
             DEBUGF("sdl_audio_callback: No Data.\n");
             break;
         }
+        logf("audio_callback_cont: len %d, pcm %zd", len, pcm_data_size);
 
     start:
         udata->num_in  = pcm_data_size / pcm_sample_bytes;
@@ -271,9 +337,7 @@ static void sdl_audio_callback(struct pcm_udata *udata, Uint8 *stream, int len)
 
                 if (delay > 0)
                 {
-                    SDL_UnlockMutex(audio_lock);
                     SDL_Delay(delay);
-                    SDL_LockMutex(audio_lock);
 
                     if (!pcm_is_playing())
                         break;
@@ -288,13 +352,6 @@ static void sdl_audio_callback(struct pcm_udata *udata, Uint8 *stream, int len)
     }
 
     SDL_UnlockMutex(audio_lock);
-}
-
-const void * pcm_play_dma_get_peak_buffer(int *count)
-{
-    uintptr_t addr = (uintptr_t)pcm_data;
-    *count = pcm_data_size / 4;
-    return (void *)((addr + 2) & ~3);
 }
 
 #ifdef HAVE_RECORDING
@@ -345,71 +402,62 @@ unsigned long spdif_measure_frequency(void)
 
 #endif /* HAVE_RECORDING */
 
-void pcm_play_dma_init(void)
+static void sink_dma_init(void)
 {
     if (SDL_InitSubSystem(SDL_INIT_AUDIO))
     {
-        DEBUGF("Could not initialize SDL audio subsystem!\n");
+        panicf("Could not initialize SDL audio subsystem!");
         return;
     }
+
+#ifdef SIMULATOR
+    int cnt = SDL_GetNumAudioDrivers();
+    printf("SDL Audio Drivers supported:\n");
+    for (int i = 0 ; i < cnt ; i++) {
+        printf("   %s %s\n", SDL_GetAudioDriver(i), SDL_GetAudioDriver(i) == SDL_GetCurrentAudioDriver() ? "(active)" : "");
+    }
+    cnt = SDL_GetNumAudioDevices(0);
+    printf("SDL Audio Devices present:\n");
+    for (int i = 0 ; i < cnt ; i++) {
+            printf("  '%s'\n", SDL_GetAudioDeviceName(i, 0));
+    }
+#endif
 
     audio_lock = SDL_CreateMutex();
 
     if (!audio_lock)
     {
-        panicf("Could not create audio_lock\n");
+        panicf("Could not create audio_lock");
         return;
     }
 
-    SDL_AudioSpec wanted_spec;
 #ifdef DEBUG
     udata.debug = NULL;
     if (debug_audio) {
-        udata.debug = fopen("audiodebug.raw", "wb");
+        udata.debug = fopen("audiodebug.raw", "wbe");
         DEBUGF("Audio debug file open\n");
     }
 #endif
-    /* Set 16-bit stereo audio at 44Khz */
-    wanted_spec.freq = 44100;
-    wanted_spec.format = AUDIO_S16SYS;
-    wanted_spec.channels = 2;
-    wanted_spec.samples = 2048;
-    wanted_spec.callback =
-        (void (SDLCALL *)(void *userdata,
-            Uint8 *stream, int len))sdl_audio_callback;
-    wanted_spec.userdata = &udata;
-
-    /* Open the audio device and start playing sound! */
-    if(SDL_OpenAudio(&wanted_spec, &obtained) < 0) {
-        DEBUGF("Unable to open audio: %s\n", SDL_GetError());
-        return;
-    }
-
-    switch (obtained.format)
-    {
-    case AUDIO_U8:
-    case AUDIO_S8:
-        pcm_channel_bytes = 1;
-        break;
-    case AUDIO_U16LSB:
-    case AUDIO_S16LSB:
-    case AUDIO_U16MSB:
-    case AUDIO_S16MSB:
-        pcm_channel_bytes = 2;
-        break;
-    default:
-        DEBUGF("Unknown sample format obtained: %u\n",
-                (unsigned)obtained.format);
-        return;
-    }
-
-    pcm_sample_bytes = obtained.channels * pcm_channel_bytes;
-
-    pcm_dma_apply_settings_nolock();
 }
 
-void pcm_play_dma_postinit(void)
+static void sink_dma_postinit(void)
 {
 }
 
-#endif /* CONFIG_CODEC == SWCODEC */
+struct pcm_sink builtin_pcm_sink = {
+    .caps = {
+        .samprs       = hw_freq_sampr,
+        .num_samprs   = HW_NUM_FREQ,
+        .default_freq = HW_FREQ_DEFAULT,
+        .volume_type  = PCM_NATIVE_VOLUME_TYPE,
+    },
+    .ops = {
+        .init     = sink_dma_init,
+        .postinit = sink_dma_postinit,
+        .set_freq = sink_set_freq,
+        .lock     = sink_lock,
+        .unlock   = sink_unlock,
+        .play     = sink_dma_start,
+        .stop     = sink_dma_stop,
+    },
+};

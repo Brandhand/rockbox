@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 Mohamed Tarek
  *
@@ -23,7 +22,6 @@
 
 #include "logf.h"
 #include "codeclib.h"
-#include "inttypes.h"
 #include "libatrac/atrac3.h"
 
 CODEC_HEADER
@@ -50,7 +48,7 @@ enum codec_status codec_run(void)
     int elapsed = 0;
     size_t resume_offset;
     intptr_t param;
-    enum codec_command_action action;
+    long action;
 
     if (codec_init()) {
         DEBUGF("codec init failed\n");
@@ -65,13 +63,17 @@ enum codec_status codec_run(void)
     ci->memset(&q,0,sizeof(ATRAC3Context));
  
     ci->configure(DSP_SET_FREQUENCY, ci->id3->frequency);
-    ci->configure(DSP_SET_SAMPLE_DEPTH, 17); /* Remark: atrac3 uses s15.0 by default, s15.2 was hacked. */
-    ci->configure(DSP_SET_STEREO_MODE, ci->id3->channels == 1 ?
+    ci->configure(DSP_SET_SAMPLE_DEPTH, ATRAC3_OUTPUT_DEPTH);
+    const uint8_t channels = 2;
+    ci->configure(DSP_SET_STEREO_MODE, channels == 1 ?
         STEREO_MONO : STEREO_NONINTERLEAVED);
 
     ci->seek_buffer(0);
 
-    res = atrac3_decode_init(&q, ci->id3);
+    /* fake the atrac3 extradata (wav format, makes stream copy to wav work) */
+    /* ATRAC3 expects and extra-data size of 14 bytes for wav format, and *
+     * looks for that in the id3v2buf.                                    */
+    res = atrac3_decode_init(&q, ci->id3, channels, 14);
     if(res < 0) {
         DEBUGF("failed to initialize OMA atrac decoder\n");
         return CODEC_ERROR;
@@ -143,7 +145,7 @@ enum codec_status codec_run(void)
 
         if(datasize)
             ci->pcmbuf_insert(q.outSamples, q.outSamples + 1024,
-                              q.samples_per_frame / ci->id3->channels);
+                              q.samples_per_frame / channels);
 
         elapsed += (FRAMESIZE * 8) / BITRATE;
         ci->set_elapsed(elapsed);

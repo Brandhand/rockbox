@@ -1,12 +1,11 @@
 #!/usr/bin/env perl
 ############################################################################
-#             __________               __   ___.                  
-#   Open      \______   \ ____   ____ |  | _\_ |__   _______  ___  
-#   Source     |       _//  _ \_/ ___\|  |/ /| __ \ /  _ \  \/  /  
-#   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <   
+#             __________               __   ___.
+#   Open      \______   \ ____   ____ |  | _\_ |__   _______  ___
+#   Source     |       _//  _ \_/ ___\|  |/ /| __ \ /  _ \  \/  /
+#   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
-#                     \/            \/     \/    \/            \/ 
-# $Id$
+#                     \/            \/     \/    \/            \/
 #
 # Copyright (C) 2009 by Maurus Cuelenaere
 #
@@ -21,7 +20,7 @@
 
 # The purpose of this script is to automatically generate Lua wrappers for
 # (easily) portable C functions used in the Rockbox plugin API.
-# It doesn't contain support for enums, structs or pointers (apart from char*).
+# It doesn't contain support for structs or pointers (apart from char*).
 #
 # The output will be written to <build_dir>/apps/plugins/lua/rocklib_aux.c
 
@@ -37,7 +36,7 @@ sub rand_string
 {
     my @chars=('a'..'z');
     my $ret;
-    foreach (1..5) 
+    foreach (1..5)
     {
         $ret .= $chars[rand @chars];
     }
@@ -50,21 +49,82 @@ my @ported_functions;
 # These functions are excluded from automatically wrapping. This is useful if
 # you want to manually port them to Lua. The format is a standard Perl regular
 # expression.
-my @forbidden_functions = ('^open$',
+my @forbidden_functions = ('^atoi$',
+                           '^strtol$',
+                           '^strtoul$',
+                           '^open$',
+                           '^open_utf8$',
                            '^close$',
+                           'dcache',
                            '^read$',
                            '^write$',
                            '^mkdir$',
                            '^rmdir$',
+                           '^remove$',
+                           '^rename$',
                            '^lseek$',
                            '^ftruncate$',
                            '^filesize$',
                            '^fdprintf$',
                            '^read_line$',
                            '^[a-z]+dir$',
+                           '^strip_extension$',
+                           '^create_numbered_filename$',
+                           '^s?+rand$',
+                           '^strlen$',
+                           '^strl?+cpy$',
+                           '^strl?+cat$',
+                           'strn?+casecmp$',
+                           '^iso_decode$',
+                           '^utf8encode$',
+                           '^utf16',
+                           '^codec_',
+                           '^timer_',
+                           '^lcd_blit_(mono|grey_phase)$',
+                           '^lcd_(mono_)?+bitmap',
+                           '^lcd_(draw|fill|update_)rect$',
+                           '^lcd_draw(line|pixel)$',
+                           '^lcd_(h|v)line$',
+                           '^lcd_(update|clear_display|set_drawmode)$',
+                           '^lcd_setfont$',
+                           '^lcd_(set|get)_(fore|back)ground$',
+                           '^lcd_put(s|sxy|s_scroll)$',
+                           '^lcd_scroll_stop$',
+                           '^backlight_o(n|ff)$',
+                           '^backlight_set_brightness$',
+                           '^buttonlight_set_brightness$',
                            '^__.+$',
                            '^.+_(un)?cached$',
-                           '^audio_play$',
+                           '^audio_(status|get_file_pos|flush_and_reload_tracks)$',
+                           '^audio_(pre_ff_rewind|ff_rewind|next|prev|play|pause|resume|stop)$',
+                           '^playlist_(amount|add|create|start|resume|shuffle)$',
+                           '^playlist_(sync|resume_track|remove_all_tracks)$',
+                           '^playlist_(insert_track|insert_directory)$',
+                           '^pcm_is_(playing|paused)$',
+                           '^pcm_play_(stop|pause|lock|unlock)$',
+                           '^pcm_(apply_settings|get_bytes_waiting)$',
+                           '^pcm_(set_frequency|calculate_peaks)$',
+                           '^sound_(set|current|default|min|max|unit|pitch|val2phys)$',
+                           '^mixer_channel.*$',
+                           '^mixer_(set|get)_frequency$',
+                           '^plugin_get_current_filename$',
+                           '^plugin_release_audio_buffer$',
+                           '^reload_directory$',
+                           '^settings_save$',
+                           '^set_current_file$',
+                           '^set_dirfilter$',
+                           '^show_logo$',
+                           '^sleep$',
+                           '^system_memory_guard$',
+                           '^system_sound_play$',
+                           '^talk_number$',
+                           '^talk_force_shutup$',
+                           '^talk_spell$',
+                           '^talk_shutup$',
+                           '^(trigger|cancel)_cpu_boost$',
+                           '^thread_',
+                           '^touchscreen_(get|set)_mode$',
+                           '^viewportmanager_theme_undo$',
                            '^round_value_to_list32$');
 
 my $rocklib = sprintf("%s/rocklib.c", $ARGV[0]);
@@ -119,7 +179,7 @@ while(<STDIN>)
     }
 }
 
-my $svnrev = '$Revision$';
+my $svnrev = '';
 
 # Print the header
 print <<EOF
@@ -140,6 +200,7 @@ EOF
 ;
 
 my %in_types = ('void' => \&in_void,
+                'enum' => \&in_enum,
                 'int' => \&in_int,
                 'unsigned' => \&in_int,
                 'unsignedint' => \&in_int,
@@ -163,6 +224,7 @@ my %in_types = ('void' => \&in_void,
                 'bool' => \&in_bool,
                 '_Bool' => \&in_bool
 ), %out_types = ('void' => \&out_void,
+                 'enum' => \&out_enum,
                  'int' => \&out_int,
                  'unsigned' => \&out_int,
                  'unsignedint' => \&out_int,
@@ -192,6 +254,12 @@ sub in_void
     return "\t(void)L;\n";
 }
 
+sub in_enum
+{
+    my ($name, $type, $pos) = @_;
+    return sprintf("\t%s %s = luaL_checkint(L, %d); /*(enum)*/\n", "int", $name, $pos);
+}
+
 sub in_int
 {
     my ($name, $type, $pos) = @_;
@@ -216,6 +284,12 @@ sub out_void
     return sprintf("\t%s;\n\treturn 0;\n", $name);
 }
 
+sub out_enum
+{
+    my ($name, $type) = @_;
+    return sprintf("\t%s result = %s;\n\tlua_pushinteger(L, result);\n\treturn 1; /*(enum)*/\n", "int", $name);
+}
+
 sub out_int
 {
     my ($name, $type) = @_;
@@ -234,9 +308,12 @@ sub out_bool
     return sprintf("\tbool result = %s;\n\tlua_pushboolean(L, result);\n\treturn 1;\n", $name);
 }
 
+#Sort the functions
+my @sorted_functions = sort { @$a{'name'} cmp @$b{'name'} } @functions;
+
 # Print the functions
 my @valid_functions;
-foreach my $function (@functions)
+foreach my $function (@sorted_functions)
 {
     my $valid = 1, @arguments = ();
     # Check for supported arguments
@@ -254,6 +331,7 @@ foreach my $function (@functions)
             else
             {
                 $literal_type = trim($1), $name = trim($2), $type = trim($1);
+                $type =~ s/^enum\s+.*/enum/g;
                 $type =~ s/(\s|const)//g;
 
                 if($name eq "")
@@ -283,6 +361,7 @@ foreach my $function (@functions)
 
     # Check for supported return value
     my $return = @$function{'return'};
+    $return =~ s/^enum\s+.*/enum/g;
     $return =~ s/(\s|const)//g;
     #printf "/* %s: %s [%d] */\n", @$function{'name'}, $return, $valid;
     if(!defined $out_types{$return})
@@ -310,7 +389,7 @@ foreach my $function (@functions)
         {
             $func_args .= ", ".$arguments[$i]{'name'};
         }
-        
+
         # Print the function call
         my $func = sprintf("rb->%s(%s)", @$function{'name'}, $func_args);
 

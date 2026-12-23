@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Björn Stenberg
  *
@@ -28,7 +27,7 @@
 
 CODEC_HEADER
 
-#if defined(CPU_ARM) || defined(CPU_COLDFIRE) || defined(CPU_MIPS)
+#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
 #include <setjmp.h>
 jmp_buf rb_jump_buf;
 #endif
@@ -122,7 +121,10 @@ enum codec_status codec_run(void)
     OggVorbis_File vf;
     ogg_int32_t **pcm;
 
-    int error = CODEC_ERROR;
+    /* mark variable volatile because it can be modified between setjmp() and
+     * longjmp() so the compiler needs to know it should not put it in a register,
+     * see "man longjmp" for details. */
+    volatile int error = CODEC_ERROR;
     long n;
     int current_section;
     int previous_section;
@@ -132,7 +134,7 @@ enum codec_status codec_run(void)
     ogg_int64_t vf_pcmlengths[2];
     intptr_t param;
 
-#if defined(CPU_ARM) || defined(CPU_COLDFIRE) || defined(CPU_MIPS)
+#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
     if (setjmp(rb_jump_buf) != 0) {
         /* malloc failed; finish with this track */
         goto done;
@@ -150,7 +152,7 @@ enum codec_status codec_run(void)
 
     /* Open a non-seekable stream */
     error = ov_open_callbacks(ci, &vf, NULL, 0, callbacks);
-    
+
     /* If the non-seekable open was successful, we need to supply the missing
      * data to make it seekable.  This is a hack, but it's reasonable since we
      * don't want to run the whole file through the buffer before we start
@@ -203,7 +205,7 @@ enum codec_status codec_run(void)
     previous_section = -1;
 
     while (1) {
-        enum codec_command_action action = ci->get_command(&param);
+        long action = ci->get_command(&param);
 
         if (action == CODEC_ACTION_HALT)
             break;

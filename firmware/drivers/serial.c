@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Alan Korr & Nick Robinson
  *
@@ -50,5 +49,13 @@ void serial_tx(const unsigned char * buf)
             tx_writec(*buf);
             buf++;
         }
+    }
+}
+
+void serial_tx_raw(const unsigned char * buf, int len)
+{
+    for (int i = 0; i < len; i++) {
+        while (!tx_rdy());
+        tx_writec(buf[i]);
     }
 }

@@ -1,4 +1,3 @@
-% $Id$ %
 \section{\label{ref:Recording}Recording}
 \subsection{\label{ref:while_recording_screen}While Recording Screen}
 \screenshot{main_menu/images/ss-while-recording-screen}{The while recording
@@ -16,14 +15,13 @@ front of the peak meters shows the number of times the clip indicator was
 activated during recording. The counter is reset to zero when starting a new
 recording.\\*
 
-\opt{recording_swcodec}{
+\opt{recording}{
 \opt{disk_storage}{
 \note{When you start a recording, the hard disk will spin up. This will cause
 the peak meters to freeze in the process. This is expected behaviour, and
 nothing to worry about. The recording continues during the spin up.\\*}}}
 
-\opt{recording_hwcodec}{The frequency, channels and quality}
-\opt{recording_swcodec}{The frequency and channels} settings are shown in the
+\opt{recording}{The frequency and channels} settings are shown in the
 status bar.\\*
 
 The controls for this screen are:
@@ -72,15 +70,4 @@ The controls for this screen are:
                        & Open \setting{Recording Settings} (see 
                        \reference{ref:Recordingsettings}).\\
     %
-    \opt{RECORDER_PAD}{
-      \ActionRecFTwo & Quick menu for recording settings. A quick press will
-      leave the screen up (press \ActionRecFTwo{} again to exit), while holding
-      it will close the screen when you release it.\\
-    }
-    %
-    \opt{RECORDER_PAD}{
-      \ActionRecFThree & Quick menu for source setting.\\
-      & Quick/hold works as for \ActionRecFTwo.\\
-      & While recording: Start a new recording file.\\
-    }
   \end{btnmap}

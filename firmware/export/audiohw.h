@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Christian Gmeiner
  *
@@ -29,18 +28,17 @@
 /* define some audiohw caps */
 #define TREBLE_CAP            (1 << 0)
 #define BASS_CAP              (1 << 1)
-#define BALANCE_CAP           (1 << 2)
-#define CLIPPING_CAP          (1 << 3)
-#define PRESCALER_CAP         (1 << 4)
-#define BASS_CUTOFF_CAP       (1 << 5)
-#define TREBLE_CUTOFF_CAP     (1 << 6)
-#define EQ_CAP                (1 << 7)
-#define DEPTH_3D_CAP          (1 << 8)
-#define LINEOUT_CAP           (1 << 9)
-#define MONO_VOL_CAP          (1 << 10)
-#define LIN_GAIN_CAP          (1 << 11)
-#define MIC_GAIN_CAP          (1 << 12)
-#define FILTER_ROLL_OFF_CAP   (1 << 13)
+#define PRESCALER_CAP         (1 << 2)
+#define BASS_CUTOFF_CAP       (1 << 3)
+#define TREBLE_CUTOFF_CAP     (1 << 4)
+#define EQ_CAP                (1 << 5)
+#define DEPTH_3D_CAP          (1 << 6)
+#define LINEOUT_CAP           (1 << 7)
+#define MONO_VOL_CAP          (1 << 8)
+#define LIN_GAIN_CAP          (1 << 9)
+#define MIC_GAIN_CAP          (1 << 10)
+#define FILTER_ROLL_OFF_CAP   (1 << 11)
+#define POWER_MODE_CAP        (1 << 12)
 
 /* Used by every driver to export its min/max/default values for its audio
    settings. */
@@ -57,6 +55,102 @@ struct sound_settings_info
 };
 
 #undef AUDIOHW_SETTING /* will have been #defined in config.h as empty */
+/* Use AUDIOHW_SETTING to create an audio setting. There are two ways to use this
+ * macro:
+ * AUDIOHW_SETTING(name, unit, nr_decimals, step, min, max, default)
+ * AUDIOHW_SETTING(name, unit, nr_decimals, step, min, max, default, expr)
+ *
+ * It is important to understand that each setting has two scales: the hardware
+ * scale and the user scale. In the first form of the macro, they coincide.
+ * In the second form, the conversion from hardware to user is done by the
+ * expression [expr] provided in the extra argument (see examples below). The
+ * hardware scale ranges from [min] to [max], in steps of [step]. The default value
+ * is [default]. Furthermore, when displaying the value to the user, [nr_decimals]
+ * gives the number of decimal points to display. Thus if [nr_decimals] is 0 then
+ * a value of x means x [unit]. If [nr_decimals] is 1 then a value of x means
+ * x/10 [unit] and so on. Note that both [nr_decimals] and [unit] are irrelevant
+ * to the hardware, they simply provide a flexible way to show natural value to
+ * the user. When you want the user scale to be different than the hardware scale,
+ * you must provide [expr], an expression that can use the variable "val", which
+ * represents the hardware value, and converts it to the user value. The [expr]
+ * can involved a function call in very complicated/nonlinear cases, as long as
+ * the function does not have any side-effect. Finally, the [name] parameter
+ * must be one of the settings listed in audiohw_setting.h
+ *
+ * Examples:
+ *
+ *   AUDIOHW_SETTING(VOLUME, "dB", 0, 1, -100,  12,  -25)
+ * This describes the volume setting. The values are in dB (no decimal). The
+ * minimum value is -100 and the maximum is 12, with a step of 1 and a default
+ * value of -25. This means that the hardware can take any of the following value:
+ *   -100, -99, -98, ..., 11,12
+ * Since there is are decimals and no conversion expression, a hardware value of
+ * x means x dB. So a value of -25 means -25 dB, a value of 5 means 5 dB.
+ * WARNING VOLUME is actually special: whatever scale you choose, the sound code
+ * will always set the volume by calling audiohw_set_volume() with a centibel
+ * value (ie it will not perform any conversion). Thus it is strongly advised
+ * that you always choose a VOLUME scale with precision 1 (centibels) and no
+ * hardware conversion.
+ *
+ *   AUDIOHW_SETTING(MDB_CENTER,   "Hz",  0, 10,  20, 300,  60)
+ * This describes the MDB (dynbamic bass) center. The values are in Hz (no
+ * decimal). The minimum value is 20 and the maximum is 300, in steps of 10
+ * and a default of 60. Thus hardware can take any of the following value:
+ *   20, 30, 40, ... 290, 300
+ * Since there are no decimals and no conversion expression, a hardware of x
+ * means x Hz. So a value of 60 means 60 Hz.
+ *
+ *   AUDIOHW_SETTING(BASS, "dB", 1, 15,  -60,   90,    0)
+ * This describes the bass control. Since there is one decimal, the values are
+ * in tenth of dB. The minimum value is -60 and the maximum is 90, in steps of
+ * 15 and a default value of 0. Thus hardware can take any of the following value:
+ *   -60, -45, -30, ... 60, 75, 90
+ * Since there is one decimal, a hardware value of x means x/10 Hz. So a value
+ * of 60 means 60/10 = 6 dB. A value of -45 means -45/10 = -4.5 dB.
+ *
+ *   AUDIOHW_SETTING(DEPTH_3D, "%", 0,  1, 0,   15,    0, (100 * val + 8) / 15)
+ * This describes 3D enhancement control. The values are in percentage (no
+ * decimal). This setting makes a difference between hardware and user scale.
+ * The minimal hardware value is 0 and the maximum is 15, in steps of 1 and
+ * a default of 0. Thus hardware can take any of the following value:
+ *   0, 1, 2, ... 14, 15
+ * Because of the conversion expression, a hardware value of x means
+ * (100 * val + 8) / 15) %. A hardware value of 0 means (100 * 0 + 8) / 15) = 0 %
+ * because the result must be an integer (8 / 15 = 0). A hardware value of 1
+ * means (100 * 1 + 8) / 15 = 7 %. A hardware value of 15 means
+ * (100 * 15 + 8) / 15 = 100 %. In fact, from the user point of view, the range
+ * of available values is:
+ *   0%, 7%, 13%, 20%, ..., 93%, 100%
+ *
+ *   AUDIOHW_SETTING(LEFT_GAIN, "dB", 2, 15,-345, 1200, 0, val * 5)
+ * This describes the left gain. Since there are two decimals, the values are in
+ * hundredth of dB. This setting makes a difference between hardware and user scale.
+ * The minimal hardware value is -345 and the maximum is 1200, in steps of 15 and
+ * a default of 0. Thus hardware can take any of the following value:
+ *   -345, -330, -315, ..., 1185, 1200
+ * Because of the conversion expression, a hardware value of x means
+ * val * 5 hundredth of dB or, in other words, (val * 5)/100 dB (where we keep two
+ * decimals). A hardware value of -345 means -345 * 5 = -1725 hundredth of dB
+ * = -17,25 dB. A value of -330 means -330*5 = -1650 hundredth of dB = -16,50 dB.
+ * A value of 1200 means 1200 * 5 = 6000 hundredth of dB = 60 dB. In fact,
+ * from the user point of view, the range of available values is:
+ *   -17.25 dB, -16.60 dB, ..., 59.25 dB, 60dB.
+ *
+ *   AUDIOHW_SETTING(DEPTH_3D, "dB", 0, 1, 0, 3, 0, depth3d_phys2_val(val))
+ * This describes 3D enhancement control. The values are in dB (no
+ * decimal). This setting makes a difference between hardware and user scale.
+ * The minimal hardware value is 0 and the maximum is 3, in steps of 1 and
+ * a default of 0. Thus hardware can take any of the following value:
+ *   0, 1, 2, 3
+ * Because of the conversion expression, a hardware value of x means
+ * depth3d_phys2_val(x) dB. If for example the conversion functions is:
+ *   int depth3d_phys2_val(int val)
+ *   {
+ *     return val == 0 ? 0 : val * 5 + 30;
+ *   }
+ * then from the user point of view, the range of available values is:
+ *   0 dB, 35 dB, 40 dB, 45 dB
+ */
 #define AUDIOHW_SETTING(name, us, nd, st, minv, maxv, defv, expr...) \
     static const struct sound_settings_info _audiohw_setting_##name = \
     { .unit = us, .numdecimals = nd, .steps = st, \
@@ -67,13 +161,13 @@ struct sound_settings_info
 
 #ifdef HAVE_UDA1380
 #include "uda1380.h"
-#elif defined(HAVE_UDA1341)
-#include "uda1341.h"
+#elif defined(HAVE_WM8740)
+#include "wm8740.h"
 #elif defined(HAVE_WM8750) || defined(HAVE_WM8751)
 #include "wm8751.h"
 #elif defined(HAVE_WM8978)
 #include "wm8978.h"
-#elif defined(HAVE_WM8975)
+#elif defined(HAVE_WM8975) || defined(HAVE_WM1870)
 #include "wm8975.h"
 #elif defined(HAVE_WM8985)
 #include "wm8985.h"
@@ -82,42 +176,84 @@ struct sound_settings_info
 #elif defined(HAVE_WM8711) || defined(HAVE_WM8721) || \
       defined(HAVE_WM8731)
 #include "wm8731.h"
+#elif defined(HAVE_WM8973G_CODEC)
+#include "wm8973g_codec.h"
 #elif defined(HAVE_TLV320)
 #include "tlv320.h"
 #elif defined(HAVE_AS3514)
 #include "as3514.h"
-#elif defined(HAVE_MAS35XX)
-#include "mas35xx.h"
-#if defined(HAVE_DAC3550A)
-#include "dac3550a.h"
-#endif /* HAVE_DAC3550A */
 #elif defined(HAVE_TSC2100)
 #include "tsc2100.h"
 #elif defined(HAVE_JZ4740_CODEC)
 #include "jz4740-codec.h"
+#elif defined(HAVE_X1000_ICODEC_PLAY)
+#include "x1000-codec.h"
 #elif defined(HAVE_AK4537)
 #include "ak4537.h"
+#elif defined(HAVE_AK4376)
+#include "ak4376.h"
 #elif defined(HAVE_RK27XX_CODEC)
 #include "rk27xx_codec.h"
 #elif defined(HAVE_AIC3X)
 #include "aic3x.h"
 #elif defined(HAVE_CS42L55)
 #include "cs42l55.h"
+#elif defined(HAVE_CS42L58)
+#include "cs42l58.h"
 #elif defined(HAVE_IMX233_CODEC)
 #include "imx233-codec.h"
 #elif defined(HAVE_DUMMY_CODEC)
 #include "dummy_codec.h"
+#elif defined(HAVE_RBVP_CODEC)
+#include "rbvp_codec.h"
 #elif defined(HAVE_DF1704_CODEC)
 #include "df1704.h"
 #elif defined(HAVE_PCM1792_CODEC)
 #include "pcm1792.h"
-#elif (CONFIG_PLATFORM & (PLATFORM_ANDROID | PLATFORM_MAEMO\
-       | PLATFORM_PANDORA | PLATFORM_SDL))
-#include "hosted_codec.h"
+#elif defined(HAVE_EROS_QN_CODEC)
+#include "eros_qn_codec.h"
+#include "es9018k2m.h"
+#elif defined(HAVE_NWZ_LINUX_CODEC)
+#include "nwzlinux_codec.h"
+#elif defined(HAVE_CS4398)
+#include "cs4398.h"
+#elif defined(HAVE_CS42L51)
+#include "cs42l51.h"
+#elif defined(HAVE_ES9018)
+#include "es9018.h"
+#elif defined(HAVE_ES9218)
+#include "es9218.h"
+#elif defined(HAVE_CS43131)
+#include "cs43131.h"
+#elif defined(HAVE_ATJ213X_CODEC)
+#include "atj213x-codec.h"
+#elif (CONFIG_PLATFORM & PLATFORM_ANDROID)
+#include "android_codec.h"
+#elif ((CONFIG_PLATFORM & PLATFORM_SDL) | defined(RG_NANO))
+#include "sdl_codec.h"
 #elif defined(DX50)
 #include "codec-dx50.h"
 #elif defined(DX90)
 #include "codec-dx90.h"
+#elif defined(HAVE_ROCKER_CODEC)
+#include "rocker_codec.h"
+#elif defined(HAVE_SURFANS_LINUX_CODEC)
+#include "surfanslinux_codec.h"
+#elif defined(HAVE_XDUOO_LINUX_CODEC)
+#include "xduoolinux_codec.h"
+#elif defined(HAVE_EROSQ_LINUX_CODEC)
+#include "erosqlinux_codec.h"
+#elif defined(HAVE_ECHOPLAYER_CODEC)
+#include "echoplayer_codec.h"
+#elif defined(HAVE_HIBY_LINUX_CODEC)
+#include "hibylinux_codec.h"
+#elif defined(HAVE_TEAKLITE_CODEC)
+#include "teaklite_codec.h"
+#endif
+
+#if defined(HAVE_X1000_ICODEC_REC) && !defined(HAVE_X1000_ICODEC_PLAY)
+/* Targets may have an external DAC above, but use icodec for recording only */
+#include "x1000-codec.h"
 #endif
 
 /* convert caps into defines */
@@ -137,14 +273,6 @@ struct sound_settings_info
 
 #if (AUDIOHW_CAPS & TREBLE_CUTOFF_CAP)
 #define AUDIOHW_HAVE_TREBLE_CUTOFF
-#endif
-
-#if (AUDIOHW_CAPS & BALANCE_CAP)
-#define AUDIOHW_HAVE_BALANCE
-#endif
-
-#if (AUDIOHW_CAPS & CLIPPING_CAP)
-#define AUDIOHW_HAVE_CLIPPING
 #endif
 
 #if (AUDIOHW_CAPS & PRESCALER_CAP)
@@ -281,6 +409,10 @@ enum AUDIOHW_EQ_SETTINGS
 #define AUDIOHW_HAVE_FILTER_ROLL_OFF
 #endif
 
+#if (AUDIOHW_CAPS & POWER_MODE_CAP)
+#define AUDIOHW_HAVE_POWER_MODE
+#endif
+
 #endif /* AUDIOHW_CAPS */
 
 #ifdef HAVE_SW_TONE_CONTROLS
@@ -323,50 +455,38 @@ void audiohw_close(void);
 #ifdef AUDIOHW_HAVE_MONO_VOLUME
   /**
  * Set new volume value
- * @param val to set.
+ * @param val to set in centibels.
  * NOTE: AUDIOHW_CAPS need to contain
- *          CLIPPING_CAP
+ *          MONO_VOL_CAP
  */
 void audiohw_set_volume(int val);
 #else /* Stereo volume */
 /**
- * Set new voluem value for each channel
- * @param vol_l sets left channel volume
- * @param vol_r sets right channel volume
+ * Set new volume value for each channel
+ * @param vol_l sets left channel volume in centibels.
+ * @param vol_r sets right channel volume in centibels.
  */
 void audiohw_set_volume(int vol_l, int vol_r);
 #endif /* AUDIOHW_HAVE_MONO_VOLUME */
 
 #ifdef AUDIOHW_HAVE_LINEOUT
  /**
- * Set new voluem value for each channel
+ * Set new volume value for each channel
  * @param vol_l sets left channel volume
  * @param vol_r sets right channel volume
  */
 void audiohw_set_lineout_volume(int vol_l, int vol_r);
 #endif
 
-#ifndef AUDIOHW_HAVE_CLIPPING
 #if defined(AUDIOHW_HAVE_BASS) || defined(AUDIOHW_HAVE_TREBLE) \
     || defined(AUDIOHW_HAVE_EQ)
 /**
  * Set new prescaler value.
- * @param val to set.
+ * @param val to set in centibels.
  * NOTE: AUDIOHW_CAPS need to contain
  *          PRESCALER_CAP
  */
 void audiohw_set_prescaler(int val);
-#endif
-#endif /* !AUDIOHW_HAVE_CLIPPING */
-
-#ifdef AUDIOHW_HAVE_BALANCE
-/**
- * Set new balance value
- * @param val to set.
- * NOTE: AUDIOHW_CAPS need to contain
- *          BALANCE_CAP
- */
-void audiohw_set_balance(int val);
 #endif
 
 #ifdef AUDIOHW_HAVE_TREBLE
@@ -469,13 +589,28 @@ void audiohw_set_depth_3d(int val);
 #ifdef AUDIOHW_HAVE_FILTER_ROLL_OFF
 /**
  * Set DAC's oversampling filter roll-off.
- * @param val 0 - sharp roll-off, 1 - slow roll-off.
+ * @param val 0 - sharp roll-off, 1 - slow roll-off, 2 - short roll-off, 3 - bypass.
  * NOTE: AUDIOHW_CAPS need to contain
  *          FILTER_ROLL_OFF_CAP
  */
 void audiohw_set_filter_roll_off(int val);
 #endif
 
+#ifdef AUDIOHW_HAVE_POWER_MODE
+enum audiohw_power_mode
+{
+    SOUND_HIGH_POWER = 0,
+    SOUND_LOW_POWER,
+};
+
+/**
+ * Set DAC's power saving mode.
+ * @param enable 0 - highest performance, 1 - battery saving
+ * NOTE: AUDIOHW_CAPS need to contain
+ *          POWER_MODE_CAP
+ */
+void audiohw_set_power_mode(int mode);
+#endif
 
 void audiohw_set_frequency(int fsel);
 
@@ -523,6 +658,7 @@ enum AUDIOHW_CHANNEL_CONFIG
     SOUND_CHAN_MONO_LEFT,
     SOUND_CHAN_MONO_RIGHT,
     SOUND_CHAN_KARAOKE,
+    SOUND_CHAN_SWAP,
     SOUND_CHAN_NUM_MODES,
 };
 
@@ -537,7 +673,7 @@ void audiohw_set_pitch(int32_t val);
 
 /**
  * Return the set pitch ratio
- */ 
+ */
 int32_t audiohw_get_pitch(void);
 #endif /* HAVE_PITCHCONTROL */
 
@@ -561,5 +697,18 @@ AUDIOHW_SETTING(TREBLE,      "dB", 0, 1,  -24,  24,   0)
 AUDIOHW_SETTING(BALANCE,      "%", 0, 1, -100, 100,   0)
 AUDIOHW_SETTING(CHANNELS,      "", 0, 1,    0,   5,   0)
 AUDIOHW_SETTING(STEREO_WIDTH, "%", 0, 5,    0, 250, 100)
+
+/* if not otherwise defined, set to 16 */
+#if !defined(PCM_NATIVE_BITDEPTH)
+# define PCM_NATIVE_BITDEPTH 16
+#endif
+
+#ifndef PCM_NATIVE_VOLUME_TYPE
+#if !defined(HAVE_SW_VOLUME_CONTROL) || defined(PCM_SW_VOLUME_UNBUFFERED)
+#define PCM_NATIVE_VOLUME_TYPE PCM_SINK_HWVOL
+#else
+#define PCM_NATIVE_VOLUME_TYPE PCM_SINK_SWVOL
+#endif
+#endif
 
 #endif /* _AUDIOHW_H_ */

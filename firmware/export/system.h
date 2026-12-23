@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Alan Korr
  *
@@ -31,19 +30,15 @@ extern void system_reboot (void);
 /* Called from any UIE handler and panicf - wait for a key and return
  * to reboot system. */
 extern void system_exception_wait(void);
+
+#if NUM_CORES == 1
+extern void system_init(void) INIT_ATTR;
+#else
+/* TODO: probably safe to use INIT_ATTR on multicore but this needs checking */
 extern void system_init(void);
+#endif
 
 extern long cpu_frequency;
-
-struct flash_header {
-    unsigned long magic;
-    unsigned long length;
-    char version[32];
-};
-
-bool detect_flashed_romimage(void);
-bool detect_flashed_ramimage(void);
-bool detect_original_firmware(void);
 
 #if defined(HAVE_ADJUSTABLE_CPU_FREQ) \
         && defined(ROCKBOX_HAS_LOGF) && (NUM_CORES == 1)
@@ -51,10 +46,6 @@ bool detect_original_firmware(void);
 #endif
 
 #ifdef HAVE_ADJUSTABLE_CPU_FREQ
-#if NUM_CORES > 1
-extern struct spinlock boostctrl_spin;
-#endif
-void cpu_boost_init(void);
 #define FREQ cpu_frequency
 void set_cpu_frequency(long frequency);
 #ifdef CPU_BOOST_LOGGING
@@ -101,6 +92,11 @@ int get_cpu_boost_counter(void);
 #define MAX(a, b) (((a)>(b))?(a):(b))
 #endif
 
+#ifndef SGN
+#define SGN(a) \
+    ({ typeof (a) ___a = (a); (___a > 0) - (___a < 0); })
+#endif
+
 /* return number of elements in array a */
 #define ARRAYLEN(a) (sizeof(a)/sizeof((a)[0]))
 
@@ -139,6 +135,10 @@ int get_cpu_boost_counter(void);
 #define PTR_ADD(ptr, x) ((typeof(ptr))((char*)(ptr) + (x)))
 #define PTR_SUB(ptr, x) ((typeof(ptr))((char*)(ptr) - (x)))
 
+#ifndef alignof
+#define alignof __alignof__
+#endif
+
 /* Get the byte offset of a type's member */
 #ifndef offsetof
 #define offsetof(type, member)  __builtin_offsetof(type, member)
@@ -152,7 +152,8 @@ int get_cpu_boost_counter(void);
 #endif
 
 /* returns index of first set bit or 32 if no bits are set */
-#if defined(CPU_ARM) && ARM_ARCH >= 5 && !defined(__thumb__)
+#if (defined(CPU_ARM) && ARM_ARCH >= 5 && !defined(__thumb__)) || \
+    defined(CPU_ARM_MICRO)
 static inline int find_first_set_bit(uint32_t val)
     { return LIKELY(val) ? __builtin_ctz(val) : 32; }
 #else
@@ -163,14 +164,15 @@ static inline __attribute__((always_inline))
 uint32_t isolate_first_bit(uint32_t val)
     { return val & -val; }
 
-/* Functions to set and clear register or variable bits atomically */
-void bitmod16(volatile uint16_t *addr, uint16_t bits, uint16_t mask);
-void bitset16(volatile uint16_t *addr, uint16_t mask);
-void bitclr16(volatile uint16_t *addr, uint16_t mask);
+/* Functions to set and clear register or variable bits atomically;
+ * return value is the previous value of *addr */
+uint16_t bitmod16(volatile uint16_t *addr, uint16_t bits, uint16_t mask);
+uint16_t bitset16(volatile uint16_t *addr, uint16_t mask);
+uint16_t bitclr16(volatile uint16_t *addr, uint16_t mask);
 
-void bitmod32(volatile uint32_t *addr, uint32_t bits, uint32_t mask);
-void bitset32(volatile uint32_t *addr, uint32_t mask);
-void bitclr32(volatile uint32_t *addr, uint32_t mask);
+uint32_t bitmod32(volatile uint32_t *addr, uint32_t bits, uint32_t mask);
+uint32_t bitset32(volatile uint32_t *addr, uint32_t mask);
+uint32_t bitclr32(volatile uint32_t *addr, uint32_t mask);
 
 /* gcc 3.4 changed the format of the constraints */
 #if (__GNUC__ >= 3) && (__GNUC_MINOR__ > 3) || (__GNUC__ >= 4)
@@ -190,7 +192,7 @@ enum {
     MAXMEMGUARD
 };
 
-#if !defined(SIMULATOR) && !defined(__PCTOOL__) 
+#if !defined(SIMULATOR) && !defined(__PCTOOL__)
 #include "system-target.h"
 #elif defined(HAVE_SDL) /* SDL build */
 #include "system-sdl.h"
@@ -203,6 +205,32 @@ enum {
 
 #include "bitswap.h"
 #include "rbendian.h"
+
+/* Compiler memory barrier */
+#ifndef membarrier
+# define membarrier() asm volatile("" ::: "memory")
+#endif
+
+#ifndef ASSERT_CPU_MODE
+/* Very useful to have defined properly for your architecture */
+#define ASSERT_CPU_MODE(mode, rstatus...) \
+    ({ (void)(mode); rstatus; })
+#endif
+
+#ifndef CPU_MODE_THREAD_CONTEXT
+#define CPU_MODE_THREAD_CONTEXT 0
+#endif
+
+#ifdef HAVE_ADJUSTABLE_CPU_FREQ
+#ifndef CPU_BOOST_LOCK_DEFINED
+#define CPU_BOOST_LOCK_DEFINED
+/* Compatibility defauls */
+static inline bool cpu_boost_lock(void)
+    { return true; }
+static inline void cpu_boost_unlock(void)
+    { }
+#endif /* CPU_BOOST_LOCK */
+#endif /* HAVE_ADJUSTABLE_CPU_FREQ */
 
 #ifndef BIT_N
 #define BIT_N(n) (1U << (n))
@@ -219,29 +247,23 @@ enum {
 #define DISABLE_INTERRUPTS  HIGHEST_IRQ_LEVEL
 #endif
 
-/* Define this, if the CPU may take advantage of cache aligment. Is enabled
- * for all ARM CPUs. */
-#ifdef CPU_ARM
-    #define HAVE_CPU_CACHE_ALIGN
+/* Define this if target has support for generating backtraces */
+#if defined(CPU_ARM) || \
+    (defined(CPU_MIPS) && (CONFIG_PLATFORM & PLATFORM_NATIVE))
+#ifndef DISABLE_BACKTRACE
+    #define HAVE_RB_BACKTRACE
+#endif
+#endif
+
+/*
+ * ARM and MIPS ABIs generally require 8-byte stack alignment.
+ */
+#if defined(CPU_ARM) || defined(CPU_MIPS)
     #define MIN_STACK_ALIGN 8
 #endif
 
 #ifndef MIN_STACK_ALIGN
 #define MIN_STACK_ALIGN (sizeof (uintptr_t))
-#endif
-
-/* Calculate CACHEALIGN_SIZE from CACHEALIGN_BITS */
-#ifdef CACHEALIGN_SIZE
-    /* undefine, if defined. always calculate from CACHEALIGN_BITS */
-    #undef CACHEALIGN_SIZE
-#endif
-#ifdef CACHEALIGN_BITS
-    /* CACHEALIGN_SIZE = 2 ^ CACHEALIGN_BITS */
-    #define CACHEALIGN_SIZE (1u << CACHEALIGN_BITS)
-#else
-    /* FIXME: set to maximum known cache alignment of supported CPUs */
-    #define CACHEALIGN_BITS  5
-    #define CACHEALIGN_SIZE 32
 #endif
 
 #ifdef HAVE_CPU_CACHE_ALIGN
@@ -271,8 +293,8 @@ enum {
 
 /* Define MEM_ALIGN_ATTR which may be used to align e.g. buffers for faster
  * access. */
-#if defined(CPU_ARM)
-    /* Use ARMs cache alignment. */
+#if defined(HAVE_CPU_CACHE_ALIGN)
+    /* Align to a cache line. */
     #define MEM_ALIGN_ATTR CACHEALIGN_ATTR
     #define MEM_ALIGN_SIZE CACHEALIGN_SIZE
 #elif defined(CPU_COLDFIRE)
@@ -290,7 +312,12 @@ enum {
 #define MEM_ALIGN_DOWN(x) \
     ((typeof (x))ALIGN_DOWN((uintptr_t)(x), MEM_ALIGN_SIZE))
 
-#ifdef STORAGE_WANTS_ALIGN
+/* Bounce buffers may have alignment requirments */
+#if defined(MAX_PHYS_SECTOR_SIZE) && !defined(STORAGE_WANTS_ALIGN)
+#define STORAGE_WANTS_ALIGN
+#endif
+
+#if defined(STORAGE_WANTS_ALIGN) && !defined(SIMULATOR)
     #define STORAGE_ALIGN_ATTR __attribute__((aligned(CACHEALIGN_SIZE)))
     #define STORAGE_ALIGN_DOWN(x) \
         ((typeof (x))ALIGN_DOWN_P2((uintptr_t)(x), CACHEALIGN_BITS))
@@ -312,10 +339,10 @@ enum {
  * break strict aliasing rules' B.S. */
 #define PUN_PTR(type, p) ((type)(intptr_t)(p))
 
-#ifndef SIMULATOR
+#ifdef HAVE_DBG_PORTS
 bool dbg_ports(void);
 #endif
-#if (CONFIG_PLATFORM & PLATFORM_NATIVE)
+#if (CONFIG_PLATFORM & PLATFORM_NATIVE) || defined(SONY_NWZ_LINUX) || defined(HIBY_LINUX)
 bool dbg_hw_info(void);
 #endif
 

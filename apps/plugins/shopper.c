@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Daniel Rigby
  *
@@ -304,7 +303,6 @@ enum plugin_status plugin_start(const void* parameter)
     /* now dump it in the list */
     rb->gui_synclist_init(&lists,list_get_name_cb,0, false, 1, NULL);
     rb->gui_synclist_set_icon_callback(&lists, list_get_icon_cb);
-    rb->gui_synclist_limit_scroll(&lists,true);
     create_view(&lists);
     rb->gui_synclist_set_nb_items(&lists,view_item_count);
     rb->gui_synclist_select_item(&lists, 0);
@@ -316,17 +314,17 @@ enum plugin_status plugin_start(const void* parameter)
         rb->gui_synclist_draw(&lists);
         cur_sel = rb->gui_synclist_get_sel_pos(&lists);
         button = rb->get_action(CONTEXT_LIST,TIMEOUT_BLOCK);
-        if (rb->gui_synclist_do_button(&lists,&button,LIST_WRAP_UNLESS_HELD))
+        if (rb->gui_synclist_do_button(&lists, &button))
             continue;
         switch (button)
         {
-            case ACTION_STD_CONTEXT:
             case ACTION_STD_OK:
             {
                 changed |= toggle(cur_sel);
                 break;
             }
             case ACTION_STD_MENU:
+            case ACTION_STD_CONTEXT:
             {
                 switch(view)
                 {
@@ -338,7 +336,9 @@ enum plugin_status plugin_start(const void* parameter)
                                                   "Mark all items",
                                                   category_string,
                                                   "Revert to saved",
-                                                  "Show Playback Menu",);
+                                                  "Show Playback Menu",
+                                                  "Quit without saving",
+                                                  "Quit");
 
                         switch (rb->do_menu(&menu, NULL, NULL, false))
                         {
@@ -394,6 +394,20 @@ enum plugin_status plugin_start(const void* parameter)
                                 playback_control(NULL);
                                 break;
                             }
+                            case 6:
+                            {
+                                /* Quit without saving */
+                                exit = 1;
+                                break;
+                            }
+                            case 7:
+                            {
+                                /* Save and quit */
+                                if (changed)
+                                    save_changes();
+                                exit = 1;
+                                break;
+                            }
                             default:
                             {
                                 break;
@@ -409,7 +423,9 @@ enum plugin_status plugin_start(const void* parameter)
                                                   "Reset list",
                                                   category_string,
                                                   "Revert to saved",
-                                                  "Show Playback Menu",);
+                                                  "Show Playback Menu",
+                                                  "Quit without saving",
+                                                  "Quit");
 
                         switch (rb->do_menu(&menu, NULL, NULL, false))
                         {
@@ -452,6 +468,20 @@ enum plugin_status plugin_start(const void* parameter)
                             {
                                 /* playback menu */
                                 playback_control(NULL);
+                                break;
+                            }
+                            case 5:
+                            {
+                                /* Quit without saving */
+                                exit = 1;
+                                break;
+                            }
+                            case 6:
+                            {
+                                /* Save and quit */
+                                if (changed)
+                                    save_changes();
+                                exit = 1;
                                 break;
                             }
                             default:

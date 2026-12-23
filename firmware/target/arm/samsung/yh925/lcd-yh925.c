@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Barry Wardell
  *
@@ -415,6 +414,11 @@ static void lcd_power_off(void)
     /* Step-up2,amp halt setting bit */
     /* BT2-0=000, DC2-0=000, AP2-0=000, SLP=0, STB=0 */
     lcd_write_reg(R_POWER_CONTROL1, 0x0000);
+}
+
+void lcd_awake(void)
+{
+    /* Nothing to do */
 }
 
 void lcd_sleep(void)

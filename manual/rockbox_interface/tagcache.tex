@@ -1,11 +1,9 @@
-% $Id$ %
 \section{\label{ref:database}Database}
 
 \subsection{Introduction}
 This chapter describes the Rockbox music database system. Using the information
-contained in the tags (ID3v1, ID3v2%
-  \opt{swcodec}{, Vorbis Comments, Apev2, etc.}%
-) in your audio files, Rockbox builds and maintains a database of the music
+contained in the tags (ID3v1, ID3v2, Vorbis Comments, Apev2, etc.) in your
+audio files, Rockbox builds and maintains a database of the music
 files on your player and allows you to browse them by Artist, Album, Genre, 
 Song Name, etc.  The criteria the database uses to sort the songs can be completely
  customised. More information on how to achieve this can be found on the Rockbox
@@ -32,6 +30,15 @@ If a subdirectory of an `ignored' directory should still be scanned, place a
 file named \fname{database.unignore} in it. The files in that directory and
 its subdirectories will be scanned and added to the database.
 
+\subsubsection{Issues During Database Commit}
+
+You may have files on your \dap{} whose contents might not be displayed
+correctly or even crash the database.
+Placing a file named \fname{/.rockbox/database\_commit.ignore}
+will prevent the device from committing the database automatically
+you can manually commit the database using the db\_commit plugin in APPS
+with logging
+
 \subsection{\label{ref:databasemenu}The Database Menu}
 
 \begin{description}
@@ -39,17 +46,36 @@ its subdirectories will be scanned and added to the database.
   \item[Load To RAM]
     The database can either be kept on \disk{} (to save memory), or
     loaded into RAM (for fast browsing). Setting this to \setting{Yes} loads
-    the database to RAM, allowing faster browsing and searching. Setting this
-    option to \setting{No} keeps the database on the \disk{}, meaning slower 
-    browsing but it does not use extra RAM and saves some battery on boot up. 
-    
+    the database to RAM, beginning with the next reboot, allowing faster browsing and
+    searching. Setting this option to \setting{No} keeps the database on the \disk{},
+    meaning slower browsing but it does not use extra RAM and saves some battery on
+    boot up.
+
     \opt{HAVE_DISK_STORAGE}{
-    \note{If you browse your music frequently using the database, you should
+      If you browse your music frequently using the database, you should
       load to RAM, as this will reduce the overall battery consumption because
-      the disk will not need to spin on each search.}
+      the disk will not need to spin on each search.
+    }
+
+    \opt{dircache}{
+      \note{When Load to RAM is turned on, and the directory cache (see
+      \reference{ref:dircache}) is enabled as well, it may take an unexpectedly long amount
+      of time for disk activity to wind down after booting, depending on your library size
+      and player.
+
+      This can be mitigated by choosing the \setting{Quick} option instead, which causes
+      the database to ignore cached file references. In that case, you should expect brief
+      moments of disk activity whenever the path for a database entry has to be retrieved.
+
+      Setting this to \setting{On} may be preferable for reducing disk accesses if you plan to
+      take advantage of \setting{Auto Update}, have enabled \setting{Gather Runtime Data}
+      (see below for both), enabled \setting{Automatic resume} (see
+      \reference{ref:Autoresumeconfigactual}), or use a WPS that displays multiple upcoming
+      tracks from the current playlist. In the latter case, metadata will not be displayed
+      for those tracks otherwise.}
     }
   }
-  
+
 \item[Auto Update]
   If \setting{Auto update} is set to \setting{on}, each time the \dap{}
   boots, the database will automatically be updated.
@@ -63,12 +89,10 @@ its subdirectories will be scanned and added to the database.
 
 \item[Update Now]
   \setting{Update now} causes the database to detect new and deleted files
-  \opt{swcodec}{
     \note{Unlike the \setting{Auto Update} function, \setting{Update Now}
       will update the database regardless of whether the \setting{Directory Cache}
       is enabled. Thus, an update using \setting{Update now} may take a long
       time.
-    }
   }
   Unlike \setting{Initialize Now}, the \setting{Update Now} function
   does not remove runtime database information.
@@ -90,7 +114,14 @@ its subdirectories will be scanned and added to the database.
   Allows the \fname{/.rockbox/database\_changelog.txt} backup to be 
   conveniently loaded into the database. If \setting{Auto Update} is
   enabled this is performed automatically when the database is initialized.
-  
+
+\item[Select directories to scan.]
+  The database normally scans all directories for audio files. This setting
+  allows you to limit the scan to a specified list of directories, so only
+  files contained in one of these directories will be added to the database.
+  Scanning is recursive -- all subdirectories of a selected directory will
+  be scanned as well.
+
 \end{description}
 
 \subsection{Using the Database}
@@ -103,9 +134,41 @@ Browser} setting (\setting{Settings $\rightarrow$ General Settings
 $\rightarrow$ System $\rightarrow$ Limits}) in order to view long lists of
 tracks in the ID3 database browser.\\
 
-There is no option to turn off database completely. If you do not want
-to use it just do not do the initial build of the database and do not load it
-to RAM.}%
+To ``turn off'' the database, do not initialize it, and do not load it to RAM.}%
+
+If the number of tracks you are attempting to play exceeds the value of the
+\setting{Max Playlist Size} setting (\setting{Settings $\rightarrow$ General
+Settings $\rightarrow$ System $\rightarrow$ Limits}), a randomly chosen
+subset of tracks is added to the current playlist instead. This allows you
+to play random tracks from your whole library without having to increase any
+limits that may degrade performance.
+
+\note{For your convenience, a shortcut button ``Shuffle Songs'' is available directly
+from the \setting{Database} menu to create and start a mix with all of your
+existing music tracks.}
+
+\subsection{\label{ref:editdatabasemenus}Editing the Database Menus}
+The menus shown in the \setting{Database} can be changed on the \dap{} itself.
+Select \setting{Edit Menus} at the bottom of the \setting{Database} menu to
+open the menu editor. It can also be started from
+\setting{Plugins $\rightarrow$ Applications $\rightarrow$ tagnavi\_edit}.
+
+The editor shows the items of the top-level menu. From there you can:
+\begin{itemize}
+  \item Add new items, such as a list that browses by chosen fields
+    (for example Genre, then Artist, then Album), a shuffle of matching
+    songs, a submenu or an A--Z index.
+  \item Choose the screens an item steps through and how its song list is
+    shown, and add filters, for example to show only songs from a given
+    decade or songs that have never been played.
+  \item Rename, move, copy or delete existing items and menus.
+\end{itemize}
+
+Selecting \setting{Save changes} writes your menus to
+\fname{/.rockbox/tagnavi\_user.config} and the \setting{Database} uses them
+straight away. \setting{More options} lets you discard unsaved changes or
+\setting{Restore stock menus}, which removes your changes and returns to the
+default menus.
 
 \begin{table}
   \begin{rbtabular}{.75\textwidth}{XXX}%
@@ -126,13 +189,13 @@ to RAM.}%
   autoscore             & numeric   & runtime db \\
   lastplayed            & numeric   & runtime db \\
   playcount             & numeric   & runtime db \\
-  Pm (play time - min)  & numeric   & runtime db \\
-  Ps (play time - sec)  & numeric   & runtime db \\
+  Pm (play time -- min)  & numeric   & runtime db \\
+  Ps (play time -- sec)  & numeric   & runtime db \\
   rating                & numeric   & runtime db \\
   commitid              & numeric   & system \\
   entryage              & numeric   & system \\
   length                & numeric   & system \\
-  Lm (track len - min)  & numeric   & system \\
-  Ls (track len - sec)  & numeric   & system \\
+  Lm (track len -- min)  & numeric   & system \\
+  Ls (track len -- sec)  & numeric   & system \\
   \end{rbtabular}
 \end{table}

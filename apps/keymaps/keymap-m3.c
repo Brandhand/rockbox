@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 Jens Arnold
  *
@@ -379,12 +378,12 @@ static const struct button_mapping remote_button_context_wps[]  = {
 /** Yes/No Screen **/
 static const struct button_mapping button_context_yesnoscreen[]  = {
     { ACTION_YESNO_ACCEPT,    BUTTON_PLAY,                   BUTTON_NONE },
-    LAST_ITEM_IN_LIST
+    LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_STD)
 }; /* button_context_yesnoscreen */
 
 static const struct button_mapping remote_button_context_yesnoscreen[]  = {
     { ACTION_YESNO_ACCEPT,    BUTTON_RC_PLAY,                BUTTON_NONE },
-    LAST_ITEM_IN_LIST
+    LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_STD)
 }; /* remote_button_context_yesnoscreen */
 
 

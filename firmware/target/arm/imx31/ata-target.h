@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Linus Nielsen Feltzing
  *
@@ -22,10 +21,6 @@
 #define ATA_TARGET_H
 
 #include "config.h"
-
-#ifdef BOOTLOADER
-#define ATA_DRIVER_CLOSE
-#endif
 
 /* Plain C read & write loops */
 /* They likely won't be used anyway since DMA potentially works for any

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 by Linus Nielsen Feltzing
  *
@@ -23,6 +22,7 @@
 
 #include <string.h> /* size_t */
 #include <inttypes.h> /* uint32_t */
+#include <stdbool.h>
 #include "config.h"
 
 enum pcm_dma_status
@@ -43,7 +43,7 @@ typedef void (*pcm_play_callback_type)(const void **start, size_t *size);
 /* Typedef for registered status callback */
 typedef enum pcm_dma_status (*pcm_status_callback_type)(enum pcm_dma_status status);
 
-/* set the pcm frequency - use values in hw_sampr_list 
+/* set the pcm frequency - use values in hw_sampr_list
  * when CONFIG_SAMPR_TYPES is #defined, or-in SAMPR_TYPE_* fields with
  * frequency value. SAMPR_TYPE_PLAY is 0 and the default if none is
  * specified. */
@@ -53,15 +53,6 @@ unsigned int pcm_sampr_type_rec_to_play(unsigned int samplerate);
 #endif
 #endif /* CONFIG_SAMPR_TYPES */
 
-/* set next frequency to be used */
-void pcm_set_frequency(unsigned int samplerate);
-/* return last-set frequency */
-unsigned int pcm_get_frequency(void);
-/* apply settings to hardware immediately */
-void pcm_apply_settings(void);
-
-/** RAW PCM playback routines **/
-
 /* Reenterable locks for locking and unlocking the playback interrupt */
 void pcm_play_lock(void);
 void pcm_play_unlock(void);
@@ -70,10 +61,12 @@ void pcm_init(void) INIT_ATTR;
 void pcm_postinit(void);
 bool pcm_is_initialized(void);
 
-/* This is for playing "raw" PCM data */
-void pcm_play_data(pcm_play_callback_type get_more,
-                   pcm_status_callback_type status_cb,
-                   const void *start, size_t size);
+enum pcm_sink_ids pcm_current_sink(void);
+const struct pcm_sink_caps* pcm_sink_caps(enum pcm_sink_ids sink);
+bool pcm_switch_sink(enum pcm_sink_ids sink);
+
+/* shortcut for plugins */
+const struct pcm_sink_caps* pcm_current_sink_caps(void);
 
 /* Kept internally for global PCM and used by mixer's verion of peak
    calculation */
@@ -84,15 +77,6 @@ struct pcm_peaks
     long period;    /* For tracking calling period */
     long tick;      /* Last tick called */
 };
-
-void pcm_calculate_peaks(int *left, int *right);
-const void* pcm_get_peak_buffer(int* count);
-size_t pcm_get_bytes_waiting(void);
-
-void pcm_play_stop(void);
-void pcm_play_pause(bool play);
-bool pcm_is_paused(void);
-bool pcm_is_playing(void);
 
 #ifdef HAVE_RECORDING
 

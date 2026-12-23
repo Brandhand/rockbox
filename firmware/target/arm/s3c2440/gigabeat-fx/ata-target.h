@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Linus Nielsen Feltzing
  *
@@ -20,10 +19,6 @@
  ****************************************************************************/
 #ifndef ATA_TARGET_H
 #define ATA_TARGET_H
-
-#ifdef BOOTLOADER
-#define ATA_DRIVER_CLOSE
-#endif
 
 /* Plain C read & write loops */
 #define PREFER_C_READING

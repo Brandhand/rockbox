@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Mark Arigo
  *
@@ -348,7 +347,7 @@ static int syn_read_data(char *data, int data_len)
     syn_wait_clk_change(HI);
 
     /* 4. If the guest is still driving DATA low, the transfer is commited
-          to occur. Otherwise, the transfer is aborted. In either case, 
+          to occur. Otherwise, the transfer is aborted. In either case,
           the host raises ACK. */
     if (syn_get_data() == HI)
     {
@@ -439,7 +438,7 @@ static int syn_read_data(char *data, int data_len)
     /* 7d. The host lowers ACK */
     syn_set_ack(LO);
 
-    /* 7e. The host waits for the guest to raise CLK indicating 
+    /* 7e. The host waits for the guest to raise CLK indicating
            that the stop bit is ready */
     syn_wait_clk_change(HI);
 
@@ -560,7 +559,10 @@ int touchpad_read_device(char *data, int len)
             {
 /* for HDD6330 an absolute packet will follow for sensor nr 0 which we ignore */
 #if defined(PHILIPS_HDD6330)
-                if ((data[3]>>6) == 0) syn_read(tmp, 4);
+                if ((data[3]>>6) == 0)
+                    syn_read(tmp, 4);
+                else
+                    tmp[1] = 0x0; /* Initialize explicitly */
                 // relay tap gesture packet
                 if (tmp[1]==0x02) { data[1]=0x02; data[2]=0x00; data[3]=0x00; }
 #endif
@@ -687,7 +689,7 @@ int touchpad_set_buttonlights(unsigned int led_mask, char brightness)
 void syn_info(void)
 {
     int i, val;
-    int data[8];
+    char data[8];
 
     logf("syn_info...");
 

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 by Barry Wardell
  *
@@ -35,7 +34,7 @@
 #include "file.h"
 #include "button.h"
 #include "disk.h"
-#include "crc32-mi4.h"
+#include "crc32.h"
 #include <string.h>
 #include "i2c.h"
 #include "backlight-target.h"
@@ -136,9 +135,9 @@ void* main(void)
     printf("reading: %x", (START_SECTOR_OF_ROM + ROMSECTOR_TO_HACK)*512);
 #endif
 
-    storage_read_sectors(pinfo.start + START_SECTOR_OF_ROM + ROMSECTOR_TO_HACK,
+    storage_read_sectors(IF_MD(0,) pinfo.start + START_SECTOR_OF_ROM + ROMSECTOR_TO_HACK,
                          1 , sector);
-    crc32 = chksum_crc32 (sector, 512);
+    crc32 = crc_32r (sector, 512, 0);
 
 #if 0 /* not needed in release builds */
     printf("--- Hack Status ---");
@@ -157,7 +156,7 @@ void* main(void)
         /* E200R bootloader detected - patch it */
         memcpy(&sector[HACK_OFFSET], changedBytes,
                 sizeof(changedBytes)/sizeof(*changedBytes));
-        storage_write_sectors(
+        storage_write_sectors(IF_MD(0,)
                         pinfo.start + START_SECTOR_OF_ROM + ROMSECTOR_TO_HACK,
                         1 , sector);
         printf("Firmware unlocked");

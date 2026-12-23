@@ -6,7 +6,6 @@
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
  * 
- * $Id$
  *
  * Copyright (c) 2009, Dave Chapman
  * All rights reserved.
@@ -122,6 +121,8 @@ int mtp_send_firmware(struct mtp_info_t* mtp_info, unsigned char* fwbuf,
     int ret;
     size_t n;
     FILE* fwfile;
+
+    (void) ret; /* suppress a set but not used warning */
 
     /* Open a temporary file - this will be automatically deleted when closed */
     fwfile = tmpfile();

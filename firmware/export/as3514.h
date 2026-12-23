@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Daniel Ankers
  *
@@ -24,20 +23,30 @@
 
 #include "config.h"
 
-#if 0
+#if defined(HAVE_AS3543) && defined(HAVE_LINEOUT_DETECTION)
+/* the headphone output doubles as line out */
 #define AUDIOHW_CAPS    (LINEOUT_CAP | LIN_GAIN_CAP | MIC_GAIN_CAP)
+#else
+#define AUDIOHW_CAPS    (LIN_GAIN_CAP | MIC_GAIN_CAP)
 #endif
 
-#define AUDIOHW_CAPS    (LIN_GAIN_CAP | MIC_GAIN_CAP)
+#if defined(HAVE_AS3543) && defined(HAVE_LINEOUT_DETECTION)
+/* Implemented by the target: apply the user volume externally (e.g. in a
+ * dock) while the headphone output is in line out mode */
+void as3543_lineout_volume(int vol_l, int vol_r);
+#endif
 
 /*different volume ranges for different AMS chips*/
-#if CONFIG_CPU == AS3525v2 
+#ifdef HAVE_AS3543
 AUDIOHW_SETTING(VOLUME,     "dB",   0,   1, -82,   6, -25)
-#else /* AS3525v1 */
+#else /* !HAVE_AS3543 */
 AUDIOHW_SETTING(VOLUME,     "dB",   0,   1, -74,   6, -25)
-#endif /* CONFIG_CPU == AS3525v2 */
+#endif /* HAVE_AS3543 */
 
 #ifdef HAVE_RECORDING
+/* Line in   : 0 .. 23 .. 31 =>  Volume -34.5 .. +00.0 .. +12.0 dB
+ * Mic (left): 0 .. 23 .. 39 =>  Volume -34.5 .. +00.0 .. +24.0 dB
+ */
 AUDIOHW_SETTING(MIC_GAIN,   "dB",   1,   1,   0,  39,  23, (val - 23) * 15)
 AUDIOHW_SETTING(LEFT_GAIN,  "dB",   1,   1,   0,  31,  23, (val - 23) * 15)
 AUDIOHW_SETTING(RIGHT_GAIN, "dB",   1,   1,   0,  31,  23, (val - 23) * 15)
@@ -347,7 +356,11 @@ void audiohw_set_sampr_dividers(int fsel);
     #define PLLMODE_LRCK_8_23       (0x2 << 1)
 
 /* ADC channels */
+#if CONFIG_CPU == AS3525v2
+#define NUM_ADC_CHANNELS 16
+#else
 #define NUM_ADC_CHANNELS 13
+#endif
 
 #define ADC_BVDD         0  /* Battery voltage of 4V LiIo accumulator */
 #define ADC_RTCSUP       1  /* RTC backup battery voltage */

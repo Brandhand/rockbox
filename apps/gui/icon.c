@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Jonathan Gordon
  *
@@ -28,18 +27,16 @@
 #include "screen_access.h"
 #include "icons.h"
 #include "settings.h"
+#include "rbpaths.h"
 #include "bmp.h"
 #include "filetypes.h"
 #include "language.h"
+#include "misc.h"
 
 #include "bitmaps/default_icons.h"
 #if defined(HAVE_REMOTE_LCD) && (NB_SCREENS > 1)
 #include "bitmaps/remote_default_icons.h"
 #endif
-
-/* These are just the file names, the full path is snprint'ed when used */
-#define DEFAULT_VIEWER_BMP          "viewers"
-#define DEFAULT_REMOTE_VIEWER_BMP   "remote_viewers"
 
 /* We dont actually do anything with these pointers,
    but they need to be grouped like this to save code
@@ -62,7 +59,6 @@ static struct iconset {
     struct bitmap bmp;
     bool loaded;
     int handle;
-    int handle_locked;
 } iconsets[Iconset_Count][NB_SCREENS];
 
 #define ICON_HEIGHT(screen) (!iconsets[Iconset_user][screen].loaded ?       \
@@ -73,13 +69,13 @@ static struct iconset {
                              (*(inbuilt_iconset[screen])) : iconsets[Iconset_user][screen].bmp).width
 
 /* x,y in letters, not pixles */
-void screen_put_icon(struct screen * display, 
+void screen_put_icon(struct screen * display,
                        int x, int y, enum themable_icons icon)
 {
     screen_put_icon_with_offset(display, x, y, 0, 0, icon);
 }
 
-void screen_put_icon_with_offset(struct screen * display, 
+void screen_put_icon_with_offset(struct screen * display,
                        int x, int y, int off_x, int off_y,
                        enum themable_icons icon)
 {
@@ -106,8 +102,8 @@ void screen_put_iconxy(struct screen * display,
     const int height = ICON_HEIGHT(screen);
     const int is_rtl = lang_is_rtl();
     const struct bitmap *iconset;
-    
-    if (icon == Icon_NOICON)
+
+    if (icon <= Icon_NOICON)
     {
         if (is_rtl)
             xpos = display->getwidth() - xpos - width;
@@ -118,7 +114,7 @@ void screen_put_iconxy(struct screen * display,
     {
         iconset = &iconsets[Iconset_viewers][screen].bmp;
         icon -= Icon_Last_Themeable;
-        if (!iconsets[Iconset_viewers][screen].loaded || 
+        if (!iconsets[Iconset_viewers][screen].loaded ||
            (global_status.viewer_icon_count * height > iconset->height) ||
            (icon * height + height > iconset->height))
         {
@@ -144,11 +140,7 @@ void screen_put_iconxy(struct screen * display,
 
 void screen_put_cursorxy(struct screen * display, int x, int y, bool on)
 {
-#ifdef HAVE_LCD_BITMAP
     screen_put_icon(display, x, y, on?Icon_Cursor:0);
-#else
-    screen_put_icon(display, x, y, on?CURSOR_CHAR:-1);
-#endif
 }
 
 static int buflib_move_callback(int handle, void* current, void* new)
@@ -163,8 +155,6 @@ static int buflib_move_callback(int handle, void* current, void* new)
             struct iconset *set = &iconsets[i][j];
             if (set->bmp.data == current)
             {
-                if (set->handle_locked > 0)
-                    return BUFLIB_CB_CANNOT_MOVE;
                 set->bmp.data = new;
                 return BUFLIB_CB_OK;
             }
@@ -172,48 +162,27 @@ static int buflib_move_callback(int handle, void* current, void* new)
     }
     return BUFLIB_CB_OK;
 }
-static struct buflib_callbacks buflib_ops = {buflib_move_callback, NULL, NULL};
 
 static void load_icons(const char* filename, enum Iconset iconset,
                         enum screen_type screen)
 {
-    int size_read;
-    int bmpformat = (FORMAT_ANY|FORMAT_DITHER|FORMAT_TRANSPARENT);
+    static struct buflib_callbacks buflib_ops = {buflib_move_callback, NULL, NULL};
+    const int bmpformat = (FORMAT_ANY|FORMAT_DITHER|FORMAT_TRANSPARENT);
     struct iconset *ic = &iconsets[iconset][screen];
-    int fd;
-    
+    ssize_t buf_reqd;
+
     ic->loaded = false;
+    ic->handle = CLB_ALOC_ERR;
     if (filename[0] && filename[0] != '-')
     {
-        char path[MAX_PATH];
-        
-        snprintf(path, sizeof(path), ICON_DIR "/%s.bmp", filename);
-        fd = open(path, O_RDONLY);
-        if (fd < 0)
-            return;
-        size_t buf_size = read_bmp_fd(fd, &ic->bmp, 0, 
-                                        bmpformat|FORMAT_RETURN_SIZE, NULL);
-        ic->handle = core_alloc_ex(filename, buf_size, &buflib_ops);
-        if (ic->handle <= 0)
+        char fname[MAX_PATH];
+        snprintf(fname, sizeof(fname), ICON_DIR "/%s.bmp", filename);
+        ic->handle = core_load_bmp(fname, &ic->bmp, bmpformat, &buf_reqd, &buflib_ops);
+        if (ic->handle != CLB_ALOC_ERR)
         {
-            close(fd);
-            return;
-        }
-        lseek(fd, 0, SEEK_SET);
-        ic->bmp.data = core_get_data(ic->handle);
-
-        ic->handle_locked = 1;
-        size_read = read_bmp_fd(fd, &ic->bmp, buf_size, bmpformat, NULL);
-        close(fd);
-        ic->handle_locked = 0;
-
-        /* free unused alpha channel, if any */
-        core_shrink(ic->handle, ic->bmp.data, size_read);
-
-        if (size_read <= 0)
-            ic->handle = core_free(ic->handle);
-        else
+            ic->bmp.data = core_get_data(ic->handle);
             ic->loaded = true;
+        }
     }
 }
 
@@ -237,31 +206,21 @@ void icons_init(void)
     {
         load_icons(global_settings.icon_file, Iconset_user, SCREEN_MAIN);
 
-        if (global_settings.viewers_icon_file[0] &&
-            global_settings.viewers_icon_file[0] != '-')
+        if (global_settings.viewers_icon_file[0] != '-' &&
+            global_settings.viewers_icon_file[0] != '\0')
         {
             load_icons(global_settings.viewers_icon_file,
                     Iconset_viewers, SCREEN_MAIN);
             read_viewer_theme_file();
         }
-        else
-        {
-            load_icons(DEFAULT_VIEWER_BMP, Iconset_viewers, SCREEN_MAIN);
-        }
-
 #if defined(HAVE_REMOTE_LCD) && (NB_SCREENS > 1)
-        load_icons(global_settings.remote_icon_file, 
+        load_icons(global_settings.remote_icon_file,
                 Iconset_user, SCREEN_REMOTE);
-        
-        if (global_settings.remote_viewers_icon_file[0] &&
-            global_settings.remote_viewers_icon_file[0] != '-')
+
+        if (global_settings.remote_viewers_icon_file[0] != '-' &&
+            global_settings.remote_viewers_icon_file[0] != '\0')
         {
             load_icons(global_settings.remote_viewers_icon_file,
-                    Iconset_viewers, SCREEN_REMOTE);
-        }
-        else
-        {
-            load_icons(DEFAULT_REMOTE_VIEWER_BMP,
                     Iconset_viewers, SCREEN_REMOTE);
         }
 #endif

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Jens Arnold
  * Copyright (C) 2009 by Andrew Mahone
@@ -29,6 +28,8 @@
  ****************************************************************************/
 
 #include <config.h>
+
+.syntax unified
 
 .macro ARM_SDIV32_PRE numerator, divisor, sign
     /* sign[31] = divisor sign */
@@ -217,7 +218,7 @@
 .endif
 .endm
 
-#else
+#else /* ARM_ARCH >= 5 */
 .macro ARMV5_UDIV32_BODY numerator, divisor, quotient, remainder, bits, inv, neg, div0label, return
     cmp     \numerator, \divisor
     clz     \bits, \divisor
@@ -227,7 +228,7 @@
     /* Test whether divisor is 2^N */
     cmp     \inv, #1<<31
     /* Load approximate reciprocal */
-    ldrhib  \inv, [\neg, #.L_udiv_est_table-.-64]
+    ldrbhi  \inv, [\neg, #.L_udiv_est_table-.-64]
     bls     20f
     subs    \bits, \bits, #7
     rsb     \neg, \divisor, #0
@@ -396,7 +397,7 @@
 .else
     b       99f
 .endif
-#endif
+#endif /* ARM_ARCH >= 6 */
 99:
 .endm
 
@@ -592,7 +593,7 @@
 .endif
 99:
 .endm
-#endif
+#endif /* ARM_ARCH */
 
     .section .text
 
@@ -669,15 +670,15 @@ __aeabi_idivmod:
     .size __aeabi_idivmod, . - __aeabi_idivmod
 #endif
 
-#else
+#elif !defined(ARM_HAVE_HW_DIV) /* && ARM_ARCH >= 5 */
 #ifndef __ARM_EABI__
 __udivsi3:
     ARMV5_UDIV32_BODY r0, r1, r0, "", r2, r3, ip, __div0_wrap, 1
     .size __udivsi3, . - __udivsi3
 
 __divsi3:
-    str lr, [sp, #-4]
-    ARMV5_SDIV32_BODY r0, r1, r0, "", r2, lr, ip, r3, __div0_wrap_s, "ldr pc, [sp, #-4]"
+    push {lr}
+    ARMV5_SDIV32_BODY r0, r1, r0, "", r2, lr, ip, r3, __div0_wrap_s, "pop {pc}"
     .size __divsi3, . - __divsi3
 
 #else
@@ -686,8 +687,8 @@ __aeabi_uidivmod:
     .size __aeabi_uidivmod, . - __aeabi_uidivmod
 
 __aeabi_idivmod:
-    str lr, [sp, #-4]
-    ARMV5_SDIV32_BODY r0, r1, r0, r1, r2, lr, ip, r3, __div0_wrap_s, "ldr pc, [sp, #-4]"
+    push {lr}
+    ARMV5_SDIV32_BODY r0, r1, r0, r1, r2, lr, ip, r3, __div0_wrap_s, "pop {pc}"
     .size __aeabi_idivmod, . - __aeabi_idivmod
 #endif
 
@@ -701,3 +702,40 @@ __aeabi_idivmod:
     .byte 0x92, 0x90, 0x8f, 0x8e, 0x8d, 0x8c, 0x8a, 0x89
     .byte 0x88, 0x87, 0x86, 0x85, 0x84, 0x83, 0x82, 0x81
 #endif
+
+/*
+ * int __popcountsi2(unsigned int x)
+ * int __popcountdi2(unsigned long x)
+ *  x = x - ((x >> 1) & 0x55555555);
+ *  x = (x & 0x33333333) + ((x >> 2) & 0x33333333);
+ *  c = ((x + (x >> 4) & 0xF0F0F0F) * 0x1010101) >> 24;
+ */
+    .section    .text.__popcountsi2, "ax", %progbits
+    .global     __popcountsi2
+    .type       __popcountsi2, %function
+    .global     __popcountdi2
+    .type       __popcountdi2, %function
+    .set        __popcountdi2, __popcountsi2
+    .align      2
+
+__popcountsi2:
+    ldr     r2, .L2            @ r2 = 0x55555555
+    ldr     r3, .L2+4          @ r3 = 0x33333333
+    and     r2, r2, r0, lsr #1 @ r2 = (x >> 1)
+    rsb     r2, r2, r0         @ x = x - ((x >> 1) & 0x55555555)
+    and     r0, r2, r3
+    and     r3, r3, r2, lsr #2 @ r3 = (x >> 2) 
+    add     r0, r0, r3
+    ldr     r3, .L2+8          @ r3 = 0xF0F0F0F
+    add     r0, r0, r0, lsr #4 @ x = x + (x >> 4)
+    and     r3, r0, r3
+    add     r3, r3, r3, asl #8
+    add     r3, r3, r3, asl #16
+    mov     r0, r3, lsr #24    @ (r3 >> 24)
+    bx      lr
+.L2:
+    .word   0x55555555
+    .word   0x33333333
+    .word   0xF0F0F0F
+    .size    __popcountsi2, .-__popcountsi2
+

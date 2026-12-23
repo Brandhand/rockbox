@@ -1,10 +1,8 @@
-﻿#             __________               __   ___.
 #   Open      \______   \ ____   ____ |  | _\_ |__   _______  ___
 #   Source     |       _//  _ \_/ ___\|  |/ /| __ \ /  _ \  \/  /
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License
@@ -14,11 +12,14 @@
 # This software is distributed on an "AS IS" basis, WITHOUT WARRANTY OF ANY
 # KIND, either express or implied.
 #
+# LANGUAGE_UNITS_FIRST
+#
 # Traditional Chinese language file, translated by:
 # - Wenbin Leo
 # - Xinlu Huang
 # - Harry Tu
 # - Tse-Hsien Chiang
+# - papaloco
 <phrase>
   id: LANG_SET_BOOL_YES
   desc: bool true representation
@@ -58,7 +59,7 @@
     *: "開啟"
   </dest>
   <voice>
-    *: "On"
+    *: "開啟"
   </voice>
 </phrase>
 <phrase>
@@ -72,7 +73,7 @@
     *: "關閉"
   </dest>
   <voice>
-    *: "Off"
+    *: "關閉"
   </voice>
 </phrase>
 <phrase>
@@ -86,7 +87,7 @@
     *: "永遠"
   </dest>
   <voice>
-    *: "Always"
+    *: "永遠"
   </voice>
 </phrase>
 <phrase>
@@ -100,24 +101,7 @@
     *: "讀取中..."
   </dest>
   <voice>
-    *: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_CONFIRM_SHUTDOWN
-  desc: in shutdown screen
-  user: core
-  <source>
-    *: none
-    soft_shutdown: "Press OFF to shut down"
-  </source>
-  <dest>
-    *: none
-    soft_shutdown: "按下 OFF 關機"
-  </dest>
-  <voice>
-    *: none
-    soft_shutdown: ""
+    *: "讀取中..."
   </voice>
 </phrase>
 <phrase>
@@ -131,24 +115,7 @@
     *: "關機中..."
   </dest>
   <voice>
-    *: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_REMOVE_MMC
-  desc: before acknowledging usb in case an MMC is inserted (Ondio)
-  user: core
-  <source>
-    *: none
-    archosondio*: "Please remove inserted MMC"
-  </source>
-  <dest>
-    *: none
-    archosondio*: "請移除插入的 MMC 卡"
-  </dest>
-  <voice>
-    *: "Please remove multimedia card"
-    archosondio*: "Please remove multimedia card"
+    *: "關機中..."
   </voice>
 </phrase>
 <phrase>
@@ -162,7 +129,7 @@
     *: "失敗"
   </dest>
   <voice>
-    *: ""
+    *: "失敗"
   </voice>
 </phrase>
 <phrase>
@@ -176,7 +143,7 @@
     *: "最近的書籤"
   </dest>
   <voice>
-    *: "Recent Bookmarks"
+    *: "最近的書籤"
   </voice>
 </phrase>
 <phrase>
@@ -204,7 +171,7 @@
     *: "一般設定"
   </dest>
   <voice>
-    *: "General Settings"
+    *: "一般設定"
   </voice>
 </phrase>
 <phrase>
@@ -218,7 +185,7 @@
     *: "管理設定"
   </dest>
   <voice>
-    *: "Manage Settings"
+    *: "管理設定"
   </voice>
 </phrase>
 <phrase>
@@ -226,7 +193,7 @@
   desc: in the main menu
   user: core
   <source>
-    *: "Browse Themes"
+    *: "Browse Theme Files"
   </source>
   <dest>
     *: "瀏覽佈景主題"
@@ -249,7 +216,7 @@
   </dest>
   <voice>
     *: none
-    radio: "FM Radio"
+    radio: "收聽 FM 廣播"
   </voice>
 </phrase>
 <phrase>
@@ -266,7 +233,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Recording"
+    recording: "錄音"
   </voice>
 </phrase>
 <phrase>
@@ -280,24 +247,7 @@
     *: "插件"
   </dest>
   <voice>
-    *: "Plugins"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SHUTDOWN
-  desc: in main menu
-  user: core
-  <source>
-    *: none
-    soft_shutdown: "Shut down"
-  </source>
-  <dest>
-    *: none
-    soft_shutdown: "關機"
-  </dest>
-  <voice>
-    *: none
-    soft_shutdown: "Shut down"
+    *: "插件"
   </voice>
 </phrase>
 <phrase>
@@ -311,7 +261,7 @@
     *: "音量"
   </dest>
   <voice>
-    *: "Volume"
+    *: "音量"
   </voice>
 </phrase>
 <phrase>
@@ -325,7 +275,7 @@
     *: "低頻音量"
   </dest>
   <voice>
-    *: "Bass"
+    *: "低頻音量"
   </voice>
 </phrase>
 <phrase>
@@ -339,7 +289,7 @@
     *: "高頻音量"
   </dest>
   <voice>
-    *: "Treble"
+    *: "高頻音量"
   </voice>
 </phrase>
 <phrase>
@@ -353,7 +303,7 @@
     *: "平衡"
   </dest>
   <voice>
-    *: "Balance"
+    *: "平衡"
   </voice>
 </phrase>
 <phrase>
@@ -367,7 +317,7 @@
     *: "立體聲"
   </dest>
   <voice>
-    *: "Stereo"
+    *: "立體聲"
   </voice>
 </phrase>
 <phrase>
@@ -381,7 +331,7 @@
     *: "單聲道"
   </dest>
   <voice>
-    *: "Mono"
+    *: "單聲道"
   </voice>
 </phrase>
 <phrase>
@@ -395,7 +345,7 @@
     *: "自訂"
   </dest>
   <voice>
-    *: "Custom"
+    *: "自訂"
   </voice>
 </phrase>
 <phrase>
@@ -409,7 +359,7 @@
     *: "單聲道 (左)"
   </dest>
   <voice>
-    *: "Mono Left"
+    *: "單聲道 (左)"
   </voice>
 </phrase>
 <phrase>
@@ -423,7 +373,7 @@
     *: "單聲道 (右)"
   </dest>
   <voice>
-    *: "Mono Right"
+    *: "單聲道 (右)"
   </voice>
 </phrase>
 <phrase>
@@ -437,7 +387,7 @@
     *: "卡啦 OK"
   </dest>
   <voice>
-    *: "Karaoke"
+    *: "卡啦 OK"
   </voice>
 </phrase>
 <phrase>
@@ -451,160 +401,7 @@
     *: "立體聲寬度"
   </dest>
   <voice>
-    *: "Stereo Width"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_LOUDNESS
-  desc: in sound_settings
-  user: core
-  <source>
-    *: none
-    masf: "Loudness"
-  </source>
-  <dest>
-    *: none
-    masf: "響度"
-  </dest>
-  <voice>
-    *: none
-    masf: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_AUTOVOL
-  desc: in sound_settings
-  user: core
-  <source>
-    *: none
-    masf: "Auto Volume"
-  </source>
-  <dest>
-    *: none
-    masf: "自動音量調整"
-  </dest>
-  <voice>
-    *: none
-    masf: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_DECAY
-  desc: in sound_settings
-  user: core
-  <source>
-    *: none
-    masf: "AV Decay Time"
-  </source>
-  <dest>
-    *: none
-    masf: "自動音量調整衰減時間"
-  </dest>
-  <voice>
-    *: none
-    masf: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SUPERBASS
-  desc: in sound settings
-  user: core
-  <source>
-    *: none
-    masf: "Super Bass"
-  </source>
-  <dest>
-    *: none
-    masf: "超低音"
-  </dest>
-  <voice>
-    *: none
-    masf: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_MDB_ENABLE
-  desc: in sound settings
-  user: core
-  <source>
-    *: none
-    masf: "MDB Enable"
-  </source>
-  <dest>
-    *: none
-    masf: "MDB 有效"
-  </dest>
-  <voice>
-    *: none
-    masf: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_MDB_STRENGTH
-  desc: in sound settings
-  user: core
-  <source>
-    *: none
-    masf: "MDB Strength"
-  </source>
-  <dest>
-    *: none
-    masf: "MDB 強度"
-  </dest>
-  <voice>
-    *: none
-    masf: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_MDB_HARMONICS
-  desc: in sound settings
-  user: core
-  <source>
-    *: none
-    masf: "MDB Harmonics"
-  </source>
-  <dest>
-    *: none
-    masf: "MDB 泛音"
-  </dest>
-  <voice>
-    *: none
-    masf: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_MDB_CENTER
-  desc: in sound settings
-  user: core
-  <source>
-    *: none
-    masf: "MDB Centre Frequency"
-  </source>
-  <dest>
-    *: none
-    masf: "MDB 中心頻率"
-  </dest>
-  <voice>
-    *: none
-    masf: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_MDB_SHAPE
-  desc: in sound settings
-  user: core
-  <source>
-    *: none
-    masf: "MDB Shape"
-  </source>
-  <dest>
-    *: none
-    masf: "MDB 形狀"
-  </dest>
-  <voice>
-    *: none
-    masf: ""
+    *: "立體聲寬度"
   </voice>
 </phrase>
 <phrase>
@@ -612,16 +409,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Crossfeed"
+    *: "Crossfeed"
   </source>
   <dest>
-    *: none
-    swcodec: "交叉供音"
+    *: "交叉供音"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "交叉供音"
   </voice>
 </phrase>
 <phrase>
@@ -629,16 +423,13 @@
   desc: in the sound settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Equalizer"
+    *: "Equalizer"
   </source>
   <dest>
-    *: none
-    swcodec: "等化器"
+    *: "等化器"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "等化器"
   </voice>
 </phrase>
 <phrase>
@@ -666,7 +457,7 @@
     *: "檔案檢視設定"
   </dest>
   <voice>
-    *: "File View"
+    *: "檔案檢視設定"
   </voice>
 </phrase>
 <phrase>
@@ -680,7 +471,7 @@
     *: "顯示設定"
   </dest>
   <voice>
-    *: "Display"
+    *: "顯示設定"
   </voice>
 </phrase>
 <phrase>
@@ -694,7 +485,7 @@
     *: "系統設定"
   </dest>
   <voice>
-    *: "System"
+    *: "系統設定"
   </voice>
 </phrase>
 <phrase>
@@ -708,7 +499,7 @@
     *: "書籤設定"
   </dest>
   <voice>
-    *: "Bookmarking"
+    *: "書籤設定"
   </voice>
 </phrase>
 <phrase>
@@ -722,7 +513,7 @@
     *: "語言設定"
   </dest>
   <voice>
-    *: "Language"
+    *: "語言設定"
   </voice>
 </phrase>
 <phrase>
@@ -736,7 +527,7 @@
     *: "語音"
   </dest>
   <voice>
-    *: "Voice"
+    *: "語音"
   </voice>
 </phrase>
 <phrase>
@@ -750,7 +541,7 @@
     *: "瀏覽 .cfg 檔案"
   </dest>
   <voice>
-    *: "Browse configuration files"
+    *: "瀏覽 .cfg 檔案"
   </voice>
 </phrase>
 <phrase>
@@ -764,7 +555,7 @@
     *: "重新設定"
   </dest>
   <voice>
-    *: "Reset Settings"
+    *: "重新設定"
   </voice>
 </phrase>
 <phrase>
@@ -778,7 +569,7 @@
     *: "已清除"
   </dest>
   <voice>
-    *: ""
+    *: "已清除"
   </voice>
 </phrase>
 <phrase>
@@ -809,7 +600,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "錄音設定"
   </voice>
 </phrase>
 <phrase>
@@ -817,16 +608,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Enable EQ"
+    *: "Enable EQ"
   </source>
   <dest>
-    *: none
-    swcodec: "開啟等化器"
+    *: "開啟等化器"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "開啟等化器"
   </voice>
 </phrase>
 <phrase>
@@ -834,16 +622,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Graphical EQ"
+    *: "Graphical EQ"
   </source>
   <dest>
-    *: none
-    swcodec: "圖解等化器"
+    *: "圖解等化器"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "圖解等化器"
   </voice>
 </phrase>
 <phrase>
@@ -851,16 +636,13 @@
   desc: in eq settings
   user: core
   <source>
-    *: none
-    swcodec: "Precut"
+    *: "Precut"
   </source>
   <dest>
-    *: none
-    swcodec: "預切"
+    *: "預切"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "預切"
   </voice>
 </phrase>
 <phrase>
@@ -868,16 +650,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Simple EQ Settings"
+    *: "Simple EQ Settings"
   </source>
   <dest>
-    *: none
-    swcodec: "簡易等化器設定"
+    *: "簡易等化器設定"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "簡易等化器設定"
   </voice>
 </phrase>
 <phrase>
@@ -885,16 +664,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Advanced EQ Settings"
+    *: "Advanced EQ Settings"
   </source>
   <dest>
-    *: none
-    swcodec: "進階等化器設定"
+    *: "進階等化器設定"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "進階等化器設定"
   </voice>
 </phrase>
 <phrase>
@@ -902,16 +678,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Save EQ Preset"
+    *: "Save EQ Preset"
   </source>
   <dest>
-    *: none
-    swcodec: "儲存等化器設定"
+    *: "儲存等化器設定"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "儲存等化器設定"
   </voice>
 </phrase>
 <phrase>
@@ -919,16 +692,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Browse EQ Presets"
+    *: "Browse EQ Presets"
   </source>
   <dest>
-    *: none
-    swcodec: "瀏覽等化器設定"
+    *: "瀏覽等化器設定"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "瀏覽等化器設定"
   </voice>
 </phrase>
 <phrase>
@@ -936,16 +706,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Edit mode: %s"
+    *: "Edit mode: %s"
   </source>
   <dest>
-    *: none
-    swcodec: "編輯模式: %s"
+    *: "編輯模式: %s"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -953,16 +720,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "%d Hz Band Gain"
+    *: "%d Hz Band Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "%d Hz 頻帶增益"
+    *: "%d Hz 頻帶增益"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "%d Hz 頻帶增益"
   </voice>
 </phrase>
 <phrase>
@@ -970,16 +734,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Low Shelf Filter"
+    *: "Low Shelf Filter"
   </source>
   <dest>
-    *: none
-    swcodec: "低峰值過濾"
+    *: "低峰值過濾"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "低峰值過濾"
   </voice>
 </phrase>
 <phrase>
@@ -987,16 +748,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Peak Filter %d"
+    *: "Peak Filter %d"
   </source>
   <dest>
-    *: none
-    swcodec: "峰值過濾 %d"
+    *: "峰值過濾 %d"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "峰值過濾 %d"
   </voice>
 </phrase>
 <phrase>
@@ -1004,16 +762,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "High Shelf Filter"
+    *: "High Shelf Filter"
   </source>
   <dest>
-    *: none
-    swcodec: "高峰值過濾"
+    *: "高峰值過濾"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "高峰值過濾"
   </voice>
 </phrase>
 <phrase>
@@ -1021,16 +776,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Cutoff Frequency"
+    *: "Cutoff Frequency"
   </source>
   <dest>
-    *: none
-    swcodec: "截斷頻率"
+    *: "截斷頻率"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "截斷頻率"
   </voice>
 </phrase>
 <phrase>
@@ -1038,16 +790,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Centre Frequency"
+    *: "Centre Frequency"
   </source>
   <dest>
-    *: none
-    swcodec: "中心頻率"
+    *: "中心頻率"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "中心頻率"
   </voice>
 </phrase>
 <phrase>
@@ -1055,16 +804,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </source>
   <dest>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </dest>
   <voice>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </voice>
 </phrase>
 <phrase>
@@ -1078,7 +824,7 @@
     *: "建立播放清單"
   </dest>
   <voice>
-    *: "Create Playlist"
+    *: "建立播放清單"
   </voice>
 </phrase>
 <phrase>
@@ -1092,7 +838,7 @@
     *: "檢視現在的播放清單"
   </dest>
   <voice>
-    *: "View Current Playlist"
+    *: "檢視現在的播放清單"
   </voice>
 </phrase>
 <phrase>
@@ -1106,7 +852,7 @@
     *: "儲存現在的播放清單"
   </dest>
   <voice>
-    *: "Save Current Playlist"
+    *: "儲存現在的播放清單"
   </voice>
 </phrase>
 <phrase>
@@ -1120,7 +866,7 @@
     *: "遞迴插入目錄"
   </dest>
   <voice>
-    *: "Recursively Insert Directories"
+    *: "遞迴插入目錄"
   </voice>
 </phrase>
 <phrase>
@@ -1134,7 +880,7 @@
     *: "消除動態播放清單時警示"
   </dest>
   <voice>
-    *: ""
+    *: "消除動態播放清單時警示"
   </voice>
 </phrase>
 <phrase>
@@ -1162,7 +908,7 @@
     *: "除錯 (請勿進入!)"
   </dest>
   <voice>
-    *: "Debug, keep out!"
+    *: "除錯 (請勿進入!)"
   </voice>
 </phrase>
 <phrase>
@@ -1176,7 +922,7 @@
     *: "亂序播放"
   </dest>
   <voice>
-    *: "Shuffle"
+    *: "亂序播放"
   </voice>
 </phrase>
 <phrase>
@@ -1190,7 +936,7 @@
     *: "重覆"
   </dest>
   <voice>
-    *: "Repeat"
+    *: "重覆"
   </voice>
 </phrase>
 <phrase>
@@ -1204,7 +950,7 @@
     *: "一首"
   </dest>
   <voice>
-    *: "One"
+    *: "一首"
   </voice>
 </phrase>
 <phrase>
@@ -1232,7 +978,7 @@
     *: "先播放選擇的檔案"
   </dest>
   <voice>
-    *: "Play Selected File First"
+    *: "先播放選擇的檔案"
   </voice>
 </phrase>
 <phrase>
@@ -1246,7 +992,7 @@
     *: "快轉/倒轉"
   </dest>
   <voice>
-    *: "Fast forward and Rewind"
+    *: "快轉/倒轉"
   </voice>
 </phrase>
 <phrase>
@@ -1262,7 +1008,7 @@
     flash_storage: none
   </dest>
   <voice>
-    *: "Anti-Skip Buffer"
+    *: "防止中斷緩衝區"
     flash_storage: none
   </voice>
 </phrase>
@@ -1277,7 +1023,7 @@
     *: "停止/暫停時淡出"
   </dest>
   <voice>
-    *: "Fade On Stop and Pause"
+    *: "停止/暫停時淡出"
   </voice>
 </phrase>
 <phrase>
@@ -1291,7 +1037,7 @@
     *: "派對模式"
   </dest>
   <voice>
-    *: "Party Mode"
+    *: "派對模式"
   </voice>
 </phrase>
 <phrase>
@@ -1308,7 +1054,7 @@
   </dest>
   <voice>
     *: none
-    crossfade: "Crossfade"
+    crossfade: "交叉淡變"
   </voice>
 </phrase>
 <phrase>
@@ -1319,10 +1065,10 @@
     *: "Replaygain"
   </source>
   <dest>
-    *: "Replaygain"
+    *: "播放增益"
   </dest>
   <voice>
-    *: "Replaygain"
+    *: "播放增益"
   </voice>
 </phrase>
 <phrase>
@@ -1330,16 +1076,13 @@
   desc: in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Track Skip Beep"
+    *: "Track Skip Beep"
   </source>
   <dest>
-    *: none
-    swcodec: "換曲提示音"
+    *: "換曲提示音"
   </dest>
   <voice>
-    *: none
-    swcodec: "換曲提示音"
+    *: "換曲提示音"
   </voice>
 </phrase>
 <phrase>
@@ -1347,16 +1090,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Weak"
+    *: "Weak"
   </source>
   <dest>
-    *: none
-    swcodec: "弱"
+    *: "弱"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "弱"
   </voice>
 </phrase>
 <phrase>
@@ -1364,16 +1104,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Moderate"
+    *: "Moderate"
   </source>
   <dest>
-    *: none
-    swcodec: "中"
+    *: "中"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "中"
   </voice>
 </phrase>
 <phrase>
@@ -1381,16 +1118,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Strong"
+    *: "Strong"
   </source>
   <dest>
-    *: none
-    swcodec: "強"
+    *: "強"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: "強"
   </voice>
 </phrase>
 <phrase>
@@ -1407,7 +1141,7 @@
   </dest>
   <voice>
     *: none
-    spdif_power: ""
+    spdif_power: "光纖輸出"
   </voice>
 </phrase>
 <phrase>
@@ -1421,7 +1155,7 @@
     *: "自動替換目錄"
   </dest>
   <voice>
-    *: "Auto-Change Directory"
+    *: "自動替換目錄"
   </voice>
 </phrase>
 <phrase>
@@ -1435,7 +1169,7 @@
     *: "資料庫"
   </dest>
   <voice>
-    *: ""
+    *: "資料庫"
   </voice>
 </phrase>
 <phrase>
@@ -1452,7 +1186,7 @@
   </dest>
   <voice>
     *: none
-    tc_ramcache: ""
+    tc_ramcache: "載入到記憶體"
   </voice>
 </phrase>
 <phrase>
@@ -1466,7 +1200,7 @@
     *: "即刻初始化"
   </dest>
   <voice>
-    *: "Initialize Now"
+    *: "即刻初始化"
   </voice>
 </phrase>
 <phrase>
@@ -1480,7 +1214,7 @@
     *: "在背景更新中"
   </dest>
   <voice>
-    *: ""
+    *: "在背景更新中"
   </voice>
 </phrase>
 <phrase>
@@ -1494,7 +1228,7 @@
     *: "處理資料庫"
   </dest>
   <voice>
-    *: ""
+    *: "處理資料庫"
   </voice>
 </phrase>
 <phrase>
@@ -1508,7 +1242,7 @@
     *: "收集運行時資料"
   </dest>
   <voice>
-    *: "Gather Runtime Data"
+    *: "收集運行時資料"
   </voice>
 </phrase>
 <phrase>
@@ -1522,7 +1256,7 @@
     *: "排序時區別大小寫"
   </dest>
   <voice>
-    *: "Sort Case Sensitive"
+    *: "排序時區別大小寫"
   </voice>
 </phrase>
 <phrase>
@@ -1536,7 +1270,7 @@
     *: "排序目錄"
   </dest>
   <voice>
-    *: "sort directories"
+    *: "排序目錄"
   </voice>
 </phrase>
 <phrase>
@@ -1550,7 +1284,7 @@
     *: "排序檔案"
   </dest>
   <voice>
-    *: "sort files"
+    *: "排序檔案"
   </voice>
 </phrase>
 <phrase>
@@ -1564,7 +1298,7 @@
     *: "字母順序"
   </dest>
   <voice>
-    *: "Alphabetical"
+    *: "字母順序"
   </voice>
 </phrase>
 <phrase>
@@ -1578,7 +1312,7 @@
     *: "依日期"
   </dest>
   <voice>
-    *: "By Date"
+    *: "依日期"
   </voice>
 </phrase>
 <phrase>
@@ -1592,7 +1326,7 @@
     *: "依最新日期"
   </dest>
   <voice>
-    *: "By Newest Date"
+    *: "依最新日期"
   </voice>
 </phrase>
 <phrase>
@@ -1606,7 +1340,7 @@
     *: "依類型"
   </dest>
   <voice>
-    *: "By Type"
+    *: "依類型"
   </voice>
 </phrase>
 <phrase>
@@ -1620,7 +1354,7 @@
     *: "顯示檔案"
   </dest>
   <voice>
-    *: "Show Files"
+    *: "顯示檔案"
   </voice>
 </phrase>
 <phrase>
@@ -1634,7 +1368,7 @@
     *: "支援的"
   </dest>
   <voice>
-    *: "Supported"
+    *: "支援的"
   </voice>
 </phrase>
 <phrase>
@@ -1648,7 +1382,7 @@
     *: "音樂"
   </dest>
   <voice>
-    *: "Music"
+    *: "音樂"
   </voice>
 </phrase>
 <phrase>
@@ -1662,7 +1396,7 @@
     *: "跟隨播放清單"
   </dest>
   <voice>
-    *: "Follow Playlist"
+    *: "跟隨播放清單"
   </voice>
 </phrase>
 <phrase>
@@ -1676,7 +1410,7 @@
     *: "顯示圖示"
   </dest>
   <voice>
-    *: "Show Icons"
+    *: "顯示圖示"
   </voice>
 </phrase>
 <phrase>
@@ -1684,16 +1418,13 @@
   desc: in setting_menu()
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Browse Fonts"
+    *: "Font"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "瀏覽字形"
+    *: "瀏覽字形"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: ""
+    *: "瀏覽字形"
   </voice>
 </phrase>
 <phrase>
@@ -1701,7 +1432,7 @@
   desc: in settings_menu()
   user: core
   <source>
-    *: "Browse .wps files"
+    *: "While Playing Screen"
   </source>
   <dest>
     *: "瀏覽音樂撥放接口主題"
@@ -1716,7 +1447,7 @@
   user: core
   <source>
     *: none
-    remote: "Browse .rwps files"
+    remote: "Remote While Playing Screen"
   </source>
   <dest>
     *: none
@@ -1724,7 +1455,7 @@
   </dest>
   <voice>
     *: none
-    remote: ""
+    remote: "瀏覽 .rwps 檔案"
   </voice>
 </phrase>
 <phrase>
@@ -1738,7 +1469,7 @@
     *: "液晶顯示設定"
   </dest>
   <voice>
-    *: "LCD Settings"
+    *: "液晶顯示設定"
   </voice>
 </phrase>
 <phrase>
@@ -1755,7 +1486,7 @@
   </dest>
   <voice>
     *: none
-    remote: ""
+    remote: "線控液晶顯示設定"
   </voice>
 </phrase>
 <phrase>
@@ -1769,7 +1500,7 @@
     *: "捲動設定"
   </dest>
   <voice>
-    *: "Scrolling"
+    *: "捲動設定"
   </voice>
 </phrase>
 <phrase>
@@ -1777,16 +1508,13 @@
   desc: in the display sub menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Status-/Scrollbar"
+    *: "Status-/Scrollbar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "狀態列/捲動軸"
+    *: "狀態列/捲動軸"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: ""
+    *: "狀態列/捲動軸"
   </voice>
 </phrase>
 <phrase>
@@ -1795,15 +1523,12 @@
   user: core
   <source>
     *: "Peak Meter"
-    masd: none
   </source>
   <dest>
     *: "高峰顯示表"
-    masd: none
   </dest>
   <voice>
-    *: ""
-    masd: none
+    *: "高峰顯示表"
   </voice>
 </phrase>
 <phrase>
@@ -1817,7 +1542,7 @@
     *: "預設編碼"
   </dest>
   <voice>
-    *: "Default codepage"
+    *: "預設編碼"
   </voice>
 </phrase>
 <phrase>
@@ -1853,16 +1578,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Hebrew (ISO-8859-8)"
+    *: "Hebrew (ISO-8859-8)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Hebrew (ISO-8859-8)"
+    *: "Hebrew (ISO-8859-8)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Hebrew"
+    *: "Hebrew"
   </voice>
 </phrase>
 <phrase>
@@ -1884,16 +1606,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Thai (ISO-8859-11)"
+    *: "Thai (ISO-8859-11)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Thai (ISO-8859-11)"
+    *: "Thai (ISO-8859-11)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Thai"
+    *: "Thai"
   </voice>
 </phrase>
 <phrase>
@@ -1901,16 +1620,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Arabic (CP1256)"
+    *: "Arabic (CP1256)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Arabic (CP1256)"
+    *: "Arabic (CP1256)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Arabic"
+    *: "Arabic"
   </voice>
 </phrase>
 <phrase>
@@ -1946,16 +1662,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Japanese (SJIS)"
+    *: "Japanese (SJIS)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "日文(SJIS)"
+    *: "日文(SJIS)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Japanese"
+    *: "日文(SJIS)"
   </voice>
 </phrase>
 <phrase>
@@ -1963,16 +1676,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Simp. Chinese (GB2312)"
+    *: "Simp. Chinese (GB2312)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "簡體中文 (GB2312)"
+    *: "簡體中文 (GB2312)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: ""
+    *: "簡體中文 (GB2312)"
   </voice>
 </phrase>
 <phrase>
@@ -1980,16 +1690,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Korean (KSX1001)"
+    *: "Korean (KSX1001)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "韓文 (KSX1001)"
+    *: "韓文 (KSX1001)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: ""
+    *: "韓文 (KSX1001)"
   </voice>
 </phrase>
 <phrase>
@@ -1997,16 +1704,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Trad. Chinese (BIG5)"
+    *: "Trad. Chinese (BIG5)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "正體中文 (BIG5)"
+    *: "正體中文 (BIG5)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: ""
+    *: "正體中文 (BIG5)"
   </voice>
 </phrase>
 <phrase>
@@ -2020,7 +1724,7 @@
     *: "萬國碼 (UTF-8)"
   </dest>
   <voice>
-    *: "Unicode"
+    *: "萬國碼 (UTF-8)"
   </voice>
 </phrase>
 <phrase>
@@ -2034,7 +1738,7 @@
     *: "電池"
   </dest>
   <voice>
-    *: "Battery"
+    *: "電池"
   </voice>
 </phrase>
 <phrase>
@@ -2048,7 +1752,7 @@
     *: "硬碟"
   </dest>
   <voice>
-    *: "Disk"
+    *: "硬碟"
   </voice>
 </phrase>
 <phrase>
@@ -2065,7 +1769,7 @@
   </dest>
   <voice>
     *: none
-    rtc: ""
+    rtc: "時間與日期"
   </voice>
 </phrase>
 <phrase>
@@ -2079,7 +1783,7 @@
     *: "閒置關閉電源"
   </dest>
   <voice>
-    *: "Idle Poweroff"
+    *: "閒置關閉電源"
   </voice>
 </phrase>
 <phrase>
@@ -2093,7 +1797,7 @@
     *: "睡眠定時"
   </dest>
   <voice>
-    *: "Sleep Timer"
+    *: "睡眠定時"
   </voice>
 </phrase>
 <phrase>
@@ -2110,7 +1814,7 @@
   </dest>
   <voice>
     *: none
-    alarm: ""
+    alarm: "鬧鈴"
   </voice>
 </phrase>
 <phrase>
@@ -2124,7 +1828,7 @@
     *: "限制"
   </dest>
   <voice>
-    *: "Limits"
+    *: "限制"
   </voice>
 </phrase>
 <phrase>
@@ -2133,15 +1837,15 @@
   user: core
   <source>
     *: none
-    recording,archosplayer: "Line In"
+    recording: "Line In"
   </source>
   <dest>
     *: none
-    recording,archosplayer: "聲音輸入"
+    recording: "聲音輸入"
   </dest>
   <voice>
     *: none
-    recording,archosplayer: ""
+    recording: "聲音輸入"
   </voice>
 </phrase>
 <phrase>
@@ -2158,7 +1862,7 @@
   </dest>
   <voice>
     *: none
-    charging: ""
+    charging: "車用變壓器模式"
   </voice>
 </phrase>
 <phrase>
@@ -2172,7 +1876,7 @@
     *: "停止時建立書籤"
   </dest>
   <voice>
-    *: "Bookmark on Stop"
+    *: "停止時建立書籤"
   </voice>
 </phrase>
 <phrase>
@@ -2186,7 +1890,7 @@
     *: "是 - 只存在最近書籤"
   </dest>
   <voice>
-    *: "Yes - Recent only"
+    *: "是 - 只存在最近書籤"
   </voice>
 </phrase>
 <phrase>
@@ -2200,7 +1904,7 @@
     *: "詢問 - 只存在最近書籤"
   </dest>
   <voice>
-    *: "Ask - Recent only"
+    *: "詢問 - 只存在最近書籤"
   </voice>
 </phrase>
 <phrase>
@@ -2214,7 +1918,7 @@
     *: "載入最近書籤"
   </dest>
   <voice>
-    *: "Load Last Bookmark"
+    *: "載入最近書籤"
   </voice>
 </phrase>
 <phrase>
@@ -2228,21 +1932,7 @@
     *: "維護最近書籤清單?"
   </dest>
   <voice>
-    *: "Maintain a List of Recent Bookmarks?"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BOOKMARK_SETTINGS_UNIQUE_ONLY
-  desc: Save only on bookmark for each playlist in recent bookmarks
-  user: core
-  <source>
-    *: "Unique only"
-  </source>
-  <dest>
-    *: "只有唯一的"
-  </dest>
-  <voice>
-    *: "Unique only"
+    *: "維護最近書籤清單?"
   </voice>
 </phrase>
 <phrase>
@@ -2256,7 +1946,7 @@
     *: "語音選單"
   </dest>
   <voice>
-    *: "Voice Menus"
+    *: "語音選單"
   </voice>
 </phrase>
 <phrase>
@@ -2270,7 +1960,7 @@
     *: "語音目錄"
   </dest>
   <voice>
-    *: "Voice Directories"
+    *: "語音目錄"
   </voice>
 </phrase>
 <phrase>
@@ -2284,7 +1974,7 @@
     *: "語音檔案名稱"
   </dest>
   <voice>
-    *: "Voice Filenames"
+    *: "語音檔案名稱"
   </voice>
 </phrase>
 <phrase>
@@ -2298,7 +1988,7 @@
     *: "數字"
   </dest>
   <voice>
-    *: "Numbers"
+    *: "數字"
   </voice>
 </phrase>
 <phrase>
@@ -2312,7 +2002,7 @@
     *: "拼字"
   </dest>
   <voice>
-    *: "Spell"
+    *: "拼字"
   </voice>
 </phrase>
 <phrase>
@@ -2320,7 +2010,7 @@
   desc: "talkbox" mode for directories + files
   user: core
   <source>
-    *: ".talk mp3 clip"
+    *: ".talk Clip"
   </source>
   <dest>
     *: ".talk mp3 片段"
@@ -2330,37 +2020,20 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_RECORDING_QUALITY
-  desc: in the recording settings
-  user: core
-  <source>
-    *: none
-    recording_hwcodec: "Quality"
-  </source>
-  <dest>
-    *: none
-    recording_hwcodec: "品質"
-  </dest>
-  <voice>
-    *: none
-    recording_hwcodec: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_FREQUENCY
   desc: in recording and playback settings
   user: core
   <source>
     *: none
-    recording,play_frequency: "Frequency"
+    play_frequency,recording: "Frequency"
   </source>
   <dest>
     *: none
-    recording,play_frequency: "頻率"
+    play_frequency,recording: "頻率"
   </dest>
   <voice>
     *: none
-    recording,play_frequency: ""
+    play_frequency,recording: "頻率"
   </voice>
 </phrase>
 <phrase>
@@ -2377,7 +2050,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "來源"
   </voice>
 </phrase>
 <phrase>
@@ -2386,18 +2059,18 @@
   user: core
   <source>
     *: none
-    recording: "Microphone"
     iriverh100,iriverh120,iriverh300: "Internal Microphone"
+    recording: "Microphone"
   </source>
   <dest>
     *: none
-    recording: "麥克風"
     iriverh100,iriverh120,iriverh300: "內置麥克風"
+    recording: "麥克風"
   </dest>
   <voice>
     *: none
-    recording: ""
-    iriverh100,iriverh120,iriverh300: ""
+    iriverh100,iriverh120,iriverh300: "內置麥克風"
+    recording: "麥克風"
   </voice>
 </phrase>
 <phrase>
@@ -2414,24 +2087,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_RECORDING_EDITABLE
-  desc: Editable recordings setting
-  user: core
-  <source>
-    *: none
-    recording_hwcodec: "Independent Frames"
-  </source>
-  <dest>
-    *: none
-    recording_hwcodec: "獨立框架"
-  </dest>
-  <voice>
-    *: none
-    recording_hwcodec: ""
+    recording: "數位"
   </voice>
 </phrase>
 <phrase>
@@ -2448,7 +2104,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "檔案分割選項"
   </voice>
 </phrase>
 <phrase>
@@ -2465,7 +2121,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "預錄時間"
   </voice>
 </phrase>
 <phrase>
@@ -2482,7 +2138,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "目錄"
   </voice>
 </phrase>
 <phrase>
@@ -2499,7 +2155,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "觸發"
   </voice>
 </phrase>
 <phrase>
@@ -2516,7 +2172,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "削波背光"
   </voice>
 </phrase>
 <phrase>
@@ -2533,7 +2189,7 @@
   </dest>
   <voice>
     *: none
-    remote: ""
+    remote: "只有主機"
   </voice>
 </phrase>
 <phrase>
@@ -2550,7 +2206,7 @@
   </dest>
   <voice>
     *: none
-    remote: ""
+    remote: "只有線控"
   </voice>
 </phrase>
 <phrase>
@@ -2567,7 +2223,7 @@
   </dest>
   <voice>
     *: none
-    remote: ""
+    remote: "主機與線控"
   </voice>
 </phrase>
 <phrase>
@@ -2581,7 +2237,7 @@
     *: "快轉/倒轉最小間隔"
   </dest>
   <voice>
-    *: "Minimum Step"
+    *: "快轉/倒轉最小間隔"
   </voice>
 </phrase>
 <phrase>
@@ -2595,7 +2251,7 @@
     *: "快轉/倒轉加速"
   </dest>
   <voice>
-    *: "Acceleration"
+    *: "快轉/倒轉加速"
   </voice>
 </phrase>
 <phrase>
@@ -2612,7 +2268,7 @@
   </dest>
   <voice>
     *: none
-    crossfade: ""
+    crossfade: "開啟Crossfade"
   </voice>
 </phrase>
 <phrase>
@@ -2629,7 +2285,7 @@
   </dest>
   <voice>
     *: none
-    crossfade: "Manual Track Skip Only"
+    crossfade: "只在跳到另一首時"
   </voice>
 </phrase>
 <phrase>
@@ -2646,7 +2302,7 @@
   </dest>
   <voice>
     *: none
-    crossfade: "Fade-In Delay"
+    crossfade: "淡入延遲"
   </voice>
 </phrase>
 <phrase>
@@ -2663,7 +2319,7 @@
   </dest>
   <voice>
     *: none
-    crossfade: "Fade-In Duration"
+    crossfade: "淡入期間"
   </voice>
 </phrase>
 <phrase>
@@ -2680,7 +2336,7 @@
   </dest>
   <voice>
     *: none
-    crossfade: "Fade-Out Delay"
+    crossfade: "淡出延遲"
   </voice>
 </phrase>
 <phrase>
@@ -2697,7 +2353,7 @@
   </dest>
   <voice>
     *: none
-    crossfade: "Fade-Out Duration"
+    crossfade: "淡出期間"
   </voice>
 </phrase>
 <phrase>
@@ -2714,7 +2370,7 @@
   </dest>
   <voice>
     *: none
-    crossfade: "Fade-Out Mode"
+    crossfade: "淡出模式"
   </voice>
 </phrase>
 <phrase>
@@ -2731,7 +2387,7 @@
   </dest>
   <voice>
     *: none
-    crossfade: "Mix"
+    crossfade: "混合"
   </voice>
 </phrase>
 <phrase>
@@ -2739,16 +2395,13 @@
   desc: in replaygain
   user: core
   <source>
-    *: none
-    swcodec: "Prevent Clipping"
+    *: "Prevent Clipping"
   </source>
   <dest>
-    *: none
-    swcodec: "防止削波"
+    *: "防止削波"
   </dest>
   <voice>
-    *: none
-    swcodec: "Prevent Clipping"
+    *: "防止削波"
   </voice>
 </phrase>
 <phrase>
@@ -2759,10 +2412,10 @@
     *: "Replaygain Type"
   </source>
   <dest>
-    *: "Replaygain 種類"
+    *: "播放增益種類"
   </dest>
   <voice>
-    *: "Replaygain Type"
+    *: "播放增益種類"
   </voice>
 </phrase>
 <phrase>
@@ -2773,10 +2426,10 @@
     *: "Album Gain"
   </source>
   <dest>
-    *: "Album Gain"
+    *: "專輯增益"
   </dest>
   <voice>
-    *: "Album Gain"
+    *: "專輯增益"
   </voice>
 </phrase>
 <phrase>
@@ -2787,10 +2440,10 @@
     *: "Track Gain"
   </source>
   <dest>
-    *: "Track Gain"
+    *: "單曲增益"
   </dest>
   <voice>
-    *: "Track Gain"
+    *: "單曲增益"
   </voice>
 </phrase>
 <phrase>
@@ -2801,10 +2454,10 @@
     *: "Track Gain if Shuffling"
   </source>
   <dest>
-    *: "亂序播放時使用 Track Gain"
+    *: "亂序播放時使用單曲增益"
   </dest>
   <voice>
-    *: "Track Gain if Shuffling"
+    *: "亂序播放時使用單曲增益"
   </voice>
 </phrase>
 <phrase>
@@ -2815,10 +2468,10 @@
     *: "Pre-amp"
   </source>
   <dest>
-    *: "前置放大"
+    *: "前級放大器"
   </dest>
   <voice>
-    *: "Preamp"
+    *: "前級放大器"
   </voice>
 </phrase>
 <phrase>
@@ -2832,7 +2485,7 @@
     *: "背光"
   </dest>
   <voice>
-    *: "Backlight"
+    *: "背光"
   </voice>
 </phrase>
 <phrase>
@@ -2849,7 +2502,7 @@
   </dest>
   <voice>
     *: none
-    charging: "Backlight (While Plugged In)"
+    charging: "背光 (使用外部電源時)"
   </voice>
 </phrase>
 <phrase>
@@ -2863,7 +2516,7 @@
     *: "標題背光"
   </dest>
   <voice>
-    *: "Caption Backlight"
+    *: "標題背光"
   </voice>
 </phrase>
 <phrase>
@@ -2880,7 +2533,7 @@
   </dest>
   <voice>
     *: none
-    backlight_fade*: "Backlight Fade In"
+    backlight_fade*: "背光淡入"
   </voice>
 </phrase>
 <phrase>
@@ -2897,7 +2550,7 @@
   </dest>
   <voice>
     *: none
-    backlight_fade*: "Backlight Fade Out"
+    backlight_fade*: "背光淡出"
   </voice>
 </phrase>
 <phrase>
@@ -2914,7 +2567,7 @@
   </dest>
   <voice>
     *: none
-    backlight_brightness: "Brightness"
+    backlight_brightness: "亮度"
   </voice>
 </phrase>
 <phrase>
@@ -2928,7 +2581,7 @@
     *: "對比"
   </dest>
   <voice>
-    *: "Contrast"
+    *: "對比"
   </voice>
 </phrase>
 <phrase>
@@ -2959,7 +2612,7 @@
   </dest>
   <voice>
     *: none
-    lcd_invert,remote_lcd_invert: "LCD Mode"
+    lcd_invert,remote_lcd_invert: "液晶顯示模式"
   </voice>
 </phrase>
 <phrase>
@@ -2976,7 +2629,7 @@
   </dest>
   <voice>
     *: none
-    lcd_invert,remote_lcd_invert: "Inverse"
+    lcd_invert,remote_lcd_invert: "反轉"
   </voice>
 </phrase>
 <phrase>
@@ -2984,16 +2637,13 @@
   desc: in settings_menu, option to turn display+buttos by 180 degrees
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Upside Down"
+    *: "Upside Down"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "上下反轉"
+    *: "上下反轉"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Upside Down"
+    *: "上下反轉"
   </voice>
 </phrase>
 <phrase>
@@ -3001,16 +2651,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Line Selector Type"
+    *: "Line Selector Type"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "項目選擇方式"
+    *: "項目選擇方式"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Line Selector"
+    *: "Line Selector"
   </voice>
 </phrase>
 <phrase>
@@ -3018,16 +2665,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Pointer"
+    *: "Pointer"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "指示器"
+    *: "指示器"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Pointer"
+    *: "指示器"
   </voice>
 </phrase>
 <phrase>
@@ -3035,16 +2679,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Bar (Inverse)"
+    *: "Bar (Inverse)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "整行反白"
+    *: "整行反白"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Inverse Bar"
+    *: "整行反白"
   </voice>
 </phrase>
 <phrase>
@@ -3061,7 +2702,7 @@
   </dest>
   <voice>
     *: none
-    lcd_non-mono: "Clear Backdrop"
+    lcd_non-mono: "清除背景"
   </voice>
 </phrase>
 <phrase>
@@ -3078,7 +2719,7 @@
   </dest>
   <voice>
     *: none
-    lcd_color: "Background Colour"
+    lcd_color: "背景顏色"
   </voice>
 </phrase>
 <phrase>
@@ -3095,7 +2736,7 @@
   </dest>
   <voice>
     *: none
-    lcd_color: "Foreground Colour"
+    lcd_color: "前景顏色"
   </voice>
 </phrase>
 <phrase>
@@ -3112,7 +2753,7 @@
   </dest>
   <voice>
     *: none
-    lcd_color: "Reset Colours"
+    lcd_color: "重設顏色"
   </voice>
 </phrase>
 <phrase>
@@ -3129,7 +2770,7 @@
   </dest>
   <voice>
     *: none
-    remote_ticking: "Reduce Ticking"
+    remote_ticking: "減少滴答聲"
   </voice>
 </phrase>
 <phrase>
@@ -3143,7 +2784,7 @@
     *: "捲動速度"
   </dest>
   <voice>
-    *: "Scroll Speed"
+    *: "捲動速度"
   </voice>
 </phrase>
 <phrase>
@@ -3171,7 +2812,7 @@
     *: "捲動開始延遲"
   </dest>
   <voice>
-    *: "Scroll Start Delay"
+    *: "捲動開始延遲"
   </voice>
 </phrase>
 <phrase>
@@ -3185,7 +2826,7 @@
     *: "捲動間隔"
   </dest>
   <voice>
-    *: "Scroll Step Size"
+    *: "捲動間隔"
   </voice>
 </phrase>
 <phrase>
@@ -3213,7 +2854,7 @@
     *: "雙向捲動限制"
   </dest>
   <voice>
-    *: "Bidirectional Scroll Limit"
+    *: "雙向捲動限制"
   </voice>
 </phrase>
 <phrase>
@@ -3221,16 +2862,13 @@
   desc: should lines scroll out of the screen
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scrolls Out Of View"
+    *: "Screen Scrolls Out of View"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "畫面範圍外捲動"
+    *: "畫面範圍外捲動"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Screen Scrolls Out Of View"
+    *: "畫面範圍外捲動"
   </voice>
 </phrase>
 <phrase>
@@ -3238,16 +2876,13 @@
   desc: Pixels to advance per Screen scroll
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scroll Step Size"
+    *: "Screen Scroll Step Size"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "畫面捲動間隔"
+    *: "畫面捲動間隔"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Screen Scroll Step Size"
+    *: "畫面捲動間隔"
   </voice>
 </phrase>
 <phrase>
@@ -3261,7 +2896,7 @@
     *: "頁捲動"
   </dest>
   <voice>
-    *: "Paged scrolling"
+    *: "頁捲動"
   </voice>
 </phrase>
 <phrase>
@@ -3269,16 +2904,13 @@
   desc: display menu, F3 substitute
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Scroll Bar"
+    *: "Scroll Bar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "捲動軸"
+    *: "捲動軸"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Scroll Bar"
+    *: "捲動軸"
   </voice>
 </phrase>
 <phrase>
@@ -3286,33 +2918,13 @@
   desc: display menu, F3 substitute
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Status Bar"
+    *: "Status Bar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "狀態列"
+    *: "狀態列"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Status Bar"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BUTTON_BAR
-  desc: in settings menu
-  user: core
-  <source>
-    *: none
-    recorder_pad: "Button Bar"
-  </source>
-  <dest>
-    *: none
-    recorder_pad: "按鈕列"
-  </dest>
-  <voice>
-    *: none
-    recorder_pad: "Button Bar"
+    *: "狀態列"
   </voice>
 </phrase>
 <phrase>
@@ -3320,16 +2932,13 @@
   desc: Volume type title
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Volume Display"
+    *: "Volume Display"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "音量顯示"
+    *: "音量顯示"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Volume Display"
+    *: "音量顯示"
   </voice>
 </phrase>
 <phrase>
@@ -3337,16 +2946,13 @@
   desc: Battery type title
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Battery Display"
+    *: "Battery Display"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "電池顯示"
+    *: "電池顯示"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Battery Display"
+    *: "電池顯示"
   </voice>
 </phrase>
 <phrase>
@@ -3354,16 +2960,13 @@
   desc: Label for type of icon display
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Graphic"
+    *: "Graphic"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "圖形"
+    *: "圖形"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Graphic"
+    *: "圖形"
   </voice>
 </phrase>
 <phrase>
@@ -3371,16 +2974,13 @@
   desc: Label for type of icon display
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Numeric"
+    *: "Numeric"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "數值"
+    *: "數值"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Numeric"
+    *: "數值"
   </voice>
 </phrase>
 <phrase>
@@ -3389,15 +2989,12 @@
   user: core
   <source>
     *: "Peak Release"
-    masd: none
   </source>
   <dest>
-    *: "Peak Release"
-    masd: none
+    *: "峰值釋放速度"
   </dest>
   <voice>
-    *: "Peak Release"
-    masd: none
+    *: "峰值釋放速度"
   </voice>
 </phrase>
 <phrase>
@@ -3406,15 +3003,12 @@
   user: core
   <source>
     *: "Peak Hold Time"
-    masd: none
   </source>
   <dest>
     *: "高峰記號停留時間"
-    masd: none
   </dest>
   <voice>
-    *: "Peak Hold Time"
-    masd: none
+    *: "高峰記號停留時間"
   </voice>
 </phrase>
 <phrase>
@@ -3423,15 +3017,12 @@
   user: core
   <source>
     *: "Clip Hold Time"
-    masd: none
   </source>
   <dest>
     *: "削波記號停留時間"
-    masd: none
   </dest>
   <voice>
-    *: "Clip Hold Time"
-    masd: none
+    *: "削波記號停留時間"
   </voice>
 </phrase>
 <phrase>
@@ -3440,15 +3031,12 @@
   user: core
   <source>
     *: "Eternal"
-    masd: none
   </source>
   <dest>
     *: "永久"
-    masd: none
   </dest>
   <voice>
-    *: "Eternal"
-    masd: none
+    *: "永久"
   </voice>
 </phrase>
 <phrase>
@@ -3457,15 +3045,12 @@
   user: core
   <source>
     *: "Scale"
-    masd: none
   </source>
   <dest>
     *: "比例"
-    masd: none
   </dest>
   <voice>
-    *: "Scale"
-    masd: none
+    *: "比例"
   </voice>
 </phrase>
 <phrase>
@@ -3474,15 +3059,12 @@
   user: core
   <source>
     *: "Logarithmic (dB)"
-    masd: none
   </source>
   <dest>
     *: "對數 (dB)"
-    masd: none
   </dest>
   <voice>
-    *: "Logarithmic decibel"
-    masd: none
+    *: "對數 (dB)"
   </voice>
 </phrase>
 <phrase>
@@ -3491,15 +3073,12 @@
   user: core
   <source>
     *: "Linear (%)"
-    masd: none
   </source>
   <dest>
     *: "線性 (%)"
-    masd: none
   </dest>
   <voice>
-    *: "Linear percent"
-    masd: none
+    *: "線性 (%)"
   </voice>
 </phrase>
 <phrase>
@@ -3507,16 +3086,13 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Minimum Of Range"
-    masd: none
+    *: "Minimum of Range"
   </source>
   <dest>
     *: "最小範圍"
-    masd: none
   </dest>
   <voice>
-    *: "Minimum Of Range"
-    masd: none
+    *: "最小範圍"
   </voice>
 </phrase>
 <phrase>
@@ -3524,16 +3100,13 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Maximum Of Range"
-    masd: none
+    *: "Maximum of Range"
   </source>
   <dest>
     *: "最大範圍"
-    masd: none
   </dest>
   <voice>
-    *: "Maximum Of Range"
-    masd: none
+    *: "最大範圍"
   </voice>
 </phrase>
 <phrase>
@@ -3547,7 +3120,7 @@
     *: "電池容量"
   </dest>
   <voice>
-    *: "Battery Capacity"
+    *: "電池容量"
   </voice>
 </phrase>
 <phrase>
@@ -3564,41 +3137,7 @@
   </dest>
   <voice>
     *: none
-    battery_types: "Battery type"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BATTERY_TYPE_ALKALINE
-  desc: in battery settings
-  user: core
-  <source>
-    *: none
-    battery_types: "Alkaline"
-  </source>
-  <dest>
-    *: none
-    battery_types: "鹼性"
-  </dest>
-  <voice>
-    *: none
-    battery_types: "Alkaline"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BATTERY_TYPE_NIMH
-  desc: in battery settings
-  user: core
-  <source>
-    *: none
-    battery_types: "NiMH"
-  </source>
-  <dest>
-    *: none
-    battery_types: "鎳氫"
-  </dest>
-  <voice>
-    *: none
-    battery_types: "Nickel metal hydride"
+    battery_types: "電池類型"
   </voice>
 </phrase>
 <phrase>
@@ -3614,7 +3153,7 @@
     flash_storage: none
   </dest>
   <voice>
-    *: "Disk Spindown"
+    *: "硬碟迴轉停止"
     flash_storage: none
   </voice>
 </phrase>
@@ -3632,7 +3171,7 @@
   </dest>
   <voice>
     *: none
-    dircache: "Directory Cache"
+    dircache: "目錄快取"
   </voice>
 </phrase>
 <phrase>
@@ -3654,16 +3193,13 @@
   desc: select the time format of time in status bar
   user: core
   <source>
-    *: none
-    rtc: "Time Format"
+    *: "Time Format"
   </source>
   <dest>
-    *: none
-    rtc: "時間格式"
+    *: "時間格式"
   </dest>
   <voice>
-    *: none
-    rtc: "Time Format"
+    *: "時間格式"
   </voice>
 </phrase>
 <phrase>
@@ -3671,16 +3207,13 @@
   desc: option for 12 hour clock
   user: core
   <source>
-    *: none
-    rtc: "12 Hour Clock"
+    *: "12 Hour Clock"
   </source>
   <dest>
-    *: none
-    rtc: "12 小時制"
+    *: "12 小時制"
   </dest>
   <voice>
-    *: none
-    rtc: "12 Hour Clock"
+    *: "12 小時制"
   </voice>
 </phrase>
 <phrase>
@@ -3688,16 +3221,13 @@
   desc: option for 24 hour clock
   user: core
   <source>
-    *: none
-    rtc: "24 Hour Clock"
+    *: "24 Hour Clock"
   </source>
   <dest>
-    *: none
-    rtc: "24 小時制"
+    *: "24 小時制"
   </dest>
   <voice>
-    *: none
-    rtc: "24 Hour Clock"
+    *: "24 小時制"
   </voice>
 </phrase>
 <phrase>
@@ -3725,7 +3255,7 @@
     *: "最大播放清單歌曲數"
   </dest>
   <voice>
-    *: "Maximum playlist size"
+    *: "最大播放清單歌曲數"
   </voice>
 </phrase>
 <phrase>
@@ -3739,7 +3269,7 @@
     *: "播放清單"
   </dest>
   <voice>
-    *: "Playlist"
+    *: "播放清單"
   </voice>
 </phrase>
 <phrase>
@@ -3753,7 +3283,7 @@
     *: "書籤"
   </dest>
   <voice>
-    *: "Bookmarks"
+    *: "書籤"
   </voice>
 </phrase>
 <phrase>
@@ -3781,7 +3311,7 @@
     *: "設定歌曲評分"
   </dest>
   <voice>
-    *: "Set Song Rating"
+    *: "設定歌曲評分"
   </voice>
 </phrase>
 <phrase>
@@ -3795,7 +3325,7 @@
     *: "更名"
   </dest>
   <voice>
-    *: "Rename"
+    *: "更名"
   </voice>
 </phrase>
 <phrase>
@@ -3809,7 +3339,7 @@
     *: "剪下"
   </dest>
   <voice>
-    *: "Cut"
+    *: "剪下"
   </voice>
 </phrase>
 <phrase>
@@ -3823,7 +3353,7 @@
     *: "複製"
   </dest>
   <voice>
-    *: "Copy"
+    *: "複製"
   </voice>
 </phrase>
 <phrase>
@@ -3837,7 +3367,7 @@
     *: "貼上"
   </dest>
   <voice>
-    *: "Paste"
+    *: "貼上"
   </voice>
 </phrase>
 <phrase>
@@ -3851,7 +3381,7 @@
     *: "檔案/目錄已存在. 覆寫?"
   </dest>
   <voice>
-    *: ""
+    *: "檔案/目錄已存在. 覆寫?"
   </voice>
 </phrase>
 <phrase>
@@ -3865,7 +3395,7 @@
     *: "刪除"
   </dest>
   <voice>
-    *: "Delete"
+    *: "刪除"
   </voice>
 </phrase>
 <phrase>
@@ -3874,7 +3404,7 @@
   user: core
   <source>
     *: none
-    lcd_non-mono: "Set As Backdrop"
+    lcd_non-mono: "Set as Backdrop"
   </source>
   <dest>
     *: none
@@ -3882,7 +3412,7 @@
   </dest>
   <voice>
     *: none
-    lcd_non-mono: "Set As Backdrop"
+    lcd_non-mono: "設定為背景"
   </voice>
 </phrase>
 <phrase>
@@ -3896,7 +3426,7 @@
     *: "刪除目錄"
   </dest>
   <voice>
-    *: "delete directory"
+    *: "刪除目錄"
   </voice>
 </phrase>
 <phrase>
@@ -3910,7 +3440,7 @@
     *: "刪除?"
   </dest>
   <voice>
-    *: ""
+    *: "刪除?"
   </voice>
 </phrase>
 <phrase>
@@ -3924,7 +3454,7 @@
     *: "已刪除"
   </dest>
   <voice>
-    *: ""
+    *: "已刪除"
   </voice>
 </phrase>
 <phrase>
@@ -3938,7 +3468,7 @@
     *: "開啟檔案..."
   </dest>
   <voice>
-    *: "open with"
+    *: "開啟檔案..."
   </voice>
 </phrase>
 <phrase>
@@ -3952,7 +3482,7 @@
     *: "建立目錄"
   </dest>
   <voice>
-    *: "Create Directory"
+    *: "建立目錄"
   </voice>
 </phrase>
 <phrase>
@@ -3969,7 +3499,7 @@
   </dest>
   <voice>
     *: none
-    pitchscreen: "Pitch"
+    pitchscreen: "音調"
   </voice>
 </phrase>
 <phrase>
@@ -3983,7 +3513,7 @@
     *: "檢視"
   </dest>
   <voice>
-    *: "View"
+    *: "檢視"
   </voice>
 </phrase>
 <phrase>
@@ -3997,7 +3527,7 @@
     *: "重新亂序"
   </dest>
   <voice>
-    *: "Reshuffle"
+    *: "重新亂序"
   </voice>
 </phrase>
 <phrase>
@@ -4011,7 +3541,7 @@
     *: "插入"
   </dest>
   <voice>
-    *: "Insert"
+    *: "插入"
   </voice>
 </phrase>
 <phrase>
@@ -4025,7 +3555,7 @@
     *: "插入下一個"
   </dest>
   <voice>
-    *: "Insert Next"
+    *: "插入下一個"
   </voice>
 </phrase>
 <phrase>
@@ -4039,7 +3569,7 @@
     *: "插入到最後"
   </dest>
   <voice>
-    *: "Insert Last"
+    *: "插入到最後"
   </voice>
 </phrase>
 <phrase>
@@ -4053,7 +3583,7 @@
     *: "亂序插入"
   </dest>
   <voice>
-    *: "Insert Shuffled"
+    *: "亂序插入"
   </voice>
 </phrase>
 <phrase>
@@ -4067,7 +3597,7 @@
     *: "隊列"
   </dest>
   <voice>
-    *: "Queue"
+    *: "隊列"
   </voice>
 </phrase>
 <phrase>
@@ -4081,7 +3611,7 @@
     *: "隊列中下一個"
   </dest>
   <voice>
-    *: "Queue Next"
+    *: "隊列中下一個"
   </voice>
 </phrase>
 <phrase>
@@ -4095,7 +3625,7 @@
     *: "隊列最後"
   </dest>
   <voice>
-    *: "Queue Last"
+    *: "隊列最後"
   </voice>
 </phrase>
 <phrase>
@@ -4109,7 +3639,7 @@
     *: "隨機隊列"
   </dest>
   <voice>
-    *: "Queue Shuffled"
+    *: "隨機隊列"
   </voice>
 </phrase>
 <phrase>
@@ -4117,13 +3647,13 @@
   desc: in playlist menu.
   user: core
   <source>
-    *: "Search In Playlist"
+    *: "Search in Playlist"
   </source>
   <dest>
     *: "在播放清單內搜尋"
   </dest>
   <voice>
-    *: "Search In Playlist"
+    *: "在播放清單內搜尋"
   </voice>
 </phrase>
 <phrase>
@@ -4137,7 +3667,7 @@
     *: "搜尋中... 找到 %d 件 (%s)"
   </dest>
   <voice>
-    *: ""
+    *: "搜尋中... 找到 %d 件 (%s)"
   </voice>
 </phrase>
 <phrase>
@@ -4151,7 +3681,7 @@
     *: "建立書籤"
   </dest>
   <voice>
-    *: "Create Bookmark"
+    *: "建立書籤"
   </voice>
 </phrase>
 <phrase>
@@ -4165,7 +3695,7 @@
     *: "列舉書籤"
   </dest>
   <voice>
-    *: "List Bookmarks"
+    *: "列舉書籤"
   </voice>
 </phrase>
 <phrase>
@@ -4179,7 +3709,7 @@
     *: "Rockbox 資訊"
   </dest>
   <voice>
-    *: ""
+    *: "Rockbox 資訊"
   </voice>
 </phrase>
 <phrase>
@@ -4196,24 +3726,7 @@
   </dest>
   <voice>
     *: none
-    charging: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BATTERY_TOPOFF_CHARGE
-  desc: in info display, shows that top off charge is running Only for V1 archosrecorder
-  user: core
-  <source>
-    *: none
-    archosrecorder: "Battery: Top-Off Chg"
-  </source>
-  <dest>
-    *: none
-    archosrecorder: "電池: 完成充電"
-  </dest>
-  <voice>
-    *: none
-    archosrecorder: ""
+    charging: "電池: 充電中"
   </voice>
 </phrase>
 <phrase>
@@ -4230,7 +3743,7 @@
   </dest>
   <voice>
     *: none
-    charging: ""
+    charging: "電池: 涓流充電"
   </voice>
 </phrase>
 <phrase>
@@ -4239,18 +3752,14 @@
   user: core
   <source>
     *: "Battery: %d%% %dh %dm"
-    archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondio*,iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "Batt: %d%% %dh %dm"
+    ipodmini1g,ipodmini2g,iriverh10: "Batt: %d%% %dh %dm"
   </source>
   <dest>
     *: "電池: %d%% %d小時 %d分"
-    archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondiosp,archosondiofm,iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "電池: %d%% %dh %dm"
+    ipodmini1g,ipodmini2g,iriverh10: "電池: %d%% %dh %dm"
   </dest>
   <voice>
-    *: "Battery level"
-    archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondio*,iriverifp7xx: ""
-    iriverh10,ipodmini1g,ipodmini2g: ""
+    *: "電池: %d%% %d小時 %d分"
   </voice>
 </phrase>
 <phrase>
@@ -4264,7 +3773,7 @@
     *: "硬碟:"
   </dest>
   <voice>
-    *: ""
+    *: "硬碟:"
   </voice>
 </phrase>
 <phrase>
@@ -4278,7 +3787,7 @@
     *: "剩餘容量:"
   </dest>
   <voice>
-    *: "Free diskspace:"
+    *: "剩餘容量:"
   </voice>
 </phrase>
 <phrase>
@@ -4286,56 +3795,59 @@
   desc: in info menu; name for internal disk with multivolume (keep short!)
   user: core
   <source>
-    *: none
-    multivolume: "Int:"
+    *: "Int:"
+    hibylinux: "mSD:"
+    xduoox3: "mSD1:"
   </source>
   <dest>
-    *: none
-    multivolume: "內建:"
+    *: "Int:"
+    hibylinux: "mSD:"
+    xduoox3: "mSD1:"
   </dest>
   <voice>
-    *: none
-    multivolume: "Internal"
+    *: "Internal"
+    hibylinux: "micro S D"
+    xduoox3: "micro S D 1"
   </voice>
 </phrase>
 <phrase>
   id: LANG_DISK_NAME_MMC
-  desc: in info menu;  name for external disk with multivolume (Ondio; keep short!)
+  desc: in info menu;  name for external disk with multivolume (keep short!)
   user: core
   <source>
     *: none
     multivolume: "HD1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "mSD:"
-    archosondio*: "MMC:"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "mSD:"
+    xduoox3: "mSD2:"
   </source>
   <dest>
     *: none
     multivolume: "磁盤1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "Multimedia 卡:"
-    archosondio*: "MMC 卡:"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "Multimedia 卡:"
+    xduoox3: "mSD2:"
   </dest>
   <voice>
     *: none
     multivolume: "磁盤1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "Multimedia 卡"
-    archosondio*: "MMC 卡"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "Multimedia 卡"
+    xduoox3: "micro S D 2"
   </voice>
 </phrase>
 <phrase>
-  id: VOICE_CURRENT_TIME
-  desc: spoken only, for wall clock announce
+  id: LANG_CURRENT_TIME
+  desc: for wall clock announce
   user: core
   <source>
     *: none
-    rtc: ""
+    rtc: "Current Time"
   </source>
   <dest>
     *: none
-    rtc: none
+    rtc: "Current Time"
   </dest>
   <voice>
     *: none
-    rtc: "Current time:"
+    rtc: "Current time"
   </voice>
 </phrase>
 <phrase>
@@ -4383,7 +3895,7 @@
     *: "暫停"
   </dest>
   <voice>
-    *: ""
+    *: "暫停"
   </voice>
 </phrase>
 <phrase>
@@ -4397,7 +3909,7 @@
     *: "建立書籤?"
   </dest>
   <voice>
-    *: ""
+    *: "建立書籤?"
   </voice>
 </phrase>
 <phrase>
@@ -4411,7 +3923,7 @@
     *: "已建立書籤"
   </dest>
   <voice>
-    *: ""
+    *: "已建立書籤"
   </voice>
 </phrase>
 <phrase>
@@ -4425,7 +3937,7 @@
     *: "建立書籤失敗!"
   </dest>
   <voice>
-    *: ""
+    *: "建立書籤失敗!"
   </voice>
 </phrase>
 <phrase>
@@ -4439,7 +3951,7 @@
     *: "書籤為空"
   </dest>
   <voice>
-    *: ""
+    *: "書籤為空"
   </voice>
 </phrase>
 <phrase>
@@ -4449,39 +3961,34 @@
   <source>
     *: none
     rtc: "OFF = Revert"
-    iriverh100,iriverh120,iriverh300: "STOP = Revert"
-    ipod*,sansac200*,gogearsa9200,mpiohd300: "MENU = Revert"
-    iaudiox5,iaudiom5: "RECORD = Revert"
+    gigabeatfx,mrobe500: "POWER = Revert"
+    gigabeats,sansafuzeplus: "BACK = Revert"
+    gogearsa9200: "LEFT = Revert"
+    iaudiom5,iaudiox5: "RECORD = Revert"
+    ipod*,mpiohd300,sansac200*: "MENU = Revert"
     iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Revert"
-    gigabeatfx: "POWER = Revert"
-    sansafuzeplus: "BACK = Revert"
+    iriverh100,iriverh120,iriverh300: "STOP = Revert"
     mrobe100: "DISPLAY = Revert"
-    gigabeats: "BACK = Revert"
+    samsungyh*: "REW = Revert"
     vibe500: "CANCEL = Revert"
   </source>
   <dest>
     *: none
     rtc: "OFF = 返回"
-    iriverh100,iriverh120,iriverh300: "STOP = 返回"
-    ipod*,sansac200*,gogearsa9200,mpiohd300: "MENU = 返回"
-    iaudiox5,iaudiom5: "RECORD = 回去"
-    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = 返回"
     gigabeatfx: "POWER = 返回"
-    sansafuzeplus: "BACK = 返回"
+    gigabeats,sansafuzeplus: "BACK = 返回"
+    gogearsa9200,ipod*,mpiohd300,sansac200*: "MENU = 返回"
+    iaudiom5,iaudiox5: "RECORD = 回去"
+    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = 返回"
+    iriverh100,iriverh120,iriverh300: "STOP = 返回"
     mrobe100: "DISPLAY = 返回"
-    gigabeats: "BACK = 返回"
+    mrobe500: "POWER = Revert"
+    samsungyh*: "REW = 返回"
     vibe500: "CANCEL = 返回"
   </dest>
   <voice>
-    *: none
-    rtc: ""
-    iriverh100,iriverh120,iriverh300: ""
-    ipod*,sansae200*,sansac200*,gogearsa9200: ""
-    iaudiox5,iaudiom5: ""
-    iriverh10,iriverh10_5gb: ""
-    gigabeatfx: ""
-    mrobe100: ""
-    gigabeats: ""
+    *: ""
+    gigabeat*,gogearsa9200,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh100,iriverh10_5gb,iriverh120,iriverh300,mrobe100,samsungyh*,sansac200*,sansae200*: ""
   </voice>
 </phrase>
 <phrase>
@@ -4524,24 +4031,23 @@
   user: core
   <source>
     *: none
-    recording: "The disk is full. Press OFF to continue."
-    iriverh100,iriverh120,iriverh300: "The disk is full. Press STOP to continue."
     iaudiom5,iaudiox5: "The disk is full. Press POWER to continue."
-    sansae200*,sansac200*,vibe500: "The disk is full. Press PREV to continue."
+    iriverh100,iriverh120,iriverh300: "The disk is full. Press STOP to continue."
+    recording: "The disk is full. Press OFF to continue."
+    samsungyh*: "Disk full. Press LEFT to continue."
+    sansac200*,sansae200*,vibe500: "The disk is full. Press PREV to continue."
   </source>
   <dest>
     *: none
-    recording: "硬碟已滿, 按下 OFF 繼續."
-    iriverh100,iriverh120,iriverh300: "硬碟已滿, 按下 STOP 繼續."
     iaudiom5,iaudiox5: "硬碟已滿, 按下 POWER 繼續."
-    sansae200*,sansac200*,vibe500: "硬碟已滿, 按下 PREV 繼續."
+    iriverh100,iriverh120,iriverh300: "硬碟已滿, 按下 STOP 繼續."
+    recording: "硬碟已滿, 按下 OFF 繼續."
+    samsungyh*: "硬碟已滿, 按下 LEFT 繼續."
+    sansac200*,sansae200*,vibe500: "硬碟已滿, 按下 PREV 繼續."
   </dest>
   <voice>
     *: none
-    recording: ""
-    iriverh100,iriverh120,iriverh300: ""
-    iaudiom5,iaudiox5: ""
-    sansae200*,sansac200*: ""
+    iaudiom5,iaudiox5,iriverh100,iriverh120,iriverh300,recording,samsungyh*,sansac200*,sansae200*,vibe500: ""
   </voice>
 </phrase>
 <phrase>
@@ -4558,7 +4064,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "一次"
   </voice>
 </phrase>
 <phrase>
@@ -4575,7 +4081,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "在之上開始"
   </voice>
 </phrase>
 <phrase>
@@ -4592,7 +4098,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "在之下停止"
   </voice>
 </phrase>
 <phrase>
@@ -4609,7 +4115,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "先設分割的間隔"
   </voice>
 </phrase>
 <phrase>
@@ -4626,7 +4132,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "minus infinity"
   </voice>
 </phrase>
 <phrase>
@@ -4652,7 +4158,7 @@
   user: core
   <source>
     *: none
-    alarm: "Waking Up In %d:%02d"
+    alarm: "Waking Up in %d:%02d"
   </source>
   <dest>
     *: none
@@ -4660,7 +4166,7 @@
   </dest>
   <voice>
     *: none
-    alarm: ""
+    alarm: "在 %d:%02d 內關閉鬧鈴"
   </voice>
 </phrase>
 <phrase>
@@ -4677,7 +4183,7 @@
   </dest>
   <voice>
     *: none
-    alarm: ""
+    alarm: "已設定鬧鈴"
   </voice>
 </phrase>
 <phrase>
@@ -4694,7 +4200,7 @@
   </dest>
   <voice>
     *: none
-    alarm: ""
+    alarm: "鬧鈴設定時間不正確!"
   </voice>
 </phrase>
 <phrase>
@@ -4704,29 +4210,26 @@
   <source>
     *: none
     alarm: "PLAY=Set OFF=Cancel"
+    gigabeats: "SELECT=Set POWER=Cancel"
     ipod*: "SELECT=Set MENU=Cancel"
     iriverh10,iriverh10_5gb: "SELECT=Set PREV=Cancel"
-    gigabeats: "SELECT=Set POWER=Cancel"
-    vibe500: "OK=Set C=Cancel"
     mpiohd300: "ENTER=Set MENU=Cancel"
     sansafuzeplus: "SELECT=Set  BACK=Cancel"
+    vibe500: "OK=Set C=Cancel"
   </source>
   <dest>
     *: none
     alarm: "PLAY=設定 OFF=取消"
+    gigabeats: "SELECT=設定 POWER=取消"
     ipod*: "SELECT=設定 MENU=取消"
     iriverh10,iriverh10_5gb: "SELECT=設定 PREV=取消"
-    gigabeats: "SELECT=設定 POWER=取消"
-    vibe500: "OK=設定 C=取消"
     mpiohd300: "ENTER=設定 MENU=取消"
     sansafuzeplus: "SELECT=設定  BACK=取消"
+    vibe500: "OK=設定 C=取消"
   </dest>
   <voice>
     *: none
-    alarm: ""
-    ipod*: ""
-    iriverh10,iriverh10_5gb: ""
-    gigabeats: ""
+    alarm,ipod*: ""
   </voice>
 </phrase>
 <phrase>
@@ -4743,7 +4246,7 @@
   </dest>
   <voice>
     *: none
-    alarm: ""
+    alarm: "鬧鈴關閉"
   </voice>
 </phrase>
 <phrase>
@@ -4808,7 +4311,7 @@
     *: "標題"
   </dest>
   <voice>
-    *: ""
+    *: "標題"
   </voice>
 </phrase>
 <phrase>
@@ -4822,7 +4325,7 @@
     *: "作者"
   </dest>
   <voice>
-    *: ""
+    *: "作者"
   </voice>
 </phrase>
 <phrase>
@@ -4836,7 +4339,7 @@
     *: "專輯"
   </dest>
   <voice>
-    *: ""
+    *: "專輯"
   </voice>
 </phrase>
 <phrase>
@@ -4850,7 +4353,7 @@
     *: "曲目編號"
   </dest>
   <voice>
-    *: ""
+    *: "曲目編號"
   </voice>
 </phrase>
 <phrase>
@@ -4864,7 +4367,7 @@
     *: "類別"
   </dest>
   <voice>
-    *: ""
+    *: "類別"
   </voice>
 </phrase>
 <phrase>
@@ -4878,7 +4381,7 @@
     *: "年份"
   </dest>
   <voice>
-    *: ""
+    *: "年份"
   </voice>
 </phrase>
 <phrase>
@@ -4892,7 +4395,7 @@
     *: "長度"
   </dest>
   <voice>
-    *: ""
+    *: "長度"
   </voice>
 </phrase>
 <phrase>
@@ -4906,7 +4409,7 @@
     *: "播放清單"
   </dest>
   <voice>
-    *: ""
+    *: "播放清單"
   </voice>
 </phrase>
 <phrase>
@@ -4920,7 +4423,7 @@
     *: "位元率"
   </dest>
   <voice>
-    *: ""
+    *: "位元率"
   </voice>
 </phrase>
 <phrase>
@@ -4928,13 +4431,13 @@
   desc: in browse_id3
   user: core
   <source>
-    *: " (VBR)"
+    *: "(VBR)"
   </source>
   <dest>
     *: " (變動位元率)"
   </dest>
   <voice>
-    *: ""
+    *: " (變動位元率)"
   </voice>
 </phrase>
 <phrase>
@@ -4948,7 +4451,7 @@
     *: "頻率"
   </dest>
   <voice>
-    *: ""
+    *: "頻率"
   </voice>
 </phrase>
 <phrase>
@@ -4962,7 +4465,7 @@
     *: "Track Gain"
   </dest>
   <voice>
-    *: ""
+    *: "Track gain"
   </voice>
 </phrase>
 <phrase>
@@ -4976,7 +4479,7 @@
     *: "Album Gain"
   </dest>
   <voice>
-    *: ""
+    *: "Album gain"
   </voice>
 </phrase>
 <phrase>
@@ -4990,7 +4493,7 @@
     *: "路徑"
   </dest>
   <voice>
-    *: ""
+    *: "路徑"
   </voice>
 </phrase>
 <phrase>
@@ -4998,13 +4501,13 @@
   desc: in tag viewer
   user: core
   <source>
-    *: "<No Info>"
+    *: "[No Info]"
   </source>
   <dest>
-    *: "<無資訊>"
+    *: "[無資訊]"
   </dest>
   <voice>
-    *: ""
+    *: "[無資訊]"
   </voice>
 </phrase>
 <phrase>
@@ -5131,16 +4634,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jan"
+    *: "Jan"
   </source>
   <dest>
-    *: none
-    rtc: "１月"
+    *: "１月"
   </dest>
   <voice>
-    *: none
-    rtc: "January"
+    *: "１月"
   </voice>
 </phrase>
 <phrase>
@@ -5148,16 +4648,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Feb"
+    *: "Feb"
   </source>
   <dest>
-    *: none
-    rtc: "２月"
+    *: "２月"
   </dest>
   <voice>
-    *: none
-    rtc: "February"
+    *: "２月"
   </voice>
 </phrase>
 <phrase>
@@ -5165,16 +4662,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Mar"
+    *: "Mar"
   </source>
   <dest>
-    *: none
-    rtc: "３月"
+    *: "３月"
   </dest>
   <voice>
-    *: none
-    rtc: "March"
+    *: "３月"
   </voice>
 </phrase>
 <phrase>
@@ -5182,16 +4676,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Apr"
+    *: "Apr"
   </source>
   <dest>
-    *: none
-    rtc: "４月"
+    *: "４月"
   </dest>
   <voice>
-    *: none
-    rtc: "April"
+    *: "４月"
   </voice>
 </phrase>
 <phrase>
@@ -5199,16 +4690,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "May"
+    *: "May"
   </source>
   <dest>
-    *: none
-    rtc: "５月"
+    *: "５月"
   </dest>
   <voice>
-    *: none
-    rtc: "May"
+    *: "５月"
   </voice>
 </phrase>
 <phrase>
@@ -5216,16 +4704,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jun"
+    *: "Jun"
   </source>
   <dest>
-    *: none
-    rtc: "６月"
+    *: "６月"
   </dest>
   <voice>
-    *: none
-    rtc: "June"
+    *: "６月"
   </voice>
 </phrase>
 <phrase>
@@ -5233,16 +4718,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jul"
+    *: "Jul"
   </source>
   <dest>
-    *: none
-    rtc: "７月"
+    *: "７月"
   </dest>
   <voice>
-    *: none
-    rtc: "July"
+    *: "７月"
   </voice>
 </phrase>
 <phrase>
@@ -5250,16 +4732,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Aug"
+    *: "Aug"
   </source>
   <dest>
-    *: none
-    rtc: "８月"
+    *: "８月"
   </dest>
   <voice>
-    *: none
-    rtc: "August"
+    *: "８月"
   </voice>
 </phrase>
 <phrase>
@@ -5267,16 +4746,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Sep"
+    *: "Sep"
   </source>
   <dest>
-    *: none
-    rtc: "９月"
+    *: "９月"
   </dest>
   <voice>
-    *: none
-    rtc: "September"
+    *: "９月"
   </voice>
 </phrase>
 <phrase>
@@ -5284,16 +4760,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Oct"
+    *: "Oct"
   </source>
   <dest>
-    *: none
-    rtc: "10月"
+    *: "10月"
   </dest>
   <voice>
-    *: none
-    rtc: "October"
+    *: "10月"
   </voice>
 </phrase>
 <phrase>
@@ -5301,16 +4774,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Nov"
+    *: "Nov"
   </source>
   <dest>
-    *: none
-    rtc: "11月"
+    *: "11月"
   </dest>
   <voice>
-    *: none
-    rtc: "November"
+    *: "11月"
   </voice>
 </phrase>
 <phrase>
@@ -5318,16 +4788,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Dec"
+    *: "Dec"
   </source>
   <dest>
-    *: none
-    rtc: "12月"
+    *: "12月"
   </dest>
   <voice>
-    *: none
-    rtc: "December"
+    *: "12月"
   </voice>
 </phrase>
 <phrase>
@@ -6017,48 +5484,6 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_KILOBYTE
-  desc: a unit postfix, also voiced
-  user: core
-  <source>
-    *: "KB"
-  </source>
-  <dest>
-    *: "KB"
-  </dest>
-  <voice>
-    *: "kilobyte"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_MEGABYTE
-  desc: a unit postfix, also voiced
-  user: core
-  <source>
-    *: "MB"
-  </source>
-  <dest>
-    *: "MB"
-  </dest>
-  <voice>
-    *: "megabyte"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_GIGABYTE
-  desc: a unit postfix, also voiced
-  user: core
-  <source>
-    *: "GB"
-  </source>
-  <dest>
-    *: "GB"
-  </dest>
-  <voice>
-    *: "gigabyte"
-  </voice>
-</phrase>
-<phrase>
   id: LANG_POINT
   desc: decimal separator for composing numbers
   user: core
@@ -6600,7 +6025,7 @@
   </source>
   <dest>
     *: none
-    remote: none
+    remote: ""
   </dest>
   <voice>
     *: none
@@ -6632,7 +6057,7 @@
     *: "播放清單緩衝區已滿"
   </dest>
   <voice>
-    *: ""
+    *: "播放清單緩衝區已滿"
   </voice>
 </phrase>
 <phrase>
@@ -6660,7 +6085,7 @@
     *: "插入 %d 首歌曲 (%s)"
   </dest>
   <voice>
-    *: ""
+    *: "插入 %d 首歌曲 (%s)"
   </voice>
 </phrase>
 <phrase>
@@ -6674,7 +6099,7 @@
     *: "列入了 %d 首歌曲 (%s)"
   </dest>
   <voice>
-    *: ""
+    *: "列入了 %d 首歌曲 (%s)"
   </voice>
 </phrase>
 <phrase>
@@ -6688,7 +6113,7 @@
     *: "儲存 %d 首歌曲 (%s)"
   </dest>
   <voice>
-    *: ""
+    *: "儲存 %d 首歌曲 (%s)"
   </voice>
 </phrase>
 <phrase>
@@ -6702,7 +6127,7 @@
     *: "遞迴子目錄?"
   </dest>
   <voice>
-    *: ""
+    *: "遞迴子目錄?"
   </voice>
 </phrase>
 <phrase>
@@ -6716,7 +6141,7 @@
     *: "消除動態播放清單?"
   </dest>
   <voice>
-    *: ""
+    *: "消除動態播放清單?"
   </voice>
 </phrase>
 <phrase>
@@ -6730,7 +6155,7 @@
     *: "無法繼續上次播放"
   </dest>
   <voice>
-    *: ""
+    *: "無法繼續上次播放"
   </voice>
 </phrase>
 <phrase>
@@ -6744,7 +6169,7 @@
     *: "更新播放清單控制檔案錯誤"
   </dest>
   <voice>
-    *: ""
+    *: "更新播放清單控制檔案錯誤"
   </voice>
 </phrase>
 <phrase>
@@ -6758,7 +6183,7 @@
     *: "存取播放清單檔案錯誤"
   </dest>
   <voice>
-    *: ""
+    *: "存取播放清單檔案錯誤"
   </voice>
 </phrase>
 <phrase>
@@ -6772,7 +6197,7 @@
     *: "存取播放清單控制檔案錯誤"
   </dest>
   <voice>
-    *: ""
+    *: "存取播放清單控制檔案錯誤"
   </voice>
 </phrase>
 <phrase>
@@ -6786,7 +6211,7 @@
     *: "存取目錄錯誤"
   </dest>
   <voice>
-    *: ""
+    *: "存取目錄錯誤"
   </voice>
 </phrase>
 <phrase>
@@ -6800,7 +6225,7 @@
     *: "無效的播放清單控制檔"
   </dest>
   <voice>
-    *: ""
+    *: "無效的播放清單控制檔"
   </voice>
 </phrase>
 <phrase>
@@ -6817,7 +6242,7 @@
   </dest>
   <voice>
     *: none
-    radio: ""
+    radio: "沒有預設"
   </voice>
 </phrase>
 <phrase>
@@ -6834,7 +6259,7 @@
   </dest>
   <voice>
     *: none
-    radio: "Add Preset"
+    radio: "增加預設"
   </voice>
 </phrase>
 <phrase>
@@ -6851,7 +6276,7 @@
   </dest>
   <voice>
     *: none
-    radio: ""
+    radio: "編輯預設"
   </voice>
 </phrase>
 <phrase>
@@ -6868,7 +6293,7 @@
   </dest>
   <voice>
     *: none
-    radio: ""
+    radio: "移除預設"
   </voice>
 </phrase>
 <phrase>
@@ -6885,7 +6310,7 @@
   </dest>
   <voice>
     *: none
-    radio: ""
+    radio: "儲存預設失敗"
   </voice>
 </phrase>
 <phrase>
@@ -6902,92 +6327,7 @@
   </dest>
   <voice>
     *: none
-    radio: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BUTTONBAR_MENU
-  desc: in button bar
-  user: core
-  <source>
-    *: none
-    radio_screen_button_bar: "Menu"
-  </source>
-  <dest>
-    *: none
-    radio_screen_button_bar: "選單"
-  </dest>
-  <voice>
-    *: none
-    radio_screen_button_bar: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_FM_BUTTONBAR_EXIT
-  desc: in radio screen
-  user: core
-  <source>
-    *: none
-    radio_screen_button_bar: "Exit"
-  </source>
-  <dest>
-    *: none
-    radio_screen_button_bar: "離開"
-  </dest>
-  <voice>
-    *: none
-    radio_screen_button_bar: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_FM_BUTTONBAR_ACTION
-  desc: in radio screen
-  user: core
-  <source>
-    *: none
-    radio_screen_button_bar: "Action"
-  </source>
-  <dest>
-    *: none
-    radio_screen_button_bar: "動作"
-  </dest>
-  <voice>
-    *: none
-    radio_screen_button_bar: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_FM_BUTTONBAR_ADD
-  desc: in radio screen
-  user: core
-  <source>
-    *: none
-    radio_screen_button_bar: "Add"
-  </source>
-  <dest>
-    *: none
-    radio_screen_button_bar: "增加"
-  </dest>
-  <voice>
-    *: none
-    radio_screen_button_bar: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_FM_BUTTONBAR_RECORD
-  desc: in radio screen
-  user: core
-  <source>
-    *: none
-    radio_screen_button_bar: "Record"
-  </source>
-  <dest>
-    *: none
-    radio_screen_button_bar: "錄音"
-  </dest>
-  <voice>
-    *: none
-    radio_screen_button_bar: ""
+    radio: "預設清單已滿"
   </voice>
 </phrase>
 <phrase>
@@ -7004,7 +6344,7 @@
   </dest>
   <voice>
     *: none
-    radio: ""
+    radio: "強迫使用單聲道"
   </voice>
 </phrase>
 <phrase>
@@ -7038,7 +6378,7 @@
   </dest>
   <voice>
     *: none
-    radio: "Auto scan presets"
+    radio: "自動掃描預設"
   </voice>
 </phrase>
 <phrase>
@@ -7055,7 +6395,7 @@
   </dest>
   <voice>
     *: none
-    radio: ""
+    radio: "清除現在預設?"
   </voice>
 </phrase>
 <phrase>
@@ -7106,7 +6446,7 @@
   </dest>
   <voice>
     *: none
-    radio: ""
+    radio: "掃描"
   </voice>
 </phrase>
 <phrase>
@@ -7120,7 +6460,7 @@
     *: "目錄緩衝區已滿!"
   </dest>
   <voice>
-    *: ""
+    *: "目錄緩衝區已滿!"
   </voice>
 </phrase>
 <phrase>
@@ -7134,7 +6474,7 @@
     *: "新語言"
   </dest>
   <voice>
-    *: ""
+    *: "新語言"
   </voice>
 </phrase>
 <phrase>
@@ -7148,7 +6488,7 @@
     *: "設定已載入"
   </dest>
   <voice>
-    *: ""
+    *: "設定已載入"
   </voice>
 </phrase>
 <phrase>
@@ -7162,7 +6502,7 @@
     *: "設定已儲存"
   </dest>
   <voice>
-    *: ""
+    *: "設定已儲存"
   </voice>
 </phrase>
 <phrase>
@@ -7176,7 +6516,7 @@
     *: "開機檔已改變"
   </dest>
   <voice>
-    *: ""
+    *: "開機檔已改變"
   </voice>
 </phrase>
 <phrase>
@@ -7190,32 +6530,30 @@
     *: "現在要重新開機?"
   </dest>
   <voice>
-    *: ""
+    *: "現在要重新開機?"
   </voice>
 </phrase>
 <phrase>
   id: LANG_OFF_ABORT
-  desc: Used on archosrecorder models
+  desc: Used on many models
   user: core
   <source>
     *: "OFF to abort"
-    archosplayer,iriverh100,iriverh120,iriverh300: "STOP to abort"
-    ipod*: "PLAY/PAUSE to abort"
-    iaudiox5,iaudiom5: "Long PLAY to abort"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,vibe500: "PREV to abort"
-    gigabeats: "BACK to abort"
     gigabeatfx: "POWER to abort"
-    sansafuzeplus: "BACK to abort"
+    gigabeats,sansafuzeplus: "BACK to abort"
+    iaudiom5,iaudiox5: "Long PLAY to abort"
+    ipod*: "PLAY/PAUSE to abort"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "PREV to abort"
+    iriverh100,iriverh120,iriverh300: "STOP to abort"
   </source>
   <dest>
     *: "OFF: 離開"
-    archosplayer,iriverh100,iriverh120,iriverh300: "STOP: 離開"
-    ipod*: "PLAY/PAUSE: 離開"
-    iaudiox5,iaudiom5: "長按PLAY: 離開"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,vibe500: "PREV: 離開"
-    gigabeats: "BACK: 離開"
     gigabeatfx: "POWER: 離開"
-    sansafuzeplus: "BACK: 離開"
+    gigabeats,sansafuzeplus: "BACK: 離開"
+    iaudiom5,iaudiox5: "長按PLAY: 離開"
+    ipod*: "PLAY/PAUSE: 離開"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "PREV: 離開"
+    iriverh100,iriverh120,iriverh300: "STOP: 離開"
   </dest>
   <voice>
     *: ""
@@ -7232,41 +6570,7 @@
     *: "沒有檔案"
   </dest>
   <voice>
-    *: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BACKDROP_LOADED
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    lcd_non-mono: ""
-  </source>
-  <dest>
-    *: none
-    lcd_non-mono: ""
-  </dest>
-  <voice>
-    *: none
-    lcd_non-mono: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BACKDROP_FAILED
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    lcd_non-mono: ""
-  </source>
-  <dest>
-    *: none
-    lcd_non-mono: ""
-  </dest>
-  <voice>
-    *: none
-    lcd_non-mono: ""
+    *: "沒有檔案"
   </voice>
 </phrase>
 <phrase>
@@ -7280,7 +6584,7 @@
     *: "新鍵盤"
   </dest>
   <voice>
-    *: ""
+    *: "新鍵盤"
   </voice>
 </phrase>
 <phrase>
@@ -7294,7 +6598,7 @@
     *: "移動"
   </dest>
   <voice>
-    *: "Move"
+    *: "移動"
   </voice>
 </phrase>
 <phrase>
@@ -7308,7 +6612,7 @@
     *: "顯示索引"
   </dest>
   <voice>
-    *: "Show Indices"
+    *: "顯示索引"
   </voice>
 </phrase>
 <phrase>
@@ -7322,7 +6626,7 @@
     *: "曲目顯示"
   </dest>
   <voice>
-    *: "Track Display"
+    *: "曲目顯示"
   </voice>
 </phrase>
 <phrase>
@@ -7336,7 +6640,7 @@
     *: "只顯示曲名"
   </dest>
   <voice>
-    *: "Track Name Only"
+    *: "只顯示曲名"
   </voice>
 </phrase>
 <phrase>
@@ -7350,7 +6654,7 @@
     *: "完整路徑"
   </dest>
   <voice>
-    *: "Full Path"
+    *: "完整路徑"
   </voice>
 </phrase>
 <phrase>
@@ -7364,7 +6668,7 @@
     *: "移除"
   </dest>
   <voice>
-    *: "Remove"
+    *: "移除"
   </voice>
 </phrase>
 <phrase>
@@ -7397,7 +6701,7 @@
 </phrase>
 <phrase>
   id: LANG_PLUGIN_WRONG_MODEL
-  desc: The plugin is not compatible with the archos model trying to run it
+  desc: The plugin is not compatible with the player model trying to run it
   user: core
   <source>
     *: "Incompatible model"
@@ -7406,7 +6710,7 @@
     *: "不相容機型"
   </dest>
   <voice>
-    *: ""
+    *: "不相容機型"
   </voice>
 </phrase>
 <phrase>
@@ -7420,7 +6724,7 @@
     *: "不相容版本"
   </dest>
   <voice>
-    *: ""
+    *: "不相容版本"
   </voice>
 </phrase>
 <phrase>
@@ -7434,7 +6738,7 @@
     *: "插件回傳錯誤"
   </dest>
   <voice>
-    *: ""
+    *: "插件回傳錯誤"
   </voice>
 </phrase>
 <phrase>
@@ -7448,7 +6752,7 @@
     *: "檔案類型陣列已滿"
   </dest>
   <voice>
-    *: ""
+    *: "檔案類型陣列已滿"
   </voice>
 </phrase>
 <phrase>
@@ -7465,7 +6769,7 @@
   </dest>
   <voice>
     *: none
-    radio: "Load Preset List"
+    radio: "載入預設清單"
   </voice>
 </phrase>
 <phrase>
@@ -7482,7 +6786,7 @@
   </dest>
   <voice>
     *: none
-    radio: "Save Preset List"
+    radio: "儲存預設清單"
   </voice>
 </phrase>
 <phrase>
@@ -7499,7 +6803,7 @@
   </dest>
   <voice>
     *: none
-    radio: "Clear Preset List"
+    radio: "清除預設清單"
   </voice>
 </phrase>
 <phrase>
@@ -7516,7 +6820,7 @@
   </dest>
   <voice>
     *: none
-    radio: "Preset List"
+    radio: "預設清單"
   </voice>
 </phrase>
 <phrase>
@@ -7533,24 +6837,7 @@
   </dest>
   <voice>
     *: none
-    radio: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_FM_SAVE_CHANGES
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    radio: ""
-  </source>
-  <dest>
-    *: none
-    radio: ""
-  </dest>
-  <voice>
-    *: none
-    radio: ""
+    radio: "找不到設定, 自動掃描?"
   </voice>
 </phrase>
 <phrase>
@@ -7558,16 +6845,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "Direct Gain"
+    *: "Direct Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "直接增加"
+    *: "直接增加"
   </dest>
   <voice>
-    *: none
-    swcodec: "Direct gain"
+    *: "直接增加"
   </voice>
 </phrase>
 <phrase>
@@ -7575,16 +6859,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "Cross Gain"
+    *: "Cross Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "交叉增加"
+    *: "交叉增加"
   </dest>
   <voice>
-    *: none
-    swcodec: "Cross gain"
+    *: "交叉增加"
   </voice>
 </phrase>
 <phrase>
@@ -7592,16 +6873,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "High-Frequency Attenuation"
+    *: "High-Frequency Attenuation"
   </source>
   <dest>
-    *: none
-    swcodec: "高頻衰減"
+    *: "高頻衰減"
   </dest>
   <voice>
-    *: none
-    swcodec: "High-frequency attenuation"
+    *: "高頻衰減"
   </voice>
 </phrase>
 <phrase>
@@ -7609,16 +6887,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "High-Frequency Cutoff"
+    *: "High-Frequency Cutoff"
   </source>
   <dest>
-    *: none
-    swcodec: "高頻截斷"
+    *: "高頻截斷"
   </dest>
   <voice>
-    *: none
-    swcodec: "High-frequency cutoff"
+    *: "高頻截斷"
   </voice>
 </phrase>
 <phrase>
@@ -7637,16 +6912,16 @@
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_ALL_TRACKS
-  desc: "<All tracks>" entry in tag browser
+  desc: "[All tracks]" entry in tag browser
   user: core
   <source>
-    *: "<All tracks>"
+    *: "[All tracks]"
   </source>
   <dest>
-    *: "<所有曲目>"
+    *: "[所有曲目]"
   </dest>
   <voice>
-    *: "All tracks"
+    *: "[所有曲目]"
   </voice>
 </phrase>
 <phrase>
@@ -7660,7 +6935,7 @@
     *: "無效的檔名!"
   </dest>
   <voice>
-    *: "Invalid Filename"
+    *: "無效的檔名!"
   </voice>
 </phrase>
 <phrase>
@@ -7677,7 +6952,7 @@
   </dest>
   <voice>
     *: none
-    remote: "Remote Scrolling Options"
+    remote: "線控捲動設定"
   </voice>
 </phrase>
 <phrase>
@@ -7720,193 +6995,6 @@
   </dest>
   <voice>
     *: "Export modifications"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_CHANNEL_STEREO
-  desc: in sound_settings
-  user: core
-  <source>
-    *: none
-    recording: "Stereo"
-  </source>
-  <dest>
-    *: none
-    recording: "Stereo"
-  </dest>
-  <voice>
-    *: none
-    recording: "Stereo"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_CHANNEL_MONO
-  desc: in sound_settings
-  user: core
-  <source>
-    *: none
-    recording: "Mono"
-  </source>
-  <dest>
-    *: none
-    recording: "Mono"
-  </dest>
-  <voice>
-    *: none
-    recording: "Mono"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_RECORDING_QUALITY
-  desc: in the recording settings
-  user: core
-  <source>
-    *: none
-    recording_hwcodec: "Quality"
-  </source>
-  <dest>
-    *: none
-    recording_hwcodec: "Quality"
-  </dest>
-  <voice>
-    *: none
-    recording_hwcodec: "Quality"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_RECORDING_FREQUENCY
-  desc: in the recording settings
-  user: core
-  <source>
-    *: none
-    recording: "Frequency"
-  </source>
-  <dest>
-    *: none
-    recording: "Frequency"
-  </dest>
-  <voice>
-    *: none
-    recording: "Frequency"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_RECORDING_SOURCE
-  desc: in the recording settings
-  user: core
-  <source>
-    *: none
-    recording: "Source"
-  </source>
-  <dest>
-    *: none
-    recording: "Source"
-  </dest>
-  <voice>
-    *: none
-    recording: "Source"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_RECORDING_SRC_MIC
-  desc: in the recording settings
-  user: core
-  <source>
-    *: none
-    recording: "Int. Mic"
-  </source>
-  <dest>
-    *: none
-    recording: "Mic"
-  </dest>
-  <voice>
-    *: none
-    recording: "Microphone"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_RECORDING_SRC_DIGITAL
-  desc: in the recording settings
-  user: core
-  <source>
-    *: none
-    recording: "Digital"
-  </source>
-  <dest>
-    *: none
-    recording: "Digital"
-  </dest>
-  <voice>
-    *: none
-    recording: "Digital"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_RECORD_TRIGGER
-  desc: in recording settings_menu
-  user: core
-  <source>
-    *: none
-    recording: "Trigger"
-  </source>
-  <dest>
-    *: none
-    recording: "Trigger"
-  </dest>
-  <voice>
-    *: none
-    recording: "Trigger"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_DIRBROWSE_F1
-  desc: in dir browser, F1 button bar text
-  user: core
-  <source>
-    *: none
-    recorder_pad: "Menu"
-  </source>
-  <dest>
-    *: none
-    recorder_pad: "Menu"
-  </dest>
-  <voice>
-    *: none
-    recorder_pad: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_DIRBROWSE_F2
-  desc: in dir browser, F2 button bar text
-  user: core
-  <source>
-    *: none
-    recorder_pad: "Option"
-  </source>
-  <dest>
-    *: none
-    recorder_pad: "Option"
-  </dest>
-  <voice>
-    *: none
-    recorder_pad: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_DIRBROWSE_F3
-  desc: in dir browser, F3 button bar text
-  user: core
-  <source>
-    *: none
-    recorder_pad: "LCD"
-  </source>
-  <dest>
-    *: none
-    recorder_pad: "LCD"
-  </dest>
-  <voice>
-    *: none
-    recorder_pad: ""
   </voice>
 </phrase>
 <phrase>
@@ -7959,33 +7047,13 @@
   desc: in lcd settings
   user: core
   <source>
-    *: none
-    lcd_sleep: "Never"
+    *: "Never"
   </source>
   <dest>
-    *: none
-    lcd_sleep: "永不"
+    *: "Never"
   </dest>
   <voice>
-    *: none
-    lcd_sleep: "Never"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_LINE_IN
-  desc: in the recording settings
-  user: core
-  <source>
-    *: none
-    recording: "Line In"
-  </source>
-  <dest>
-    *: none
-    recording: "Line In"
-  </dest>
-  <voice>
-    *: none
-    recording: "Line In"
+    *: "Never"
   </voice>
 </phrase>
 <phrase>
@@ -7994,24 +7062,20 @@
   user: core
   <source>
     *: "Building database... %d found (OFF to return)"
+    gigabeat*,iaudiom5,iaudiox5,mrobe100,samsungyh*: "Building database... %d found (LEFT to return)"
+    gogearsa9200: "Building database... %d found (REW to return)"
+    ipod*,iriverh10,iriverh10_5gb,sansac200*,sansae200*,sansafuze*,vibe500: "Building database... %d found (PREV to return)"
     iriverh100,iriverh120,iriverh300: "Building database... %d found (STOP to return)"
-    ipod*: "Building database... %d found (PREV to return)"
-    iaudiox5,iaudiom5,gigabeat*,mrobe100: "Building database... %d found (LEFT to return)"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,gogearsa9200,vibe500: "Building database... %d found (PREV to return)"
   </source>
   <dest>
     *: "建立資料庫... 找到 %d 項 (OFF: 回上一畫面)"
+    gigabeat*,iaudiom5,iaudiox5,mrobe100,samsungyh*: "建立資料庫... 找到 %d 項 (LEFT: 回上一畫面)"
+    gogearsa9200,ipod*,iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "建立資料庫... 找到 %d 項 (PREV: 回上一畫面)"
     iriverh100,iriverh120,iriverh300: "建立資料庫... 找到 %d 項 (STOP: 回上一畫面)"
-    ipod*: "建立資料庫... 找到 %d 項 (PREV: 回上一畫面)"
-    iaudiox5,iaudiom5,gigabeat*,mrobe100: "建立資料庫... 找到 %d 項 (LEFT: 回上一畫面)"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,gogearsa9200,vibe500: "建立資料庫... 找到 %d 項 (PREV: 回上一畫面)"
+    sansafuze*: "Building database... %d found (PREV to return)"
   </dest>
   <voice>
-    *: "entries found for database"
-    iriverh100,iriverh120,iriverh300: ""
-    ipod*: ""
-    iaudiox5,iaudiom5,gigabeat*,mrobe100: ""
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,gogearsa9200: ""
+    *: "建立資料庫... 找到 %d 項 (OFF: 回上一畫面)"
   </voice>
 </phrase>
 <phrase>
@@ -8025,7 +7089,7 @@
     *: "掃描文件..."
   </dest>
   <voice>
-    *: "Scanning disk"
+    *: "掃描文件..."
   </voice>
 </phrase>
 <phrase>
@@ -8039,7 +7103,7 @@
     *: "檔案"
   </dest>
   <voice>
-    *: "Files"
+    *: "檔案"
   </voice>
 </phrase>
 <phrase>
@@ -8053,7 +7117,7 @@
     *: "註解"
   </dest>
   <voice>
-    *: ""
+    *: "註解"
   </voice>
 </phrase>
 <phrase>
@@ -8070,7 +7134,7 @@
   </dest>
   <voice>
     *: none
-    agc: "DJ set (slow)"
+    agc: "DJ 設定 (慢)"
   </voice>
 </phrase>
 <phrase>
@@ -8084,7 +7148,7 @@
     *: "匯入更動"
   </dest>
   <voice>
-    *: "Import Modifications"
+    *: "匯入更動"
   </voice>
 </phrase>
 <phrase>
@@ -8093,15 +7157,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </source>
   <dest>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </voice>
 </phrase>
 <phrase>
@@ -8118,7 +7182,7 @@
   </dest>
   <voice>
     *: none
-    lcd_sleep: "Sleep after backlight off"
+    lcd_sleep: "睡眠 (在背光關閉後)"
   </voice>
 </phrase>
 <phrase>
@@ -8132,12 +7196,12 @@
     *: "添加"
   </dest>
   <voice>
-    *: "Gain"
+    *: "添加"
   </voice>
 </phrase>
 <phrase>
   id: LANG_DELETING
-  desc: 
+  desc:
   user: core
   <source>
     *: "Deleting..."
@@ -8146,7 +7210,7 @@
     *: "刪除中..."
   </dest>
   <voice>
-    *: "Deleting"
+    *: "刪除中..."
   </voice>
 </phrase>
 <phrase>
@@ -8163,7 +7227,7 @@
   </dest>
   <voice>
     *: none
-    usb_charging_enable: "Charge During U S B Connection"
+    usb_charging_enable: "在 USB 連線時充電"
   </voice>
 </phrase>
 <phrase>
@@ -8180,7 +7244,7 @@
   </dest>
   <voice>
     *: none
-    remote: "Remote Display OFF"
+    remote: "線控顯示關閉"
   </voice>
 </phrase>
 <phrase>
@@ -8189,7 +7253,7 @@
   user: core
   <source>
     *: none
-    recording: "(Same As Source)"
+    recording: "(Same as Source)"
   </source>
   <dest>
     *: none
@@ -8197,7 +7261,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Same As Source"
+    recording: "(與來源相同)"
   </voice>
 </phrase>
 <phrase>
@@ -8214,7 +7278,7 @@
   </dest>
   <voice>
     *: none
-    headphone_detection: "Disable resume on startup if phones unplugged"
+    headphone_detection: "如沒耳機插入開機時不播放"
   </voice>
 </phrase>
 <phrase>
@@ -8228,7 +7292,7 @@
     *: "恢復播發"
   </dest>
   <voice>
-    *: "Resume"
+    *: "恢復播發"
   </voice>
 </phrase>
 <phrase>
@@ -8245,7 +7309,7 @@
   </dest>
   <voice>
     *: none
-    radio: "Europe"
+    radio: "歐洲"
   </voice>
 </phrase>
 <phrase>
@@ -8259,7 +7323,7 @@
     *: "警告! 電池電量低!"
   </dest>
   <voice>
-    *: "WARNING! Low Battery!"
+    *: "警告! 電池電量低!"
   </voice>
 </phrase>
 <phrase>
@@ -8276,7 +7340,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Encoder Settings"
+    recording: "編碼設定"
   </voice>
 </phrase>
 <phrase>
@@ -8290,7 +7354,7 @@
     *: "播放清單設置"
   </dest>
   <voice>
-    *: "Playlist Viewer Settings"
+    *: "播放清單設置"
   </voice>
 </phrase>
 <phrase>
@@ -8307,7 +7371,7 @@
   </dest>
   <voice>
     *: none
-    rtc: "Set Time and Date"
+    rtc: "設置時間/日期"
   </voice>
 </phrase>
 <phrase>
@@ -8321,7 +7385,7 @@
     *: "正在播放"
   </dest>
   <voice>
-    *: "Now Playing"
+    *: "正在播放"
   </voice>
 </phrase>
 <phrase>
@@ -8338,7 +7402,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Stop recording"
+    recording: "停止錄音"
   </voice>
 </phrase>
 <phrase>
@@ -8354,25 +7418,22 @@
     wheel_acceleration: none
   </dest>
   <voice>
-    *: "List Acceleration Speed"
+    *: "列表加速速度"
     wheel_acceleration: none
   </voice>
 </phrase>
 <phrase>
-  id: LANG_RECORDING_FORMAT
-  desc: audio format item in recording menu
+  id: LANG_FORMAT
+  desc: audio format
   user: core
   <source>
-    *: none
-    recording: "Format"
+    *: "Format"
   </source>
   <dest>
-    *: none
-    recording: "格式"
+    *: "格式"
   </dest>
   <voice>
-    *: none
-    recording: "Format"
+    *: "格式"
   </voice>
 </phrase>
 <phrase>
@@ -8386,7 +7447,7 @@
     *: "書簽動作"
   </dest>
   <voice>
-    *: "Bookmark Actions"
+    *: "書簽動作"
   </voice>
 </phrase>
 <phrase>
@@ -8403,7 +7464,7 @@
   </dest>
   <voice>
     *: none
-    crossfade: "Shuffle or Manual Track Skip"
+    crossfade: "亂序播放與跳過曲目"
   </voice>
 </phrase>
 <phrase>
@@ -8417,7 +7478,7 @@
     *: "正常"
   </dest>
   <voice>
-    *: "Normal"
+    *: "正常"
   </voice>
 </phrase>
 <phrase>
@@ -8426,15 +7487,12 @@
   user: core
   <source>
     *: "Buffer:"
-    archosplayer: "Buf:"
   </source>
   <dest>
     *: "緩衝:"
-    archosplayer: "Buf:"
   </dest>
   <voice>
-    *: ""
-    archosplayer: ""
+    *: "緩衝:"
   </voice>
 </phrase>
 <phrase>
@@ -8451,12 +7509,12 @@
   </dest>
   <voice>
     *: none
-    headphone_detection: "Pause and Resume"
+    headphone_detection: "暫停和恢復播放"
   </voice>
 </phrase>
 <phrase>
   id: LANG_REC_DIR_NOT_WRITABLE
-  desc: 
+  desc:
   user: core
   <source>
     *: none
@@ -8468,7 +7526,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Can't write to recording directory"
+    recording: "不能寫入錄音目錄"
   </voice>
 </phrase>
 <phrase>
@@ -8479,10 +7537,10 @@
     *: "Channel Configuration"
   </source>
   <dest>
-    *: "聲道設置"
+    *: "聲道"
   </dest>
   <voice>
-    *: "Channel Configuration"
+    *: "聲道"
   </voice>
 </phrase>
 <phrase>
@@ -8491,23 +7549,25 @@
   user: core
   <source>
     *: "PLAY = Yes"
+    cowond2*: "MENU, or top-right = Yes"
+    creativezen*: "SELECT = Yes"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansaconnect,sansae200*,sansafuze*: "SELECT = Yes"
     iriverh100,iriverh120,iriverh300: "NAVI = Yes"
-    samsungyh*,ipod*,iaudiox5,iaudiom5,gigabeat*,sansae200*,sansac200*,iriverh10,iriverh10_5gb,mrobe100,gogearsa9200: "SELECT = Yes"
-    archosplayer: "(PLAY/STOP)"
+    mrobe500: "PLAY, POWER, or top-right = Yes"
     vibe500: "OK = Yes"
   </source>
   <dest>
     *: "PLAY = 是"
+    cowond2*: "MENU, or top-right = Yes"
+    creativezen*: "SELECT = Yes"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansae200*: "SELECT = 是"
     iriverh100,iriverh120,iriverh300: "NAVI = 是"
-    samsungyh*,ipod*,iaudiox5,iaudiom5,gigabeat*,sansae200*,sansac200*,iriverh10,iriverh10_5gb,mrobe100,gogearsa9200: "SELECT = 是"
-    archosplayer: "(PLAY/STOP)"
+    mrobe500: "PLAY, POWER, or top-right = Yes"
+    sansaclip*,sansaconnect,sansafuze*: "SELECT = Yes"
     vibe500: "OK = 是"
   </dest>
   <voice>
     *: ""
-    iriverh100,iriverh120,iriverh300: ""
-    samsungyh*,ipod*,iaudiox5,iaudiom5,gigabeat*,sansae200*,sansac200*,iriverh10,iriverh10_5gb,mrobe100,gogearsa9200: ""
-    archosplayer: ""
   </voice>
 </phrase>
 <phrase>
@@ -8517,24 +7577,27 @@
   <source>
     *: none
     rtc: "ON = Set"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansaconnect,sansae200*,sansafuze*: "SELECT = Set"
+    gogearsa9200,samsungyh*: "PLAY = Set"
     iriverh100,iriverh120,iriverh300: "NAVI = Set"
-    ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,mrobe100,gogearsa9200: "SELECT = Set"
-    vibe500: "OK = Set"
     mpiohd300: "ENTER = Set"
+    mrobe500: "HEART = Set"
+    vibe500: "OK = Set"
   </source>
   <dest>
     *: none
     rtc: "ON = 設定"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansae200*: "SELECT = 設定"
+    gogearsa9200,samsungyh*: "PLAY = 設定"
     iriverh100,iriverh120,iriverh300: "NAVI = 設定"
-    ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,mrobe100,gogearsa9200: "SELECT = 設定"
-    vibe500: "OK = 設定"
     mpiohd300: "ENTER = 設定"
+    mrobe500: "HEART = Set"
+    sansaclip*,sansaconnect,sansafuze*: "SELECT = Set"
+    vibe500: "OK = 設定"
   </dest>
   <voice>
-    *: none
-    rtc: ""
-    iriverh100,iriverh120,iriverh300: ""
-    ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,mrobe100,gogearsa9200: ""
+    *: ""
+    gigabeat*,gogearsa9200,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh100,iriverh10_5gb,iriverh120,iriverh300,mrobe100,samsungyh*,sansac200*,sansae200*: ""
   </voice>
 </phrase>
 <phrase>
@@ -8543,20 +7606,17 @@
   user: core
   <source>
     *: "Any Other = No"
-    archosplayer: none
   </source>
   <dest>
     *: "Any Other = 否"
-    archosplayer: none
   </dest>
   <voice>
     *: ""
-    archosplayer: none
   </voice>
 </phrase>
 <phrase>
   id: LANG_BROWSE_CUESHEET
-  desc: 
+  desc:
   user: core
   <source>
     *: "Browse Cuesheet"
@@ -8565,7 +7625,7 @@
     *: "瀏覽 Cuesheet"
   </dest>
   <voice>
-    *: "Browse Cuesheet"
+    *: "瀏覽 Cuesheet"
   </voice>
 </phrase>
 <phrase>
@@ -8579,7 +7639,7 @@
     *: "樣品程序"
   </dest>
   <voice>
-    *: "Demos"
+    *: "樣品程序"
   </voice>
 </phrase>
 <phrase>
@@ -8588,15 +7648,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "Bitrate"
+    recording: "Bitrate"
   </source>
   <dest>
     *: none
-    recording_swcodec: "位元率"
+    recording: "位元率"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "Bitrate"
+    recording: "位元率"
   </voice>
 </phrase>
 <phrase>
@@ -8610,7 +7670,7 @@
     *: "最高時間"
   </dest>
   <voice>
-    *: "Top Time"
+    *: "最高時間"
   </voice>
 </phrase>
 <phrase>
@@ -8624,7 +7684,7 @@
     *: "使用 .talk 文件"
   </dest>
   <voice>
-    *: "Use File .talk Clips"
+    *: "使用 .talk 文件"
   </voice>
 </phrase>
 <phrase>
@@ -8638,7 +7698,7 @@
     *: "亂數"
   </dest>
   <voice>
-    *: "Random"
+    *: "亂數"
   </voice>
 </phrase>
 <phrase>
@@ -8652,7 +7712,7 @@
     *: "全部"
   </dest>
   <voice>
-    *: "All"
+    *: "全部"
   </voice>
 </phrase>
 <phrase>
@@ -8669,21 +7729,21 @@
   </dest>
   <voice>
     *: none
-    recording: "New file"
+    recording: "新檔案"
   </voice>
 </phrase>
 <phrase>
   id: LANG_ADD_TO_FAVES
-  desc: 
+  desc:
   user: core
   <source>
     *: "Add to Shortcuts"
   </source>
   <dest>
-    *: "添加到快捷"
+    *: "添加到捷徑中"
   </dest>
   <voice>
-    *: "Add to Shortcuts"
+    *: "添加到捷徑中"
   </voice>
 </phrase>
 <phrase>
@@ -8700,7 +7760,7 @@
   </dest>
   <voice>
     *: none
-    radio: ""
+    radio: "預設"
   </voice>
 </phrase>
 <phrase>
@@ -8714,7 +7774,7 @@
     *: "主選單"
   </dest>
   <voice>
-    *: "Main Menu"
+    *: "主選單"
   </voice>
 </phrase>
 <phrase>
@@ -8728,7 +7788,7 @@
     *: "遊戲"
   </dest>
   <voice>
-    *: "Games"
+    *: "遊戲"
   </voice>
 </phrase>
 <phrase>
@@ -8737,15 +7797,12 @@
   user: core
   <source>
     *: "End of Song List"
-    archosplayer: "End of List"
   </source>
   <dest>
     *: "列表結束"
-    archosplayer: "列表結束"
   </dest>
   <voice>
-    *: "End of Song List"
-    archosplayer: "End of List"
+    *: "列表結束"
   </voice>
 </phrase>
 <phrase>
@@ -8762,12 +7819,12 @@
   </dest>
   <voice>
     *: none
-    alarm: "Alarm Wake up Screen"
+    alarm: "鬧鈴啟動畫面"
   </voice>
 </phrase>
 <phrase>
   id: LANG_CLEAR_REC_DIR
-  desc: 
+  desc:
   user: core
   <source>
     *: none
@@ -8779,7 +7836,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Clear Recording Directory"
+    recording: "清除錄音目錄"
   </voice>
 </phrase>
 <phrase>
@@ -8810,7 +7867,7 @@
   </dest>
   <voice>
     *: none
-    agc: "Live (slow)"
+    agc: "現場 (慢)"
   </voice>
 </phrase>
 <phrase>
@@ -8824,7 +7881,7 @@
     *: "儲存佈景主題設定"
   </dest>
   <voice>
-    *: "Save Theme Settings"
+    *: "儲存佈景主題設定"
   </voice>
 </phrase>
 <phrase>
@@ -8845,23 +7902,6 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_SYSFONT_MODE
-  desc: in wps F2 pressed
-  user: core
-  <source>
-    *: none
-    lcd_bitmap: "Mode:"
-  </source>
-  <dest>
-    *: none
-    lcd_bitmap: "Mode:"
-  </dest>
-  <voice>
-    *: none
-    lcd_bitmap: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_AGC_VOICE
   desc: AGC preset
   user: core
@@ -8875,7 +7915,7 @@
   </dest>
   <voice>
     *: none
-    agc: "Voice (fast)"
+    agc: "語音 (快)"
   </voice>
 </phrase>
 <phrase>
@@ -8892,7 +7932,7 @@
   </dest>
   <voice>
     *: none
-    recording: "No settings available"
+    recording: "(無設定)"
   </voice>
 </phrase>
 <phrase>
@@ -8909,7 +7949,7 @@
   </dest>
   <voice>
     *: none
-    recording: ""
+    recording: "最少"
   </voice>
 </phrase>
 <phrase>
@@ -8926,7 +7966,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Split Filesize"
+    recording: "分割檔案大小"
   </voice>
 </phrase>
 <phrase>
@@ -8940,7 +7980,7 @@
     *: "聲道"
   </dest>
   <voice>
-    *: "Channels"
+    *: "聲道"
   </voice>
 </phrase>
 <phrase>
@@ -8957,7 +7997,7 @@
   </dest>
   <voice>
     *: none
-    remote: "(Vol- : Re-enable)"
+    remote: "(Vol- : 重新開啟)"
   </voice>
 </phrase>
 <phrase>
@@ -8971,7 +8011,7 @@
     *: "每次提問"
   </dest>
   <voice>
-    *: "Ask"
+    *: "每次提問"
   </voice>
 </phrase>
 <phrase>
@@ -9002,7 +8042,7 @@
   </dest>
   <voice>
     *: none
-    agc: "Medium"
+    agc: "中等"
   </voice>
 </phrase>
 <phrase>
@@ -9036,7 +8076,7 @@
   </dest>
   <voice>
     *: none
-    agc: "Safety (clip)"
+    agc: "安全 (clip)"
   </voice>
 </phrase>
 <phrase>
@@ -9050,7 +8090,7 @@
     *: "繼續播放"
   </dest>
   <voice>
-    *: "Resume Playback"
+    *: "繼續播放"
   </voice>
 </phrase>
 <phrase>
@@ -9067,26 +8107,26 @@
   </dest>
   <voice>
     *: none
-    headphone_detection: "Pause on Headphone Unplug"
+    headphone_detection: "耳機拔出後暫停"
   </voice>
 </phrase>
 <phrase>
   id: LANG_REPLACE
-  desc: in onplay menu.  Replace the current playlist with a new one.
+  desc: deprecated
   user: core
   <source>
-    *: "Play Next"
+    *: ""
   </source>
   <dest>
-    *: "播放下一首"
+    *: ""
   </dest>
   <voice>
-    *: "Play Next"
+    *: ""
   </voice>
 </phrase>
 <phrase>
   id: LANG_CATALOG
-  desc: in onplay menu
+  desc: in main menu and onplay menu
   user: core
   <source>
     *: "Playlist Catalogue"
@@ -9112,7 +8152,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Split Measure"
+    recording: "分割依據"
   </voice>
 </phrase>
 <phrase>
@@ -9126,7 +8166,7 @@
     *: "作品"
   </dest>
   <voice>
-    *: ""
+    *: "作品"
   </voice>
 </phrase>
 <phrase>
@@ -9140,7 +8180,7 @@
     *: "電池已空! 充電!"
   </dest>
   <voice>
-    *: "Battery empty! RECHARGE!"
+    *: "電池已空! 充電!"
   </voice>
 </phrase>
 <phrase>
@@ -9157,7 +8197,7 @@
   </dest>
   <voice>
     *: none
-    radio: "Korea"
+    radio: "韓國"
   </voice>
 </phrase>
 <phrase>
@@ -9171,7 +8211,7 @@
     *: "運作時間"
   </dest>
   <voice>
-    *: "Running Time"
+    *: "運作時間"
   </voice>
 </phrase>
 <phrase>
@@ -9188,7 +8228,7 @@
   </dest>
   <voice>
     *: none
-    radio: "US and Canada"
+    radio: "美國 / 加拿大"
   </voice>
 </phrase>
 <phrase>
@@ -9205,24 +8245,7 @@
   </dest>
   <voice>
     *: none
-    radio: "Region"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_HEADPHONE_UNPLUG_RW
-  desc: in pause_phones_menu.
-  user: core
-  <source>
-    *: none
-    headphone_detection: "Duration to Rewind"
-  </source>
-  <dest>
-    *: none
-    headphone_detection: "倒退時間"
-  </dest>
-  <voice>
-    *: none
-    headphone_detection: "Duration to Rewind"
+    radio: "區域"
   </voice>
 </phrase>
 <phrase>
@@ -9267,7 +8290,7 @@
     *: "增加到新的播放清單"
   </dest>
   <voice>
-    *: "Add to New Playlist"
+    *: "增加到新的播放清單"
   </voice>
 </phrase>
 <phrase>
@@ -9284,7 +8307,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Stop"
+    recording: "停止"
   </voice>
 </phrase>
 <phrase>
@@ -9315,7 +8338,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Split Time"
+    recording: "分割時間"
   </voice>
 </phrase>
 <phrase>
@@ -9329,7 +8352,7 @@
     *: "請重開機以啟用"
   </dest>
   <voice>
-    *: "Please reboot to enable"
+    *: "請重開機以啟用"
   </voice>
 </phrase>
 <phrase>
@@ -9343,7 +8366,7 @@
     *: "有關選單"
   </dest>
   <voice>
-    *: "Context Menu"
+    *: "有關選單"
   </voice>
 </phrase>
 <phrase>
@@ -9357,7 +8380,7 @@
     *: "先前畫面"
   </dest>
   <voice>
-    *: "Previous Screen"
+    *: "先前畫面"
   </voice>
 </phrase>
 <phrase>
@@ -9371,7 +8394,7 @@
     *: "增加到播放清單"
   </dest>
   <voice>
-    *: "Add to Playlist"
+    *: "增加到播放清單"
   </voice>
 </phrase>
 <phrase>
@@ -9388,7 +8411,7 @@
   </dest>
   <voice>
     *: none
-    buttonlight_brightness: "Button Light Brightness"
+    buttonlight_brightness: "按鈕光度"
   </voice>
 </phrase>
 <phrase>
@@ -9402,7 +8425,7 @@
     *: "Cuesheet 支援"
   </dest>
   <voice>
-    *: "Cuesheet Support"
+    *: "Cuesheet 支援"
   </voice>
 </phrase>
 <phrase>
@@ -9416,7 +8439,7 @@
     *: "唱片編號"
   </dest>
   <voice>
-    *: ""
+    *: "唱片編號"
   </voice>
 </phrase>
 <phrase>
@@ -9444,7 +8467,7 @@
     *: "載入中... %d%% 完成 (%s)"
   </dest>
   <voice>
-    *: ""
+    *: "載入中... %d%% 完成 (%s)"
   </voice>
 </phrase>
 <phrase>
@@ -9461,7 +8484,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Start new file"
+    recording: "開新檔案"
   </voice>
 </phrase>
 <phrase>
@@ -9478,7 +8501,7 @@
   </dest>
   <voice>
     *: none
-    recording: "What to do when Splitting"
+    recording: "分割時行為"
   </voice>
 </phrase>
 <phrase>
@@ -9492,7 +8515,7 @@
     *: "開機畫面"
   </dest>
   <voice>
-    *: "Start Screen"
+    *: "開機畫面"
   </voice>
 </phrase>
 <phrase>
@@ -9500,13 +8523,13 @@
   desc: top item in the list when asking user about bookmark auto load
   user: core
   <source>
-    *: "<Don't Resume>"
+    *: "[Don't Resume]"
   </source>
   <dest>
-    *: "<不要恢復書簽>"
+    *: "[不要恢復書簽]"
   </dest>
   <voice>
-    *: "Do not resume"
+    *: "[不要恢復書簽]"
   </voice>
 </phrase>
 <phrase>
@@ -9520,7 +8543,7 @@
     *: "刪除"
   </dest>
   <voice>
-    *: "Delete"
+    *: "刪除"
   </voice>
 </phrase>
 <phrase>
@@ -9537,7 +8560,7 @@
   </dest>
   <voice>
     *: none
-    radio: "Japan"
+    radio: "日本"
   </voice>
 </phrase>
 <phrase>
@@ -9551,7 +8574,7 @@
     *: "顯示路徑"
   </dest>
   <voice>
-    *: "Show Path"
+    *: "顯示路徑"
   </voice>
 </phrase>
 <phrase>
@@ -9565,24 +8588,21 @@
     *: "選擇書簽"
   </dest>
   <voice>
-    *: "Select Bookmark"
+    *: "選擇書簽"
   </voice>
 </phrase>
 <phrase>
   id: LANG_DITHERING
-  desc: in the sound settings menu
+  desc: in the sound settings and some other menus
   user: core
   <source>
-    *: none
-    swcodec: "Dithering"
+    *: "Dithering"
   </source>
   <dest>
-    *: none
-    swcodec: "添加抖動"
+    *: "添加抖動"
   </dest>
   <voice>
-    *: none
-    swcodec: "Dithering"
+    *: "添加抖動"
   </voice>
 </phrase>
 <phrase>
@@ -9596,7 +8616,7 @@
     *: "應用程序"
   </dest>
   <voice>
-    *: "Applications"
+    *: "應用程序"
   </voice>
 </phrase>
 <phrase>
@@ -9612,13 +8632,13 @@
     wheel_acceleration: none
   </dest>
   <voice>
-    *: "List Acceleration Start Delay"
+    *: "列表加速緩衝"
     wheel_acceleration: none
   </voice>
 </phrase>
 <phrase>
   id: LANG_MOVING
-  desc: 
+  desc:
   user: core
   <source>
     *: "Moving..."
@@ -9627,7 +8647,7 @@
     *: "正在移動..."
   </dest>
   <voice>
-    *: "Moving"
+    *: "正在移動..."
   </voice>
 </phrase>
 <phrase>
@@ -9641,7 +8661,7 @@
     *: "使用 .talk 文件夾"
   </dest>
   <voice>
-    *: "Use Directory .talk Clips"
+    *: "使用 .talk 文件夾"
   </voice>
 </phrase>
 <phrase>
@@ -9655,7 +8675,7 @@
     *: "屬性"
   </dest>
   <voice>
-    *: "Properties"
+    *: "屬性"
   </voice>
 </phrase>
 <phrase>
@@ -9674,7 +8694,7 @@
 </phrase>
 <phrase>
   id: VOICE_EXT_CUESHEET
-  desc: 
+  desc:
   user: core
   <source>
     *: ""
@@ -9705,13 +8725,13 @@
   desc: bookmark selection list, bookmark couldn't be parsed
   user: core
   <source>
-    *: "<Invalid Bookmark>"
+    *: "[Invalid Bookmark]"
   </source>
   <dest>
-    *: "<無效書簽>"
+    *: "[無效書簽]"
   </dest>
   <voice>
-    *: "Invalid Bookmark"
+    *: "[無效書簽]"
   </voice>
 </phrase>
 <phrase>
@@ -9721,17 +8741,17 @@
   <source>
     *: none
     button_light: "Button Light Timeout"
-    sansafuze*,sansae200*: "Wheel Light Timeout"
+    sansae200*,sansafuze*: "Wheel Light Timeout"
   </source>
   <dest>
     *: none
     button_light: "Button Light Timeout"
-    sansafuze*,sansae200*: "轉盤燈自動關時間"
+    sansae200*,sansafuze*: "轉盤燈自動關時間"
   </dest>
   <voice>
     *: none
     button_light: "Button Light Timeout"
-    sansafuze*,sansae200*: "Wheel Light Timeout"
+    sansae200*,sansafuze*: "轉盤燈自動關時間"
   </voice>
 </phrase>
 <phrase>
@@ -9745,7 +8765,7 @@
     *: "專輯作者"
   </dest>
   <voice>
-    *: ""
+    *: "專輯作者"
   </voice>
 </phrase>
 <phrase>
@@ -9776,29 +8796,12 @@
     *: "只有目前目錄"
   </dest>
   <voice>
-    *: "Current Directory Only"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_SYSFONT_CHANNELS
-  desc: in the recording settings
-  user: core
-  <source>
-    *: none
-    recording: "Channels"
-  </source>
-  <dest>
-    *: none
-    recording: "聲道"
-  </dest>
-  <voice>
-    *: none
-    recording: "Channels"
+    *: "只有目前目錄"
   </voice>
 </phrase>
 <phrase>
   id: LANG_PLAYLISTS
-  desc: in the main menu and file view setting
+  desc: in the main menu and Playlist settings menu
   user: core
   <source>
     *: "Playlists"
@@ -9807,7 +8810,7 @@
     *: "播放清單"
   </dest>
   <voice>
-    *: "Playlists"
+    *: "播放清單"
   </voice>
 </phrase>
 <phrase>
@@ -9863,7 +8866,7 @@
     *: "清除時間?"
   </dest>
   <voice>
-    *: "Clear Time?"
+    *: "清除時間?"
   </voice>
 </phrase>
 <phrase>
@@ -9877,7 +8880,7 @@
     *: "Last.fm 紀錄"
   </dest>
   <voice>
-    *: "Last.fm Log"
+    *: "Last.fm 紀錄"
   </voice>
 </phrase>
 <phrase>
@@ -9894,7 +8897,7 @@
   </dest>
   <voice>
     *: none
-    hold_button: "Backlight on hold"
+    hold_button: "背光 (Hold 時)"
   </voice>
 </phrase>
 <phrase>
@@ -9908,7 +8911,7 @@
     *: "設置"
   </dest>
   <voice>
-    *: "Settings"
+    *: "設置"
   </voice>
 </phrase>
 <phrase>
@@ -9922,7 +8925,7 @@
     *: "已取消"
   </dest>
   <voice>
-    *: "Cancelled"
+    *: "已取消"
   </voice>
 </phrase>
 <phrase>
@@ -9940,8 +8943,8 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_RESET_ASK
-  desc: confirm to reset settings
+  id: LANG_ARE_YOU_SURE
+  desc: confirm action
   user: core
   <source>
     *: "Are You Sure?"
@@ -9950,7 +8953,7 @@
     *: "你肯定嗎?"
   </dest>
   <voice>
-    *: "Are You Sure?"
+    *: "你肯定嗎?"
   </voice>
 </phrase>
 <phrase>
@@ -9964,7 +8967,7 @@
     *: "%s 不存在"
   </dest>
   <voice>
-    *: ""
+    *: "%s 不存在"
   </voice>
 </phrase>
 <phrase>
@@ -9978,12 +8981,12 @@
     *: "沒有播放清單"
   </dest>
   <voice>
-    *: ""
+    *: "沒有播放清單"
   </voice>
 </phrase>
 <phrase>
   id: LANG_COPYING
-  desc: 
+  desc:
   user: core
   <source>
     *: "Copying..."
@@ -9992,7 +8995,7 @@
     *: "複製中..."
   </dest>
   <voice>
-    *: "Copying"
+    *: "複製中..."
   </voice>
 </phrase>
 <phrase>
@@ -10018,7 +9021,7 @@
   user: core
   <source>
     *: none
-    recording: "Set As Recording Directory"
+    recording: "Set as Recording Directory"
   </source>
   <dest>
     *: none
@@ -10026,7 +9029,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Set As Recording Directory"
+    recording: "設為錄音目錄"
   </voice>
 </phrase>
 <phrase>
@@ -10043,7 +9046,7 @@
   </dest>
   <voice>
     *: none
-    radio: "FM Radio Menu"
+    radio: "FM 收音選單"
   </voice>
 </phrase>
 <phrase>
@@ -10060,7 +9063,7 @@
   </dest>
   <voice>
     *: none
-    recording: "Clip Counter"
+    recording: "削波屢計"
   </voice>
 </phrase>
 <phrase>
@@ -10068,16 +9071,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "A M"
+    *: "A M"
   </voice>
 </phrase>
 <phrase>
@@ -10085,16 +9085,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "oh"
+    *: "oh"
   </voice>
 </phrase>
 <phrase>
@@ -10102,16 +9099,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "P M"
+    *: "P M"
   </voice>
 </phrase>
 <phrase>
@@ -10119,16 +9113,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "o'clock"
+    *: "o'clock"
   </voice>
 </phrase>
 <phrase>
@@ -10142,7 +9133,7 @@
     *: "讀出文件格式"
   </dest>
   <voice>
-    *: "Say File Type"
+    *: "讀出文件格式"
   </voice>
 </phrase>
 <phrase>
@@ -10159,7 +9150,7 @@
   </dest>
   <voice>
     *: none
-    multivolume: "Not present"
+    multivolume: "不存在"
   </voice>
 </phrase>
 <phrase>
@@ -10168,15 +9159,15 @@
   user: core
   <source>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Bass Cutoff"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Bass Cutoff"
   </source>
   <dest>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "低音截斷"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "低音截斷"
   </dest>
   <voice>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Bass Cutoff"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "低音截斷"
   </voice>
 </phrase>
 <phrase>
@@ -10193,7 +9184,7 @@
   </dest>
   <voice>
     *: none
-    lcd_color: "Primary Colour"
+    lcd_color: "項目選擇條主要顏色"
   </voice>
 </phrase>
 <phrase>
@@ -10221,7 +9212,7 @@
     *: "讀出電池剩餘容量"
   </dest>
   <voice>
-    *: "Announce Battery Level"
+    *: "讀出電池剩餘容量"
   </voice>
 </phrase>
 <phrase>
@@ -10238,7 +9229,7 @@
   </dest>
   <voice>
     *: none
-    lcd_color: "Line Selector Colours"
+    lcd_color: "項目選擇條顏色"
   </voice>
 </phrase>
 <phrase>
@@ -10269,7 +9260,7 @@
   </dest>
   <voice>
     *: none
-    lcd_color: "Text Colour"
+    lcd_color: "字體顏色"
   </voice>
 </phrase>
 <phrase>
@@ -10283,7 +9274,7 @@
     *: "主題設定"
   </dest>
   <voice>
-    *: "Theme Settings"
+    *: "主題設定"
   </voice>
 </phrase>
 <phrase>
@@ -10314,7 +9305,7 @@
   </dest>
   <voice>
     *: none
-    lcd_color: "Bar (Gradient Colour)"
+    lcd_color: "漸變顏色條"
   </voice>
 </phrase>
 <phrase>
@@ -10331,7 +9322,7 @@
   </dest>
   <voice>
     *: none
-    lcd_color: "Bar (Solid Colour)"
+    lcd_color: "實色條"
   </voice>
 </phrase>
 <phrase>
@@ -10348,7 +9339,7 @@
   </dest>
   <voice>
     *: none
-    lcd_color: "Colours"
+    lcd_color: "顏色"
   </voice>
 </phrase>
 <phrase>
@@ -10365,7 +9356,7 @@
   </dest>
   <voice>
     *: none
-    lcd_color: "Secondary Colour"
+    lcd_color: "項目選擇條次要顏色"
   </voice>
 </phrase>
 <phrase>
@@ -10374,15 +9365,15 @@
   user: core
   <source>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Treble Cutoff"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Treble Cutoff"
   </source>
   <dest>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "高聲截斷"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "高音截斷"
   </dest>
   <voice>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Treble Cutoff"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "高音截斷"
   </voice>
 </phrase>
 <phrase>
@@ -10396,18 +9387,18 @@
     *: "歐洲中部 (CP1250)"
   </dest>
   <voice>
-    *: "Central European"
+    *: "歐洲中部 (CP1250)"
   </voice>
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_RANDOM
-  desc: "<Random>" entry in tag browser
+  desc: "[Random]" entry in tag browser
   user: core
   <source>
-    *: "<Random>"
+    *: "[Random]"
   </source>
   <dest>
-    *: "<隨機>"
+    *: "[隨機]"
   </dest>
   <voice>
     *: "隨機"
@@ -10432,16 +9423,13 @@
   desc: in keyclick settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Keyclick"
+    *: "Keyclick"
   </source>
   <dest>
-    *: none
-    swcodec: "關鍵點"
+    *: "關鍵點"
   </dest>
   <voice>
-    *: none
-    swcodec: "關鍵點"
+    *: "關鍵點"
   </voice>
 </phrase>
 <phrase>
@@ -10449,16 +9437,13 @@
   desc: in keyclick settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Keyclick Repeats"
+    *: "Keyclick Repeats"
   </source>
   <dest>
-    *: none
-    swcodec: "關鍵點擊重"
+    *: "關鍵點擊重"
   </dest>
   <voice>
-    *: none
-    swcodec: "關鍵點擊重"
+    *: "關鍵點擊重"
   </voice>
 </phrase>
 <phrase>
@@ -10532,15 +9517,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "Mono Left + Right"
+    recording: "Mono Left + Right"
   </source>
   <dest>
     *: none
-    recording_swcodec: "單聲道 (左)+ 單聲道 (右)"
+    recording: "單聲道 (左)+ 單聲道 (右)"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "單聲道 (左)+ 單聲道 (右)"
+    recording: "單聲道 (左)+ 單聲道 (右)"
   </voice>
 </phrase>
 <phrase>
@@ -10549,15 +9534,15 @@
   user: core
   <source>
     *: none
-    gigabeatfx,sansafuzeplus: "Touchpad Sensitivity"
+    fiiom3k,gigabeatfx,sansafuzeplus: "Touchpad Sensitivity"
   </source>
   <dest>
     *: none
-    gigabeatfx,sansafuzeplus: "觸摸板靈敏度"
+    fiiom3k, fiiom3k,gigabeatfx,sansafuzeplus: "觸摸板靈敏度"
   </dest>
   <voice>
     *: none
-    gigabeatfx,sansafuzeplus: "觸摸板靈敏度"
+    fiiom3k, fiiom3k,gigabeatfx,sansafuzeplus: "觸摸板靈敏度"
   </voice>
 </phrase>
 <phrase>
@@ -10738,7 +9723,7 @@
   user: core
   <source>
     *: none
-    recording: "Stop Recording And Shutdown"
+    recording: "Stop Recording and Shutdown"
   </source>
   <dest>
     *: none
@@ -11020,15 +10005,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "Mono mode"
+    recording: "Mono mode"
   </source>
   <dest>
     *: none
-    recording_swcodec: "單聲道模式"
+    recording: "單聲道模式"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "單聲道模式"
+    recording: "單聲道模式"
   </voice>
 </phrase>
 <phrase>
@@ -11064,7 +10049,7 @@
 </phrase>
 <phrase>
   id: VOICE_OK
-  desc: spoken only, On exiting a context, specifically the quick screen
+  desc: spoken only, on exiting a context, specifically the quick screen
   user: core
   <source>
     *: ""
@@ -11126,7 +10111,7 @@
 </phrase>
 <phrase>
   id: LANG_TOUCHSCREEN_POINT
-  desc: in Settings -> General -> System menu
+  desc: in Settings -> General -> Display -> Touchscreen Settings
   user: core
   <source>
     *: none
@@ -11134,16 +10119,16 @@
   </source>
   <dest>
     *: none
-    touchscreen: "那個地方"
+    touchscreen: "具體位置"
   </dest>
   <voice>
     *: none
-    touchscreen: "那個地方"
+    touchscreen: "具體位置"
   </voice>
 </phrase>
 <phrase>
   id: LANG_TOUCHSCREEN_GRID
-  desc: in Settings -> General -> System menu
+  desc: in Settings -> General -> Display -> Touchscreen Settings
   user: core
   <source>
     *: none
@@ -11160,7 +10145,7 @@
 </phrase>
 <phrase>
   id: LANG_TOUCHSCREEN_MODE
-  desc: in Settings -> General -> System menu
+  desc: in Settings -> General -> Display -> Touchscreen Settings
   user: core
   <source>
     *: none
@@ -11168,16 +10153,67 @@
   </source>
   <dest>
     *: none
-    touchscreen: "Touchscreen 選擇"
+    touchscreen: "觸控面板操作模式"
   </dest>
   <voice>
     *: none
-    touchscreen: "Touchscreen 選擇"
+    touchscreen: "觸控面板操作模式"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TOUCHSCREEN_CALIBRATE
+  desc: in Settings -> General -> Display -> Touchscreen Settings
+  user: core
+  <source>
+    *: none
+    touchscreen: "Calibrate"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "觸控面板校正"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "觸控面板校正"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TOUCHSCREEN_RESET_CALIBRATION
+  desc: in Settings -> General -> Display -> Touchscreen Settings
+  user: core
+  <source>
+    *: none
+    touchscreen: "Reset Calibration"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "重新校正觸控"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "重新校正觸控"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USE_SHORTCUTS_INSTEAD_OF_QS
+  desc: in settings_menu.
+  user: core
+  <source>
+    *: none
+    quickscreen: "Use Shortcuts Menu Instead of Quick Screen"
+  </source>
+  <dest>
+    *: none
+    quickscreen: "使用快捷選單替代快捷熒幕"
+  </dest>
+  <voice>
+    *: none
+    quickscreen: "使用快捷選單替代快捷熒幕"
   </voice>
 </phrase>
 <phrase>
   id: LANG_FILESIZE
-  desc: in record timesplit options and in track information viewer 
+  desc: in record timesplit options and in track information viewer
   user: core
   <source>
     *: "Filesize"
@@ -11187,6 +10223,581 @@
   </dest>
   <voice>
     *: "檔案大小"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_GLYPHS
+  desc: in settings_menu
+  user: core
+  <source>
+    *: "Glyphs To Cache"
+  </source>
+  <dest>
+    *: "快取字型容納數量"
+  </dest>
+  <voice>
+    *: "快取字型容納數量"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STARTUP_SHUTDOWN
+  desc: in the general settings menu
+  user: core
+  <source>
+    *: "Startup/Shutdown"
+  </source>
+  <dest>
+    *: "開機/關機"
+  </dest>
+  <voice>
+    *: "開機和關機"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SLEEP_TIMER_START_CURRENT
+  desc: shown when a sleep timer isn't running
+  user: core
+  <source>
+    *: "Start Sleep Timer"
+  </source>
+  <dest>
+    *: "啓動睡眠計時器"
+  </dest>
+  <voice>
+    *: "啓動睡眠計時器"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SLEEP_TIMER_DURATION
+  desc: default sleep timer duration in minutes
+  user: core
+  <source>
+    *: "Default Sleep Timer Duration"
+  </source>
+  <dest>
+    *: "睡眠倒計時長度"
+  </dest>
+  <voice>
+    *: "睡眠倒計時長度"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEYPRESS_RESTARTS_SLEEP_TIMER
+  desc: whether to restart running sleep timer on keypress
+  user: core
+  <source>
+    *: "Restart Sleep Timer on Keypress"
+  </source>
+  <dest>
+    *: "偵測到按鍵時重置睡眠計時器"
+  </dest>
+  <voice>
+    *: "偵測到按鍵時重置睡眠計時器"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SLEEP_TIMER_ON_POWER_UP
+  desc: whether sleep timer starts on power up
+  user: core
+  <source>
+    *: "Start Sleep Timer on Boot"
+  </source>
+  <dest>
+    *: "開機即啓動睡眠計時"
+  </dest>
+  <voice>
+    *: "開機後立即啓動睡眠計時"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SHORTCUTS
+  desc: Title in the shortcuts menu
+  user: core
+  <source>
+    *: "Shortcuts"
+  </source>
+  <dest>
+    *: "捷徑"
+  </dest>
+  <voice>
+    *: "捷徑"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AUTORESUME
+  desc: resume settings menu
+  user: core
+  <source>
+    *: "Automatic Resume"
+  </source>
+  <dest>
+    *: "單檔案斷點續撥"
+  </dest>
+  <voice>
+    *: "爲每個檔案保存斷點續撥"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AUTORESUME_AUTOMATIC
+  desc: resume on automatic track change
+  user: core
+  <source>
+    *: "Resume on automatic track change"
+  </source>
+  <dest>
+    *: "曲目自動跳轉時斷點續撥"
+  </dest>
+  <voice>
+    *: "曲目自動跳轉時斷點續撥"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AUTORESUME_CUSTOM
+  desc: enable customization of resume on automatic track change
+  user: core
+  <source>
+    *: "In custom directories only"
+  </source>
+  <dest>
+    *: "僅針對自定資料夾中的檔案"
+  </dest>
+  <voice>
+    *: "僅針對自定資料夾中的檔案"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Compressor"
+  </source>
+  <dest>
+    *: "壓縮器"
+  </dest>
+  <voice>
+    *: "壓縮器"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_RATIO
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Ratio"
+  </source>
+  <dest>
+    *: "壓縮比例"
+  </dest>
+  <voice>
+    *: "壓縮比例"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_RELEASE
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Release Time"
+  </source>
+  <dest>
+    *: "壓縮釋放時間"
+  </dest>
+  <voice>
+    *: "壓縮釋放時間"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_THRESHOLD
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Threshold"
+  </source>
+  <dest>
+    *: "閥值"
+  </dest>
+  <voice>
+    *: "閥值"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_GAIN
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Makeup Gain"
+  </source>
+  <dest>
+    *: "增益"
+  </dest>
+  <voice>
+    *: "增益"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_KNEE
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Knee"
+  </source>
+  <dest>
+    *: "拐點"
+  </dest>
+  <voice>
+    *: "拐點"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_SOFT_KNEE
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Soft Knee"
+  </source>
+  <dest>
+    *: "軟拐點"
+  </dest>
+  <voice>
+    *: "軟拐點"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_HARD_KNEE
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Hard Knee"
+  </source>
+  <dest>
+    *: "硬拐點"
+  </dest>
+  <voice>
+    *: "硬拐點"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AUTO
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Auto"
+  </source>
+  <dest>
+    *: "自動"
+  </dest>
+  <voice>
+    *: "自動"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TIMESTRETCH
+  desc: timestretch enable
+  user: core
+  <source>
+    *: "Timestretch"
+  </source>
+  <dest>
+    *: "時間伸縮"
+  </dest>
+  <voice>
+    *: "時間伸縮"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_RESUME_REWIND
+  desc: in playback settings menu
+  user: core
+  <source>
+    *: "Rewind Before Resume"
+  </source>
+  <dest>
+    *: "暫停時自動倒退長度"
+  </dest>
+  <voice>
+    *: "暫停時自動倒退長度"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PAUSE_REWIND
+  desc: Seconds to rewind when rewind on pause is enabled.
+  user: core
+  <source>
+    *: "Rewind on Pause"
+  </source>
+  <dest>
+    *: "暫停時自動倒退"
+  </dest>
+  <voice>
+    *: "暫停時自動倒退"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_REPLAYGAIN
+  desc: in replaygain
+  user: core
+  <source>
+    *: "Replaygain"
+  </source>
+  <dest>
+    *: "播放增益"
+  </dest>
+  <voice>
+    *: "播放增益"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_RESET_START_DIR
+  desc: reset the browser start directory
+  user: core
+  <source>
+    *: "Start File Browser at /"
+  </source>
+  <dest>
+    *: "復原檔案瀏覽起始位置"
+  </dest>
+  <voice>
+    *: "復原檔案瀏覽起始位置"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SELECT_DATABASE_DIRS
+  desc: in settings_menu
+  user: core
+  <source>
+    *: "Select directories to scan"
+  </source>
+  <dest>
+    *: "自定要掃描的資料夾"
+  </dest>
+  <voice>
+    *: "自定資料庫要進行媒體掃描的資料夾"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PM_RELEASE
+  desc: in the peak meter menu
+  user: core
+  <source>
+    *: "Peak Release"
+  </source>
+  <dest>
+    *: "峰值釋放速度"
+  </dest>
+  <voice>
+    *: "峰值釋放速度"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TOUCHSCREEN_SETTINGS
+  desc: in Settings -> General -> Display menu
+  user: core
+  <source>
+    *: none
+    touchscreen: "Touchscreen Settings"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "觸控面板設定"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "觸控面板設定"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_LIST_LINE_PADDING
+  desc: list padding, in display settings
+  user: core
+  <source>
+    *: none
+    touchscreen: "Line Padding in Lists"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "列表行間填充"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "列表行間填充"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_LIST_SEPARATOR
+  desc: line between lines in lists
+  user: core
+  <source>
+    *: "Line Separator"
+  </source>
+  <dest>
+    *: "行分隔線"
+  </dest>
+  <voice>
+    *: "行分隔線"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_LIST_SEPARATOR_COLOR
+  desc: line between lines in lists
+  user: core
+  <source>
+    *: "Line Separator Colour"
+  </source>
+  <dest>
+    *: "行分隔線顏色"
+  </dest>
+  <voice>
+    *: "Color of Line Separator"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SCROLLBAR_WIDTH
+  desc: in Settings -> General -> Display -> Status-/Scrollbar
+  user: core
+  <source>
+    *: "Scroll Bar Width"
+  </source>
+  <dest>
+    *: "捲動軸寬度"
+  </dest>
+  <voice>
+    *: "捲動軸寬度"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CONSTRAIN_NEXT_FOLDER
+  desc: in settings_menu. Whether LANG_NEXT_FOLDER should be constrained to directories within LANG_SET_AS_START_DIR
+  user: core
+  <source>
+    *: "Constrain Auto-Change"
+  </source>
+  <dest>
+    *: "限制自動跳轉"
+  </dest>
+  <voice>
+    *: "限制自動跳轉"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HOTKEY
+  desc: hotkey menu
+  user: core
+  <source>
+    *: none
+    hotkey: "Hotkey"
+  </source>
+  <dest>
+    *: none
+    hotkey: "熱鍵"
+  </dest>
+  <voice>
+    *: none
+    hotkey: "熱鍵"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HOTKEY_FILE_BROWSER
+  desc: hotkey menu
+  user: core
+  <source>
+    *: none
+    hotkey: "File Browser Hotkey"
+  </source>
+  <dest>
+    *: none
+    hotkey: "檔案瀏覽器的熱鍵"
+  </dest>
+  <voice>
+    *: none
+    hotkey: "檔案瀏覽器的熱鍵"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HOTKEY_WPS
+  desc: hotkey menu
+  user: core
+  <source>
+    *: none
+    hotkey: "WPS Hotkey"
+  </source>
+  <dest>
+    *: none
+    hotkey: "音樂播放介面熱鍵"
+  </dest>
+  <voice>
+    *: none
+    hotkey: "音樂播放介面熱鍵"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SET_AS_START_DIR
+  desc: used in the onplay menu to set a starting browser dir
+  user: core
+  <source>
+    *: "Start File Browser Here"
+  </source>
+  <dest>
+    *: "設爲起始檔案瀏覽位置"
+  </dest>
+  <voice>
+    *: "設爲起始檔案瀏覽位置"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CURRENT_PLAYLIST
+  desc: Used when you need to say playlist, also voiced
+  user: core
+  <source>
+    *: "Current Playlist"
+  </source>
+  <dest>
+    *: "當前播放清單"
+  </dest>
+  <voice>
+    *: "當前播放清單"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_INSERT_LAST_SHUFFLED
+  desc: in onplay menu.  insert a playlist randomly at end of dynamic playlist
+  user: core
+  <source>
+    *: "Insert Last Shuffled"
+  </source>
+  <dest>
+    *: "隨機插入到播放清單最後位置"
+  </dest>
+  <voice>
+    *: "隨機插入到播放清單最後位置"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_QUEUE_LAST_SHUFFLED
+  desc: in onplay menu.  queue a playlist randomly at end of dynamic playlist
+  user: core
+  <source>
+    *: "Queue Last Shuffled"
+  </source>
+  <dest>
+    *: "清單播放完畢後重新隨機隊列"
+  </dest>
+  <voice>
+    *: "清單播放完畢後重新隨機隊列"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SET_AS_PLAYLISTCAT_DIR
+  desc: used in the onplay menu to set a playlist catalogue dir
+  user: core
+  <source>
+    *: "Set as Playlist Catalogue Directory"
+  </source>
+  <dest>
+    *: "設定為播放清單目錄位置"
+  </dest>
+  <voice>
+    *: "設定為播放清單目錄位置"
   </voice>
 </phrase>
 <phrase>
@@ -11222,13 +10833,13 @@
   desc: shown when a sleep timer isn't running
   user: core
   <source>
-    *: "啓動睡眠計時器"
+    *: "Start Sleep Timer"
   </source>
   <dest>
     *: "啓動睡眠計時器"
   </dest>
   <voice>
-    *: "Start Sleep Timer"
+    *: "啓動睡眠計時器"
   </voice>
 </phrase>
 <phrase>
@@ -11264,7 +10875,7 @@
   desc: whether sleep timer starts on power up
   user: core
   <source>
-    *: "Start Sleep Timer On Boot"
+    *: "Start Sleep Timer on Boot"
   </source>
   <dest>
     *: "開機即啓動睡眠計時"
@@ -11278,7 +10889,7 @@
   desc: whether to restart running sleep timer on keypress
   user: core
   <source>
-    *: "Restart Sleep Timer On Keypress"
+    *: "Restart Sleep Timer on Keypress"
   </source>
   <dest>
     *: "偵測到按鍵時重置睡眠計時器"
@@ -11292,7 +10903,7 @@
   desc: resume settings menu
   user: core
   <source>
-    *: "Automatic resume"
+    *: "Automatic Resume"
   </source>
   <dest>
     *: "單檔案斷點續撥"
@@ -11410,34 +11021,27 @@
   desc: browse for the base skin in theme settings
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Base Skin"
+    *: "Base Skin"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "狀態列佈景主題"
+    *: "狀態列佈景主題"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "狀態列佈景主題"
+    *: "狀態列佈景主題"
   </voice>
 </phrase>
-<phrase>
 <phrase>
   id: LANG_SCROLLBAR_WIDTH
   desc: in Settings -> General -> Display -> Status-/Scrollbar
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Scroll Bar Width"
+    *: "Scroll Bar Width"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "捲動軸寬度"
+    *: "捲動軸寬度"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "捲動軸寬度"
+    *: "捲動軸寬度"
   </voice>
 </phrase>
 <phrase>
@@ -11459,15 +11063,178 @@
   desc: in playback settings menu
   user: core
   <source>
+    *: "Rewind Before Resume"
+  </source>
+  <dest>
+    *: "暫停時自動倒退長度"
+  </dest>
+  <voice>
+    *: "暫停時自動倒退長度"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SURROUND
+  desc: in the sound settings menu
+  user: core
+  <source>
+    *: "Haas Surround"
+  </source>
+  <dest>
+    *: "哈斯環繞"
+  </dest>
+  <voice>
+    *: "哈斯環繞音效"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FILTER_ROLL_OFF
+  desc: in sound settings
+  user: core
+  <source>
     *: none
-    swcodec: "Rewind Before Resume"
+    filter_roll_off: "DAC filter roll-off"
   </source>
   <dest>
     *: none
-    swcodec: "暫停時自動倒退長度"
+    filter_roll_off: "DAC濾波器滾降"
   </dest>
   <voice>
     *: none
-    swcodec: "暫停時自動倒退長度"
+    filter_roll_off: "DAC濾波器滾降"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FILTER_SHARP
+  desc: in sound settings
+  user: core
+  <source>
+    *: none
+    filter_roll_off: "Sharp"
+  </source>
+  <dest>
+    *: none
+    filter_roll_off: "快速"
+  </dest>
+  <voice>
+    *: none
+    filter_roll_off: "快速滾降"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FILTER_SLOW
+  desc: in sound settings
+  user: core
+  <source>
+    *: none
+    filter_roll_off: "Slow"
+  </source>
+  <dest>
+    *: none
+    filter_roll_off: "平緩"
+  </dest>
+  <voice>
+    *: none
+    filter_roll_off: "平緩滾降"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PBE
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Perceptual Bass Enhancement"
+  </source>
+  <dest>
+    *: "感知性低音增強"
+  </dest>
+  <voice>
+    *: "感知性低音增強音效"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AFR
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Auditory Fatigue Reduction"
+  </source>
+  <dest>
+    *: "聲學抗疲勞"
+  </dest>
+  <voice>
+    *: "聲學抗疲勞音效"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SURROUND_FX1
+  desc: in sound settings
+  user: core
+  <source>
+    *: "f(x1)"
+  </source>
+  <dest>
+    *: "f(x1)"
+  </dest>
+  <voice>
+    *: "f(x1)"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SURROUND_FX2
+  desc: in sound settings
+  user: core
+  <source>
+    *: "f(x2)"
+  </source>
+  <dest>
+    *: "f(x2)"
+  </dest>
+  <voice>
+    *: "f(x2)"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SURROUND_METHOD2
+  desc: in sound settings
+  user: core
+  <source>
+    *: "SIDE ONLY"
+  </source>
+  <dest>
+    *: "SIDE ONLY"
+  </dest>
+  <voice>
+    *: "SIDE ONLY"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SURROUND_MIX
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Dry / Wet Mix"
+  </source>
+  <dest>
+    *: "乾濕混合度"
+  </dest>
+  <voice>
+    *: "乾濕混合度"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_IBASSO_FREQ_SCALING_GOVERNOR
+  desc: in Settings -> General -> System -> Freq Scaling Governor
+  user: core
+  <source>
+    *: none
+    ibassodx50,ibassodx90: "Freq Scaling Governor"
+  </source>
+  <dest>
+    *: none
+    ibassodx50,ibassodx90: "CPU頻率管理器"
+  </dest>
+  <voice>
+    *: none
+    ibassodx50,ibassodx90: "CPU頻率管理器"
   </voice>
 </phrase>

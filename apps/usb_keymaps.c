@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 Tomer Shalev
  *
@@ -181,6 +180,7 @@ int get_hid_usb_action(void)
     {
         case ACTION_USB_HID_MODE_SWITCH_NEXT:
             step = 1;
+            /* fallthrough */
         case ACTION_USB_HID_MODE_SWITCH_PREV:
             /* Switch key mappings in a cyclic way */
             usb_keypad_mode = clamp_value_wrap(usb_keypad_mode + step,
@@ -218,7 +218,9 @@ int get_hid_usb_action(void)
     return action;
 }
 
-int keypad_mode_name_get(void)
+int keypad_mode_name_get(unsigned int mode)
 {
-    return hid_key_mappings[usb_keypad_mode]->lang_name;
+    if (mode >= ARRAYLEN(hid_key_mappings))
+        return -1;
+    return hid_key_mappings[mode]->lang_name;
 }

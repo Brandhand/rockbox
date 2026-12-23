@@ -4,7 +4,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License
@@ -17,7 +16,7 @@
 # Greek language file, translated by:
 # - Tony Motakis
 # - Alexander Spyridakis
-# 
+#
 # Basic translation by Tony Motakis Martch 2005
 # Extended translation and voice UI by Alexander Spyridakis (XavierGr) 2006, 2007, 2008
 <phrase>
@@ -231,8 +230,8 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_RESET_ASK
-  desc: confirm to reset settings
+  id: LANG_ARE_YOU_SURE
+  desc: confirm action
   user: core
   <source>
     *: "Are You Sure?"
@@ -250,16 +249,22 @@
   user: core
   <source>
     *: "PLAY = Yes"
-    iriverh100,iriverh120,iriverh300: "NAVI = Yes"
-    samsungyh*,ipod*,iaudiox5,iaudiom5,gigabeat*,sansae200*,sansac200*,iriverh10,iriverh10_5gb,mrobe100,gogearsa9200: "SELECT = Yes"
     archosplayer: "(PLAY/STOP)"
+    cowond2*: "MENU, or top-right = Yes"
+    creativezen*: "SELECT = Yes"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansaconnect,sansae200*,sansafuze*: "SELECT = Yes"
+    iriverh100,iriverh120,iriverh300: "NAVI = Yes"
+    mrobe500: "PLAY, POWER, or top-right = Yes"
     vibe500: "OK = Yes"
   </source>
   <dest>
     *: "PLAY = Επικύρωση"
-    iriverh100,iriverh120,iriverh300: "NAVI = Επικύρωση"
-    samsungyh*,ipod*,iaudiox5,iaudiom5,gigabeat*,sansae200*,sansac200*,iriverh10,iriverh10_5gb,mrobe100,gogearsa9200: "SELECT = Επικύρωση"
     archosplayer: "(PLAY/STOP)"
+    cowond2*: "MENU = Επικύρωση"
+    creativezen*: "SELECT = Επικύρωση"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansaconnect,sansae200*,sansafuze*: "SELECT = Επικύρωση"
+    iriverh100,iriverh120,iriverh300: "NAVI = Επικύρωση"
+    mrobe500: "PLAY, POWER, or top-right = Επικύρωση"
     vibe500: "OK = Επικύρωση"
   </dest>
   <voice>
@@ -417,7 +422,7 @@
 </phrase>
 <phrase>
   id: LANG_PLAYLISTS
-  desc: in the main menu and file view setting
+  desc: in the main menu and Playlist settings menu
   user: core
   <source>
     *: "Playlists"
@@ -476,10 +481,10 @@
   desc: top item in the list when asking user about bookmark auto load
   user: core
   <source>
-    *: "<Don't Resume>"
+    *: "[Don't Resume]"
   </source>
   <dest>
-    *: "<Χωρίς συνέχιση>"
+    *: "[Χωρίς συνέχιση]"
   </dest>
   <voice>
     *: "Χωρίς συνέχιση"
@@ -504,10 +509,10 @@
   desc: bookmark selection list, bookmark couldn't be parsed
   user: core
   <source>
-    *: "<Invalid Bookmark>"
+    *: "[Invalid Bookmark]"
   </source>
   <dest>
-    *: "<Μη έγκυρος σελιδοδείκτης>"
+    *: "[Μη έγκυρος σελιδοδείκτης]"
   </dest>
   <voice>
     *: "Μη έγκυρος σελιδοδείκτης"
@@ -798,16 +803,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Crossfeed"
+    *: "Crossfeed"
   </source>
   <dest>
-    *: none
-    swcodec: "Μίξη καναλιών"
+    *: "Μίξη καναλιών"
   </dest>
   <voice>
-    *: none
-    swcodec: "Μίξη καναλιών"
+    *: "Μίξη καναλιών"
   </voice>
 </phrase>
 <phrase>
@@ -815,33 +817,27 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "Direct Gain"
+    *: "Direct Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "Άμεση ενίσχυση"
+    *: "Άμεση ενίσχυση"
   </dest>
   <voice>
-    *: none
-    swcodec: "Άμεση ενίσχυση"
+    *: "Άμεση ενίσχυση"
   </voice>
 </phrase>
 <phrase>
   id: LANG_CROSSFEED_CROSS_GAIN
   desc: in crossfeed settings
   user: core
-  <source>  
-    *: none
-    swcodec: "Cross Gain"
+  <source>
+    *: "Cross Gain"
   </source>
-  <dest>  
-    *: none
-    swcodec: "Ενίσχυση μίξης καναλιών"
+  <dest>
+    *: "Ενίσχυση μίξης καναλιών"
   </dest>
-  <voice>  
-    *: none
-    swcodec: "Ενίσχυση μίξης καναλιών"
+  <voice>
+    *: "Ενίσχυση μίξης καναλιών"
   </voice>
 </phrase>
 <phrase>
@@ -849,16 +845,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "High-Frequency Attenuation"
+    *: "High-Frequency Attenuation"
   </source>
   <dest>
-    *: none
-    swcodec: "Απόσβεση υψηλής συχνότητας"
+    *: "Απόσβεση υψηλής συχνότητας"
   </dest>
   <voice>
-    *: none
-    swcodec: "Απόσβεση υψηλής συχνότητας"
+    *: "Απόσβεση υψηλής συχνότητας"
   </voice>
 </phrase>
 <phrase>
@@ -866,16 +859,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "High-Frequency Cutoff"
+    *: "High-Frequency Cutoff"
   </source>
   <dest>
-    *: none
-    swcodec: "Αποκοπή υψηλής συχνότητας"
+    *: "Αποκοπή υψηλής συχνότητας"
   </dest>
   <voice>
-    *: none
-    swcodec: "Αποκοπή υψηλής συχνότητας"
+    *: "Αποκοπή υψηλής συχνότητας"
   </voice>
 </phrase>
 <phrase>
@@ -883,16 +873,13 @@
   desc: in the sound settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Equalizer"
+    *: "Equalizer"
   </source>
   <dest>
-    *: none
-    swcodec: "Ισοσταθμιστής"
+    *: "Ισοσταθμιστής"
   </dest>
   <voice>
-    *: none
-    swcodec: "Ισοσταθμιστής"
+    *: "Ισοσταθμιστής"
   </voice>
 </phrase>
 <phrase>
@@ -900,16 +887,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Enable EQ"
+    *: "Enable EQ"
   </source>
   <dest>
-    *: none
-    swcodec: "Ενεργοποίηση Ισοσταθμιστή"
+    *: "Ενεργοποίηση Ισοσταθμιστή"
   </dest>
   <voice>
-    *: none
-    swcodec: "Ενεργοποίηση Ισοσταθμιστή"
+    *: "Ενεργοποίηση Ισοσταθμιστή"
   </voice>
 </phrase>
 <phrase>
@@ -917,16 +901,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Graphical EQ"
+    *: "Graphical EQ"
   </source>
   <dest>
-    *: none
-    swcodec: "Γραφικός Ισοσταθμιστής"
+    *: "Γραφικός Ισοσταθμιστής"
   </dest>
   <voice>
-    *: none
-    swcodec: "Γραφικός Ισοσταθμιστής"
+    *: "Γραφικός Ισοσταθμιστής"
   </voice>
 </phrase>
 <phrase>
@@ -934,16 +915,13 @@
   desc: in eq settings
   user: core
   <source>
-    *: none
-    swcodec: "Precut"
+    *: "Precut"
   </source>
   <dest>
-    *: none
-    swcodec: "Προ-αποκοπή"
+    *: "Προ-αποκοπή"
   </dest>
   <voice>
-    *: none
-    swcodec: "Προ-αποκοπή"
+    *: "Προ-αποκοπή"
   </voice>
 </phrase>
 <phrase>
@@ -951,16 +929,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Simple EQ Settings"
+    *: "Simple EQ Settings"
   </source>
   <dest>
-    *: none
-    swcodec: "Απλές ρυθμίσεις Ισοσταθμιστή"
+    *: "Απλές ρυθμίσεις Ισοσταθμιστή"
   </dest>
   <voice>
-    *: none
-    swcodec: "Απλές ρυθμίσεις Ισοσταθμιστή"
+    *: "Απλές ρυθμίσεις Ισοσταθμιστή"
   </voice>
 </phrase>
 <phrase>
@@ -968,16 +943,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Advanced EQ Settings"
+    *: "Advanced EQ Settings"
   </source>
   <dest>
-    *: none
-    swcodec: "Προηγμένες ρυθμίσεις Ισοσταθμιστή"
+    *: "Προηγμένες ρυθμίσεις Ισοσταθμιστή"
   </dest>
   <voice>
-    *: none
-    swcodec: "Προηγμένες ρυθμίσεις Ισοσταθμιστή"
+    *: "Προηγμένες ρυθμίσεις Ισοσταθμιστή"
   </voice>
 </phrase>
 <phrase>
@@ -985,16 +957,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Save EQ Preset"
+    *: "Save EQ Preset"
   </source>
   <dest>
-    *: none
-    swcodec: "Αποθήκευση προεπιλογών Ισοσταθμιστή"
+    *: "Αποθήκευση προεπιλογών Ισοσταθμιστή"
   </dest>
   <voice>
-    *: none
-    swcodec: "Αποθήκευση προεπιλογών Ισοσταθμιστή"
+    *: "Αποθήκευση προεπιλογών Ισοσταθμιστή"
   </voice>
 </phrase>
 <phrase>
@@ -1002,16 +971,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Browse EQ Presets"
+    *: "Browse EQ Presets"
   </source>
   <dest>
-    *: none
-    swcodec: "Περιήγηση προεπιλογών Ισοσταθμιστή"
+    *: "Περιήγηση προεπιλογών Ισοσταθμιστή"
   </dest>
   <voice>
-    *: none
-    swcodec: "Περιήγηση προεπιλογών Ισοσταθμιστή"
+    *: "Περιήγηση προεπιλογών Ισοσταθμιστή"
   </voice>
 </phrase>
 <phrase>
@@ -1019,16 +985,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Edit mode: %s"
+    *: "Edit mode: %s"
   </source>
   <dest>
-    *: none
-    swcodec: "Τρόπος επεξεργασίας: %s"
+    *: "Τρόπος επεξεργασίας: %s"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -1036,16 +999,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "%d Hz Band Gain"
+    *: "%d Hz Band Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "%d Hz Ενίσχυση ζώνης"
+    *: "%d Hz Ενίσχυση ζώνης"
   </dest>
   <voice>
-    *: none
-    swcodec: "Χέρτζ Ενίσχυση ζώνης"
+    *: "Χέρτζ Ενίσχυση ζώνης"
   </voice>
 </phrase>
 <phrase>
@@ -1053,16 +1013,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Low Shelf Filter"
+    *: "Low Shelf Filter"
   </source>
   <dest>
-    *: none
-    swcodec: "Φίλτρο χαμηλού επιπέδου"
+    *: "Φίλτρο χαμηλού επιπέδου"
   </dest>
   <voice>
-    *: none
-    swcodec: "Φίλτρο χαμηλού επιπέδου"
+    *: "Φίλτρο χαμηλού επιπέδου"
   </voice>
 </phrase>
 <phrase>
@@ -1070,16 +1027,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Peak Filter %d"
+    *: "Peak Filter %d"
   </source>
   <dest>
-    *: none
-    swcodec: "Φίλτρο κορυφής %d"
+    *: "Φίλτρο κορυφής %d"
   </dest>
   <voice>
-    *: none
-    swcodec: "Φίλτρο κορυφής"
+    *: "Φίλτρο κορυφής"
   </voice>
 </phrase>
 <phrase>
@@ -1087,16 +1041,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "High Shelf Filter"
+    *: "High Shelf Filter"
   </source>
   <dest>
-    *: none
-    swcodec: "Φίλτρο υψηλού επιπέδου"
+    *: "Φίλτρο υψηλού επιπέδου"
   </dest>
   <voice>
-    *: none
-    swcodec: "Φίλτρο υψηλού επιπέδου"
+    *: "Φίλτρο υψηλού επιπέδου"
   </voice>
 </phrase>
 <phrase>
@@ -1104,16 +1055,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Cutoff Frequency"
+    *: "Cutoff Frequency"
   </source>
   <dest>
-    *: none
-    swcodec: "Συχνότητα αποκοπής"
+    *: "Συχνότητα αποκοπής"
   </dest>
   <voice>
-    *: none
-    swcodec: "Συχνότητα αποκοπής"
+    *: "Συχνότητα αποκοπής"
   </voice>
 </phrase>
 <phrase>
@@ -1121,16 +1069,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Centre Frequency"
+    *: "Centre Frequency"
   </source>
   <dest>
-    *: none
-    swcodec: "Κεντρική συχνότητα"
+    *: "Κεντρική συχνότητα"
   </dest>
   <voice>
-    *: none
-    swcodec: "Κεντρική συχνότητα"
+    *: "Κεντρική συχνότητα"
   </voice>
 </phrase>
 <phrase>
@@ -1138,33 +1083,27 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </source>
   <dest>
-    *: none
-    swcodec: "Οκτάβα"
+    *: "Οκτάβα"
   </dest>
   <voice>
-    *: none
-    swcodec: "Οκτάβα"
+    *: "Οκτάβα"
   </voice>
 </phrase>
 <phrase>
   id: LANG_DITHERING
-  desc: in the sound settings menu
+  desc: in the sound settings and some other menus
   user: core
   <source>
-    *: none
-    swcodec: "Dithering"
+    *: "Dithering"
   </source>
   <dest>
-    *: none
-    swcodec: "Θορυβοποίηση (Dithering)"
+    *: "Χρωματική αντιπαράθεση"
   </dest>
   <voice>
-    *: none
-    swcodec: "Θορυβοποίηση, ντίδερινκγ"
+    *: "Χρωματική αντιπαράθεση"
   </voice>
 </phrase>
 <phrase>
@@ -1708,16 +1647,13 @@
   desc: in replaygain
   user: core
   <source>
-    *: none
-    swcodec: "Prevent Clipping"
+    *: "Prevent Clipping"
   </source>
   <dest>
-    *: none
-    swcodec: "Αποφυγή ψαλιδίσματος (clipping)"
+    *: "Αποφυγή ψαλιδίσματος (clipping)"
   </dest>
   <voice>
-    *: none
-    swcodec: "Αποφυγή ψαλιδίσματος"
+    *: "Αποφυγή ψαλιδίσματος"
   </voice>
 </phrase>
 <phrase>
@@ -1795,16 +1731,13 @@
   desc: in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Beep Volume"
+    *: "Track Skip Beep"
   </source>
   <dest>
-    *: none
-    swcodec: "Ένταση ηχητικού σήματος"
+    *: "Ένταση ηχητικού σήματος"
   </dest>
   <voice>
-    *: none
-    swcodec: "Ένταση ηχητικού σήματος"
+    *: "Ένταση ηχητικού σήματος"
   </voice>
 </phrase>
 <phrase>
@@ -1812,16 +1745,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Weak"
+    *: "Weak"
   </source>
   <dest>
-    *: none
-    swcodec: "Αδύναμη"
+    *: "Αδύναμη"
   </dest>
   <voice>
-    *: none
-    swcodec: "Αδύναμη"
+    *: "Αδύναμη"
   </voice>
 </phrase>
 <phrase>
@@ -1829,16 +1759,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Moderate"
+    *: "Moderate"
   </source>
   <dest>
-    *: none
-    swcodec: "Μέτρια"
+    *: "Μέτρια"
   </dest>
   <voice>
-    *: none
-    swcodec: "Μέτρια"
+    *: "Μέτρια"
   </voice>
 </phrase>
 <phrase>
@@ -1846,16 +1773,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Strong"
+    *: "Strong"
   </source>
   <dest>
-    *: none
-    swcodec: "Δυνατή"
+    *: "Δυνατή"
   </dest>
   <voice>
-    *: none
-    swcodec: "Δυνατή"
+    *: "Δυνατή"
   </voice>
 </phrase>
 <phrase>
@@ -1963,23 +1887,6 @@
   <voice>
     *: none
     headphone_detection: "Παύση και συνέχιση"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_HEADPHONE_UNPLUG_RW
-  desc: in pause_phones_menu.
-  user: core
-  <source>
-    *: none
-    headphone_detection: "Duration to Rewind"
-  </source>
-  <dest>
-    *: none
-    headphone_detection: "Διάρκεια κύλισης πίσω" 
-  </dest>
-  <voice>
-    *: none
-    headphone_detection: "Διάρκεια κύλισης πίσω"
   </voice>
 </phrase>
 <phrase>
@@ -2215,20 +2122,22 @@
   user: core
   <source>
     *: "Building database... %d found (OFF to return)"
+    archosplayer: "Building DB %d found"
+    gigabeat*,iaudiom5,iaudiox5,mrobe100,samsungyh*: "Building database... %d found (LEFT to return)"
+    gogearsa9200: "Building database... %d found (REW to return)"
+    ipod*,iriverh10,iriverh10_5gb,sansac200*,sansae200*,sansafuze*,vibe500: "Building database... %d found (PREV to return)"
     iriverh100,iriverh120,iriverh300: "Building database... %d found (STOP to return)"
-    ipod*: "Building database... %d found (PREV to return)"
-    iaudiox5,iaudiom5,gigabeat*,mrobe100: "Building database... %d found (LEFT to return)"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,gogearsa9200,vibe500: "Building database... %d found (PREV to return)"
   </source>
   <dest>
     *: "Δημιουργία βάσεως δεδομένων... βρέθηκαν %d (OFF για επιστροφή)"
+    archosplayer: "Δημιουργία ΒΔ βρέθηκαν %d"
+    gigabeat*,iaudiom5,iaudiox5,mrobe100,samsungyh*: "Δημιουργία βάσεως δεδομένων... βρέθηκαν %d (LEFT για επιστροφή)"
+    gogearsa9200: "Δημιουργία βάσεως δεδομένων... βρέθηκαν %d (REW για επιστροφή)"
+    ipod*,iriverh10,iriverh10_5gb,sansac200*,sansae200*,sansafuze*,vibe500: "Δημιουργία βάσεως δεδομένων... βρέθηκαν %d (PREV για επιστροφή)"
     iriverh100,iriverh120,iriverh300: "Δημιουργία βάσεως δεδομένων... βρέθηκαν %d (STOP για επιστροφή)"
-    ipod*: "Δημιουργία βάσεως δεδομένων... βρέθηκαν %d (PREV για επιστροφή)"
-    iaudiox5,iaudiom5,gigabeat*,mrobe100: "Δημιουργία βάσεως δεδομένων... βρέθηκαν %d (LEFT για επιστροφή)"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,gogearsa9200,vibe500: "Δημιουργία βάσεως δεδομένων... βρέθηκαν %d (PREV για επιστροφή)"
   </dest>
   <voice>
-    *: "Kαταχωρήσεις βρέθηκαν για τη βάση δεδομένων"
+    *: "Καταχωρήσεις βρέθηκαν για τη βάση δεδομένων"
   </voice>
 </phrase>
 <phrase>
@@ -2376,13 +2285,13 @@
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_ALL_TRACKS
-  desc: "<All tracks>" entry in tag browser
+  desc: "[All tracks]" entry in tag browser
   user: core
   <source>
-    *: "<All tracks>"
+    *: "[All tracks]"
   </source>
   <dest>
-    *: "<Όλα τα κομμάτια>"
+    *: "[Όλα τα κομμάτια]"
   </dest>
   <voice>
     *: "Όλα τα κομμάτια"
@@ -2407,16 +2316,13 @@
   desc: in setting_menu()
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Browse Fonts"
+    *: "Font"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Περιήγηση γραμματοσειρών"
+    *: "Περιήγηση γραμματοσειρών"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Περιήγηση γραμματοσειρών"
+    *: "Περιήγηση γραμματοσειρών"
   </voice>
 </phrase>
 <phrase>
@@ -2424,13 +2330,13 @@
   desc: in settings_menu()
   user: core
   <source>
-    *: "Browse .wps files"
+    *: "While Playing Screen"
   </source>
   <dest>
     *: "Περιήγηση αρχείων .wps"
   </dest>
   <voice>
-    *: "Περιήγηση αρχείων γουάιλ πλέινγκ σκρίν"
+    *: "Περιήγηση αρχείων οθόνης κατά την αναπαραγωγή"
   </voice>
 </phrase>
 <phrase>
@@ -2439,7 +2345,7 @@
   user: core
   <source>
     *: none
-    remote: "Browse .rwps files"
+    remote: "Remote While Playing Screen"
   </source>
   <dest>
     *: none
@@ -2447,7 +2353,7 @@
   </dest>
   <voice>
     *: none
-    remote: "Περιήγηση αρχείων γουάιλ πλέινγκ σκρίν χειριστηρίου"
+    remote: "Περιήγηση αρχείων οθόνης χειριστηρίου κατά την αναπαραγωγή"
   </voice>
 </phrase>
 <phrase>
@@ -2592,23 +2498,6 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_NEVER
-  desc: in lcd settings
-  user: core
-  <source>
-    *: none
-    lcd_sleep: "Never"
-  </source>
-  <dest>
-    *: none
-    lcd_sleep: "Ποτέ"
-  </dest>
-  <voice>
-    *: none
-    lcd_sleep: "Ποτέ"
-  </voice>
-</phrase>
-<phrase>
   id: LANG_BRIGHTNESS
   desc: in settings_menu
   user: core
@@ -2678,16 +2567,13 @@
   desc: in settings_menu, option to turn display+buttos by 180 degrees
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Upside Down"
+    *: "Upside Down"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Ανάποδα"
+    *: "Ανάποδα"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Ανάποδα"
+    *: "Ανάποδα"
   </voice>
 </phrase>
 <phrase>
@@ -2695,16 +2581,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Line Selector Type"
+    *: "Line Selector Type"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Τύπος επιλογέα γραμμής"
+    *: "Τύπος επιλογέα γραμμής"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Τύπος επιλογέα γραμμής"
+    *: "Τύπος επιλογέα γραμμής"
   </voice>
 </phrase>
 <phrase>
@@ -2712,16 +2595,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Pointer"
+    *: "Pointer"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Δείκτης"
+    *: "Δείκτης"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Δείκτης"
+    *: "Δείκτης"
   </voice>
 </phrase>
 <phrase>
@@ -2729,16 +2609,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Bar (Inverse)"
+    *: "Bar (Inverse)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Μπάρα (Ανεστραμμένη)"
+    *: "Μπάρα (Ανεστραμμένη)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Μπάρα, Ανεστραμμένη"
+    *: "Μπάρα, Ανεστραμμένη"
   </voice>
 </phrase>
 <phrase>
@@ -3028,16 +2905,13 @@
   desc: should lines scroll out of the screen
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scrolls Out Of View"
+    *: "Screen Scrolls Out of View"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Κύλιση εκτός ορίων οθόνης"
+    *: "Κύλιση εκτός ορίων οθόνης"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Κύλιση εκτός ορίων οθόνης"
+    *: "Κύλιση εκτός ορίων οθόνης"
   </voice>
 </phrase>
 <phrase>
@@ -3045,16 +2919,13 @@
   desc: Pixels to advance per Screen scroll
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scroll Step Size"
+    *: "Screen Scroll Step Size"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Μέγεθος προώθησης πίξελ ανά οθόνη"
+    *: "Μέγεθος προώθησης πίξελ ανά οθόνη"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Μέγεθος προώθησης πίξελ ανά οθόνη"
+    *: "Μέγεθος προώθησης πίξελ ανά οθόνη"
   </voice>
 </phrase>
 <phrase>
@@ -3110,16 +2981,13 @@
   desc: in the display sub menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Status-/Scrollbar"
+    *: "Status-/Scrollbar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Μπάρα κατάστασης/κύλισης"
+    *: "Μπάρα κατάστασης/κύλισης"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Μπάρα κατάστασης και κύλισης"
+    *: "Μπάρα κατάστασης και κύλισης"
   </voice>
 </phrase>
 <phrase>
@@ -3127,16 +2995,13 @@
   desc: display menu, F3 substitute
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Scroll Bar"
+    *: "Scroll Bar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Μπάρα κύλισης"
+    *: "Μπάρα κύλισης"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Μπάρα κύλισης"
+    *: "Μπάρα κύλισης"
   </voice>
 </phrase>
 <phrase>
@@ -3144,16 +3009,13 @@
   desc: display menu, F3 substitute
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Status Bar"
+    *: "Status Bar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Μπάρα κατάστασης"
+    *: "Μπάρα κατάστασης"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Μπάρα κατάστασης"
+    *: "Μπάρα κατάστασης"
   </voice>
 </phrase>
 <phrase>
@@ -3178,16 +3040,13 @@
   desc: Volume type title
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Volume Display"
+    *: "Volume Display"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Ενδειξη έντασης"
+    *: "Ενδειξη έντασης"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Ενδειξη έντασης"
+    *: "Ενδειξη έντασης"
   </voice>
 </phrase>
 <phrase>
@@ -3195,16 +3054,13 @@
   desc: Battery type title
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Battery Display"
+    *: "Battery Display"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Ενδειξη μπαταρίας"
+    *: "Ενδειξη μπαταρίας"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Ενδειξη μπαταρίας"
+    *: "Ενδειξη μπαταρίας"
   </voice>
 </phrase>
 <phrase>
@@ -3212,16 +3068,13 @@
   desc: Label for type of icon display
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Graphic"
+    *: "Graphic"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Γραφική"
+    *: "Γραφική"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Γραφική"
+    *: "Γραφική"
   </voice>
 </phrase>
 <phrase>
@@ -3229,16 +3082,13 @@
   desc: Label for type of icon display
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Numeric"
+    *: "Numeric"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Αριθμητική"
+    *: "Αριθμητική"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Αριθμητική"
+    *: "Αριθμητική"
   </voice>
 </phrase>
 <phrase>
@@ -3382,7 +3232,7 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Minimum Of Range"
+    *: "Minimum of Range"
     masd: none
   </source>
   <dest>
@@ -3399,7 +3249,7 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Maximum Of Range"
+    *: "Maximum of Range"
     masd: none
   </source>
   <dest>
@@ -3458,16 +3308,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Hebrew (ISO-8859-8)"
+    *: "Hebrew (ISO-8859-8)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Εβραϊκά (ISO-8859-8)"
+    *: "Εβραϊκά (ISO-8859-8)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Εβραϊκά"
+    *: "Εβραϊκά"
   </voice>
 </phrase>
 <phrase>
@@ -3489,16 +3336,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Thai (ISO-8859-11)"
+    *: "Thai (ISO-8859-11)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Ταϊλανδικά, (ISO-8859-11)"
+    *: "Ταϊλανδικά, (ISO-8859-11)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Ταϊλανδικά,"
+    *: "Ταϊλανδικά,"
   </voice>
 </phrase>
 <phrase>
@@ -3506,16 +3350,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Arabic (CP1256)"
+    *: "Arabic (CP1256)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Αραβικά (CP1256)"
+    *: "Αραβικά (CP1256)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Αραβικά"
+    *: "Αραβικά"
   </voice>
 </phrase>
 <phrase>
@@ -3551,16 +3392,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Japanese (SJIS)"
+    *: "Japanese (SJIS)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Ιαπωνικά (SJIS)"
+    *: "Ιαπωνικά (SJIS)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Ιαπωνικά"
+    *: "Ιαπωνικά"
   </voice>
 </phrase>
 <phrase>
@@ -3568,16 +3406,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Simp. Chinese (GB2312)"
+    *: "Simp. Chinese (GB2312)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Απλ. Κινέζικα (GB2312)"
+    *: "Απλ. Κινέζικα (GB2312)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Απλοποιημένα Κινέζικα"
+    *: "Απλοποιημένα Κινέζικα"
   </voice>
 </phrase>
 <phrase>
@@ -3585,16 +3420,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Korean (KSX1001)"
+    *: "Korean (KSX1001)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Κορεάτικα (KSX1001)"
+    *: "Κορεάτικα (KSX1001)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Κορεάτικα"
+    *: "Κορεάτικα"
   </voice>
 </phrase>
 <phrase>
@@ -3602,16 +3434,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Trad. Chinese (BIG5)"
+    *: "Trad. Chinese (BIG5)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Παραδ. Κινέζικα (BIG5)"
+    *: "Παραδ. Κινέζικα (BIG5)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Παραδοσιακά Κινέζικα"
+    *: "Παραδοσιακά Κινέζικα"
   </voice>
 </phrase>
 <phrase>
@@ -3635,17 +3464,17 @@
   <source>
     *: none
     button_light: "Button Light Timeout"
-    sansafuze*,sansae200*: "Wheel Light Timeout"
+    sansae200*,sansafuze*: "Wheel Light Timeout"
   </source>
   <dest>
     *: none
     button_light: "Χρόνος σβησίματος πλήκτρων"
-    sansafuze*,sansae200*: "Χρόνος σβησίματος τροχού"
+    sansae200*,sansafuze*: "Χρόνος σβησίματος τροχού"
   </dest>
   <voice>
     *: none
     button_light: "Χρόνος σβησίματος πλήκτρων"
-    sansafuze*,sansae200*: "Χρόνος σβησίματος τροχού"
+    sansae200*,sansafuze*: "Χρόνος σβησίματος τροχού"
   </voice>
 </phrase>
 <phrase>
@@ -3753,7 +3582,7 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BATTERY_TYPE_ALKALINE
+  id: LANG_BATTERY_TYPE_1
   desc: in battery settings
   user: core
   <source>
@@ -3770,7 +3599,7 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BATTERY_TYPE_NIMH
+  id: LANG_BATTERY_TYPE_2
   desc: in battery settings
   user: core
   <source>
@@ -3873,16 +3702,13 @@
   desc: select the time format of time in status bar
   user: core
   <source>
-    *: none
-    rtc: "Time Format"
+    *: "Time Format"
   </source>
   <dest>
-    *: none
-    rtc: "Μορφή ώρας"
+    *: "Μορφή ώρας"
   </dest>
   <voice>
-    *: none
-    rtc: "Μορφή ώρας"
+    *: "Μορφή ώρας"
   </voice>
 </phrase>
 <phrase>
@@ -3890,16 +3716,13 @@
   desc: option for 12 hour clock
   user: core
   <source>
-    *: none
-    rtc: "12 Hour Clock"
+    *: "12 Hour Clock"
   </source>
   <dest>
-    *: none
-    rtc: "12 ώρες"
+    *: "12 ώρες"
   </dest>
   <voice>
-    *: none
-    rtc: "δώδεκα άωρο"
+    *: "δώδεκα άωρο"
   </voice>
 </phrase>
 <phrase>
@@ -3907,16 +3730,13 @@
   desc: option for 24 hour clock
   user: core
   <source>
-    *: none
-    rtc: "24 Hour Clock"
+    *: "24 Hour Clock"
   </source>
   <dest>
-    *: none
-    rtc: "24 ώρες"
+    *: "24 ώρες"
   </dest>
   <voice>
-    *: none
-    rtc: "είκοσι τετράωρο"
+    *: "είκοσι τετράωρο"
   </voice>
 </phrase>
 <phrase>
@@ -3926,18 +3746,22 @@
   <source>
     *: none
     rtc: "ON = Set"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansaconnect,sansae200*,sansafuze*: "SELECT = Set"
+    gogearsa9200,samsungyh*: "PLAY = Set"
     iriverh100,iriverh120,iriverh300: "NAVI = Set"
-    ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,mrobe100,gogearsa9200: "SELECT = Set"
-    vibe500: "OK = Set"
     mpiohd300: "ENTER = Set"
+    mrobe500: "HEART = Set"
+    vibe500: "OK = Set"
   </source>
   <dest>
     *: none
     rtc: "ON = Ρύθμιση"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansaclip*,sansaconnect,sansae200*,sansafuze*: "SELECT = Ρύθμιση"
+    gogearsa9200,samsungyh*: "PLAY = Ρύθμιση"
     iriverh100,iriverh120,iriverh300: "NAVI = Ρύθμιση"
-    ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,mrobe100,gogearsa9200: "SELECT = Ρύθμιση"
-    vibe500: "OK = Ρύθμιση"
     mpiohd300: "ENTER = Ρύθμιση"
+    mrobe500: "HEART = Ρύθμιση"
+    vibe500: "OK = Ρύθμιση"
   </dest>
   <voice>
     *: none
@@ -3950,27 +3774,29 @@
   <source>
     *: none
     rtc: "OFF = Revert"
-    iriverh100,iriverh120,iriverh300: "STOP = Revert"
-    ipod*,sansac200*,gogearsa9200,mpiohd300: "MENU = Revert"
-    iaudiox5,iaudiom5: "RECORD = Revert"
+    gigabeatfx,mrobe500: "POWER = Revert"
+    gigabeats,sansafuzeplus: "BACK = Revert"
+    gogearsa9200: "LEFT = Revert"
+    iaudiom5,iaudiox5: "RECORD = Revert"
+    ipod*,mpiohd300,sansac200*: "MENU = Revert"
     iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Revert"
-    gigabeatfx: "POWER = Revert"
-    sansafuzeplus: "BACK = Revert"
+    iriverh100,iriverh120,iriverh300: "STOP = Revert"
     mrobe100: "DISPLAY = Revert"
-    gigabeats: "BACK = Revert"
+    samsungyh*: "REW = Revert"
     vibe500: "CANCEL = Revert"
   </source>
   <dest>
     *: none
     rtc: "OFF = Ακύρωση"
-    iriverh100,iriverh120,iriverh300: "STOP = Ακύρωση"
-    ipod*,sansac200*,gogearsa9200,mpiohd300: "MENU = Ακύρωση"
-    iaudiox5,iaudiom5: "RECORD = Ακύρωση"
+    gigabeatfx,mrobe500: "POWER = Ακύρωση"
+    gigabeats,sansafuzeplus: "BACK = Ακύρωση"
+    gogearsa9200: "LEFT = Ακύρωση"
+    iaudiom5,iaudiox5: "RECORD = Ακύρωση"
+    ipod*,mpiohd300,sansac200*: "MENU = Ακύρωση"
     iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Ακύρωση"
-    gigabeatfx: "POWER = Ακύρωση"
-    sansafuzeplus: "BACK = Ακύρωση"
+    iriverh100,iriverh120,iriverh300: "STOP = Ακύρωση"
     mrobe100: "DISPLAY = Ακύρωση"
-    gigabeats: "BACK = Ακύρωση"
+    samsungyh*: "REW = Ακύρωση"
     vibe500: "C = Ακύρωση"
   </dest>
   <voice>
@@ -4101,16 +3927,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jan"
+    *: "Jan"
   </source>
   <dest>
-    *: none
-    rtc: "Ιαν"
+    *: "Ιαν"
   </dest>
   <voice>
-    *: none
-    rtc: "Ιανουάριος"
+    *: "Ιανουάριος"
   </voice>
 </phrase>
 <phrase>
@@ -4118,16 +3941,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Feb"
+    *: "Feb"
   </source>
   <dest>
-    *: none
-    rtc: "Φεβ"
+    *: "Φεβ"
   </dest>
   <voice>
-    *: none
-    rtc: "Φεβρουάριος"
+    *: "Φεβρουάριος"
   </voice>
 </phrase>
 <phrase>
@@ -4135,16 +3955,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Mar"
+    *: "Mar"
   </source>
   <dest>
-    *: none
-    rtc: "Μάρ"
+    *: "Μάρ"
   </dest>
   <voice>
-    *: none
-    rtc: "Μάρτιος"
+    *: "Μάρτιος"
   </voice>
 </phrase>
 <phrase>
@@ -4152,16 +3969,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Apr"
+    *: "Apr"
   </source>
   <dest>
-    *: none
-    rtc: "Απρ"
+    *: "Απρ"
   </dest>
   <voice>
-    *: none
-    rtc: "Απρίλιος"
+    *: "Απρίλιος"
   </voice>
 </phrase>
 <phrase>
@@ -4169,16 +3983,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "May"
+    *: "May"
   </source>
   <dest>
-    *: none
-    rtc: "Μάι"
+    *: "Μάι"
   </dest>
   <voice>
-    *: none
-    rtc: "Μάιος"
+    *: "Μάιος"
   </voice>
 </phrase>
 <phrase>
@@ -4186,16 +3997,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jun"
+    *: "Jun"
   </source>
   <dest>
-    *: none
-    rtc: "Ιού"
+    *: "Ιού"
   </dest>
   <voice>
-    *: none
-    rtc: "Ιούνιος"
+    *: "Ιούνιος"
   </voice>
 </phrase>
 <phrase>
@@ -4203,16 +4011,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jul"
+    *: "Jul"
   </source>
   <dest>
-    *: none
-    rtc: "Ιολ"
+    *: "Ιολ"
   </dest>
   <voice>
-    *: none
-    rtc: "Ιούλιος"
+    *: "Ιούλιος"
   </voice>
 </phrase>
 <phrase>
@@ -4220,16 +4025,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Aug"
+    *: "Aug"
   </source>
   <dest>
-    *: none
-    rtc: "Αύγ"
+    *: "Αύγ"
   </dest>
   <voice>
-    *: none
-    rtc: "Αύγουστος"
+    *: "Αύγουστος"
   </voice>
 </phrase>
 <phrase>
@@ -4237,16 +4039,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Sep"
+    *: "Sep"
   </source>
   <dest>
-    *: none
-    rtc: "Σεπ"
+    *: "Σεπ"
   </dest>
   <voice>
-    *: none
-    rtc: "Σεπτέμβριος"
+    *: "Σεπτέμβριος"
   </voice>
 </phrase>
 <phrase>
@@ -4254,16 +4053,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Oct"
+    *: "Oct"
   </source>
   <dest>
-    *: none
-    rtc: "Οκτ"
+    *: "Οκτ"
   </dest>
   <voice>
-    *: none
-    rtc: "Οκτώβριος"
+    *: "Οκτώβριος"
   </voice>
 </phrase>
 <phrase>
@@ -4271,16 +4067,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Nov"
+    *: "Nov"
   </source>
   <dest>
-    *: none
-    rtc: "Νοέ"
+    *: "Νοέ"
   </dest>
   <voice>
-    *: none
-    rtc: "Νοέμβριος"
+    *: "Νοέμβριος"
   </voice>
 </phrase>
 <phrase>
@@ -4288,16 +4081,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Dec"
+    *: "Dec"
   </source>
   <dest>
-    *: none
-    rtc: "Δεκ"
+    *: "Δεκ"
   </dest>
   <voice>
-    *: none
-    rtc: "Δεκέμβριος"
+    *: "Δεκέμβριος"
   </voice>
 </phrase>
 <phrase>
@@ -4414,7 +4204,7 @@
   </source>
   <dest>
     *: none
-    alarm: "Οθόνη αφύπνισης" 
+    alarm: "Οθόνη αφύπνισης"
   </dest>
   <voice>
     *: none
@@ -4444,7 +4234,7 @@
   user: core
   <source>
     *: none
-    alarm: "Waking Up In %d:%02d"
+    alarm: "Waking Up in %d:%02d"
   </source>
   <dest>
     *: none
@@ -4496,22 +4286,22 @@
   <source>
     *: none
     alarm: "PLAY=Set OFF=Cancel"
+    gigabeats: "SELECT=Set POWER=Cancel"
     ipod*: "SELECT=Set MENU=Cancel"
     iriverh10,iriverh10_5gb: "SELECT=Set PREV=Cancel"
-    gigabeats: "SELECT=Set POWER=Cancel"
-    vibe500: "OK=Set C=Cancel"
     mpiohd300: "ENTER=Set MENU=Cancel"
     sansafuzeplus: "SELECT=Set  BACK=Cancel"
+    vibe500: "OK=Set C=Cancel"
   </source>
   <dest>
     *: none
     alarm: "PLAY=Όρισε ΟFF=Ακύρωση"
+    gigabeats: "SELECT=Όρισε POWER=Ακύρωση"
     ipod*: "SELECT=Όρισε MENU=Ακύρωση"
     iriverh10,iriverh10_5gb: "SELECT=Όρισε PREV=Ακύρωση"
-    gigabeats: "SELECT=Όρισε POWER=Ακύρωση"
-    vibe500: "OK=Όρισε C=Ακύρωση"
     mpiohd300: "ENTER=Όρισε MENU=Ακύρωση"
     sansafuzeplus: "SELECT=Όρισε  BACK=Ακύρωση"
+    vibe500: "OK=Όρισε C=Ακύρωση"
   </dest>
   <voice>
     *: none
@@ -4616,20 +4406,6 @@
   </dest>
   <voice>
     *: "Διατήρηση λίστας προσφάτων σελιδοδεικτών;"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BOOKMARK_SETTINGS_UNIQUE_ONLY
-  desc: Save only on bookmark for each playlist in recent bookmarks
-  user: core
-  <source>
-    *: "Unique only"
-  </source>
-  <dest>
-    *: "Μοναδικοί μόνο"
-  </dest>
-  <voice>
-    *: "Μοναδικοί μόνο"
   </voice>
 </phrase>
 <phrase>
@@ -4777,13 +4553,13 @@
   desc: "talkbox" mode for directories + files
   user: core
   <source>
-    *: ".talk mp3 clip"
+    *: ".talk Clip"
   </source>
   <dest>
-    *: ".talk αρχείο mp3"
+    *: ".talk Αρχείο"
   </dest>
   <voice>
-    *: "τόκ αρχείο mp3"
+    *: "talk Αρχείο"
   </voice>
 </phrase>
 <phrase>
@@ -4903,13 +4679,13 @@
   desc: in the main menu
   user: core
   <source>
-    *: "Browse Themes"
+    *: "Browse Theme Files"
   </source>
   <dest>
-    *: "Περιήγηση θεμάτων"
+    *: "Περιήγηση αρχείων θεμάτων"
   </dest>
   <voice>
-    *: "Περιήγηση θεμάτων"
+    *: "Περιήγηση αρχείων θεμάτων"
   </voice>
 </phrase>
 <phrase>
@@ -5355,23 +5131,6 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_FM_SAVE_CHANGES
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    radio: ""
-  </source>
-  <dest>
-    *: none
-    radio: ""
-  </dest>
-  <voice>
-    *: none
-    radio: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_FM_REGION
   desc: fm tuner region setting
   user: core
@@ -5457,20 +5216,17 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_RECORDING_FORMAT
-  desc: audio format item in recording menu
+  id: LANG_FORMAT
+  desc: audio format
   user: core
   <source>
-    *: none
-    recording: "Format"
+    *: "Format"
   </source>
   <dest>
-    *: none
-    recording: "Τύπος"
+    *: "Τύπος"
   </dest>
   <voice>
-    *: none
-    recording: "Τύπος"
+    *: "Τύπος"
   </voice>
 </phrase>
 <phrase>
@@ -5513,15 +5269,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </source>
   <dest>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "Γουέιβ Πάκ"
+    recording: "Γουέιβ Πάκ"
   </voice>
 </phrase>
 <phrase>
@@ -5564,15 +5320,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "Bitrate"
+    recording: "Bitrate"
   </source>
   <dest>
     *: none
-    recording_swcodec: "Ρυθμός μετάδοσης"
+    recording: "Ρυθμός μετάδοσης"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "Ρυθμός μετάδοσης"
+    recording: "Ρυθμός μετάδοσης"
   </voice>
 </phrase>
 <phrase>
@@ -5615,15 +5371,15 @@
   user: core
   <source>
     *: none
-    recording,play_frequency: "Frequency"
+    play_frequency,recording: "Frequency"
   </source>
   <dest>
     *: none
-    recording,play_frequency: "Συχνότητα"
+    play_frequency,recording: "Συχνότητα"
   </dest>
   <voice>
     *: none
-    recording,play_frequency: "Συχνότητα"
+    play_frequency,recording: "Συχνότητα"
   </voice>
 </phrase>
 <phrase>
@@ -5632,7 +5388,7 @@
   user: core
   <source>
     *: none
-    recording: "(Same As Source)"
+    recording: "(Same as Source)"
   </source>
   <dest>
     *: none
@@ -5666,18 +5422,18 @@
   user: core
   <source>
     *: none
-    recording: "Microphone"
     iriverh100,iriverh120,iriverh300: "Internal Microphone"
+    recording: "Microphone"
   </source>
   <dest>
     *: none
-    recording: "Μικρόφωνο"
     iriverh100,iriverh120,iriverh300: "Εσωτερικό Μικρόφωνο"
+    recording: "Μικρόφωνο"
   </dest>
   <voice>
     *: none
-    recording: "Μικρόφωνο"
     iriverh100,iriverh120,iriverh300: "Εσωτερικό Μικρόφωνο"
+    recording: "Μικρόφωνο"
   </voice>
 </phrase>
 <phrase>
@@ -5703,15 +5459,15 @@
   user: core
   <source>
     *: none
-    recording,archosplayer: "Line In"
+    recording: "Line In"
   </source>
   <dest>
     *: none
-    recording,archosplayer: "Eίσοδος"
+    recording: "Eίσοδος"
   </dest>
   <voice>
     *: none
-    recording,archosplayer: "Eίσοδος"
+    recording: "Eίσοδος"
   </voice>
 </phrase>
 <phrase>
@@ -5890,7 +5646,7 @@
   user: core
   <source>
     *: none
-    recording: "Set As Recording Directory"
+    recording: "Set as Recording Directory"
   </source>
   <dest>
     *: none
@@ -6434,7 +6190,7 @@
 </phrase>
 <phrase>
   id: LANG_CATALOG
-  desc: in onplay menu
+  desc: in main menu and onplay menu
   user: core
   <source>
     *: "Playlist Catalogue"
@@ -6555,13 +6311,13 @@
   user: core
   <source>
     *: "Battery: %d%% %dh %dm"
-    archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondio*,iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "Batt: %d%% %dh %dm"
+    ipodmini1g,ipodmini2g,iriverh10: "Batt: %d%% %dh %dm"
+    iriverifp7xx: "%d%% %dh %dm"
   </source>
   <dest>
     *: "%d%% %dh %dm"
-    archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondio*,iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "Μπάτ: %d%% %dh %dm"
+    ipodmini1g,ipodmini2g,iriverh10: "Μπάτ: %d%% %dh %dm"
+    iriverifp7xx: "%d%% %dh %dm"
   </dest>
   <voice>
     *: "Επίπεδο μπαταρίας"
@@ -6600,16 +6356,16 @@
   desc: in info menu; name for internal disk with multivolume (keep short!)
   user: core
   <source>
-    *: none
-    multivolume: "Int:"
+    *: "Int:"
+    xduoox3: "mSD1:"
   </source>
   <dest>
-    *: none
-    multivolume: "Εσωτ."
+    *: "Εσωτ."
+    xduoox3: "mSD1:"
   </dest>
   <voice>
-    *: none
-    multivolume: "Εσωτερικός"
+    *: "Εσωτερικός"
+    xduoox3: "μάικρο Ες Ντι 1"
   </voice>
 </phrase>
 <phrase>
@@ -6618,21 +6374,24 @@
   user: core
   <source>
     *: none
-    multivolume: "HD1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "mSD:"
     archosondio*: "MMC:"
+    multivolume: "HD1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "mSD:"
+    xduoox3: "mSD2:"
   </source>
   <dest>
     *: none
-    multivolume: "HD1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "mSD:"
     archosondio*: "MMC:"
+    multivolume: "HD1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "mSD:"
+    xduoox3: "mSD2:"
   </dest>
   <voice>
     *: none
-    multivolume: "Έιτς Ντι 1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "μάικρο Ες Ντι"
     archosondio*: "Εμ Εμ Σι"
+    multivolume: "Έιτς Ντι 1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "μάικρο Ες Ντι"
+    xduoox3: "μάικρο Ες Ντι 2"
   </voice>
 </phrase>
 <phrase>
@@ -6892,7 +6651,7 @@
   desc: in playlist menu.
   user: core
   <source>
-    *: "Search In Playlist"
+    *: "Search in Playlist"
   </source>
   <dest>
     *: "Αναζήτηση στην λίστα αναπαραγωγής"
@@ -7108,7 +6867,7 @@
     *: "Τίτλος"
   </dest>
   <voice>
-    *: ""
+    *: "Τίτλος"
   </voice>
 </phrase>
 <phrase>
@@ -7122,7 +6881,7 @@
     *: "Καλλιτέχνης"
   </dest>
   <voice>
-    *: ""
+    *: "Καλλιτέχνης"
   </voice>
 </phrase>
 <phrase>
@@ -7136,7 +6895,7 @@
     *: "Άλμπουμ"
   </dest>
   <voice>
-    *: ""
+    *: "Άλμπουμ"
   </voice>
 </phrase>
 <phrase>
@@ -7150,7 +6909,7 @@
     *: "Αριθμός κομματιού"
   </dest>
   <voice>
-    *: ""
+    *: "Αριθμός κομματιού"
   </voice>
 </phrase>
 <phrase>
@@ -7164,7 +6923,7 @@
     *: "Είδος"
   </dest>
   <voice>
-    *: ""
+    *: "Είδος"
   </voice>
 </phrase>
 <phrase>
@@ -7178,7 +6937,7 @@
     *: "Χρονιά"
   </dest>
   <voice>
-    *: ""
+    *: "Χρονιά"
   </voice>
 </phrase>
 <phrase>
@@ -7192,7 +6951,7 @@
     *: "Μήκος"
   </dest>
   <voice>
-    *: ""
+    *: "Μήκος"
   </voice>
 </phrase>
 <phrase>
@@ -7206,7 +6965,7 @@
     *: "Λίστα αναπαραγωγής"
   </dest>
   <voice>
-    *: ""
+    *: "Λίστα αναπαραγωγής"
   </voice>
 </phrase>
 <phrase>
@@ -7220,7 +6979,7 @@
     *: "Ρυθμός μετάδοσης"
   </dest>
   <voice>
-    *: ""
+    *: "Ρυθμός μετάδοσης"
   </voice>
 </phrase>
 <phrase>
@@ -7234,7 +6993,7 @@
     *: "Καλλιτέχνης Άλμπουμ"
   </dest>
   <voice>
-    *: ""
+    *: "Καλλιτέχνης Άλμπουμ"
   </voice>
 </phrase>
 <phrase>
@@ -7248,7 +7007,7 @@
     *: "Αριθμός δίσκου"
   </dest>
   <voice>
-    *: ""
+    *: "Αριθμός δίσκου"
   </voice>
 </phrase>
 <phrase>
@@ -7262,7 +7021,7 @@
     *: "Σχόλειο"
   </dest>
   <voice>
-    *: ""
+    *: "Σχόλειο"
   </voice>
 </phrase>
 <phrase>
@@ -7270,13 +7029,13 @@
   desc: in browse_id3
   user: core
   <source>
-    *: " (VBR)"
+    *: "(VBR)"
   </source>
   <dest>
-    *: " (VBR)"
+    *: "(VBR)"
   </dest>
   <voice>
-    *: ""
+    *: "VBR"
   </voice>
 </phrase>
 <phrase>
@@ -7290,7 +7049,7 @@
     *: "Συχνότητα"
   </dest>
   <voice>
-    *: ""
+    *: "Συχνότητα"
   </voice>
 </phrase>
 <phrase>
@@ -7304,7 +7063,7 @@
     *: "Ενίσχυση κομματιού"
   </dest>
   <voice>
-    *: ""
+    *: "Ενίσχυση κομματιού"
   </voice>
 </phrase>
 <phrase>
@@ -7318,7 +7077,7 @@
     *: "Ενίσχυση άλμπουμ"
   </dest>
   <voice>
-    *: ""
+    *: "Ενίσχυση άλμπουμ"
   </voice>
 </phrase>
 <phrase>
@@ -7332,7 +7091,7 @@
     *: "Θέση"
   </dest>
   <voice>
-    *: ""
+    *: "Θέση"
   </voice>
 </phrase>
 <phrase>
@@ -7340,13 +7099,13 @@
   desc: in tag viewer
   user: core
   <source>
-    *: "<No Info>"
+    *: "[No Info]"
   </source>
   <dest>
-    *: "<Χωρίς πληροφορίες>"
+    *: "[Χωρίς πληροφορίες]"
   </dest>
   <voice>
-    *: ""
+    *: "Χωρίς πληροφορίες"
   </voice>
 </phrase>
 <phrase>
@@ -7523,7 +7282,7 @@
   user: core
   <source>
     *: none
-    lcd_non-mono: "Set As Backdrop"
+    lcd_non-mono: "Set as Backdrop"
   </source>
   <dest>
     *: none
@@ -7532,40 +7291,6 @@
   <voice>
     *: none
     lcd_non-mono: "Χρησιμοποίηση ως φόντο"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BACKDROP_LOADED
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    lcd_non-mono: ""
-  </source>
-  <dest>
-    *: none
-    lcd_non-mono: ""
-  </dest>
-  <voice>
-    *: none
-    lcd_non-mono: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BACKDROP_FAILED
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    lcd_non-mono: ""
-  </source>
-  <dest>
-    *: none
-    lcd_non-mono: ""
-  </dest>
-  <voice>
-    *: none
-    lcd_non-mono: ""
   </voice>
 </phrase>
 <phrase>
@@ -7947,21 +7672,23 @@
   user: core
   <source>
     *: none
-    recording: "The disk is full. Press OFF to continue."
-    iriverh100,iriverh120,iriverh300: "The disk is full. Press STOP to continue."
     iaudiom5,iaudiox5: "The disk is full. Press POWER to continue."
-    sansae200*,sansac200*,vibe500: "The disk is full. Press PREV to continue."
+    iriverh100,iriverh120,iriverh300: "The disk is full. Press STOP to continue."
+    recording: "The disk is full. Press OFF to continue."
+    samsungyh*: "Disk full. Press LEFT to continue."
+    sansac200*,sansae200*,vibe500: "The disk is full. Press PREV to continue."
   </source>
   <dest>
     *: none
-    recording: "Ο δίσκος είναι γεμάτος. Πατήστε OFF για συνέχεια."
-    iriverh100,iriverh120,iriverh300: "Ο δίσκος είναι γεμάτος. Πατήστε STOP για συνέχεια."
     iaudiom5,iaudiox5: "Ο δίσκος είναι γεμάτος. Πατήστε POWER για συνέχεια.."
-    sansae200*,sansac200*,vibe500: "Ο δίσκος είναι γεμάτος. Πατήστε PREV για συνέχεια."
+    iriverh100,iriverh120,iriverh300: "Ο δίσκος είναι γεμάτος. Πατήστε STOP για συνέχεια."
+    recording: "Ο δίσκος είναι γεμάτος. Πατήστε OFF για συνέχεια."
+    samsungyh*: "Ο δίσκος είναι γεμάτος. Πατήστε LEFT για συνέχεια."
+    sansac200*,sansae200*,vibe500: "Ο δίσκος είναι γεμάτος. Πατήστε PREV για συνέχεια."
   </dest>
   <voice>
     *: none
-    recording,iriverh100,iriverh120,iriverh300,iaudiom5,iaudiox5,sansae200*,sansac200*: ""
+    iaudiom5,iaudiox5,iriverh100,iriverh120,iriverh300,recording,sansac200*,sansae200*: ""
   </voice>
 </phrase>
 <phrase>
@@ -8049,23 +7776,21 @@
   user: core
   <source>
     *: "OFF to abort"
-    archosplayer,iriverh100,iriverh120,iriverh300: "STOP to abort"
-    ipod*: "PLAY/PAUSE to abort"
-    iaudiox5,iaudiom5: "Long PLAY to abort"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,vibe500: "PREV to abort"
-    gigabeats: "BACK to abort"
     gigabeatfx: "POWER to abort"
-    sansafuzeplus: "BACK to abort"
+    gigabeats,sansafuzeplus: "BACK to abort"
+    iaudiom5,iaudiox5: "Long PLAY to abort"
+    ipod*: "PLAY/PAUSE to abort"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "PREV to abort"
+    iriverh100,iriverh120,iriverh300: "STOP to abort"
   </source>
   <dest>
     *: "OFF για ακύρωση"
-    archosplayer,iriverh100,iriverh120,iriverh300: "STOP για ακύρωση"
-    ipod*: "PLAY/PAUSE για ακύρωση"
-    iaudiox5,iaudiom5: "Long PLAY για ακύρωση"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,vibe500: "PREV για ακύρωση"
-    gigabeats: "BACK για ακύρωση"
     gigabeatfx: "POWER για ακύρωση"
-    sansafuzeplus: "BACK για ακύρωση"
+    gigabeats,sansafuzeplus: "BACK για ακύρωση"
+    iaudiom5,iaudiox5: "Long PLAY για ακύρωση"
+    ipod*: "PLAY/PAUSE για ακύρωση"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "PREV για ακύρωση"
+    iriverh100,iriverh120,iriverh300: "STOP για ακύρωση"
   </dest>
   <voice>
     *: ""
@@ -8316,48 +8041,6 @@
   </dest>
   <voice>
     *: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_KILOBYTE
-  desc: a unit postfix, also voiced
-  user: core
-  <source>
-    *: "KB"
-  </source>
-  <dest>
-    *: "KB"
-  </dest>
-  <voice>
-    *: "κίλο μπάιτ"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_MEGABYTE
-  desc: a unit postfix, also voiced
-  user: core
-  <source>
-    *: "MB"
-  </source>
-  <dest>
-    *: "MB"
-  </dest>
-  <voice>
-    *: "μέγκα μπάιτ"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_GIGABYTE
-  desc: a unit postfix, also voiced
-  user: core
-  <source>
-    *: "GB"
-  </source>
-  <dest>
-    *: "GB"
-  </dest>
-  <voice>
-    *: "γίγκα μπάιτ"
   </voice>
 </phrase>
 <phrase>
@@ -9617,7 +9300,7 @@
     *: ""
   </source>
   <dest>
-     *: ""
+    *: ""
   </dest>
   <voice>
     *: "κιούχιτ"
@@ -9638,20 +9321,20 @@
   </voice>
 </phrase>
 <phrase>
-  id: VOICE_CURRENT_TIME
-  desc: spoken only, for wall clock announce
+  id: LANG_CURRENT_TIME
+  desc: for wall clock announce
   user: core
   <source>
     *: none
-    rtc: ""
+    rtc: "Current Time"
   </source>
   <dest>
     *: none
-    rtc: ""
+    rtc: "Τρέχουσα ώρα"
   </dest>
   <voice>
     *: none
-    rtc: "Τρέχουσα ώρα:"
+    rtc: "Τρέχουσα ώρα"
   </voice>
 </phrase>
 <phrase>
@@ -9659,16 +9342,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Edit mode: %s %s"
+    *: "Edit mode: %s %s"
   </source>
   <dest>
-    *: none
-    swcodec: "Τρόπος επεξεργασίας: %s %s"
+    *: "Τρόπος επεξεργασίας: %s %s"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -9676,16 +9356,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Cutoff"
+    *: "Cutoff"
   </source>
   <dest>
-    *: none
-    swcodec: "Αποκοπή"
+    *: "Αποκοπή"
   </dest>
   <voice>
-    *: none
-    swcodec: "Συχνότητα αποκοπής"
+    *: "Συχνότητα αποκοπής"
   </voice>
 </phrase>
 <phrase>
@@ -9693,16 +9370,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Gain"
+    *: "Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "Gain"
+    *: "Gain"
   </dest>
   <voice>
-    *: none
-    swcodec: "Ενίσχυση"
+    *: "Ενίσχυση"
   </voice>
 </phrase>
 <phrase>
@@ -9710,16 +9384,13 @@
   desc: in wps F2 pressed
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Mode:"
+    *: "Mode:"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Mode:"
+    *: "Mode:"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -10010,7 +9681,7 @@
     *: "Εργασία"
   </dest>
   <voice>
-    *: ""
+    *: "Εργασία"
   </voice>
 </phrase>
 <phrase>
@@ -10074,16 +9745,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "ακριβώς"
+    *: "ακριβώς"
   </voice>
 </phrase>
 <phrase>
@@ -10091,16 +9759,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "μετά μεσημβρίας"
+    *: "μετά μεσημβρίας"
   </voice>
 </phrase>
 <phrase>
@@ -10108,16 +9773,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "πρό μεσημβρίας"
+    *: "πρό μεσημβρίας"
   </voice>
 </phrase>
 <phrase>
@@ -10125,16 +9787,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "μηδέν"
+    *: "μηδέν"
   </voice>
 </phrase>
 <phrase>
@@ -10394,15 +10053,15 @@
   user: core
   <source>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Bass Cutoff"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Bass Cutoff"
   </source>
   <dest>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Αποκοπή μπάσων"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Αποκοπή μπάσων"
   </dest>
   <voice>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Αποκοπή μπάσων"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Αποκοπή μπάσων"
   </voice>
 </phrase>
 <phrase>
@@ -10411,15 +10070,15 @@
   user: core
   <source>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Treble Cutoff"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Treble Cutoff"
   </source>
   <dest>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Αποκοπή πρίμων"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Αποκοπή πρίμων"
   </dest>
   <voice>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Αποκοπή πρίμων"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Αποκοπή πρίμων"
   </voice>
 </phrase>
 <phrase>
@@ -10462,15 +10121,15 @@
   user: core
   <source>
     *: none
-    gigabeatfx,sansafuzeplus: "Touchpad Sensitivity"
+    fiiom3k,gigabeatfx,sansafuzeplus: "Touchpad Sensitivity"
   </source>
   <dest>
     *: none
-    gigabeatfx,sansafuzeplus: "Ευαισθησία πινακίδας αφής"
+    fiiom3k,gigabeatfx,sansafuzeplus: "Ευαισθησία πινακίδας αφής"
   </dest>
   <voice>
     *: none
-    gigabeatfx,sansafuzeplus: "Ευαισθησία πινακίδας αφής"
+    fiiom3k,gigabeatfx,sansafuzeplus: "Ευαισθησία πινακίδας αφής"
   </voice>
 </phrase>
 <phrase>
@@ -10517,13 +10176,13 @@
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_RANDOM
-  desc: "<Random>" entry in tag browser
+  desc: "[Random]" entry in tag browser
   user: core
   <source>
-    *: "<Random>"
+    *: "[Random]"
   </source>
   <dest>
-    *: "<Τυχαία>"
+    *: "[Τυχαία]"
   </dest>
   <voice>
     *: "Τυχαία"
@@ -10552,7 +10211,7 @@
   user: core
   <source>
     *: none
-    recording: "Stop Recording And Shutdown"
+    recording: "Stop Recording and Shutdown"
   </source>
   <dest>
     *: none
@@ -10613,16 +10272,13 @@
   desc: in keyclick settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Keyclick"
+    *: "Keyclick"
   </source>
   <dest>
-    *: none
-    swcodec: "Κλικ κουμπιών"
+    *: "Κλικ κουμπιών"
   </dest>
   <voice>
-    *: none
-    swcodec: "Κλικ κουμπιών"
+    *: "Κλικ κουμπιών"
   </voice>
 </phrase>
 <phrase>
@@ -10799,7 +10455,7 @@
 </phrase>
 <phrase>
   id: VOICE_OK
-  desc: spoken only, On exiting a context, specifically the quick screen
+  desc: spoken only, on exiting a context, specifically the quick screen
   user: core
   <source>
     *: ""
@@ -10816,16 +10472,13 @@
   desc: in keyclick settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Keyclick Repeats"
+    *: "Keyclick Repeats"
   </source>
   <dest>
-    *: none
-    swcodec: "Επαναλαμβανόμενο κλικ κουμπιών"
+    *: "Επαναλαμβανόμενο κλικ κουμπιών"
   </dest>
   <voice>
-    *: none
-    swcodec: "Επαναλαμβανόμενο κλικ κουμπιών"
+    *: "Επαναλαμβανόμενο κλικ κουμπιών"
   </voice>
 </phrase>
 <phrase>
@@ -10851,15 +10504,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "Mono Left + Right"
+    recording: "Mono Left + Right"
   </source>
   <dest>
     *: none
-    recording_swcodec: "Μονοφωνικό αριστερά + δεξιά"
+    recording: "Μονοφωνικό αριστερά + δεξιά"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "Μονοφωνικό αριστερά συν δεξιά"
+    recording: "Μονοφωνικό αριστερά συν δεξιά"
   </voice>
 </phrase>
 <phrase>
@@ -10947,15 +10600,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "Mono mode"
+    recording: "Mono mode"
   </source>
   <dest>
     *: none
-    recording_swcodec: "Μονοφωνικός τρόπος"
+    recording: "Μονοφωνικός τρόπος"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "Μονοφωνικός τρόπος"
+    recording: "Μονοφωνικός τρόπος"
   </voice>
 </phrase>
 <phrase>
@@ -11135,7 +10788,7 @@
 </phrase>
 <phrase>
   id: LANG_FILESIZE
-  desc: in record timesplit options and in track information viewer 
+  desc: in record timesplit options and in track information viewer
   user: core
   <source>
     *: "Filesize"
@@ -11145,5 +10798,4782 @@
   </dest>
   <voice>
     *: "Μέγεθος αρχείου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_RATIO
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Ratio"
+  </source>
+  <dest>
+    *: "Αναλογία"
+  </dest>
+  <voice>
+    *: "Αναλογία"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SET_AS_PLAYLISTCAT_DIR
+  desc: used in the onplay menu to set a playlist catalogue dir
+  user: core
+  <source>
+    *: "Set as Playlist Catalogue Directory"
+  </source>
+  <dest>
+    *: "Ορισμός ως καταλόγου λιστών αναπαραγωγής"
+  </dest>
+  <voice>
+    *: "Ορισμός ως καταλόγου λιστών αναπαραγωγής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_RESUME_REWIND
+  desc: in playback settings menu
+  user: core
+  <source>
+    *: "Rewind Before Resume"
+  </source>
+  <dest>
+    *: "Επαναφορά πριν τη συνέχιση"
+  </dest>
+  <voice>
+    *: "Επαναφορά πριν τη συνέχιση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SLEEP_TIMER_CANCEL_CURRENT
+  desc: shown instead of sleep timer when it's running
+  user: core
+  <source>
+    *: "Cancel Sleep Timer"
+  </source>
+  <dest>
+    *: "Ακύρωση χρονοδιακόπτη ύπνου"
+  </dest>
+  <voice>
+    *: "Ακύρωση χρονοδιακόπτη ύπνου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DEADZONE
+  desc: touchpad deadzone setting
+  user: core
+  <source>
+    *: none
+    sansafuzeplus: "Touchpad Dead Zone"
+  </source>
+  <dest>
+    *: none
+    sansafuzeplus: "Κατάσταση νέκρωσης της οθόνης αφής"
+  </dest>
+  <voice>
+    *: none
+    sansafuzeplus: "Κατάσταση νέκρωσης της οθόνης αφής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SURROUND_FX1
+  desc: in sound settings
+  user: core
+  <source>
+    *: "f(x1)"
+  </source>
+  <dest>
+    *: "f(x1)"
+  </dest>
+  <voice>
+    *: "f(x1)"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STATUSBAR_CUSTOM
+  desc: if this translation is compatible with LANG_CHANNEL_CUSTOM, then please use the same translation. it can be combined later then
+  user: core
+  <source>
+    *: "Custom"
+  </source>
+  <dest>
+    *: "Προσαρμοσμένο"
+  </dest>
+  <voice>
+    *: "Προσαρμοσμένο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TOUCHSCREEN_MODE
+  desc: in Settings -> General -> Display -> Touchscreen Settings
+  user: core
+  <source>
+    *: none
+    touchscreen: "Touchscreen Mode"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "Λειτουργία οθόνης αφής"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "Λειτουργία οθόνης αφής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AFR
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Auditory Fatigue Reduction"
+  </source>
+  <dest>
+    *: "Auditory Fatigue Reduction"
+  </dest>
+  <voice>
+    *: "Auditory Fatigue Reduction"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_LIST_LINE_PADDING
+  desc: list padding, in display settings
+  user: core
+  <source>
+    *: none
+    touchscreen: "Line Padding in Lists"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "Line Padding in Lists"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "Line Padding in Lists"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MORSE_INPUT
+  desc: in Settings -> System
+  user: core
+  <source>
+    *: none
+    morse_input: "Use Morse Code Input"
+  </source>
+  <dest>
+    *: none
+    morse_input: "Χρήση της εισόδου κώδικα Morse"
+  </dest>
+  <voice>
+    *: none
+    morse_input: "Χρήση της εισόδου κώδικα Morse"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FM_OTHER
+  desc: Catch-all FM region. Select if none of the others work
+  user: core
+  <source>
+    *: none
+    radio: "Other"
+  </source>
+  <dest>
+    *: none
+    radio: "Άλλο"
+  </dest>
+  <voice>
+    *: none
+    radio: "Άλλο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_REMOTE_SCREEN
+  desc: in the main menu
+  user: core
+  <source>
+    *: none
+    remote: "Remote Screen"
+  </source>
+  <dest>
+    *: none
+    remote: "Οθόνη χειριστηρίου"
+  </dest>
+  <voice>
+    *: none
+    remote: "Οθόνη χειριστηρίου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_OF
+  desc: Shown in WPS: X of Y (tracks)
+  user: core
+  <source>
+    *: "of"
+  </source>
+  <dest>
+    *: "Από"
+  </dest>
+  <voice>
+    *: "Από"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CURRENT_PLAYLIST
+  desc: Used when you need to say playlist, also voiced
+  user: core
+  <source>
+    *: "Current Playlist"
+  </source>
+  <dest>
+    *: "Τρέχουσα λίστα αναπαραγωγής"
+  </dest>
+  <voice>
+    *: "Τρέχουσα λίστα αναπαραγωγής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_RATIO_10
+  desc: in sound settings
+  user: core
+  <source>
+    *: "10:1"
+  </source>
+  <dest>
+    *: "10:1"
+  </dest>
+  <voice>
+    *: "10 σε 1"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KBD_OK
+  desc: in keyboard
+  user: core
+  <source>
+    *: none
+    touchscreen: "OK"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "OK"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "OK"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ONPLAY_PICTUREFLOW
+  desc: Onplay pictureflow
+  user: core
+  <source>
+    *: "PictureFlow"
+  </source>
+  <dest>
+    *: "PictureFlow"
+  </dest>
+  <voice>
+    *: "open picture flow"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HW_EQ_WIDTH_WIDE
+  desc: in sound_menu, hardware equalizer tone controls wide bandwidth setting
+  user: core
+  <source>
+    *: none
+    gigabeats,samsungypr1: "Wide"
+  </source>
+  <dest>
+    *: none
+    gigabeats,samsungypr1: "Wide"
+  </dest>
+  <voice>
+    *: none
+    gigabeats,samsungypr1: "Wide"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AUTORESUME
+  desc: resume settings menu
+  user: core
+  <source>
+    *: "Automatic Resume"
+  </source>
+  <dest>
+    *: "Αυτόματη επαναφορά"
+  </dest>
+  <voice>
+    *: "Αυτόματη επαναφορά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CROSSFEED_CUSTOM
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Custom"
+  </source>
+  <dest>
+    *: "Προσαρμοσμένο"
+  </dest>
+  <voice>
+    *: "Προσαρμοσμένο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYBACK_RATE
+  desc: "rate" in pitch screen
+  user: core
+  <source>
+    *: none
+    pitchscreen: "Rate"
+  </source>
+  <dest>
+    *: none
+    pitchscreen: "Ταχύτητα"
+  </dest>
+  <voice>
+    *: none
+    pitchscreen: "Ταχύτητα"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SKIP_OUTRO
+  desc: skipping to the 5 seconds before the end of a track
+  user: core
+  <source>
+    *: "Skip to Outro"
+  </source>
+  <dest>
+    *: "Μεταπήδηση στο τέλος"
+  </dest>
+  <voice>
+    *: "Μεταπήδηση στο τέλος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HW_EQ_TONE_CONTROLS_ADVANCED
+  desc: in sound_menu, advanced settings for hardware equalizer tone controls
+  user: core
+  <source>
+    *: none
+    gigabeats,samsungypr1: "Advanced Tone Control Settings"
+  </source>
+  <dest>
+    *: none
+    gigabeats,samsungypr1: "Ρυθμίσης ελέγχου τονικότητας για προχωρημένους"
+  </dest>
+  <voice>
+    *: none
+    gigabeats,samsungypr1: "Ρυθμίσης ελέγχου τονικότητας για προχωρημένους"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEYPRESS_RESTARTS_SLEEP_TIMER
+  desc: whether to restart running sleep timer on keypress
+  user: core
+  <source>
+    *: "Restart Sleep Timer on Keypress"
+  </source>
+  <dest>
+    *: "Επανεκίνηση χρονοδιακόπτη ύπνου με το πάτημα πλήκτρου"
+  </dest>
+  <voice>
+    *: "Επανεκίνηση χρονοδιακόπτη ύπνου με το πάτημα πλήκτρου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MOUSE_MODE
+  desc: in settings_menu
+  user: core
+  <source>
+    *: none
+    usb_hid: "Mouse"
+  </source>
+  <dest>
+    *: none
+    usb_hid: "Ποντίκι"
+  </dest>
+  <voice>
+    *: none
+    usb_hid: "Ποντίκι"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_QUEUE_LAST_SHUFFLED
+  desc: in onplay menu.  queue a playlist randomly at end of dynamic playlist
+  user: core
+  <source>
+    *: "Queue Last Shuffled"
+  </source>
+  <dest>
+    *: "Queue Last Shuffled"
+  </dest>
+  <voice>
+    *: "Queue Last Shuffled"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MULTIMEDIA_MODE
+  desc: in settings_menu
+  user: core
+  <source>
+    *: none
+    usb_hid: "Multimedia"
+  </source>
+  <dest>
+    *: none
+    usb_hid: "Πολυμέσα"
+  </dest>
+  <voice>
+    *: none
+    usb_hid: "Πολυμέσα"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PBE
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Perceptual Bass Enhancement"
+  </source>
+  <dest>
+    *: "Ενίσχυση μπάσων"
+  </dest>
+  <voice>
+    *: "Ενίσχυση μπάσων"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_RIGHT
+  desc: Generic use of 'right'
+  user: core
+  <source>
+    *: "Right"
+  </source>
+  <dest>
+    *: "Δεξιά"
+  </dest>
+  <voice>
+    *: "Δεξιά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DEPTH_3D
+  desc: in sound_menu, amount of 3D enhancement effect
+  user: core
+  <source>
+    *: none
+    depth_3d: "3-D Enhancement"
+  </source>
+  <dest>
+    *: none
+    depth_3d: "Βελτίωση ήχου 3-D "
+  </dest>
+  <voice>
+    *: none
+    depth_3d: "Βελτίωση ήχου 3-D"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_EXT_SBS
+  desc: spoken only, for file extension
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Εμφάνιση γραμμής κατάστασης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SURROUND_METHOD2
+  desc: in sound settings
+  user: core
+  <source>
+    *: "SIDE ONLY"
+  </source>
+  <dest>
+    *: "SIDE ONLY"
+  </dest>
+  <voice>
+    *: "SIDE ONLY"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USB_MODE_CHARGE
+  desc: in Settings -> General -> System -> USB Mode: Charge Only
+  user: core
+  <source>
+    *: "Charge Only"
+  </source>
+  <dest>
+    *: "Μόνο φόρτιση"
+  </dest>
+  <voice>
+    *: "Μόνο φόρτιση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ACTION_DISABLE_TOUCH
+  desc: Softlock behaviour setting
+  user: core
+  <source>
+    *: "Disable Touch"
+  </source>
+  <dest>
+    *: "Απενεργοποίηση αφής"
+  </dest>
+  <voice>
+    *: "Απενεργοποίηση αφής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SLEEP_TIMER_START_CURRENT
+  desc: shown when a sleep timer isn't running
+  user: core
+  <source>
+    *: "Start Sleep Timer"
+  </source>
+  <dest>
+    *: "Έναρξη χρονοδιακόπτη ύπνου"
+  </dest>
+  <voice>
+    *: "Έναρξη χρονοδιακόπτη ύπνου"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_EXT_RSBS
+  desc: spoken only, for file extension
+  user: core
+  <source>
+    *: none
+    remote: ""
+  </source>
+  <dest>
+    *: none
+    remote: ""
+  </dest>
+  <voice>
+    *: none
+    remote: "Εμφάνιση γραμμής κατάστασης στο χειριστήριο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AUTO
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Auto"
+  </source>
+  <dest>
+    *: "Αυτόματο"
+  </dest>
+  <voice>
+    *: "Αυτόματο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ACTION_DISABLE_EXT_POWER
+  desc: Backlight behaviour setting
+  user: core
+  <source>
+    *: "Disable on External Power"
+  </source>
+  <dest>
+    *: "Απενεργοποίηση σε εξωτερική τροφοδωσία"
+  </dest>
+  <voice>
+    *: "Απενεργοποίηση σε εξωτερική τροφοδωσία"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SEMITONE
+  desc:
+  user: core
+  <source>
+    *: none
+    pitchscreen: "Semitone"
+  </source>
+  <dest>
+    *: none
+    pitchscreen: "Semitone"
+  </dest>
+  <voice>
+    *: none
+    pitchscreen: "Semitone"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_KNEE
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Knee"
+  </source>
+  <dest>
+    *: "Knee"
+  </dest>
+  <voice>
+    *: "Knee"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ACTION_DISABLE_UNMAPPED
+  desc: Backlight behaviour setting
+  user: core
+  <source>
+    *: "Disable Unmapped Keys"
+  </source>
+  <dest>
+    *: "Απενεργοποίηση άχρηστων πλήκτρων"
+  </dest>
+  <voice>
+    *: "Απενεργοποίηση άχρηστων πλήκτρων"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_SELECTIVE
+  desc: Backlight behaviour setting
+  user: core
+  <source>
+    *: "Backlight Exemptions"
+  </source>
+  <dest>
+    *: "Επιλογή Φωτισμού"
+  </dest>
+  <voice>
+    *: "Επιλογή Φωτισμού"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_RATIO_6
+  desc: in sound settings
+  user: core
+  <source>
+    *: "6:1"
+  </source>
+  <dest>
+    *: "6:1"
+  </dest>
+  <voice>
+    *: "6 σε 1"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_RESET_PLAYLISTCAT_DIR
+  desc:
+  user: core
+  <source>
+    *: "Reset Playlist Catalogue Directory"
+  </source>
+  <dest>
+    *: "Επαναφορά του καταλόγου λιστών αναπαραγωγής"
+  </dest>
+  <voice>
+    *: "Επαναφορά του καταλόγου λιστών αναπαραγωγής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TAGNAVI_UNTAGGED
+  desc: "[untagged]" entry in tag browser
+  user: core
+  <source>
+    *: "[Untagged]"
+  </source>
+  <dest>
+    *: "[Χωρίς ετικέτα]"
+  </dest>
+  <voice>
+    *: "Χωρίς ετικέτα"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_RADIOSCREEN
+  desc: in the theme menu
+  user: core
+  <source>
+    *: none
+    radio: "Radio Screen"
+  </source>
+  <dest>
+    *: none
+    radio: "Οθόνη ραδιοφώνου"
+  </dest>
+  <voice>
+    *: none
+    radio: "Οθόνη ραδιοφώνου"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_EXT_RFMS
+  desc: spoken only, for file extension
+  user: core
+  <source>
+    *: none
+    radio_remote: ""
+  </source>
+  <dest>
+    *: none
+    radio_remote: ""
+  </dest>
+  <voice>
+    *: none
+    radio_remote: "Εμφάνιση οθόνης ραδιοφώνου στο χειριστήριο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEYCLICK_HARDWARE
+  desc: in keyclick settings menu
+  user: core
+  <source>
+    *: none
+    hardware_click: "Speaker Keyclick"
+  </source>
+  <dest>
+    *: none
+    hardware_click: "Ήχος κουμπιών στο μεγάφωνο"
+  </dest>
+  <voice>
+    *: none
+    hardware_click: "Ήχος κουμπιών στο μεγάφωνο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TIMESTRETCH
+  desc: timestretch enable
+  user: core
+  <source>
+    *: "Timestretch"
+  </source>
+  <dest>
+    *: "Timestretch"
+  </dest>
+  <voice>
+    *: "Timestretch"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USB_HID
+  desc: in settings_menu
+  user: core
+  <source>
+    *: none
+    usb_hid: "USB HID"
+  </source>
+  <dest>
+    *: none
+    usb_hid: "USB HID"
+  </dest>
+  <voice>
+    *: none
+    usb_hid: "Συσκευή ελέγχου USB"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_LEFT
+  desc: Generic use of 'left'
+  user: core
+  <source>
+    *: "Left"
+  </source>
+  <dest>
+    *: "Αριστερά"
+  </dest>
+  <voice>
+    *: "Αριστερά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HW_EQ_GAIN
+  desc: in sound_menu, hardware equalizer tone controls filter gain
+  user: core
+  <source>
+    *: none
+    gigabeats,samsungypr1: "Band %d Gain"
+  </source>
+  <dest>
+    *: none
+    gigabeats,samsungypr1: "Band %d Gain"
+  </dest>
+  <voice>
+    *: none
+    gigabeats,samsungypr1: "Band Gain"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_THRESHOLD
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Threshold"
+  </source>
+  <dest>
+    *: "Threshold"
+  </dest>
+  <voice>
+    *: "Threshold"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KBD_DELETE
+  desc: in keyboard
+  user: core
+  <source>
+    *: none
+    touchscreen: "Del"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "Διαγραφή"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "Διαγραφή"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TOUCHSCREEN_POINT
+  desc: in Settings -> General -> Display -> Touchscreen Settings
+  user: core
+  <source>
+    *: none
+    touchscreen: "Absolute Point"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "Absolute Point"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "Absolute Point"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SAVE_CHANGES
+  desc: When you try to exit screens to confirm save
+  user: core
+  <source>
+    *: "Save Changes?"
+  </source>
+  <dest>
+    *: "Αποθήκευση αλλαγών;"
+  </dest>
+  <voice>
+    *: "Αποθήκευση αλλαγών;"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STATUSBAR_TOP
+  desc: in Settings -> General -> Display -> statusbar
+  user: core
+  <source>
+    *: "Top"
+  </source>
+  <dest>
+    *: "Κορυφή"
+  </dest>
+  <voice>
+    *: "Κορυφή"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SHORTCUTS
+  desc: Title in the shortcuts menu
+  user: core
+  <source>
+    *: "Shortcuts"
+  </source>
+  <dest>
+    *: "Συντομεύσεις"
+  </dest>
+  <voice>
+    *: "Συντομεύσεις"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_VOLUME_LIMIT
+  desc: in sound_settings
+  user: core
+  <source>
+    *: "Maximum Volume Limit"
+  </source>
+  <dest>
+    *: "Όριο μέγιστης έντασης"
+  </dest>
+  <voice>
+    *: "Όριο μέγιστης έντασης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_RATIO_2
+  desc: in sound settings
+  user: core
+  <source>
+    *: "2:1"
+  </source>
+  <dest>
+    *: "2:1"
+  </dest>
+  <voice>
+    *: "2 σε 1"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HOTKEY
+  desc: hotkey menu
+  user: core
+  <source>
+    *: none
+    hotkey: "Hotkey"
+  </source>
+  <dest>
+    *: none
+    hotkey: "Πλήκτρο"
+  </dest>
+  <voice>
+    *: none
+    hotkey: "Πλήκτρο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TOUCHSCREEN_CALIBRATE
+  desc: in Settings -> General -> Display -> Touchscreen Settings
+  user: core
+  <source>
+    *: none
+    touchscreen: "Calibrate"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "Calibrate"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "Calibrate"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SELECT_FOLDER
+  desc: in settings_menu
+  user: core
+  <source>
+    *: "Select one or more directories"
+  </source>
+  <dest>
+    *: "Επιλογή ενός ή περισσότερων φακέλων"
+  </dest>
+  <voice>
+    *: "Επιλογή ενός ή περισσότερων φακέλων"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HW_EQ_FREQUENCY
+  desc: in sound_menu, hardware equalizer tone controls shelf filter cutoff frequency
+  user: core
+  <source>
+    *: none
+    gigabeats,samsungypr1: "Band %d Frequency"
+  </source>
+  <dest>
+    *: none
+    gigabeats,samsungypr1: "Ρύθμιση %d συχνότητα"
+  </dest>
+  <voice>
+    *: none
+    gigabeats,samsungypr1: "Συχνότητα ρύθμισης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SURROUND
+  desc: in the sound settings menu
+  user: core
+  <source>
+    *: "Haas Surround"
+  </source>
+  <dest>
+    *: "Haas Surround"
+  </dest>
+  <voice>
+    *: "Haas Surround"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_HARD_KNEE
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Hard Knee"
+  </source>
+  <dest>
+    *: "Hard Knee"
+  </dest>
+  <voice>
+    *: "Hard Knee"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_RESET_START_DIR
+  desc: reset the browser start directory
+  user: core
+  <source>
+    *: "Start File Browser at /"
+  </source>
+  <dest>
+    *: "Έναρξη περιηγητή αρχείων σε"
+  </dest>
+  <voice>
+    *: "Έναρξη περιηγητή αρχείων στον κύριο κατάλογο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USB_MODE
+  desc: in Settings -> General -> System -> USB
+  user: core
+  <source>
+    *: "USB Mode"
+  </source>
+  <dest>
+    *: "Λειτουργία USB"
+  </dest>
+  <voice>
+    *: "Λειτουργία USB"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FILTER_ROLL_OFF
+  desc: in sound settings
+  user: core
+  <source>
+    *: none
+    filter_roll_off: "DAC filter roll-off"
+  </source>
+  <dest>
+    *: none
+    filter_roll_off: "DAC filter roll-off"
+  </dest>
+  <voice>
+    *: none
+    filter_roll_off: "DAC filter roll-off"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Compressor"
+  </source>
+  <dest>
+    *: "Συμπιεστής"
+  </dest>
+  <voice>
+    *: "Συμπιεστής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STATUSBAR_BOTTOM
+  desc: in Settings -> General -> Display -> statusbar
+  user: core
+  <source>
+    *: "Bottom"
+  </source>
+  <dest>
+    *: "Κάτω μέρος"
+  </dest>
+  <voice>
+    *: "Κάτω μέρος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FORCE
+  desc: alternative to yes/no for tristate settings
+  user: core
+  <source>
+    *: "Force"
+  </source>
+  <dest>
+    *: "Εξαναγκασμός"
+  </dest>
+  <voice>
+    *: "Εξαναγκασμός"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ACTION_ENABLED
+  desc: Selective Actions
+  user: core
+  <source>
+    *: "Enabled"
+  </source>
+  <dest>
+    *: "Ενεργοποιημένο"
+  </dest>
+  <voice>
+    *: "Ενεργοποιημένο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NEXT_TRACK
+  desc: Shown in WPS
+  user: core
+  <source>
+    *: "Next Track:"
+  </source>
+  <dest>
+    *: "Επόμενο κομμάτι"
+  </dest>
+  <voice>
+    *: "Επόμενο κομμάτι"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KEYCLICK_SOFTWARE
+  desc: in keyclick settings menu
+  user: core
+  <source>
+    *: none
+    hardware_click: "Headphone Keyclick"
+  </source>
+  <dest>
+    *: none
+    hardware_click: "Ήχος πλήκτρων στα ακουστικά"
+  </dest>
+  <voice>
+    *: none
+    hardware_click: "Ήχος πλήκτρων στα ακουστικά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_REMOTE_STATUSBAR
+  desc: in Settings -> General -> Display -> statusbar
+  user: core
+  <source>
+    *: none
+    remote: "Remote Statusbar"
+  </source>
+  <dest>
+    *: none
+    remote: "Γραμμή κατάστασης χειριστηρίου"
+  </dest>
+  <voice>
+    *: none
+    remote: "Γραμμή κατάστασης χειριστηρίου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SCROLLBAR_WIDTH
+  desc: in Settings -> General -> Display -> Status-/Scrollbar
+  user: core
+  <source>
+    *: "Scroll Bar Width"
+  </source>
+  <dest>
+    *: "Πλάτος γραμμής κίλησης"
+  </dest>
+  <voice>
+    *: "Πλάτος γραμμής κίλησης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PRESENTATION_MODE
+  desc: in settings_menu
+  user: core
+  <source>
+    *: none
+    usb_hid: "Presentation"
+  </source>
+  <dest>
+    *: none
+    usb_hid: "Παρουσίαση"
+  </dest>
+  <voice>
+    *: none
+    usb_hid: "Παρουσίαση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_RELEASE
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Release Time"
+  </source>
+  <dest>
+    *: "Χρόνος κυκλοφορίας"
+  </dest>
+  <voice>
+    *: "Χρόνος κυκλοφορίας"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SLEEP_TIMER_DURATION
+  desc: default sleep timer duration in minutes
+  user: core
+  <source>
+    *: "Default Sleep Timer Duration"
+  </source>
+  <dest>
+    *: "Προεπιλεγμένη Διάρκεια χρονοδιακόπτη ύπνου"
+  </dest>
+  <voice>
+    *: "Προεπιλεγμένη Διάρκεια χρονοδιακόπτη ύπνου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SOFTLOCK_SELECTIVE
+  desc: Softlock behaviour setting
+  user: core
+  <source>
+    *: "Advanced Key Lock"
+  </source>
+  <dest>
+    *: "Κλείδωμα πλήκτρων για προχωρημένους"
+  </dest>
+  <voice>
+    *: "Κλείδωμα πλήκτρων για προχωρημένους"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SELECT_DATABASE_DIRS
+  desc: in settings_menu
+  user: core
+  <source>
+    *: "Select directories to scan"
+  </source>
+  <dest>
+    *: "Επιλογή φακέλων για τη σάρωση"
+  </dest>
+  <voice>
+    *: "Επιλογή φακέλων για τη σάρωση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PREVENT_SKIPPING
+  desc: in Settings -> Playback Settings
+  user: core
+  <source>
+    *: "Prevent Track Skipping"
+  </source>
+  <dest>
+    *: "Απαγώρευση παράκαμψης κομματιού"
+  </dest>
+  <voice>
+    *: "Απαγώρευση παράκαμψης κομματιού"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_GAIN
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Makeup Gain"
+  </source>
+  <dest>
+    *: "Makeup Gain"
+  </dest>
+  <voice>
+    *: "Makeup Gain"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CONSTRAIN_NEXT_FOLDER
+  desc: in settings_menu. Whether LANG_NEXT_FOLDER should be constrained to directories within LANG_SET_AS_START_DIR
+  user: core
+  <source>
+    *: "Constrain Auto-Change"
+  </source>
+  <dest>
+    *: "Constrain Auto-Change"
+  </dest>
+  <voice>
+    *: "Constrain Auto-Change"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ACTION_AUTOLOCK_OFF
+  desc: Softlock behaviour setting
+  user: core
+  <source>
+    *: "Autolock Off"
+  </source>
+  <dest>
+    *: "Απενεργοποίηση αυτόματου κλειδώματος"
+  </dest>
+  <voice>
+    *: "Απενεργοποίηση αυτόματου κλειδώματος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ACTION_PLAY
+  desc: Selective Actions
+  user: core
+  <source>
+    *: "Play"
+  </source>
+  <dest>
+    *: "Αναπαραγωγή"
+  </dest>
+  <voice>
+    *: "Αναπαραγωγή"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_RATIO_4
+  desc: in sound settings
+  user: core
+  <source>
+    *: "4:1"
+  </source>
+  <dest>
+    *: "4:1"
+  </dest>
+  <voice>
+    *: "4 σε 1"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BASE_SKIN
+  desc: browse for the base skin in theme settings
+  user: core
+  <source>
+    *: "Base Skin"
+  </source>
+  <dest>
+    *: "Εμφάνιση βάσης"
+  </dest>
+  <voice>
+    *: "Εμφάνιση βάσης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HISTOGRAM_INTERVAL
+  desc: in record settings menu
+  user: core
+  <source>
+    *: none
+    histogram: "Histogram interval"
+  </source>
+  <dest>
+    *: none
+    histogram: "Histogram interval"
+  </dest>
+  <voice>
+    *: none
+    histogram: "Histogram interval"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_SOFT_KNEE
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Soft Knee"
+  </source>
+  <dest>
+    *: "Soft Knee"
+  </dest>
+  <voice>
+    *: "Soft Knee"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SLEEP_TIMER_ON_POWER_UP
+  desc: whether sleep timer starts on power up
+  user: core
+  <source>
+    *: "Start Sleep Timer on Boot"
+  </source>
+  <dest>
+    *: "Έναρξη χρονοδιακόπτη ύπνου στην εκίνηση"
+  </dest>
+  <voice>
+    *: "Έναρξη χρονοδιακόπτη ύπνου στην εκίνηση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FM_RSSI
+  desc: Signal strength of a received FM station
+  user: core
+  <source>
+    *: none
+    radio: "Signal strength:"
+  </source>
+  <dest>
+    *: none
+    radio: "Ισχής σήματος"
+  </dest>
+  <voice>
+    *: none
+    radio: "Ισχής σήματος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_ATTACK
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Attack Time"
+  </source>
+  <dest>
+    *: "Attack Time"
+  </dest>
+  <voice>
+    *: "Attack Time"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HOTKEY_FILE_BROWSER
+  desc: hotkey menu
+  user: core
+  <source>
+    *: none
+    hotkey: "File Browser Hotkey"
+  </source>
+  <dest>
+    *: none
+    hotkey: "Πλήκτρο περιηγητή αρχείων"
+  </dest>
+  <voice>
+    *: none
+    hotkey: "Πλήκτρο περιηγητή αρχείων"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KBD_CANCEL
+  desc: in keyboard
+  user: core
+  <source>
+    *: none
+    touchscreen: "Cancel"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "Ακύρωση"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "Ακύρωση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PAUSE_REWIND
+  desc: Seconds to rewind when rewind on pause is enabled.
+  user: core
+  <source>
+    *: "Rewind on Pause"
+  </source>
+  <dest>
+    *: "Επαναφορά στην παύση"
+  </dest>
+  <voice>
+    *: "Επαναφορά στην παύση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TOUCHSCREEN_SETTINGS
+  desc: in Settings -> General -> Display menu
+  user: core
+  <source>
+    *: none
+    touchscreen: "Touchscreen Settings"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "Ρυθμίσεις οθόνης αφής"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "Ρυθμίσεις οθόνης αφής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TOUCHSCREEN_GRID
+  desc: in Settings -> General -> Display -> Touchscreen Settings
+  user: core
+  <source>
+    *: none
+    touchscreen: "3x3 Grid"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "Πλέγμα 3x3"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "Πλέγμα 3x3"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AUTORESUME_AUTOMATIC
+  desc: resume on automatic track change
+  user: core
+  <source>
+    *: "Resume on automatic track change"
+  </source>
+  <dest>
+    *: "Επαναφορά σε αυτόματη αλλαγή κομματιού"
+  </dest>
+  <voice>
+    *: "Επαναφορά σε αυτόματη αλλαγή κομματιού"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SPEED
+  desc: timestretch speed
+  user: core
+  <source>
+    *: "Speed"
+  </source>
+  <dest>
+    *: "Ταχύτητα"
+  </dest>
+  <voice>
+    *: "Ταχύτητα"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HOTKEY_WPS
+  desc: hotkey menu
+  user: core
+  <source>
+    *: none
+    hotkey: "WPS Hotkey"
+  </source>
+  <dest>
+    *: none
+    hotkey: "Πλήκτρο WPS"
+  </dest>
+  <voice>
+    *: none
+    hotkey: "Πλήκτρο WPS"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SURROUND_MIX
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Dry / Wet Mix"
+  </source>
+  <dest>
+    *: "Dry / Wet Mix"
+  </dest>
+  <voice>
+    *: "Dry / Wet Mix"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USB_MODE_MASS_STORAGE
+  desc: in Settings -> General -> System -> USB Mode: Mass Storage
+  user: core
+  <source>
+    *: "Mass Storage"
+  </source>
+  <dest>
+    *: "Εσωτερική μνήμη"
+  </dest>
+  <voice>
+    *: "Εσωτερική μνήμη"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USB_SKIP_FIRST_DRIVE
+  desc: in settings_menu
+  user: core
+  <source>
+    *: none
+    multidrive_usb: "USB Hide Internal Drive"
+  </source>
+  <dest>
+    *: none
+    multidrive_usb: "Απόκριψη εσωτερικής μνήμης USB"
+  </dest>
+  <voice>
+    *: none
+    multidrive_usb: "Απόκριψη εσωτερικής μνήμης USB"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BOOKMARK_SETTINGS_AUTOUPDATE
+  desc: prompt for user to decide whether to update bookmarks
+  user: core
+  <source>
+    *: "Update on Stop"
+  </source>
+  <dest>
+    *: "Ενημέρωση στην παύση"
+  </dest>
+  <voice>
+    *: "Ενημέρωση στην παύση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MAIN_SCREEN
+  desc: in the main menu
+  user: core
+  <source>
+    *: none
+    remote: "Main Screen"
+  </source>
+  <dest>
+    *: none
+    remote: "Κύρια οθόνη"
+  </dest>
+  <voice>
+    *: none
+    remote: "Κύρια οθόνη"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AUTOTRACKSKIP
+  desc: in crossfade settings
+  user: core
+  <source>
+    *: none
+    crossfade: "Automatic Track Change Only"
+  </source>
+  <dest>
+    *: none
+    crossfade: "Μόνο αυτόματη εναλλαγή κομματιού"
+  </dest>
+  <voice>
+    *: none
+    crossfade: "Μόνο αυτόματη εναλλαγή κομματιού"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AUTOMATIC
+  desc: generic automatic
+  user: core
+  <source>
+    *: "Automatic"
+  </source>
+  <dest>
+    *: "Αυτόματο"
+  </dest>
+  <voice>
+    *: "Αυτόματο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ACTION_DISABLE_NOTIFY
+  desc: Softlock behaviour setting
+  user: core
+  <source>
+    *: "Disable Notify"
+  </source>
+  <dest>
+    *: "Απενεργοποίηση ειδοποίησης"
+  </dest>
+  <voice>
+    *: "Απενεργοποίηση ειδοποίησης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STARTUP_SHUTDOWN
+  desc: in the general settings menu
+  user: core
+  <source>
+    *: "Startup/Shutdown"
+  </source>
+  <dest>
+    *: "Εκίνηση/Τερματισμός"
+  </dest>
+  <voice>
+    *: "Εκίνηση/Τερματισμός"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_LINEOUT_ONOFF
+  desc: in system settings menu
+  user: core
+  <source>
+    *: none
+    lineout_poweroff: "Line Out"
+  </source>
+  <dest>
+    *: none
+    lineout_poweroff: "Γραμμή εξώδου"
+  </dest>
+  <voice>
+    *: none
+    lineout_poweroff: "Γραμμή εξώδου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_LIST_SEPARATOR
+  desc: line between lines in lists
+  user: core
+  <source>
+    *: "Line Separator"
+  </source>
+  <dest>
+    *: "Διαχωριστής γραμμής"
+  </dest>
+  <voice>
+    *: "Διαχωριστής γραμμής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SURROUND_FX2
+  desc: in sound settings
+  user: core
+  <source>
+    *: "f(x2)"
+  </source>
+  <dest>
+    *: "f(x2)"
+  </dest>
+  <voice>
+    *: "f(x2)"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ACTION_SEEK
+  desc: Selective Actions
+  user: core
+  <source>
+    *: "Seek"
+  </source>
+  <dest>
+    *: "Μεταπήδηση"
+  </dest>
+  <voice>
+    *: "Μεταπήδηση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USB_KEYPAD_MODE
+  desc: in settings_menu
+  user: core
+  <source>
+    *: none
+    usb_hid: "USB Keypad Mode"
+  </source>
+  <dest>
+    *: none
+    usb_hid: "Λειτουργία πληκτρολογίου USB"
+  </dest>
+  <voice>
+    *: none
+    usb_hid: "Λειτουργία πληκτρολογίου USB"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_GLYPHS
+  desc: in settings_menu
+  user: core
+  <source>
+    *: "Glyphs To Cache"
+  </source>
+  <dest>
+    *: "Glyphs To Cache"
+  </dest>
+  <voice>
+    *: "Glyphs To Cache"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BROWSER_MODE
+  desc: in settings_menu
+  user: core
+  <source>
+    *: none
+    usb_hid: "Browser"
+  </source>
+  <dest>
+    *: none
+    usb_hid: "Περιηγητής"
+  </dest>
+  <voice>
+    *: none
+    usb_hid: "Περιηγητής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HW_EQ_WIDTH_NARROW
+  desc: in sound_menu, hardware equalizer tone controls narrow bandwith setting
+  user: core
+  <source>
+    *: none
+    gigabeats,samsungypr1: "Narrow"
+  </source>
+  <dest>
+    *: none
+    gigabeats,samsungypr1: "Narrow"
+  </dest>
+  <voice>
+    *: none
+    gigabeats,samsungypr1: "Narrow"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USE_SHORTCUTS_INSTEAD_OF_QS
+  desc: in settings_menu.
+  user: core
+  <source>
+    *: none
+    quickscreen: "Use Shortcuts Menu Instead of Quick Screen"
+  </source>
+  <dest>
+    *: none
+    quickscreen: "Χρήση του μενού συντομεύσεων αντί για την οθόνη συντομεύσεων"
+  </dest>
+  <voice>
+    *: none
+    quickscreen: "Χρήση του μενού συντομεύσεων αντί για την οθόνη συντομεύσεων"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ACTION_SKIP
+  desc: Selective Actions
+  user: core
+  <source>
+    *: "Skip"
+  </source>
+  <dest>
+    *: "Παράκαμψη"
+  </dest>
+  <voice>
+    *: "Παράκαμψη"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SYSFONT_EQUALIZER_BAND_Q
+  desc: in the equalizer settings menu
+  user: core
+  <source>
+    *: "Q"
+  </source>
+  <dest>
+    *: "Q"
+  </dest>
+  <voice>
+    *: "Q"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_COMPRESSOR_RATIO_LIMIT
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Limit"
+  </source>
+  <dest>
+    *: "Όριο"
+  </dest>
+  <voice>
+    *: "Όριο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CROSSFEED_MEIER
+  desc: in sound settings
+  user: core
+  <source>
+    *: "Simple (Meier)"
+  </source>
+  <dest>
+    *: "Simple (Meier)"
+  </dest>
+  <voice>
+    *: "Simple"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TOUCHSCREEN_RESET_CALIBRATION
+  desc: in Settings -> General -> Display -> Touchscreen Settings
+  user: core
+  <source>
+    *: none
+    touchscreen: "Reset Calibration"
+  </source>
+  <dest>
+    *: none
+    touchscreen: "Reset Calibration"
+  </dest>
+  <voice>
+    *: none
+    touchscreen: "Reset Calibration"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AUTORESUME_CUSTOM
+  desc: enable customization of resume on automatic track change
+  user: core
+  <source>
+    *: "In custom directories only"
+  </source>
+  <dest>
+    *: "Μόνο σε προσαρμοσμένους φακέλους"
+  </dest>
+  <voice>
+    *: "Μόνο σε προσαρμοσμένους φακέλους"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_EXT_FMS
+  desc: spoken only, for file extension
+  user: core
+  <source>
+    *: none
+    radio: ""
+  </source>
+  <dest>
+    *: none
+    radio: ""
+  </dest>
+  <voice>
+    *: none
+    radio: "Εμφάνιση οθόνης ραδιοφώνου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FM_STATION_HEADER
+  desc: in radio screen
+  user: core
+  <source>
+    *: none
+    radio: "Station:"
+  </source>
+  <dest>
+    *: none
+    radio: "Σταθμός"
+  </dest>
+  <voice>
+    *: none
+    radio: ""
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NEXT
+  desc: Shown in WPS (short form of Next Track)
+  user: core
+  <source>
+    *: "Next:"
+  </source>
+  <dest>
+    *: "Επόμενο"
+  </dest>
+  <voice>
+    *: "Επόμενο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CODEPAGE_WESTERN_EUROPEAN
+  desc: in codepage setting menu
+  user: core
+  <source>
+    *: "Western European (CP1252)"
+  </source>
+  <dest>
+    *: "Western European (CP1252)"
+  </dest>
+  <voice>
+    *: "Western European"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HW_EQ_WIDTH
+  desc: in sound_menu, hardware equalizer tone controls peak bandwith setting
+  user: core
+  <source>
+    *: none
+    gigabeats,samsungypr1: "Band %d Width"
+  </source>
+  <dest>
+    *: none
+    gigabeats,samsungypr1: "Πλάτος %d ρύθμισης"
+  </dest>
+  <voice>
+    *: none
+    gigabeats,samsungypr1: "Πλάτος ρύθμισης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_REMOTE_BASE_SKIN
+  desc: browse for the base skin in theme settings
+  user: core
+  <source>
+    *: "Remote Base Skin"
+  </source>
+  <dest>
+    *: "Remote Base Skin"
+  </dest>
+  <voice>
+    *: "Remote Base Skin"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SET_AS_START_DIR
+  desc: used in the onplay menu to set a starting browser dir
+  user: core
+  <source>
+    *: "Start File Browser Here"
+  </source>
+  <dest>
+    *: "Έναρξη περιηγητή αρχείων εδώ"
+  </dest>
+  <voice>
+    *: "Έναρξη περιηγητή αρχείων εδώ"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_IBASSO_FREQ_SCALING_GOVERNOR
+  desc: in Settings -> General -> System -> Freq Scaling Governor
+  user: core
+  <source>
+    *: none
+    ibassodx50,ibassodx90: "Freq Scaling Governor"
+  </source>
+  <dest>
+    *: none
+    ibassodx50,ibassodx90: "Freq Scaling Governor"
+  </dest>
+  <voice>
+    *: none
+    ibassodx50,ibassodx90: "Freq Scaling Governor"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ACTION_AUTOLOCK_ON
+  desc: Softlock behaviour setting
+  user: core
+  <source>
+    *: "Autolock On"
+  </source>
+  <dest>
+    *: "Ενεργοποίηση αυτόματου κλειδώματος"
+  </dest>
+  <voice>
+    *: "Ενεργοποίηση αυτόματου κλειδώματος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TOP_QS_ITEM
+  desc: used for the submenu name for the quickscreen items
+  user: core
+  <source>
+    *: none
+    quickscreen: "Set as Top Quickscreen Item"
+  </source>
+  <dest>
+    *: none
+    quickscreen: "Ορισμός ως πρώτου αντικειμένου στην οθόνη συντομεύσεων"
+  </dest>
+  <voice>
+    *: none
+    quickscreen: "Ορισμός ως πρώτου αντικειμένου στην οθόνη συντομεύσεων"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FILTER_SHARP
+  desc: in sound settings
+  user: core
+  <source>
+    *: none
+    filter_roll_off: "Sharp"
+  </source>
+  <dest>
+    *: none
+    filter_roll_off: "Sharp"
+  </dest>
+  <voice>
+    *: none
+    filter_roll_off: "Sharp"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SCROLLBAR_POSITION
+  desc: in Settings -> General -> Display -> Status-/Scrollbar
+  user: core
+  <source>
+    *: "Scroll Bar Position"
+  </source>
+  <dest>
+    *: "Θέση γραμμής κίλησης"
+  </dest>
+  <voice>
+    *: "Θέση γραμμής κίλησης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_LIST_SEPARATOR_COLOR
+  desc: line between lines in lists
+  user: core
+  <source>
+    *: "Line Separator Colour"
+  </source>
+  <dest>
+    *: "Χρώμα διαχωριστή γραμμής"
+  </dest>
+  <voice>
+    *: "Χρώμα διαχωριστή γραμμής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_INSERT_LAST_SHUFFLED
+  desc: in onplay menu.  insert a playlist randomly at end of dynamic playlist
+  user: core
+  <source>
+    *: "Insert Last Shuffled"
+  </source>
+  <dest>
+    *: "Εισαγωγή τελευταίου ανακατεμένου"
+  </dest>
+  <voice>
+    *: "Εισαγωγή τελευταίου ανακατεμένου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_REMOTE_RADIOSCREEN
+  desc: in the theme menu
+  user: core
+  <source>
+    *: none
+    radio_remote: "Remote Radio Screen"
+  </source>
+  <dest>
+    *: none
+    radio_remote: "Οθόνη ραδιοφώνου στο χειριστήριο"
+  </dest>
+  <voice>
+    *: none
+    radio_remote: "Οθόνη ραδιοφώνου στο χειριστήριο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FILTER_SLOW
+  desc: in sound settings
+  user: core
+  <source>
+    *: none
+    filter_roll_off: "Slow"
+  </source>
+  <dest>
+    *: none
+    filter_roll_off: "Σιγανό"
+  </dest>
+  <voice>
+    *: none
+    filter_roll_off: "Σιγανό"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USB_MODE_ADB
+  desc: in Settings -> General -> System -> USB Mode: Android Debug Bridge
+  user: core
+  <source>
+    *: "Android Debug Bridge"
+  </source>
+  <dest>
+    *: "Android Debug Bridge"
+  </dest>
+  <voice>
+    *: "Android Debug Bridge"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STRETCH_LIMIT
+  desc: "limit" in pitch screen
+  user: core
+  <source>
+    *: none
+    pitchscreen: "Limit"
+  </source>
+  <dest>
+    *: none
+    pitchscreen: "Όριο"
+  </dest>
+  <voice>
+    *: none
+    pitchscreen: "Όριο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HW_EQ_TONE_CONTROLS
+  desc: in sound_menu, hardware equalizer tone controls
+  user: core
+  <source>
+    *: none
+    gigabeats,samsungypr1: "Tone Controls"
+  </source>
+  <dest>
+    *: none
+    gigabeats,samsungypr1: "Έλεγχος τονικότητας"
+  </dest>
+  <voice>
+    *: none
+    gigabeats,samsungypr1: "Έλεγχος τονικότητας"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FM_ITALY
+  desc: fm region Italy
+  user: core
+  <source>
+    *: none
+    radio: "Italy"
+  </source>
+  <dest>
+    *: none
+    radio: "Ιταλία"
+  </dest>
+  <voice>
+    *: none
+    radio: "Ιταλία"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ID3_COMPOSER
+  desc: in tag viewer
+  user: core
+  <source>
+    *: "Composer"
+  </source>
+  <dest>
+    *: "Συνθέτης"
+  </dest>
+  <voice>
+    *: "Συνθέτης"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_BAD_TRACK
+  desc: playlist viewer
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Κακό Κομμάτι"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FILTER_BYPASS
+  desc: in sound settings
+  user: core
+  <source>
+    *: none
+    es9018: "Bypass"
+  </source>
+  <dest>
+    *: none
+    es9018: "Παράκαμψη"
+  </dest>
+  <voice>
+    *: none
+    es9018: "Παράκαμψη"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_MOVING_TRACK
+  desc: playlist viewer
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Μετακίνηση κομματιού"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_GIBIBYTE
+  desc: a unit postfix, also voiced
+  user: core
+  <source>
+    *: "GiB"
+  </source>
+  <dest>
+    *: "Gigabyte"
+  </dest>
+  <voice>
+    *: "Gigabyte"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_KIBIBYTE
+  desc: a unit postfix, also voiced
+  user: core
+  <source>
+    *: "KiB"
+  </source>
+  <dest>
+    *: "Kilobyte"
+  </dest>
+  <voice>
+    *: "Kilobyte"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NO_VIEWERS
+  desc: text for splash to indicate that no viewers are available
+  user: core
+  <source>
+    *: "No viewers found"
+  </source>
+  <dest>
+    *: "Δεν βρέθηκε  προβολέας"
+  </dest>
+  <voice>
+    *: "Δεν βρέθηκε προβολέας"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_TRACK_TO_MOVE
+  desc: playlist viewer
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Κομμάτι για μετακίνηση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BOOKMARK_SETTINGS_ONE_PER_PLAYLIST
+  desc: Save only one bookmark for a playlist in recent bookmarks
+  user: core
+  <source>
+    *: "One per playlist"
+  </source>
+  <dest>
+    *: "Ένας για κάθε λίστα αναπαραγωγής"
+  </dest>
+  <voice>
+    *: "Ένας για κάθε λίστα αναπαραγωγής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FILTER_SHORT
+  desc: in sound settings
+  user: core
+  <source>
+    *: none
+    es9018: "Short"
+  </source>
+  <dest>
+    *: none
+    es9018: "Σύντομο"
+  </dest>
+  <voice>
+    *: none
+    es9018: "Σύντομο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MEBIBYTE
+  desc: a unit postfix, also voiced
+  user: core
+  <source>
+    *: "MiB"
+  </source>
+  <dest>
+    *: "MegaByte"
+  </dest>
+  <voice>
+    *: "megabyte"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_QUEUED
+  desc: playlist viewer
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Προστέθηκε"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BOOKMARK_SETTINGS_ONE_PER_TRACK
+  desc: Save only one bookmark for a combination (playlist,track) in recent bookmarks
+  user: core
+  <source>
+    *: "One per track"
+  </source>
+  <dest>
+    *: "Ένας για κάθε κομμάτι"
+  </dest>
+  <voice>
+    *: "Ένας για κάθε κομμάτι"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NEVER
+  desc: in lcd settings
+  user: core
+  <source>
+    *: "Never"
+  </source>
+  <dest>
+    *: "Ποτέ"
+  </dest>
+  <voice>
+    *: "Ποτέ"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHANGE_VOLUME
+  desc: in playback control menu
+  user: core
+  <source>
+    *: "Change Volume"
+  </source>
+  <dest>
+    *: "Αλλαγή Έντασης"
+  </dest>
+  <voice>
+    *: "Αλλαγή Έντασης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_REBUILD_CACHE
+  desc: in the pictureflow settings menu
+  user: core
+  <source>
+    *: "Rebuild cache"
+  </source>
+  <dest>
+    *: "Ανάκτηση προσορινής μνήμης"
+  </dest>
+  <voice>
+    *: "Ανάκτηση προσορινής μνήμης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_SUBDIRS
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "[Subdirs]"
+  </source>
+  <dest>
+    *: "[Υποφάκελοι]"
+  </dest>
+  <voice>
+    *: "Υποφάκελοι"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MENU_DISPLAY_OPTIONS
+  desc: in various menus
+  user: core
+  <source>
+    *: "Display Options"
+  </source>
+  <dest>
+    *: "Εμφάνιση Επιλογών"
+  </dest>
+  <voice>
+    *: "Εμφάνιση Επιλογών"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_LEVEL_6
+  desc: in the chessbox game level selection
+  user: core
+  <source>
+    *: "Level 6: 40 moves / 120 min"
+  </source>
+  <dest>
+    *: "Επίπεδο 6: 40 κινήσεις / 120 λ"
+  </dest>
+  <voice>
+    *: "Επίπεδο 6: 40 κινήσεις ανά 120 λεπτά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_LOAD_DEFAULT_CONFIGURATION
+  desc: in main_menu_config
+  user: core
+  <source>
+    *: "Load Default Configuration"
+  </source>
+  <dest>
+    *: "Φόρτωση της προεπιλεγμένης διαμόρφωσης"
+  </dest>
+  <voice>
+    *: "Φόρτωση της προεπιλεγμένης διαμόρφωσης"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_BATTERY_BENCH_IS_ALREADY_RUNNING
+  desc: Spoken if battery bench is already running
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Ο μετρητής μπαταρίας εκτελείται είδη"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_DIRECTORY_PROPERTIES
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "Directory properties"
+  </source>
+  <dest>
+    *: "Ιδιότητες φακέλου"
+  </dest>
+  <voice>
+    *: ""
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ARGHS_PER_FOOD
+  desc: For wormlet menu
+  user: core
+  <source>
+    *: "Arghs Per Food"
+  </source>
+  <dest>
+    *: "Arghs ανά φαγητό"
+  </dest>
+  <voice>
+    *: "Arghs ανά φαγητό"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_2_KEY_CONTROL
+  desc: Item for menus
+  user: core
+  <source>
+    *: "2 Key Control"
+  </source>
+  <dest>
+    *: "Έλεγχος με 2 πλήκτρα"
+  </dest>
+  <voice>
+    *: "Έλεγχος με 2 πλήκτρα"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USE_SOUND_SETTING
+  desc: in mpegplayer menus
+  user: core
+  <source>
+    *: "Use sound setting"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Χρήση ρύθμισης ήχου"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Χρήση ρύθμισης ήχου"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_REVERT_TO_DEFAULT_SETTINGS
+  desc: In various menus
+  user: core
+  <source>
+    *: "Revert to Default Settings"
+  </source>
+  <dest>
+    *: "Επαναφορά στις Προεπιλεγμένες Ρυθμίσεις"
+  </dest>
+  <voice>
+    *: "Επαναφορά στις Προεπιλεγμένες Ρυθμίσεις"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYPAUSE
+  desc: in playback control menu
+  user: core
+  <source>
+    *: "Pause / Play"
+  </source>
+  <dest>
+    *: "Παύση / Αναπαραγωγή"
+  </dest>
+  <voice>
+    *: "Παύση / Αναπαραγωγή"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_LEVEL_5
+  desc: in the chessbox game level selection
+  user: core
+  <source>
+    *: "Level 5: 40 moves / 60 min"
+  </source>
+  <dest>
+    *: "Επίπεδο 5: 40 κινήσεις / 60 λ"
+  </dest>
+  <voice>
+    *: "Επίπεδο 5: 40 κινήσεις ανά 60 λεπτά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SHOW_AT_THE_BOTTOM
+  desc: in the pictureflow settings
+  user: core
+  <source>
+    *: "Show at the bottom"
+  </source>
+  <dest>
+    *: "Προβολή στο τέλος"
+  </dest>
+  <voice>
+    *: "Προβολή στο τέλος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DIRECT
+  desc: in the pictureflow settings
+  user: core
+  <source>
+    *: "Direct"
+  </source>
+  <dest>
+    *: "Άμεσο"
+  </dest>
+  <voice>
+    *: "Άμεσο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYTIME_ERROR
+  desc: playing time screen
+  user: core
+  <source>
+    *: "Error while gathering info"
+  </source>
+  <dest>
+    *: "Σφάλμα κατά τη συλλογή των πληροφοριών"
+  </dest>
+  <voice>
+    *: "Σφάλμα κατά τη συλλογή των πληροφοριών"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_WORM_GROWTH_PER_FOOD
+  desc: For wormlet menu
+  user: core
+  <source>
+    *: "Worm Growth Per Food"
+  </source>
+  <dest>
+    *: "Ανάπτυξη Σκουλικιού ανά Φαγητό"
+  </dest>
+  <voice>
+    *: "Ανάπτυξη Σκουλικιού ανά Φαγητό"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ORDERED
+  desc: in the imageviewer settings menu
+  user: core
+  <source>
+    *: "Ordered"
+  </source>
+  <dest>
+    *: "Ταξινομήθηκαν"
+  </dest>
+  <voice>
+    *: "Ταξινομήθηκαν"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_WORM_SPEED
+  desc: For wormlet menu
+  user: core
+  <source>
+    *: "Worm Speed"
+  </source>
+  <dest>
+    *: "Ταχύτητα Σκουλικιού"
+  </dest>
+  <voice>
+    *: "Ταχύτητα Σκουλικιού"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DIFFUSION
+  desc: in the imageviewer settings menu
+  user: core
+  <source>
+    *: "Diffusion"
+  </source>
+  <dest>
+    *: "Διάχυση"
+  </dest>
+  <voice>
+    *: "Διάχυση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CLEAR_ALL_RESUMES
+  desc: in the mpegplayer settings menu
+  user: core
+  <source>
+    *: "Clear all resumes"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Εκκαθάριση όλων των συνεχίσεων"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Εκκαθάριση όλων των συνεχίσεων"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYBACK_CONTROL
+  desc: in playback control menu
+  user: core
+  <source>
+    *: "Playback Control"
+  </source>
+  <dest>
+    *: "Έλεγχος Αναπαραγωγής"
+  </dest>
+  <voice>
+    *: "Έλεγχος Αναπαραγωγής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MOVE_ITEM_DOWN
+  desc: in main_menu_config
+  user: core
+  <source>
+    *: "Move Item Down"
+  </source>
+  <dest>
+    *: "Μετακίνηση Στοιχείου Κάτω"
+  </dest>
+  <voice>
+    *: "Μετακίνηση Στοιχείου Κάτω"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_GAMES
+  desc: in chessbox
+  user: core
+  <source>
+    *: "Games"
+  </source>
+  <dest>
+    *: "Παιχνίδια"
+  </dest>
+  <voice>
+    *: ""
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAY_WORMLET
+  desc: For wormlet menu
+  user: core
+  <source>
+    *: "Play Wormlet!"
+  </source>
+  <dest>
+    *: "Παίξτε σκουλίκι!"
+  </dest>
+  <voice>
+    *: "Παίξτε σκουλίκι!"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHANGE_REPEAT_MODE
+  desc: in playback control menu
+  user: core
+  <source>
+    *: "Change Repeat Mode"
+  </source>
+  <dest>
+    *: "Αλλαγή Τρόπου Επανάληψης"
+  </dest>
+  <voice>
+    *: "Αλλαγή Τρόπου Επανάληψης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SLIDESHOW_MODE
+  desc: in the imageviewer settings menu
+  user: core
+  <source>
+    *: "Toggle Slideshow Mode"
+  </source>
+  <dest>
+    *: "Εναλλαγή λειτουργίας παρουσίασης"
+  </dest>
+  <voice>
+    *: "Εναλλαγή λειτουργίας παρουσίασης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MOVE_ITEM_UP
+  desc: in main_menu_config
+  user: core
+  <source>
+    *: "Move Item Up"
+  </source>
+  <dest>
+    *: "Μετακίνηση Στοιχείου Πάνω"
+  </dest>
+  <voice>
+    *: "Μετακίνηση Στοιχείου Πάνω"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_BAT_BENCH_KEYS
+  desc: Battery bench start up message
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Πατήστε αναπαραγωγή για να εκτελέσετε το μετρητή μπαταρίας ή διακοπή για ακύρωση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_MENU_NEW_GAME
+  desc: in the chessbox menu
+  user: core
+  <source>
+    *: "New Game"
+  </source>
+  <dest>
+    *: "Νέο Παιχνίδι"
+  </dest>
+  <voice>
+    *: "Νέο Παιχνίδι"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_DISPLAY_FPS
+  desc: in the mpegplayer and pictureflow settings menus
+  user: core
+  <source>
+    *: "Display FPS"
+  </source>
+  <dest>
+    *: "Εμφάνιση FPS"
+  </dest>
+  <voice>
+    *: "Εμφάνιση FPS"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_BACKLIGHT_BRIGHTNESS
+  desc: in the mpegplayer settings menu
+  user: core
+  <source>
+    *: "Backlight brightness"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Φωτεινότητα οθόνης"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Φωτεινότητα οθόνης"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYTIME_ELAPSED
+  desc: playing time screen
+  user: core
+  <source>
+    *: "Playlist elapsed: %s / %s %ld%%"
+  </source>
+  <dest>
+    *: "Λίστα αναπαραγωγής χρόνος που πέρασε: %s / %s %ld%%"
+  </dest>
+  <voice>
+    *: "Λίστα αναπαραγωγής χρόνος που πέρασε"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_PLAYTIME_DONE
+  desc: playing time screen
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Ολοκληρώθηκε"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_CHESSBOX_CHECK
+  desc: spoken only, for announcing chess moves
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Έλεγχος!"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NO_ALBUMART_FOUND
+  desc: in the pictureflow splash messages
+  user: core
+  <source>
+    *: "No album art found"
+  </source>
+  <dest>
+    *: "Δεν βρέθηκε album art"
+  </dest>
+  <voice>
+    *: "Δεν βρέθηκε album art"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_CHESSBOX_KINGSIDE
+  desc: spoken only, for announcing chess moves
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "πλευρά του βασιλιά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MIKMOD_SURROUND
+  desc: in mikmod settings menu
+  user: core
+  <source>
+    *: "Surround"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Περιβάλλον"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Περιβάλλον"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SHOW_AT_THE_TOP
+  desc: in the pictureflow settings
+  user: core
+  <source>
+    *: "Show at the top"
+  </source>
+  <dest>
+    *: "Προβολή στην κορυφή"
+  </dest>
+  <voice>
+    *: "Προβολή στην κορυφή"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYTIME_TRK_REMAINING
+  desc: playing time screen
+  user: core
+  <source>
+    *: "Track remaining: %s"
+  </source>
+  <dest>
+    *: "Κομμάτι απομαίνει: %s"
+  </dest>
+  <voice>
+    *: "Κομμάτι απομαίνει"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MENU_RESUME_OPTIONS
+  desc: in mpegplayer menus
+  user: core
+  <source>
+    *: "Resume Options"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Επιλογές Συνέχισης"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Επιλογές Συνέχισης"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ALWAYS_ON
+  desc: in the pictureflow settings menu
+  user: core
+  <source>
+    *: "Always On"
+  </source>
+  <dest>
+    *: "Πάντα Ενεργοποιημένο"
+  </dest>
+  <voice>
+    *: "Πάντα Ενεργοποιημένο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_LEVEL_7
+  desc: in the chessbox game level selection
+  user: core
+  <source>
+    *: "Level 7: 40 moves / 240 min"
+  </source>
+  <dest>
+    *: "Επίπεδο 7: 40 κινήσεις / 240 λ"
+  </dest>
+  <voice>
+    *: "Επίπεδο 7: 40 κινήσεις ανά 240 λεπτά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_LEVEL_9
+  desc: in the chessbox game level selection
+  user: core
+  <source>
+    *: "Level 9: 1 move / 60 min"
+  </source>
+  <dest>
+    *: "Επίπεδο 9: 1 κίνηση / 60 λ"
+  </dest>
+  <voice>
+    *: "Επίπεδο 9: 1 κίνηση ανά 60 λεπτά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CACHE_REBUILT_NEXT_RESTART
+  desc: in the pictureflow splash messages
+  user: core
+  <source>
+    *: "Cache will be rebuilt on next restart"
+  </source>
+  <dest>
+    *: "Η προσορινή μνήμη θ'ανακτιθεί στην επόμενη επανεκίνηση"
+  </dest>
+  <voice>
+    *: "Η προσορινή μνήμη θ'ανακτιθεί στην επόμενη επανεκίνηση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_STOP_PLAYBACK
+  desc: in playback control menu
+  user: core
+  <source>
+    *: "Stop Playback"
+  </source>
+  <dest>
+    *: "Διακοπή Αναπαραγωγής"
+  </dest>
+  <voice>
+    *: "Διακοπή Αναπαραγωγής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NUMBER_OF_SLIDES
+  desc: in the pictureflow settings menu
+  user: core
+  <source>
+    *: "Number of slides"
+  </source>
+  <dest>
+    *: "Αριθμός διαφανιών"
+  </dest>
+  <voice>
+    *: "Αριθμός διαφανιών"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_AUTO_RESUME
+  desc: in mpegplayer menus
+  user: core
+  <source>
+    *: "Resume automatically"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Συνέχιση αυτόματα"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Συνέχιση αυτόματα"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_RESTART_PLAYBACK
+  desc: in the mpegplayer settings menu
+  user: core
+  <source>
+    *: "Play from beginning"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Αναπαραγωγή απ'την αρχή"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Αναπαραγωγή απ'την αρχή"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FOOD_SIZE
+  desc: For wormlet menu
+  user: core
+  <source>
+    *: "Food Size"
+  </source>
+  <dest>
+    *: "Μέγεθως Φαγητού"
+  </dest>
+  <voice>
+    *: "Μέγεθως Φαγητού"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_LEVEL_1
+  desc: in the chessbox game level selection
+  user: core
+  <source>
+    *: "Level 1: 60 moves / 5 min"
+  </source>
+  <dest>
+    *: "Επίπεδο 1: 60 κινήσεις / 5 λ"
+  </dest>
+  <voice>
+    *: "Επίπεδο 1: 60 κινήσεις ανά 5 λεπτά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_PGN_PARSE_ERROR
+  desc: in the chessbox game viewer
+  user: core
+  <source>
+    *: "Error parsing game !"
+  </source>
+  <dest>
+    *: "Σφάλμα στην ανάλυση του παιχνιδιού !"
+  </dest>
+  <voice>
+    *: "Σφάλμα στην ανάλυση του παιχνιδιού !"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_NO_GAMES
+  desc: in the chessbox game viewer
+  user: core
+  <source>
+    *: "No games found !"
+  </source>
+  <dest>
+    *: "Δεν βρέθηκαν παιχνίδια !"
+  </dest>
+  <voice>
+    *: "Δεν βρέθηκαν παιχνίδια!"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SAVE_EXIT
+  desc: in main_menu_config
+  user: core
+  <source>
+    *: "Save and Exit"
+  </source>
+  <dest>
+    *: "Αποθήκευση και Έξωδος"
+  </dest>
+  <voice>
+    *: "Αποθήκευση και Έξωδος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NOT_A_VBR_FILE
+  desc: in vbrfix plugin
+  user: core
+  <source>
+    *: "Not a VBR file"
+  </source>
+  <dest>
+    *: "Δεν είναι αρχείο VBR"
+  </dest>
+  <voice>
+    *: "Δεν είναι αρχείο VBR"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_LEVEL_3
+  desc: in the chessbox game level selection
+  user: core
+  <source>
+    *: "Level 3: 60 moves / 30 min"
+  </source>
+  <dest>
+    *: "Επίπεδο 3: 60 κινήσεις / 30 λ"
+  </dest>
+  <voice>
+    *: "Επίπεδο 3: 60 κινήσεις ανά 30 λεπτά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_SAVING_POSITION
+  desc: in chessbox
+  user: core
+  <source>
+    *: "Saving position"
+  </source>
+  <dest>
+    *: "Αποθήκευση θέσης"
+  </dest>
+  <voice>
+    *: "Αποθήκευση θέσης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SHOW_ALBUM_TITLE
+  desc: in the pictureflow settings menu
+  user: core
+  <source>
+    *: "Show album title"
+  </source>
+  <dest>
+    *: "Προβολή τίτλου άλμπουμ"
+  </dest>
+  <voice>
+    *: "Προβολή τίτλου άλμπουμ"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_LEVEL_2
+  desc: in the chessbox game level selection
+  user: core
+  <source>
+    *: "Level 2: 60 moves / 15 min"
+  </source>
+  <dest>
+    *: "Επίπεδο 2: 60 κινήσεις / 15 λ"
+  </dest>
+  <voice>
+    *: "Επίπεδο 2: 60 κινήσεις ανά 15 λεπτά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CPU_BOOST
+  desc: in mikmod settings menu
+  user: core
+  <source>
+    *: "CPU Boost"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Ενύσχιση CPU"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Ενύσχιση CPU"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SKIP_FRAMES
+  desc: in the mpegplayer settings menu
+  user: core
+  <source>
+    *: "Skip frames"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Παράβλεψη πλαισίων"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Παράβλεψη πλαισίων"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_4_KEY_CONTROL
+  desc: Item for menus
+  user: core
+  <source>
+    *: "4 Key Control"
+  </source>
+  <dest>
+    *: "Έλεγχος με 4 Πλήκτρα"
+  </dest>
+  <voice>
+    *: "Έλεγχος με 4 Πλήκτρα"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_LEVEL_8
+  desc: in the chessbox game level selection
+  user: core
+  <source>
+    *: "Level 8: 1 move / 15 min"
+  </source>
+  <dest>
+    *: "Επίπεδο 8: 1 κίνηση / 15 λ"
+  </dest>
+  <voice>
+    *: "Επίπεδο 8: 1 κίνηση ανά 15 λεπτά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYTIME_TRACK
+  desc: playing time screen
+  user: core
+  <source>
+    *: "Track %d / %d %d%%"
+  </source>
+  <dest>
+    *: "Κομμάτι %d / %d %d%%"
+  </dest>
+  <voice>
+    *: "Κομμάτι"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MAIN_MENU_ORDER
+  desc: main_menu_config plugin title
+  user: core
+  <source>
+    *: "Rockbox Main Menu Order"
+  </source>
+  <dest>
+    *: "Διάταξη κύριου μενού του Rockbox"
+  </dest>
+  <voice>
+    *: ""
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_FAIL
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "Failed to gather information"
+  </source>
+  <dest>
+    *: "Αποτυχία στη συλλογή των πληροφοριών"
+  </dest>
+  <voice>
+    *: "Αποτυχία στη συλλογή των πληροφοριών"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ADDED_TO_PLAYLIST
+  desc: in the pictureflow splash messages
+  user: core
+  <source>
+    *: "Added to playlist"
+  </source>
+  <dest>
+    *: "Προστέθηκε στη λίστα αναπαραγωγής"
+  </dest>
+  <voice>
+    *: "Προστέθηκε στη λίστα αναπαραγωγής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_USE_COMMON_SETTING
+  desc: in the mpegplayer settings menu
+  user: core
+  <source>
+    *: "Use common setting"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Χρήση κινής ρύθμισης"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Use common setting"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_PITCH_SEMITONE_MODE
+  desc: spoken only
+  user: core
+  <source>
+    *: none
+    pitchscreen: ""
+  </source>
+  <dest>
+    *: none
+    pitchscreen: ""
+  </dest>
+  <voice>
+    *: none
+    pitchscreen: "Λειτουργία ημιτόνου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SET_RESUME_TIME
+  desc: in the mpegplayer settings menu
+  user: core
+  <source>
+    *: "Set resume time (min)"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Ρύθμιση χρόνου συνέχισης (λεπτά)"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Ρύθμιση χρόνου συνέχισης"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYING_TIME
+  desc: onplay menu
+  user: core
+  <source>
+    *: "Playing time"
+  </source>
+  <dest>
+    *: "Χρόνος αναπαραγωγής"
+  </dest>
+  <voice>
+    *: "Χρόνος αναπαραγωγής"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FILE_ERROR
+  desc: in vbrfix plugin
+  user: core
+  <source>
+    *: "File error: %d"
+  </source>
+  <dest>
+    *: "Σφάλμα αρχείου: %d"
+  </dest>
+  <voice>
+    *: "Σφάλμα αρχείου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ARGH_SIZE
+  desc: For wormlet menu
+  user: core
+  <source>
+    *: "Argh Size"
+  </source>
+  <dest>
+    *: "Μέγεθος Argh"
+  </dest>
+  <voice>
+    *: "Μέγεθος Argh"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_KNIGHT
+  desc: spoken only, for announcing chess piece names
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Ύπος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_MENU_SAVE_GAME
+  desc: in the chessbox menu
+  user: core
+  <source>
+    *: "Save Game"
+  </source>
+  <dest>
+    *: "Αποθήκευση Παιχνιδιού"
+  </dest>
+  <voice>
+    *: "Αποθήκευση Παιχνιδιού"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_KING
+  desc: spoken only, for announcing chess piece names
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Βασιλιάς"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CONTROL_STYLE
+  desc: In various menus
+  user: core
+  <source>
+    *: "Control Style"
+  </source>
+  <dest>
+    *: "Έλεγχος Στυλ"
+  </dest>
+  <voice>
+    *: "Έλεγχος Στυλ"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_ALBUM
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "[Album]"
+  </source>
+  <dest>
+    *: "[Άλμπουμ]"
+  </dest>
+  <voice>
+    *: "Άλμπουμ"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYTIME_AVG_BITRATE
+  desc: playing time screen
+  user: core
+  <source>
+    *: "Average bitrate: %ld kbps"
+  </source>
+  <dest>
+    *: "Ρυθμός μετάδωσης κατά μέσο όρο: %ld kbps"
+  </dest>
+  <voice>
+    *: "Ρυθμός μετάδωσης κατά μέσο όρο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_RESIZE_COVERS
+  desc: in the pictureflow settings menu
+  user: core
+  <source>
+    *: "Resize Covers"
+  </source>
+  <dest>
+    *: "Αλλαγή Μεγέθους Εξωφύλων"
+  </dest>
+  <voice>
+    *: "Αλλαγή Μεγέθους Εξωφύλων"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_GNUCHESS
+  desc: spoken only, for announcing player's id
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "GNU Σκάκι"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_DATE
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "[Date]"
+  </source>
+  <dest>
+    *: "[Ημερομηνία]"
+  </dest>
+  <voice>
+    *: "Ημερομηνία"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ZOOM
+  desc: in the pictureflow settings menu
+  user: core
+  <source>
+    *: "Zoom"
+  </source>
+  <dest>
+    *: "Ζουμ"
+  </dest>
+  <voice>
+    *: "Ζουμ"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_RETURN
+  desc: in various plugin menus
+  user: core
+  <source>
+    *: "Return"
+  </source>
+  <dest>
+    *: "Επιστροφή"
+  </dest>
+  <voice>
+    *: "Επιστροφή"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_TIME
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "[Time]"
+  </source>
+  <dest>
+    *: "[Χρόνος]"
+  </dest>
+  <voice>
+    *: "Χρόνος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYLIST_CLEARED
+  desc: in the pictureflow splash messages
+  user: core
+  <source>
+    *: "Playlist Cleared"
+  </source>
+  <dest>
+    *: "Η λίστα αναπαραγωγής Άδειασε"
+  </dest>
+  <voice>
+    *: "Η λίστα αναπαραγωγής Άδειασε"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SPACING
+  desc: in the pictureflow settings menu
+  user: core
+  <source>
+    *: "Spacing"
+  </source>
+  <dest>
+    *: "Διαχωρισμός"
+  </dest>
+  <voice>
+    *: "Διαχωρισμός"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_UNMARKED
+  desc: spoken only, for announcing chess piece unmarking
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Μη επιλεγμένο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MENU_QUIT
+  desc: in various menus
+  user: core
+  <source>
+    *: "Quit"
+  </source>
+  <dest>
+    *: "Έξωδος"
+  </dest>
+  <voice>
+    *: "Έξωδος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_MENU_RESTORE_GAME
+  desc: in the chessbox menu
+  user: core
+  <source>
+    *: "Restore Game"
+  </source>
+  <dest>
+    *: "Επαναφορά Παιχνιδιού"
+  </dest>
+  <voice>
+    *: "Επαναφορά Παιχνιδιού"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_BISHOP
+  desc: spoken only, for announcing chess piece names
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Αξιωματικός"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NO_REM_CONTROL
+  desc: Item for menus
+  user: core
+  <source>
+    *: "No Rem. Control"
+  </source>
+  <dest>
+    *: "Χωρίς τηλεχειριστήριο"
+  </dest>
+  <voice>
+    *: "Χωρίς τηλεχειριστήριο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_GRAYSCALE
+  desc: in the imageviewer settings menu
+  user: core
+  <source>
+    *: "Grayscale"
+  </source>
+  <dest>
+    *: "Στάση του γκρι"
+  </dest>
+  <voice>
+    *: "Στάση του γκρι"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_QUEEN
+  desc: spoken only, for announcing chess piece names
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Βασίλισσα"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_REC_DIR
+  desc: used in the info screen to show a recording dir
+  user: core
+  <source>
+    *: none
+    recording: "Recording Directory"
+  </source>
+  <dest>
+    *: none
+    recording: "Φάκελος Ηχογράφησης"
+  </dest>
+  <voice>
+    *: none
+    recording: "Φάκελος Ηχογράφησης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MENU_PLAY_MODE
+  desc: in mpegplayer menus
+  user: core
+  <source>
+    *: "Play Mode"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Τρόπος Αναπαραγωγής"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Τρόπος Αναπαραγωγής"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_MENU_RESTART_GAME
+  desc: in the chessbox menu
+  user: core
+  <source>
+    *: "Restart Game"
+  </source>
+  <dest>
+    *: "Επανεκίνηση Παιχνιδιού"
+  </dest>
+  <voice>
+    *: "Επανεκίνηση Παιχνιδιού"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TOGGLE_ITEM
+  desc: in main_menu_config
+  user: core
+  <source>
+    *: "Toggle Item"
+  </source>
+  <dest>
+    *: "Εναλλαγή στοιχείου"
+  </dest>
+  <voice>
+    *: "Εναλλαγή στοιχείου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_LOADING_POSITION
+  desc: in chessbox
+  user: core
+  <source>
+    *: "Loading position"
+  </source>
+  <dest>
+    *: "Φόρτωση θέσης"
+  </dest>
+  <voice>
+    *: "Φόρτωση θέσης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_REMOTE_CONTROL
+  desc: Item for menus
+  user: core
+  <source>
+    *: "Remote Control"
+  </source>
+  <dest>
+    *: "Τηλεχειριστήριο"
+  </dest>
+  <voice>
+    *: "Τηλεχειριστήριο"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_PLAYER
+  desc: spoken only, for announcing player's id
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Player"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_PITCH_TIMESTRETCH_MODE
+  desc: spoken only
+  user: core
+  <source>
+    *: none
+    pitchscreen: ""
+  </source>
+  <dest>
+    *: none
+    pitchscreen: ""
+  </dest>
+  <voice>
+    *: none
+    pitchscreen: "Έκταση χρόνου"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_PAWN
+  desc: spoken only, for announcing chess piece names
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Πιόνι"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_HIDE_ALBUM_TITLE
+  desc: in the pictureflow settings
+  user: core
+  <source>
+    *: "Hide album title"
+  </source>
+  <dest>
+    *: "Απόκρυψη τίτλου άλμπουμ"
+  </dest>
+  <voice>
+    *: "Απόκρυψη τίτλου άλμπουμ"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_TONE_CONTROLS
+  desc: in the mpegplayer settings menu
+  user: core
+  <source>
+    *: "Tone controls"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Έλεγχος τόνου"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Έλεγχος τόνου"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CENTRE_MARGIN
+  desc: in the pictureflow settings menu
+  user: core
+  <source>
+    *: "Centre margin"
+  </source>
+  <dest>
+    *: "Κεντρικό περιθώριο"
+  </dest>
+  <voice>
+    *: "Κεντρικό περιθώριο"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_MARKED
+  desc: spoken only, for announcing chess piece marking
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Επιλεγμένο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_LEVEL_10
+  desc: in the chessbox game level selection
+  user: core
+  <source>
+    *: "Level 10: 1 move / 600 min"
+  </source>
+  <dest>
+    *: "Επίπεδο 10: 1 κίνηση / 600 λ"
+  </dest>
+  <voice>
+    *: "Επίπεδο 10: 1 κίνηση ανά 600 λεπτά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_GAME_BEGINNING
+  desc: in the chessbox game viewer
+  user: core
+  <source>
+    *: "At the beginning of the game"
+  </source>
+  <dest>
+    *: "Στην αρχή του παιχνιδιού"
+  </dest>
+  <voice>
+    *: "Στην αρχή του παιχνιδιού"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_FILENAME
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "[Filename]"
+  </source>
+  <dest>
+    *: "[Όνομα αρχείου]"
+  </dest>
+  <voice>
+    *: "Όνομα αρχείου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_CHECKMATE
+  desc: in chessbox
+  user: core
+  <source>
+    *: "Checkmate!"
+  </source>
+  <dest>
+    *: "Ματ!"
+  </dest>
+  <voice>
+    *: "Ματ!"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_GOTO_WPS
+  desc: in the pictureflow main menu
+  user: core
+  <source>
+    *: "Go to WPS"
+  </source>
+  <dest>
+    *: "Μετάβαση στην οθόνη κατά την αναπαραγωγή"
+  </dest>
+  <voice>
+    *: "Μετάβαση στην οθόνη κατά την αναπαραγωγή"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_MENU_RESUME_GAME
+  desc: in the chessbox menu
+  user: core
+  <source>
+    *: "Resume Game"
+  </source>
+  <dest>
+    *: "Συνέχιση Παιχνιδιού"
+  </dest>
+  <voice>
+    *: "Συνέχιση Παιχνιδιού"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_VIA_TRACK_LIST
+  desc: in the pictureflow settings
+  user: core
+  <source>
+    *: "Via Track list"
+  </source>
+  <dest>
+    *: "Μέσω Λίστας κομματιών"
+  </dest>
+  <voice>
+    *: "Μέσω Λίστας κομματιών"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SINGLE
+  desc: in mpegplayer menus
+  user: core
+  <source>
+    *: "Single"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Μονό"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Μονό"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_INTERPOLATION
+  desc: in mikmod settings menu
+  user: core
+  <source>
+    *: "Interpolation"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Παρεμβολή"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Παρεμβολή"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NUMBER_OF_WORMS
+  desc: For wormlet menu
+  user: core
+  <source>
+    *: "Number of Worms"
+  </source>
+  <dest>
+    *: "Αριθμός Σκουλικιών"
+  </dest>
+  <voice>
+    *: "Αριθμός Σκουλικιών"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SLIDESHOW_TIME
+  desc: in the imageviewer settings menu
+  user: core
+  <source>
+    *: "Slideshow Time"
+  </source>
+  <dest>
+    *: "Χρόνος προβολής διαφάνιας"
+  </dest>
+  <voice>
+    *: "Χρόνος προβολής διαφάνιας"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_MENU_VIEW_GAMES
+  desc: in the chessbox menu
+  user: core
+  <source>
+    *: "View Played Games"
+  </source>
+  <dest>
+    *: "Προβολή παιχνιδιών που έχουν παιχτεί"
+  </dest>
+  <voice>
+    *: "Προβολή παιχνιδιών που έχουν παιχτεί"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_FILES
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "[Files]"
+  </source>
+  <dest>
+    *: "[Αρχεία]"
+  </dest>
+  <voice>
+    *: "Αρχεία"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_FORCE_START_MENU
+  desc: in mpegplayer menus
+  user: core
+  <source>
+    *: "Start menu"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Μενού έναρξης"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Μενού έναρξης"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_SWAP_CHANNELS
+  desc: in sound_settings
+  user: core
+  <source>
+    *: "Swap Channels"
+  </source>
+  <dest>
+    *: "Εναλλαγή Καναλιών"
+  </dest>
+  <voice>
+    *: "Εναλλαγή Καναλιών"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_WHITE
+  desc: spoken only, for announcing chess piece color
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Άσπρο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_WPS_INTEGRATION
+  desc: in the pictureflow settings menu
+  user: core
+  <source>
+    *: "WPS Integration"
+  </source>
+  <dest>
+    *: "Ενσωμάτωση οθόνης κατά την αναπαραγωγή"
+  </dest>
+  <voice>
+    *: "Ενσωμάτωση οθόνης κατά την αναπαραγωγή"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_PITCH_ABSOLUTE_MODE
+  desc: spoken only
+  user: core
+  <source>
+    *: none
+    pitchscreen: ""
+  </source>
+  <dest>
+    *: none
+    pitchscreen: ""
+  </dest>
+  <voice>
+    *: none
+    pitchscreen: "Απόλυτη λειτουργία"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CANNOT_RESTART_PLAYBACK
+  desc: cannot restart playback splash in imageviewer
+  user: core
+  <source>
+    *: "Cannot restart playback"
+  </source>
+  <dest>
+    *: "Αδύνατη η επανεκίνηση της αναπαραγωγής"
+  </dest>
+  <voice>
+    *: "Αδύνατη η επανεκίνηση της αναπαραγωγής"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_CHESSBOX_QUEENSIDE
+  desc: spoken only, for announcing chess moves
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "πλευρά της βασίλισσας"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_ROOK
+  desc: spoken only, for announcing chess piece names
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Πύργος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CAR_ADAPTER_MODE_DELAY
+  desc: Displayed for setting car adapter mode delay
+  user: core
+  <source>
+    *: none
+    charging: "Delay Before Resume"
+  </source>
+  <dest>
+    *: none
+    charging: "Καθιστέρηση Πριν την συνέχιση"
+  </dest>
+  <voice>
+    *: none
+    charging: "Καθιστέρηση Πριν την συνέχιση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYTIME_TRK_ELAPSED
+  desc: playing time screen
+  user: core
+  <source>
+    *: "Track elapsed: %s / %s %ld%%"
+  </source>
+  <dest>
+    *: "Κομμάτι πέρασε: %s / %s %ld%%"
+  </dest>
+  <voice>
+    *: "Κομμάτι πέρασε"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYTIME_REMAINING
+  desc: playing time screen
+  user: core
+  <source>
+    *: "Playlist remaining: %s"
+  </source>
+  <dest>
+    *: "Λίστα αναπαραγωγής απομαίνει: %s"
+  </dest>
+  <voice>
+    *: "Λίστα αναπαραγωγής απομαίνει"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_FILE_PROPERTIES
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "File properties"
+  </source>
+  <dest>
+    *: "Ιδιότητες αρχείου"
+  </dest>
+  <voice>
+    *: ""
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_ILLEGAL_MOVE
+  desc: in chessbox
+  user: core
+  <source>
+    *: "Illegal move!"
+  </source>
+  <dest>
+    *: "Λάθως κίνηση!"
+  </dest>
+  <voice>
+    *: "Λάθως κίνηση!"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_THINKING
+  desc: in chessbox
+  user: core
+  <source>
+    *: "Thinking..."
+  </source>
+  <dest>
+    *: "Σκέφτεται..."
+  </dest>
+  <voice>
+    *: ""
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYTIME_AVG_TRACK_SIZE
+  desc: playing time screen
+  user: core
+  <source>
+    *: "Average track size: %s"
+  </source>
+  <dest>
+    *: "Μέσος όρος μεγέθους κομματιού: %s"
+  </dest>
+  <voice>
+    *: "Μέσος όρος μεγέθους κομματιού"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_MENU_AUDIO_OPTIONS
+  desc: in mpegplayer menus
+  user: core
+  <source>
+    *: "Audio Options"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Επιλογές Ήχου"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Επιλογές Ήχου"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_LIMIT_FPS
+  desc: in the mpegplayer settings menu
+  user: core
+  <source>
+    *: "Limit FPS"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Όριο FPS"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Όριο FPS"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_TITLE
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "[Title]"
+  </source>
+  <dest>
+    *: "[Τίτλος]"
+  </dest>
+  <voice>
+    *: "Τίτλος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_ERROR_WRITING_CONFIG
+  desc: in the pictureflow splash messages
+  user: core
+  <source>
+    *: "Error writing config"
+  </source>
+  <dest>
+    *: "Σφάλμα κατά τη δημιουργία παραμέτρων"
+  </dest>
+  <voice>
+    *: "Σφάλμα κατά τη δημιουργία παραμέτρων"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NUMBER_OF_PLAYERS
+  desc: For game menus
+  user: core
+  <source>
+    *: "Number of Players"
+  </source>
+  <dest>
+    *: "Αριθμός Παικτών"
+  </dest>
+  <voice>
+    *: "Αριθμός Παικτών"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PLAYTIME_STORAGE
+  desc: playing time screen
+  user: core
+  <source>
+    *: "Storage: %s (done %s, remaining %s)"
+  </source>
+  <dest>
+    *: "Αποθήκευση: %s (ολοκληρώθηκε %s, απομαίνει %s)"
+  </dest>
+  <voice>
+    *: "Αποθήκευση"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_DURATION
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "[Duration]"
+  </source>
+  <dest>
+    *: "[Διάρκεια]"
+  </dest>
+  <voice>
+    *: "Διάρκεια"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_GAME_END
+  desc: in the chessbox game viewer
+  user: core
+  <source>
+    *: "At the end of the game"
+  </source>
+  <dest>
+    *: "Στο τέλος του παιχνιδιού"
+  </dest>
+  <voice>
+    *: "Στο τέλος του παιχνιδιού"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_OUT_OF_CONTROL
+  desc: Item for menus
+  user: core
+  <source>
+    *: "Out of Control"
+  </source>
+  <dest>
+    *: "Εκτώς ελέγχου"
+  </dest>
+  <voice>
+    *: "Εκτώς ελέγχου"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_SIZE
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "[Size]"
+  </source>
+  <dest>
+    *: "[Μέγεθος]"
+  </dest>
+  <voice>
+    *: "Μέγεθος"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PANNING_SEPARATION
+  desc: in mikmod settings menu
+  user: core
+  <source>
+    *: "Panning Separation"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Διαχωρισμός διαγράμμισης"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Διαχωρισμός διαγράμμισης"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_CHESSBOX_CASTLE
+  desc: spoken only, for announcing chess moves
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "κάστρο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_UNAVAILABLE
+  desc: in mpegplayer settings
+  user: core
+  <source>
+    *: "Unavailable"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Μη διαθέσιμο"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Μη διαθέσιμο"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PREVTRACK
+  desc: in playback control menu
+  user: core
+  <source>
+    *: "Previous Track"
+  </source>
+  <dest>
+    *: "Προηγούμενο κομμάτι"
+  </dest>
+  <voice>
+    *: "Προηγούμενο κομμάτι"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHANGE_SHUFFLE_MODE
+  desc: in playback control menu
+  user: core
+  <source>
+    *: "Shuffle Mode"
+  </source>
+  <dest>
+    *: "Ανακατεμένα"
+  </dest>
+  <voice>
+    *: "Ανακατεμένα"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_ARTIST
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "[Artist]"
+  </source>
+  <dest>
+    *: "[Καλλιτέχνης]"
+  </dest>
+  <voice>
+    *: "Καλλιτέχνης"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_LEVEL_4
+  desc: in the chessbox game level selection
+  user: core
+  <source>
+    *: "Level 4: 40 moves / 30 min"
+  </source>
+  <dest>
+    *: "Επίπεδο 4: 40 κινήσεις / 30 λ"
+  </dest>
+  <voice>
+    *: "Επίπεδο 4: 40 κινήσεις ανά 30 λεπτά"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_REVERBERATION
+  desc: in mikmod settings menu
+  user: core
+  <source>
+    *: "Reverberation"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Αντήχηση"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Αντήχηση"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CONDITIONAL_START_MENU
+  desc: in mpegplayer menus
+  user: core
+  <source>
+    *: "Start menu if not completed"
+    lowmem: none
+  </source>
+  <dest>
+    *: "Μενού έναρξης αν δεν ολοκληρώθηκε"
+    lowmem: none
+  </dest>
+  <voice>
+    *: "Μενού έναρξης αν δεν ολοκληρώθηκε"
+    lowmem: none
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CHESSBOX_MENU_SELECT_OTHER_GAME
+  desc: in the chessbox menu
+  user: core
+  <source>
+    *: "Select Other Game"
+  </source>
+  <dest>
+    *: "Επιλέξτε Άλλο Παιχνίδι"
+  </dest>
+  <voice>
+    *: "Επιλέξτε Άλλο Παιχνίδι"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_CHESSBOX_CAPTURES
+  desc: spoken only, for announcing chess moves
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "συλαμβάνει"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_PROPERTIES_PATH
+  desc: in properties plugin
+  user: core
+  <source>
+    *: "[Path]"
+  </source>
+  <dest>
+    *: "[Διαδρομή]"
+  </dest>
+  <voice>
+    *: "Διαδρομή"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_NEXTTRACK
+  desc: in playback control menu
+  user: core
+  <source>
+    *: "Next Track"
+  </source>
+  <dest>
+    *: "Επόμενο Κομμάτι"
+  </dest>
+  <voice>
+    *: "Επόμενο Κομμάτι"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_BLACK
+  desc: spoken only, for announcing chess piece color
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Μαύρο"
+  </voice>
+</phrase>
+<phrase>
+  id: LANG_CLEAR_PLAYLIST
+  desc: in the pictureflow main menu
+  user: core
+  <source>
+    *: "Clear playlist"
+  </source>
+  <dest>
+    *: "Καθαρισμός λίστας αναπαραγωγής"
+  </dest>
+  <voice>
+    *: "Καθαρισμός λίστας αναπαραγωγής"
+  </voice>
+</phrase>
+<phrase>
+  id: VOICE_LANG_NAME
+  desc: Spoken name of the language
+  user: core
+  <source>
+    *: ""
+  </source>
+  <dest>
+    *: ""
+  </dest>
+  <voice>
+    *: "Ελληνικά"
   </voice>
 </phrase>

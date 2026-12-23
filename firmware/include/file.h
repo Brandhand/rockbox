@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Björn Stenberg
  *
@@ -29,10 +28,8 @@
 #include <stdio.h>
 #endif
 #include "config.h"
+#include "fs_defines.h"
 #include "gcc_extensions.h"
-
-#undef MAX_PATH /* this avoids problems when building simulator */
-#define MAX_PATH 260
 
 enum relate_result
 {
@@ -42,9 +39,15 @@ enum relate_result
     RELATE_PREFIX,        /* the path2 contains path1 as a prefix */
 };
 
-#if defined(APPLICATION)
+#if defined(HOSTED_USES_STORAGEAPI) && !defined(SIMULATOR)
+/* SEEK_SET et al and getcwd(); native targets get them from Rockbox */
+#include <unistd.h>
+#include "filesystem-native.h"
+#elif (CONFIG_PLATFORM & PLATFORM_GAME_CONSOLE) && !defined(SIMULATOR)
+#include "filesystem-console.h"
+#elif defined(APPLICATION) || defined(CHECKWPS)
 #include "filesystem-app.h"
-#elif defined(SIMULATOR) || defined(__PCTOOL__)
+#elif defined(SIMULATOR) || defined(DBTOOL)
 #include "../../uisimulator/common/filesystem-sim.h"
 #else
 #include "filesystem-native.h"
@@ -85,8 +88,11 @@ int fdprintf(int fildes, const char *fmt, ...) ATTRIBUTE_PRINTF(2, 3);
 #ifndef rename
 #define rename          FS_PREFIX(rename)
 #endif
-#ifndef filesize
-#define filesize        FS_PREFIX(filesize)
+#ifndef modtime
+#define modtime         FS_PREFIX(modtime)
+#endif
+#ifndef ffilesize
+#define ffilesize       FS_PREFIX(ffilesize)
 #endif
 #ifndef fsamefile
 #define fsamefile       FS_PREFIX(fsamefile)

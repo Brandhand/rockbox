@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 by Thomas Martitz
  *
@@ -24,6 +23,9 @@
 #include "kernel.h"
 #include "button.h"
 #include "backlight.h"
+#ifdef HAVE_LINEOUT_DETECTION
+#include "dock-target.h"
+#endif
 
 #ifdef HAS_BUTTON_HOLD
 static bool hold_button = false;
@@ -163,9 +165,9 @@ static void scrollwheel(unsigned int wheel_value)
             
         last_wheel_post = time;
 
-        if (queue_empty(&button_queue))
+        if (button_queue_empty())
         {
-            queue_post(&button_queue, btn, wheel_fast_mode |
+            button_queue_post(btn, wheel_fast_mode |
                    (wheel_delta << 24) | wheel_velocity*360/WHEELCLICKS_PER_ROTATION);
             /* message posted - reset delta and poke backlight on*/
             wheel_delta = 1;
@@ -202,6 +204,9 @@ void button_init_device(void)
     GPIOA_IBE |= SCROLLWHEEL_BITS;
     /* lastly, enable the interrupt */
     GPIOA_IE |= SCROLLWHEEL_BITS;
+#endif
+#ifdef HAVE_LINEOUT_DETECTION
+    dock_init();
 #endif
 }
 
@@ -246,12 +251,13 @@ int button_read_device(void)
     GPIOB_DIR &= ~(1<<1);
 
     GPIOB_PIN(0) = 1<<0;
-    udelay(4);
+    /*note that lower delays (4, 2 us) work without frequency scaling*/
+    udelay(20);
 
     gpiod6 = GPIOD_PIN(6);
 
     GPIOB_PIN(0) = 0;
-    udelay(2);
+    udelay(5);
 
     btn = GPIOC_PIN_MASK(0x3e) | (GPIOB_PIN(1) >> 1);
 

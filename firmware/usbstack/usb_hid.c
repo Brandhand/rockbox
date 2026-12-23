@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 by Tomer Shalev
  *
@@ -23,75 +22,21 @@
 #include "usb_core.h"
 #include "usb_drv.h"
 #include "kernel.h"
+#include "powermgmt.h"
 #include "usb_hid.h"
+#include "usb_hid_def.h"
 #include "usb_class_driver.h"
 /*#define LOGF_ENABLE*/
 #include "logf.h"
 
-/* Documents avaiable here: http://www.usb.org/developers/devclass_docs/ */
-
-#define HID_VER                         0x0110 /* 1.1 */
-/* Subclass Codes (HID1_11.pdf, page 18) */
-#define SUBCLASS_NONE                   0
-#define SUBCLASS_BOOT_INTERFACE         1
-/* Protocol Codes (HID1_11.pdf, page 19) */
-#define PROTOCOL_CODE_NONE              0
-#define PROTOCOL_CODE_KEYBOARD          1
-#define PROTOCOL_CODE_MOUSE             2
-/* HID main items (HID1_11.pdf, page 38) */
-#define INPUT                           0x80
-#define OUTPUT                          0x90
-#define COLLECTION                      0xA0
-#define COLLECTION_PHYSICAL             0x00
-#define COLLECTION_APPLICATION          0x01
-#define END_COLLECTION                  0xC0
-/* Parts (HID1_11.pdf, page 40) */
-#define MAIN_ITEM_CONSTANT              BIT_N(0) /* 0x01 */
-#define MAIN_ITEM_VARIABLE              BIT_N(1) /* 0x02 */
-#define MAIN_ITEM_RELATIVE              BIT_N(2) /* 0x04 */
-#define MAIN_ITEM_WRAP                  BIT_N(3) /* 0x08 */
-#define MAIN_ITEM_NONLINEAR             BIT_N(4) /* 0x10 */
-#define MAIN_ITEM_NO_PREFERRED          BIT_N(5) /* 0x20 */
-#define MAIN_ITEM_NULL_STATE            BIT_N(6) /* 0x40 */
-#define MAIN_ITEM_VOLATILE              BIT_N(7) /* 0x80 */
-#define MAIN_ITEM_BUFFERED_BYTES        BIT_N(8) /* 0x0100 */
-/* HID global items (HID1_11.pdf, page 45) */
-#define USAGE_PAGE                      0x04
-#define LOGICAL_MINIMUM                 0x14
-#define LOGICAL_MAXIMUM                 0x24
-#define REPORT_SIZE                     0x74
-#define REPORT_ID                       0x84
-#define REPORT_COUNT                    0x94
-/* HID local items (HID1_11.pdf, page 50) */
-#define USAGE_MINIMUM                   0x18
-#define USAGE_MAXIMUM                   0x28
-/* Types of class descriptors (HID1_11.pdf, page 59) */
-#define USB_DT_HID                      0x21
-#define USB_DT_REPORT                   0x22
-
-#define CONSUMER_USAGE                  0x09
-
-/* HID-only class specific requests (HID1_11.pdf, page 61) */
-#define USB_HID_GET_REPORT              0x01
-#define USB_HID_GET_IDLE                0x02
-#define USB_HID_GET_PROTOCOL            0x03
-#define USB_HID_SET_REPORT              0x09
-#define USB_HID_SET_IDLE                0x0A
-#define USB_HID_SET_PROTOCOL            0x0B
-
-/* Get_Report and Set_Report Report Type field (HID1_11.pdf, page 61) */
-#define REPORT_TYPE_INPUT               0x01
-#define REPORT_TYPE_OUTPUT              0x02
-#define REPORT_TYPE_FEATURE             0x03
-
-#define HID_BUF_SIZE_MSG                16
-#define HID_BUF_SIZE_CMD                16
-#define HID_BUF_SIZE_REPORT             160
-#define HID_NUM_BUFFERS                 5
-#define SET_REPORT_BUF_LEN 2
+#define HID_BUF_SIZE_MSG        16
+#define HID_BUF_SIZE_CMD        16
+#define HID_BUF_SIZE_REPORT     160
+#define HID_NUM_BUFFERS         5
+#define SET_REPORT_BUF_LEN      2
+#define GET_REPORT_BUF_LEN      2
 
 #ifdef LOGF_ENABLE
-
 #define BUF_DUMP_BUF_LEN       HID_BUF_SIZE_REPORT
 #define BUF_DUMP_PREFIX_SIZE   5
 #define BUF_DUMP_ITEMS_IN_LINE 8
@@ -101,6 +46,8 @@
 
 #define HID_BUF_INC(i) do { (i) = ((i) + 1) % HID_NUM_BUFFERS; } while (0)
 #define PACK_VAL(dest, val) *(dest)++ = (val) & 0xff
+
+#define REPORT_ID_BACKGROUND REPORT_ID_COUNT
 
 typedef enum
 {
@@ -122,26 +69,16 @@ static struct usb_interface_descriptor __attribute__((aligned(2)))
     .bAlternateSetting  = 0,
     .bNumEndpoints      = 1,
     .bInterfaceClass    = USB_CLASS_HID,
-    .bInterfaceSubClass = SUBCLASS_BOOT_INTERFACE,
-    .bInterfaceProtocol = PROTOCOL_CODE_KEYBOARD,
+    .bInterfaceSubClass = USB_HID_SUBCLASS_BOOT_INTERFACE,
+    .bInterfaceProtocol = USB_HID_PROTOCOL_CODE_KEYBOARD,
     .iInterface         = 0
 };
-
-struct usb_hid_descriptor {
-    uint8_t  bLength;
-    uint8_t  bDescriptorType;
-    uint16_t wBcdHID;
-    uint8_t  bCountryCode;
-    uint8_t  bNumDescriptors;
-    uint8_t  bDescriptorType0;
-    uint16_t wDescriptorLength0;
-} __attribute__ ((packed));
 
 static struct usb_hid_descriptor __attribute__((aligned(2))) hid_descriptor =
 {
     .bLength            = sizeof(struct usb_hid_descriptor),
     .bDescriptorType    = USB_DT_HID,
-    .wBcdHID            = HID_VER,
+    .wBcdHID            = USB_HID_VER,
     .bCountryCode       = 0,
     .bNumDescriptors    = 1,
     .bDescriptorType0   = USB_DT_REPORT,
@@ -181,8 +118,13 @@ static int cur_buf_send;
 
 static bool active = false;
 static bool currently_sending = false;
-static int ep_in;
 static int usb_interface;
+
+static struct usb_class_driver_ep_allocation ep_allocs[1] = {
+    {.type = USB_ENDPOINT_XFER_INT, .dir = DIR_IN, .optional = false, .mps = -1},
+};
+
+#define EP_IN (ep_allocs[0].ep)
 
 static void usb_hid_try_send_drv(void);
 
@@ -230,16 +172,7 @@ static void pack_parameter(unsigned char **dest, bool is_signed, bool mark_size,
     }
 }
 
-int usb_hid_request_endpoints(struct usb_class_driver *drv)
-{
-    ep_in = usb_core_request_endpoint(USB_ENDPOINT_XFER_INT, USB_DIR_IN, drv);
-    if (ep_in < 0)
-        return -1;
-
-    return 0;
-}
-
-int usb_hid_set_first_interface(int interface)
+static int usb_hid_set_first_interface(int interface)
 {
     usb_interface = interface;
 
@@ -461,37 +394,37 @@ static size_t descriptor_report_get(unsigned char *dest)
     usb_hid_report->buf_set = buf_set_keyboard;
     usb_hid_report->is_key_released = 1;
 
-    pack_parameter(&report, 0, 1, USAGE_PAGE,
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_PAGE,
             HID_USAGE_PAGE_GENERIC_DESKTOP_CONTROLS);
-    pack_parameter(&report, 0, 0, CONSUMER_USAGE, HID_GENERIC_DESKTOP_KEYBOARD);
-    pack_parameter(&report, 0, 1, COLLECTION, COLLECTION_APPLICATION);
-    pack_parameter(&report, 0, 1, REPORT_ID, REPORT_ID_KEYBOARD);
-    pack_parameter(&report, 0, 1, USAGE_PAGE, HID_GENERIC_DESKTOP_KEYPAD);
-    pack_parameter(&report, 0, 1, USAGE_MINIMUM, HID_KEYBOARD_LEFT_CONTROL);
-    pack_parameter(&report, 0, 1, USAGE_MAXIMUM, HID_KEYBOARD_RIGHT_GUI);
-    pack_parameter(&report, 1, 1, LOGICAL_MINIMUM, 0);
-    pack_parameter(&report, 1, 1, LOGICAL_MAXIMUM, 1);
-    pack_parameter(&report, 0, 1, REPORT_SIZE, 1);
-    pack_parameter(&report, 0, 1, REPORT_COUNT, 8);
-    pack_parameter(&report, 0, 1, INPUT, MAIN_ITEM_VARIABLE);
-    pack_parameter(&report, 0, 1, REPORT_SIZE, 1);
-    pack_parameter(&report, 0, 1, REPORT_COUNT, 5);
-    pack_parameter(&report, 0, 1, USAGE_PAGE, HID_USAGE_PAGE_LEDS);
-    pack_parameter(&report, 0, 1, USAGE_MINIMUM, HID_LED_NUM_LOCK);
-    pack_parameter(&report, 0, 1, USAGE_MAXIMUM, HID_LED_KANA);
-    pack_parameter(&report, 0, 1, OUTPUT, MAIN_ITEM_VARIABLE);
-    pack_parameter(&report, 0, 1, REPORT_SIZE, 3);
-    pack_parameter(&report, 0, 1, REPORT_COUNT, 1);
-    pack_parameter(&report, 0, 1, OUTPUT, MAIN_ITEM_CONSTANT);
-    pack_parameter(&report, 0, 1, REPORT_SIZE, 8);
-    pack_parameter(&report, 0, 1, REPORT_COUNT, 6);
-    pack_parameter(&report, 1, 1, LOGICAL_MINIMUM, 0);
-    pack_parameter(&report, 1, 1, LOGICAL_MAXIMUM, HID_KEYBOARD_EX_SEL);
-    pack_parameter(&report, 0, 1, USAGE_PAGE, HID_USAGE_PAGE_KEYBOARD_KEYPAD);
-    pack_parameter(&report, 0, 1, USAGE_MINIMUM, 0);
-    pack_parameter(&report, 0, 1, USAGE_MAXIMUM, HID_KEYBOARD_EX_SEL);
-    pack_parameter(&report, 0, 1, INPUT, 0);
-    PACK_VAL(report, END_COLLECTION);
+    pack_parameter(&report, 0, 0, USB_HID_CONSUMER_USAGE, HID_GENERIC_DESKTOP_KEYBOARD);
+    pack_parameter(&report, 0, 1, USB_HID_COLLECTION, USB_HID_COLLECTION_APPLICATION);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_ID, REPORT_ID_KEYBOARD);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_PAGE, HID_GENERIC_DESKTOP_KEYPAD);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_MINIMUM, HID_KEYBOARD_LEFT_CONTROL);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_MAXIMUM, HID_KEYBOARD_RIGHT_GUI);
+    pack_parameter(&report, 1, 1, USB_HID_LOGICAL_MINIMUM, 0);
+    pack_parameter(&report, 1, 1, USB_HID_LOGICAL_MAXIMUM, 1);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_SIZE, 1);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_COUNT, 8);
+    pack_parameter(&report, 0, 1, USB_HID_INPUT, USB_HID_MAIN_ITEM_VARIABLE);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_SIZE, 1);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_COUNT, 5);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_PAGE, HID_USAGE_PAGE_LEDS);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_MINIMUM, HID_LED_NUM_LOCK);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_MAXIMUM, HID_LED_KANA);
+    pack_parameter(&report, 0, 1, USB_HID_OUTPUT, USB_HID_MAIN_ITEM_VARIABLE);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_SIZE, 3);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_COUNT, 1);
+    pack_parameter(&report, 0, 1, USB_HID_OUTPUT, USB_HID_MAIN_ITEM_CONSTANT);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_SIZE, 8);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_COUNT, 6);
+    pack_parameter(&report, 1, 1, USB_HID_LOGICAL_MINIMUM, 0);
+    pack_parameter(&report, 1, 1, USB_HID_LOGICAL_MAXIMUM, HID_KEYBOARD_EX_SEL);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_PAGE, HID_USAGE_PAGE_KEYBOARD_KEYPAD);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_MINIMUM, 0);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_MAXIMUM, HID_KEYBOARD_EX_SEL);
+    pack_parameter(&report, 0, 1, USB_HID_INPUT, 0);
+    PACK_VAL(report, USB_HID_END_COLLECTION);
 
     /* Consumer usage controls - play/pause, stop, etc. */
     usb_hid_report = &usb_hid_reports[REPORT_ID_CONSUMER];
@@ -499,21 +432,21 @@ static size_t descriptor_report_get(unsigned char *dest)
     usb_hid_report->buf_set = buf_set_consumer;
     usb_hid_report->is_key_released = 1;
 
-    pack_parameter(&report, 0, 1, USAGE_PAGE, HID_USAGE_PAGE_CONSUMER);
-    pack_parameter(&report, 0, 0, CONSUMER_USAGE,
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_PAGE, HID_USAGE_PAGE_CONSUMER);
+    pack_parameter(&report, 0, 0, USB_HID_CONSUMER_USAGE,
             HID_CONSUMER_USAGE_CONSUMER_CONTROL);
-    pack_parameter(&report, 0, 1, COLLECTION, COLLECTION_APPLICATION);
-    pack_parameter(&report, 0, 1, REPORT_ID, REPORT_ID_CONSUMER);
-    pack_parameter(&report, 0, 1, REPORT_SIZE, 16);
-    pack_parameter(&report, 0, 1, REPORT_COUNT, 2);
-    pack_parameter(&report, 1, 1, LOGICAL_MINIMUM, 1);
-    pack_parameter(&report, 1, 1, LOGICAL_MAXIMUM, 652);
-    pack_parameter(&report, 0, 1, USAGE_MINIMUM,
+    pack_parameter(&report, 0, 1, USB_HID_COLLECTION, USB_HID_COLLECTION_APPLICATION);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_ID, REPORT_ID_CONSUMER);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_SIZE, 16);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_COUNT, 2);
+    pack_parameter(&report, 1, 1, USB_HID_LOGICAL_MINIMUM, 1);
+    pack_parameter(&report, 1, 1, USB_HID_LOGICAL_MAXIMUM, 652);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_MINIMUM,
             HID_CONSUMER_USAGE_CONSUMER_CONTROL);
-    pack_parameter(&report, 0, 1, USAGE_MAXIMUM, HID_CONSUMER_USAGE_AC_SEND);
-    pack_parameter(&report, 0, 1, INPUT, MAIN_ITEM_NO_PREFERRED |
-            MAIN_ITEM_NULL_STATE);
-    PACK_VAL(report, END_COLLECTION);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_MAXIMUM, HID_CONSUMER_USAGE_AC_SEND);
+    pack_parameter(&report, 0, 1, USB_HID_INPUT, USB_HID_MAIN_ITEM_NO_PREFERRED |
+            USB_HID_MAIN_ITEM_NULL_STATE);
+    PACK_VAL(report, USB_HID_END_COLLECTION);
 
 #ifdef HAVE_USB_HID_MOUSE
     /* Mouse control */
@@ -522,34 +455,55 @@ static size_t descriptor_report_get(unsigned char *dest)
     usb_hid_report->buf_set = buf_set_mouse;
     usb_hid_report->is_key_released = 0;
 
-    pack_parameter(&report, 0, 1, USAGE_PAGE,
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_PAGE,
             HID_USAGE_PAGE_GENERIC_DESKTOP_CONTROLS);
-    pack_parameter(&report, 0, 0, CONSUMER_USAGE, HID_GENERIC_DESKTOP_MOUSE);
-    pack_parameter(&report, 0, 1, COLLECTION, COLLECTION_APPLICATION);
-    pack_parameter(&report, 0, 1, REPORT_ID, REPORT_ID_MOUSE);
-    pack_parameter(&report, 0, 0, CONSUMER_USAGE, HID_GENERIC_DESKTOP_POINTER);
-    pack_parameter(&report, 0, 1, COLLECTION, COLLECTION_PHYSICAL);
-    pack_parameter(&report, 0, 1, USAGE_PAGE, HID_USAGE_PAGE_BUTTON);
-    pack_parameter(&report, 0, 1, USAGE_MINIMUM, 1);
-    pack_parameter(&report, 0, 1, USAGE_MAXIMUM, 8);
-    pack_parameter(&report, 1, 1, LOGICAL_MINIMUM, 0);
-    pack_parameter(&report, 1, 1, LOGICAL_MAXIMUM, 1);
-    pack_parameter(&report, 0, 1, REPORT_SIZE, 1);
-    pack_parameter(&report, 0, 1, REPORT_COUNT, 8);
-    pack_parameter(&report, 0, 1, INPUT, MAIN_ITEM_VARIABLE);
-    pack_parameter(&report, 0, 1, USAGE_PAGE,
+    pack_parameter(&report, 0, 0, USB_HID_CONSUMER_USAGE, HID_GENERIC_DESKTOP_MOUSE);
+    pack_parameter(&report, 0, 1, USB_HID_COLLECTION, USB_HID_COLLECTION_APPLICATION);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_ID, REPORT_ID_MOUSE);
+    pack_parameter(&report, 0, 0, USB_HID_CONSUMER_USAGE, HID_GENERIC_DESKTOP_POINTER);
+    pack_parameter(&report, 0, 1, USB_HID_COLLECTION, USB_HID_COLLECTION_PHYSICAL);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_PAGE, HID_USAGE_PAGE_BUTTON);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_MINIMUM, 1);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_MAXIMUM, 8);
+    pack_parameter(&report, 1, 1, USB_HID_LOGICAL_MINIMUM, 0);
+    pack_parameter(&report, 1, 1, USB_HID_LOGICAL_MAXIMUM, 1);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_SIZE, 1);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_COUNT, 8);
+    pack_parameter(&report, 0, 1, USB_HID_INPUT, USB_HID_MAIN_ITEM_VARIABLE);
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_PAGE,
             HID_USAGE_PAGE_GENERIC_DESKTOP_CONTROLS);
-    pack_parameter(&report, 0, 0, CONSUMER_USAGE, HID_GENERIC_DESKTOP_X);
-    pack_parameter(&report, 0, 0, CONSUMER_USAGE, HID_GENERIC_DESKTOP_Y);
-    pack_parameter(&report, 0, 0, CONSUMER_USAGE, HID_GENERIC_DESKTOP_WHEEL);
-    pack_parameter(&report, 0, 1, LOGICAL_MINIMUM, -127 & 0xFF);
-    pack_parameter(&report, 0, 1, LOGICAL_MAXIMUM, 127);
-    pack_parameter(&report, 0, 1, REPORT_SIZE, 8);
-    pack_parameter(&report, 0, 1, REPORT_COUNT, 3);
-    pack_parameter(&report, 0, 1, INPUT, MAIN_ITEM_VARIABLE | MAIN_ITEM_RELATIVE);
-    PACK_VAL(report, END_COLLECTION);
-    PACK_VAL(report, END_COLLECTION);
+    pack_parameter(&report, 0, 0, USB_HID_CONSUMER_USAGE, HID_GENERIC_DESKTOP_X);
+    pack_parameter(&report, 0, 0, USB_HID_CONSUMER_USAGE, HID_GENERIC_DESKTOP_Y);
+    pack_parameter(&report, 0, 0, USB_HID_CONSUMER_USAGE, HID_GENERIC_DESKTOP_WHEEL);
+    pack_parameter(&report, 0, 1, USB_HID_LOGICAL_MINIMUM, -127 & 0xFF);
+    pack_parameter(&report, 0, 1, USB_HID_LOGICAL_MAXIMUM, 127);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_SIZE, 8);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_COUNT, 3);
+    pack_parameter(&report, 0, 1, USB_HID_INPUT, USB_HID_MAIN_ITEM_VARIABLE | USB_HID_MAIN_ITEM_RELATIVE);
+    PACK_VAL(report, USB_HID_END_COLLECTION);
+    PACK_VAL(report, USB_HID_END_COLLECTION);
 #endif /* HAVE_USB_HID_MOUSE */
+
+    /* Background reports */
+    pack_parameter(&report, 0, 1, USB_HID_USAGE_PAGE, HID_USAGE_PAGE_GENERIC_DEVICE_CONTROLS);
+    pack_parameter(&report, 0, 0, USB_HID_CONSUMER_USAGE, HID_GENERIC_DEVICE_BACKGROUND_CONTROLS);
+    pack_parameter(&report, 0, 1, USB_HID_COLLECTION, USB_HID_COLLECTION_APPLICATION);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_ID, REPORT_ID_BACKGROUND);
+    /* Padding */
+    pack_parameter(&report, 0, 0, USB_HID_CONSUMER_USAGE, HID_GENERIC_DEVICE_UNDEFINED);
+    pack_parameter(&report, 0, 1, USB_HID_LOGICAL_MINIMUM, 0);
+    pack_parameter(&report, 0, 1, USB_HID_LOGICAL_MAXIMUM, 255);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_SIZE, 8);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_COUNT, 1);
+    pack_parameter(&report, 0, 1, USB_HID_FEATURE, USB_HID_MAIN_ITEM_CONSTANT);
+    /* Battery percentage */
+    pack_parameter(&report, 0, 0, USB_HID_CONSUMER_USAGE, HID_GENERIC_DEVICE_BATTERY_STRENGTH);
+    pack_parameter(&report, 0, 1, USB_HID_LOGICAL_MINIMUM, 0);
+    pack_parameter(&report, 0, 1, USB_HID_LOGICAL_MAXIMUM, 100);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_SIZE, 8);
+    pack_parameter(&report, 0, 1, USB_HID_REPORT_COUNT, 1);
+    pack_parameter(&report, 0, 1, USB_HID_FEATURE, USB_HID_MAIN_ITEM_VARIABLE);
+    PACK_VAL(report, USB_HID_END_COLLECTION);
 
     return (size_t)(report - dest);
 }
@@ -564,7 +518,7 @@ static void descriptor_hid_get(unsigned char **dest)
     PACK_DATA(dest, hid_descriptor);
 }
 
-int usb_hid_get_config_descriptor(unsigned char *dest, int max_packet_size)
+static int usb_hid_get_config_descriptor(unsigned char *dest, int max_packet_size)
 {
     (void)max_packet_size;
 
@@ -582,22 +536,22 @@ int usb_hid_get_config_descriptor(unsigned char *dest, int max_packet_size)
     /* Endpoint descriptor */
     endpoint_descriptor.wMaxPacketSize = 8;
     endpoint_descriptor.bInterval = 8;
-    endpoint_descriptor.bEndpointAddress = ep_in;
+    endpoint_descriptor.bEndpointAddress = EP_IN;
     PACK_DATA(&dest, endpoint_descriptor);
 
     return (int)(dest - orig_dest);
 }
 
-void usb_hid_init_connection(void)
+static int usb_hid_init_connection(void)
 {
     logf("hid: init connection");
-
     active = true;
     currently_sending = false;
+    return 0;
 }
 
 /* called by usb_core_init() */
-void usb_hid_init(void)
+static void usb_hid_init(void)
 {
     logf("hid: init");
 
@@ -611,7 +565,7 @@ void usb_hid_init(void)
     currently_sending = false;
 }
 
-void usb_hid_disconnect(void)
+static void usb_hid_disconnect(void)
 {
     logf("hid: disconnect");
     active = false;
@@ -619,7 +573,7 @@ void usb_hid_disconnect(void)
 }
 
 /* called by usb_core_transfer_complete() */
-void usb_hid_transfer_complete(int ep, int dir, int status, int length)
+static void usb_hid_transfer_complete(int ep, int dir, int status, int length)
 {
     (void)ep;
     (void)length;
@@ -639,15 +593,16 @@ void usb_hid_transfer_complete(int ep, int dir, int status, int length)
  * In order to allow sending info to the DAP, the Set Report mechanism can be
  * used by defining vendor specific output reports and send them from the host
  * to the DAP using the host's custom driver */
-static int usb_hid_set_report(struct usb_ctrlrequest *req)
+static int usb_hid_set_report(struct usb_ctrlrequest *req, uint8_t* reqdata, size_t reqdata_size)
 {
-    static unsigned char buf[SET_REPORT_BUF_LEN] USB_DEVBSS_ATTR
-        __attribute__((aligned(32)));
+    (void)reqdata;
+    (void)reqdata_size;
+
     int length;
 
-    if ((req->wValue >> 8) != REPORT_TYPE_OUTPUT)
+    if ((req->wValue >> 8) != USB_HID_REPORT_TYPE_OUTPUT)
     {
-        logf("Unsopported report type");
+        logf("Unsupported report type");
         return 1;
     }
     if ((req->wValue & 0xff) != REPORT_ID_KEYBOARD)
@@ -667,35 +622,66 @@ static int usb_hid_set_report(struct usb_ctrlrequest *req)
         return 4;
     }
 
-    memset(buf, 0, length);
-    usb_drv_recv(EP_CONTROL, buf, length);
-
 #ifdef LOGF_ENABLE
-    if (buf[1] & 0x01)
+    if (reqdata[1] & 0x01)
         logf("Num Lock enabled");
-    if (buf[1] & 0x02)
+    if (reqdata[1] & 0x02)
         logf("Caps Lock enabled");
-    if (buf[1] & 0x04)
+    if (reqdata[1] & 0x04)
         logf("Scroll Lock enabled");
-    if (buf[1] & 0x08)
+    if (reqdata[1] & 0x08)
         logf("Compose enabled");
-    if (buf[1] & 0x10)
+    if (reqdata[1] & 0x10)
         logf("Kana enabled");
 #endif
 
     /* Defining other LEDs and setting them from the USB host (OS) can be used
      * to send messages to the DAP */
+    usb_core_control_response(USB_CONTROL_ACK, NULL, 0);
+    return 0;
+}
+
+static int usb_hid_get_report(struct usb_ctrlrequest *req, unsigned char* dest)
+{
+    if ((req->wValue >> 8) != USB_HID_REPORT_TYPE_FEATURE)
+    {
+        logf("Unsupported report type");
+        return 1;
+    }
+
+    if ((req->wValue & 0xff) != REPORT_ID_BACKGROUND)
+    {
+        logf("Wrong report id");
+        return 2;
+    }
+
+    if (req->wIndex != (uint16_t)usb_interface)
+    {
+        logf("Wrong interface");
+        return 3;
+    }
+
+    if (req->wLength < GET_REPORT_BUF_LEN)
+    {
+        logf("Wrong length");
+        return 4;
+    }
+
+    dest[0] = 0;
+    dest[1] = battery_level();
+    usb_core_control_response(USB_CONTROL_ACK, dest, 2);
     return 0;
 }
 
 /* called by usb_core_control_request() */
-bool usb_hid_control_request(struct usb_ctrlrequest *req, unsigned char *dest)
+static bool usb_hid_control_request(struct usb_ctrlrequest *req, uint8_t* reqdata, size_t reqdata_size)
 {
+    unsigned char* dest = reqdata;
+    unsigned char *orig_dest = dest;
     switch (req->bRequestType & USB_TYPE_MASK)
     {
     case USB_TYPE_STANDARD:
     {
-        unsigned char *orig_dest = dest;
         uint8_t type = req->wValue >> 8;
         size_t len;
         logf("hid: type %d %s", type, (type == USB_DT_HID) ? "hid" :
@@ -714,8 +700,7 @@ bool usb_hid_control_request(struct usb_ctrlrequest *req, unsigned char *dest)
 
         if (dest != orig_dest)
         {
-            usb_drv_recv(EP_CONTROL, NULL, 0); /* ack */
-            usb_drv_send(EP_CONTROL, orig_dest, dest - orig_dest);
+            usb_core_control_response(USB_CONTROL_ACK, orig_dest, dest - orig_dest);
             return true;
         }
         break;
@@ -725,17 +710,28 @@ bool usb_hid_control_request(struct usb_ctrlrequest *req, unsigned char *dest)
     {
         logf("req %d %s", req->bRequest, 
             (req->bRequest == USB_HID_SET_IDLE) ? "set idle" :
-            ((req->bRequest == USB_HID_SET_REPORT) ? "set report" : ""));
+            ((req->bRequest == USB_HID_SET_REPORT) ? "set report" :
+            ((req->bRequest == USB_HID_GET_REPORT) ? "get report" : "")));
+
+        int rc;
         switch (req->bRequest)
         {
         case USB_HID_SET_REPORT:
-            if (usb_hid_set_report(req))
-                break;
+            rc = usb_hid_set_report(req, reqdata, reqdata_size);
+            break;
+        case USB_HID_GET_REPORT:
+            rc = usb_hid_get_report(req, dest);
+            break;
         case USB_HID_SET_IDLE:
-            usb_drv_send(EP_CONTROL, NULL, 0); /* ack */
+            usb_core_control_response(USB_CONTROL_ACK, NULL, 0);
             return true;
+        default:
+            /* all other requests are errors */
+            return false;
         }
-        break;
+
+        if(rc == 0)
+            return true;
     }
 
     case USB_TYPE_VENDOR:
@@ -760,7 +756,7 @@ static void usb_hid_try_send_drv(void)
     }
 
     logf("HID: Sending %d bytes",length);
-    rc = usb_drv_send_nonblocking(ep_in, send_buffer[cur_buf_send], length);
+    rc = usb_drv_send_nonblocking(EP_IN, send_buffer[cur_buf_send], length);
     currently_sending = true;
     if (rc)
         send_buffer_len[cur_buf_send] = 0;
@@ -827,3 +823,18 @@ void usb_hid_send(usage_page_t usage_page, int id)
 
     usb_hid_try_send_drv();
 }
+
+struct usb_class_driver usb_cdrv_hid = {
+    .needs_exclusive_storage = false,
+    .needs_cpu_boost = false,
+    .config = 1,
+    .ep_allocs_size = ARRAYLEN(ep_allocs),
+    .ep_allocs = ep_allocs,
+    .set_first_interface = usb_hid_set_first_interface,
+    .get_config_descriptor = usb_hid_get_config_descriptor,
+    .init_connection = usb_hid_init_connection,
+    .init = usb_hid_init,
+    .disconnect = usb_hid_disconnect,
+    .transfer_complete = usb_hid_transfer_complete,
+    .control_request = usb_hid_control_request,
+};

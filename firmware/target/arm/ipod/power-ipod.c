@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing
  *
@@ -66,7 +65,7 @@ unsigned int power_input_status(void)
     if ((GPIOD_INPUT_VAL & 0x08) != 0)
         status |= POWER_INPUT_USB_CHARGER;
     /* */
-#elif defined(IPOD_3G)
+#elif defined(IPOD_3G) || defined(IPOD_1G2G)
     /* firewire power */
     if ((GPIOC_INPUT_VAL & 0x10) == 0)
         status = POWER_INPUT_MAIN_CHARGER;
@@ -106,12 +105,16 @@ void ide_power_enable(bool on)
     if (on)
     {
         GPIO_CLEAR_BITWISE(GPIOJ_OUTPUT_VAL, 0x04);
+        GPIO_CLEAR_BITWISE(GPIOI_ENABLE, 0xBF);
+        GPIO_CLEAR_BITWISE(GPIOK_ENABLE, 0x1F);
         DEV_EN |= DEV_IDE0;
     }
     else
     {
         DEV_EN &= ~DEV_IDE0;
         GPIO_SET_BITWISE(GPIOJ_OUTPUT_VAL, 0x04);
+        GPIO_SET_BITWISE(GPIOI_ENABLE, 0xBF);
+        GPIO_SET_BITWISE(GPIOK_ENABLE, 0x1F);
     }
 #elif defined(IPOD_VIDEO)
     if (on)

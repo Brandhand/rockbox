@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Miika Pekkarinen
  *
@@ -58,7 +57,7 @@ long reverse (long N) {
 }
 
 
-int main()
+int main(void)
 {
     FILE *in, *idx_out, *desc_out;
     struct word w;

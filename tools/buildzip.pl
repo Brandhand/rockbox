@@ -5,7 +5,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 
 use strict;
@@ -92,7 +91,7 @@ sub find_copyfile {
                 print "cp $path $destination\n" if $verbose;
                 copy($path, $destination);
                 chmod(0755, $destination.'/'.$path);
-            } 
+            }
         }
     }
 }
@@ -167,11 +166,46 @@ sub make_install {
         glob_install("$src/rocks/$t/*", "$libdir/rocks/$t", "-m 0755");
     }
 
+    if(-e "$src/rocks/games/sgt_puzzles") {
+        unless (glob_mkdir("$libdir/rocks/games/sgt_puzzles")) {
+            return 0;
+        }
+        glob_install("$src/rocks/games/sgt_puzzles/*", "$libdir/rocks/games/sgt_puzzles", "-m 0755");
+    }
+
     # rocks/viewers/lua
     unless (glob_mkdir("$libdir/rocks/viewers/lua")) {
         return 0;
     }
     glob_install("$src/rocks/viewers/lua/*", "$libdir/rocks/viewers/lua");
+
+    #lua include scripts
+    if(-e "$ROOT/apps/plugins/lua/include_lua") {
+        unless (glob_mkdir("$libdir/rocks/viewers/lua")) {
+            return 0;
+        }
+        glob_install("$ROOT/apps/plugins/lua/include_lua/*.lua", "$libdir/rocks/viewers/lua");
+        #glob_mkdir("$temp_dir/rocks/viewers/lua");
+        #glob_copy("$ROOT/apps/plugins/lua/include_lua/*.lua", "$temp_dir/rocks/viewers/lua/");
+    }
+
+    #lua example scripts
+    if(-e "$ROOT/apps/plugins/lua_scripts") {
+        unless (glob_mkdir("$libdir/rocks/demos/lua_scripts")) {
+            return 0;
+        }
+        glob_install("$ROOT/apps/plugins/lua_scripts/*.lua", "$libdir/rocks/demos/lua_scripts");
+        #glob_mkdir("$temp_dir/rocks/demos/lua_scripts");
+        #glob_copy("$ROOT/apps/plugins/lua_scripts/*.lua", "$temp_dir/rocks/demos/lua_scripts/");
+    }
+
+    #lua picross puzzles
+    if(-e "$ROOT/apps/plugins/picross") {
+        unless (glob_mkdir("$libdir/rocks/games/.picross")) {
+            return 0;
+        }
+        glob_install("$ROOT/apps/plugins/picross/*.picross", "$libdir/rocks/games/.picross");
+    }
 
     # all the rest directories
     foreach my $t (@userstuff) {
@@ -188,7 +222,7 @@ sub make_install {
 
     foreach my $_dir (@files) {
         my $dir = "wps/" . $_dir;
-        if ( -d "$src/$dir" && $_dir !~ /\.\.?/) {
+        if ( -d "$src/$dir" && $_dir !~ /^\.\.?$/) {
             unless (glob_mkdir("$userdir/$dir")) {
                 return 0;
             }
@@ -225,7 +259,7 @@ GetOptions ( 'r|root=s'      => \$ROOT,
 # Thus we use the ":" for those for which we use a default value in case of ""
 # and assign the default value afterwards
 if ($ziptool eq '') {
-    $ziptool = "zip -r9";
+    $ziptool = "zip -r9 -X";
 }
 if ($output eq '') {
     $output = "rockbox.zip"
@@ -248,15 +282,12 @@ sub gettargetinfo {
     # Get the LCD screen depth and graphical status
     print GCC <<STOP
 \#include "config.h"
-#ifdef HAVE_LCD_BITMAP
 Bitmap: yes
 Depth: LCD_DEPTH
 LCD Width: LCD_WIDTH
 LCD Height: LCD_HEIGHT
 Icon Width: CONFIG_DEFAULT_ICON_WIDTH
 Icon Height: CONFIG_DEFAULT_ICON_HEIGHT
-#endif
-Codec: CONFIG_CODEC
 #ifdef HAVE_REMOTE_LCD
 Remote Depth: LCD_REMOTE_DEPTH
 Remote Icon Width: CONFIG_REMOTE_DEFAULT_ICON_WIDTH
@@ -277,7 +308,7 @@ STOP
 
     open(TARGET, "$c|");
 
-    my ($bitmap, $width, $height, $depth, $swcodec, $icon_h, $icon_w);
+    my ($bitmap, $width, $height, $depth, $icon_h, $icon_w);
     my ($remote_depth, $remote_icon_h, $remote_icon_w);
     my ($recording);
     my $icon_count = 1;
@@ -301,10 +332,6 @@ STOP
         elsif($_ =~ /^Icon Height: (\d*)/) {
             $icon_h = $1;
         }
-        elsif($_ =~ /^Codec: (\d*)/) {
-            # SWCODEC is 1, the others are HWCODEC
-            $swcodec = ($1 == 1);
-        }
         elsif($_ =~ /^Remote Depth: (\d*)/) {
             $remote_depth = $1;
         }
@@ -322,7 +349,7 @@ STOP
     unlink("gcctemp");
 
     return ($bitmap, $depth, $width, $height, $icon_w, $icon_h, $recording,
-            $swcodec, $remote_depth, $remote_icon_w, $remote_icon_h);
+            $remote_depth, $remote_icon_w, $remote_icon_h);
 }
 
 sub filesize {
@@ -335,17 +362,17 @@ sub filesize {
 
 
 sub buildzip {
-    my ($image, $fonts)=@_;    
+    my ($image, $fonts)=@_;
     my $libdir = $install;
     my $temp_dir = ".rockbox";
 
     print "buildzip: image=$image fonts=$fonts\n" if $verbose;
-    
+
     my ($bitmap, $depth, $width, $height, $icon_w, $icon_h, $recording,
-        $swcodec, $remote_depth, $remote_icon_w, $remote_icon_h) =
+        $remote_depth, $remote_icon_w, $remote_icon_h) =
       &gettargetinfo();
 
-    # print "Bitmap: $bitmap\nDepth: $depth\nSwcodec: $swcodec\n";
+    # print "Bitmap: $bitmap\nDepth: $depth\n";
 
     # remove old traces
     rmtree($temp_dir);
@@ -362,6 +389,7 @@ sub buildzip {
         my $cmd = "$ROOT/tools/convbdf -f $ROOT/fonts/*bdf >/dev/null 2>&1";
         print($cmd."\n") if $verbose;
         system($cmd);
+        copy("$ROOT/fonts/COPYING", "COPYING-fonts.txt");
         chdir("../../");
 
         if($fonts < 2) {
@@ -370,8 +398,14 @@ sub buildzip {
         }
     }
 
-    # create the file so the database does not try indexing a folder
+    # create the file so the database indexer skips this folder
     open(IGNORE, ">$temp_dir/database.ignore")  || die "can't open database.ignore";
+    close(IGNORE);
+    # create the file so the talkclip generation skips this folder
+    open(IGNORE, ">$temp_dir/talkclips.ignore")  || die "can't open talkclips.ignore";
+    close(IGNORE);
+    # create the file so bookmark generation skips this folder
+    open(IGNORE, ">$temp_dir/bookmark.ignore")  || die "can't open bookmark.ignore";
     close(IGNORE);
 
     # the samsung ypr0 has a loader script that's needed in the zip
@@ -384,6 +418,21 @@ sub buildzip {
         open(NOMEDIA, ">$temp_dir/.nomedia")  || die "can't open .nomedia";
         close(NOMEDIA);
     }
+    # copy wifi firmware
+    if ($modelname =~ /sansaconnect/) {
+        glob_mkdir("$temp_dir/libertas");
+        glob_copy("$ROOT/firmware/drivers/libertas/firmware/*", "$temp_dir/libertas/");
+    }
+    # add hbmenu shortcut's icon and 3dsx executable
+    if ($modelname =~ /3ds/) {
+        glob_copy("icon.icn", "$temp_dir/");
+        glob_copy("rockbox.3dsx", "$temp_dir/");
+    }
+    # add prx executable
+    if ($modelname =~ /psp/) {
+        glob_copy("rockbox.prx", "$temp_dir/");
+    }
+
 
     glob_mkdir("$temp_dir/langs");
     glob_mkdir("$temp_dir/rocks");
@@ -396,11 +445,8 @@ sub buildzip {
         glob_mkdir("$temp_dir/recpresets");
     }
 
-    if($swcodec) {
-        glob_mkdir("$temp_dir/eqs");
-
-        glob_copy("$ROOT/lib/rbcodec/dsp/eqs/*.cfg", "$temp_dir/eqs/"); # equalizer presets
-    }
+    glob_mkdir("$temp_dir/eqs");
+    glob_copy("$ROOT/lib/rbcodec/dsp/eqs/*.cfg", "$temp_dir/eqs/"); # equalizer presets
 
     glob_mkdir("$temp_dir/wps");
     glob_mkdir("$temp_dir/icons");
@@ -432,6 +478,24 @@ sub buildzip {
     rmdir("$temp_dir/codecs");
 
     find(find_copyfile(qr/\.(rock|ovl|lua)/, abs_path("$temp_dir/rocks/")), 'apps/plugins');
+
+    #lua include scripts
+    if(-e "$ROOT/apps/plugins/lua/include_lua") {
+        glob_mkdir("$temp_dir/rocks/viewers/lua");
+        glob_copy("$ROOT/apps/plugins/lua/include_lua/*.lua", "$temp_dir/rocks/viewers/lua/");
+    }
+
+    #lua example scripts
+    if(-e "$ROOT/apps/plugins/lua_scripts") {
+        glob_mkdir("$temp_dir/rocks/demos/lua_scripts");
+        glob_copy("$ROOT/apps/plugins/lua_scripts/*.lua", "$temp_dir/rocks/demos/lua_scripts/");
+    }
+
+    #lua picross puzzles
+    if(-e "$ROOT/apps/plugins/picross") {
+        glob_mkdir("$temp_dir/rocks/games/.picross");
+        glob_copy("$ROOT/apps/plugins/picross/*.picross", "$temp_dir/rocks/games/.picross/");
+    }
 
     # exclude entries for the image file types not supported by the imageviewer for the target.
     my $viewers = "$ROOT/apps/plugins/viewers.config";
@@ -494,7 +558,13 @@ sub buildzip {
     foreach my $line (@rock_targetdirs) {
         if ($line =~ /([^,]*),(.*)/) {
             my ($plugin, $dir)=($1, $2);
-            move("$temp_dir/rocks/${plugin}.rock", "$temp_dir/rocks/$dir/${plugin}.rock");
+            if($dir  eq 'games' and substr(${plugin}, 0, 4) eq "sgt-") {
+                glob_mkdir("$temp_dir/rocks/$dir/sgt_puzzles");
+                move("$temp_dir/rocks/${plugin}.rock", "$temp_dir/rocks/$dir/sgt_puzzles/${plugin}.rock");
+            }
+            else {
+                move("$temp_dir/rocks/${plugin}.rock", "$temp_dir/rocks/$dir/${plugin}.rock");
+            }
             if(-e "$temp_dir/rocks/${plugin}.ovl") {
                 # if there's an "overlay" file for the .rock, move that as
                 # well
@@ -512,10 +582,20 @@ sub buildzip {
     copy("$ROOT/apps/tagnavi.config", "$temp_dir/");
     copy("$ROOT/apps/plugins/disktidy.config", "$temp_dir/rocks/apps/");
 
+    if(-e "$temp_dir/rocks/viewers/open_plugins.rock") {
+        my $cwd = getcwd();
+        copy("$cwd/apps/plugins/open_plugins.opx", "$temp_dir/rocks/apps/open_plugins.opx") or
+            print STDERR "Copy failed: $cwd/apps/plugins/open_plugins.opx $!\n";
+    }
+
     if($bitmap) {
         copy("$ROOT/apps/plugins/sokoban.levels", "$temp_dir/rocks/games/sokoban.levels"); # sokoban levels
         copy("$ROOT/apps/plugins/snake2.levels", "$temp_dir/rocks/games/snake2.levels"); # snake2 levels
         copy("$ROOT/apps/plugins/rockbox-fonts.config", "$temp_dir/rocks/viewers/");
+        # picross files
+        copy("$ROOT/apps/plugins/picross_default.picross", "$temp_dir/rocks/games/picross_default.picross");
+        copy("$ROOT/apps/plugins/bitmaps/native/picross_numbers.bmp",
+             "$temp_dir/rocks/games/picross_numbers.bmp");
     }
 
     if(-e "$temp_dir/rocks/demos/pictureflow.rock") {
@@ -540,7 +620,7 @@ sub buildzip {
         if( filesize("rombox.ucl") > 1000) {
             copy("rombox.ucl", "$temp_dir/rombox.ucl");  # UCL for flashing
         }
-        
+
         # Check for rombox.target
         if ($image=~/(.*)\.(\w+)$/)
         {
@@ -580,38 +660,49 @@ sub buildzip {
     else {
         print STDERR "No wps module present, can't do the WPS magic!\n";
     }
-    
+
     # until buildwps.pl is fixed, manually copy the classic_statusbar theme across
     mkdir "$temp_dir/wps/classic_statusbar", 0777;
     glob_copy("$ROOT/wps/classic_statusbar/*.bmp", "$temp_dir/wps/classic_statusbar");
-    if ($swcodec) {
-        if ($depth == 16) {
-            copy("$ROOT/wps/classic_statusbar.sbs", "$temp_dir/wps");
-        } elsif ($depth > 1) {
-            copy("$ROOT/wps/classic_statusbar.grey.sbs", "$temp_dir/wps/classic_statusbar.sbs");
-        } else {
-            copy("$ROOT/wps/classic_statusbar.mono.sbs", "$temp_dir/wps/classic_statusbar.sbs");
-        }
+    if ($depth >= 16 && $height > 480) {
+        copy("$ROOT/wps/classic_statusbar.24.sbs", "$temp_dir/wps/classic_statusbar.sbs");
+    } elsif ($depth == 16) {
+        copy("$ROOT/wps/classic_statusbar.sbs", "$temp_dir/wps");
+    } elsif ($depth > 1) {
+        copy("$ROOT/wps/classic_statusbar.grey.sbs", "$temp_dir/wps/classic_statusbar.sbs");
     } else {
-        copy("$ROOT/wps/classic_statusbar.112x64x1.sbs", "$temp_dir/wps/classic_statusbar.sbs");
+        copy("$ROOT/wps/classic_statusbar.mono.sbs", "$temp_dir/wps/classic_statusbar.sbs");
     }
-    if ($remote_depth != $depth) {
-        copy("$ROOT/wps/classic_statusbar.mono.sbs", "$temp_dir/wps/classic_statusbar.rsbs");
-    } else {
+    if ($remote_depth == $depth) {
         copy("$temp_dir/wps/classic_statusbar.sbs", "$temp_dir/wps/classic_statusbar.rsbs");
+    } elsif ($remote_depth != 0) {
+        copy("$ROOT/wps/classic_statusbar.mono.sbs", "$temp_dir/wps/classic_statusbar.rsbs");
     }
-    copy("$temp_dir/wps/rockbox_none.sbs", "$temp_dir/wps/rockbox_none.rsbs");
 
     # and the info file
     copy("rockbox-info.txt", "$temp_dir/rockbox-info.txt");
 
     # copy the already built lng files
-    glob_copy('apps/lang/*lng', "$temp_dir/langs/");
+    glob_copy('apps/lang/*.lng', "$temp_dir/langs/");
     glob_copy('apps/lang/*.zip', "$temp_dir/langs/");
+    # Copy over the Invalid Language fallback stuff
+    glob_copy("$ROOT/apps/lang/Invalid*.talk", "$temp_dir/langs/");
+
+    # Copy over any generated voice/talk clips
+    glob_copy('Invalid*.talk', "$temp_dir/langs/");
+    glob_copy('*.lng.talk', "$temp_dir/langs/");
+    glob_copy('*.voice', "$temp_dir/langs/");
 
     # copy the .lua files
     glob_mkdir("$temp_dir/rocks/viewers/lua/");
     glob_copy('apps/plugins/lua/*.lua', "$temp_dir/rocks/viewers/lua/");
+
+    # finally, bundle map files for debug
+    glob_mkdir("$temp_dir/debug");
+    glob_copy("*.map", "$temp_dir/debug");
+# codecs and plugin maps add up
+#    find(find_copyfile(qr/\.(map)/, abs_path("$temp_dir/debug")), 'lib');
+#    find(find_copyfile(qr/\.(map)/, abs_path("$temp_dir/debug")), 'apps/plugins');
 }
 
 my ($sec,$min,$hour,$mday,$mon,$year,$wday,$yday,$isdst) =
@@ -666,6 +757,27 @@ sub runone {
             move(".rockbox", $rbdir);
             print "mv .rockbox $rbdir\n" if $verbose;
         }
+
+        # add hbmenu shortcut and cia file to zip file
+        if ($modelname =~ /3ds/) {
+            copy("rockbox.cia", "3ds");
+            copy("$ROOT/packaging/3ds/rockbox.xml", "3ds");
+
+            system("$ziptool -u $output 3ds/rockbox.xml $target >/dev/null");
+            print "$ziptool $output $ROOT/packaging/3ds/rockbox.xml $target >/dev/null\n" if $verbose;
+            system("$ziptool -u $output 3ds/rockbox.cia $target >/dev/null");
+            print "$ziptool $output rockbox.cia $target >/dev/null\n" if $verbose;
+        }
+
+        # EBOOT.PBP file to zip file
+        if ($modelname =~ /psp/) {
+            mkpath("PSP/GAME/rockbox");
+            copy("EBOOT.PBP", "PSP/GAME/rockbox");
+
+            system("$ziptool -u $output PSP/GAME/rockbox/EBOOT.PBP $target >/dev/null");
+            print "$ziptool $output EBOOT.PBP $target >/dev/null\n" if $verbose;
+        }
+
         system("$ziptool $output $rbdir $target >/dev/null");
         print "$ziptool $output $rbdir $target >/dev/null\n" if $verbose;
         rmtree("$rbdir");
@@ -675,14 +787,8 @@ sub runone {
 
 if(!$exe) {
     # not specified, guess!
-    if($target =~ /(recorder|ondio)/i) {
-        $exe = "ajbrec.ajz";
-    }
-    elsif($target =~ /iriver/i) {
+   if($target =~ /iriver/i) {
         $exe = "rockbox.iriver";
-    }
-    else {
-        $exe = "archos.mod";
     }
 }
 elsif(($exe =~ /rockboxui/)) {

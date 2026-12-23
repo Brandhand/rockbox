@@ -4,7 +4,6 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 # This program is free software; you can redistribute it and/or
 # modify it under the terms of the GNU General Public License
@@ -45,7 +44,6 @@
 # will not include the string for target that will not need it, see
 # apps/features.txt for available categories that can be used instead of the
 # target name, for example: swcodec: "swcodec-specific string".
-#
 #
 # The target names used are picked from the configure script and are set in the
 # MODELNAME variable in the root makefile. Currently, they are:
@@ -299,8 +297,8 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_RESET_ASK
-  desc: confirm to reset settings
+  id: LANG_ARE_YOU_SURE
+  desc: confirm action
   user: core
   <source>
     *: "Are You Sure?"
@@ -318,16 +316,16 @@
   user: core
   <source>
     *: "PLAY = Yes"
-    iriverh100,iriverh120,iriverh300: "NAVI = Yes"
-    samsungyh*,ipod*,iaudiox5,iaudiom5,gigabeat*,sansae200*,sansac200*,iriverh10,iriverh10_5gb,mrobe100,gogearsa9200: "SELECT = Yes"
     archosplayer: "(PLAY/STOP)"
+    gigabeat*,gogearsa9200,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansae200*: "SELECT = Yes"
+    iriverh100,iriverh120,iriverh300: "NAVI = Yes"
     vibe500: "OK = Yes"
   </source>
   <dest>
     *: "PLAY = Taip"
-    iriverh100,iriverh120,iriverh300: "NAVI = Taip"
-    samsungyh*,ipod*,iaudiox5,iaudiom5,gigabeat*,sansae200*,sansac200*,iriverh10,iriverh10_5gb,mrobe100,gogearsa9200: "SELECT = Taip"
     archosplayer: "(PLAY/STOP)"
+    gigabeat*,gogearsa9200,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansae200*: "SELECT = Taip"
+    iriverh100,iriverh120,iriverh300: "NAVI = Taip"
     vibe500: "OK = Taip"
   </dest>
   <voice>
@@ -544,10 +542,10 @@
   desc: top item in the list when asking user about bookmark auto load
   user: core
   <source>
-    *: "<Don't Resume>"
+    *: "[Don't Resume]"
   </source>
   <dest>
-    *: "<Nesugrįžti>"
+    *: "[Nesugrįžti]"
   </dest>
   <voice>
     *: "Nesugrįžti"
@@ -572,10 +570,10 @@
   desc: bookmark selection list, bookmark couldn't be parsed
   user: core
   <source>
-    *: "<Invalid Bookmark>"
+    *: "[Invalid Bookmark]"
   </source>
   <dest>
-    *: "<Klaidinga žymelė>"
+    *: "[Klaidinga žymelė]"
   </dest>
   <voice>
     *: "Klaidinga žymelė"
@@ -839,15 +837,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "Mono Left + Right"
+    recording: "Mono Left + Right"
   </source>
   <dest>
     *: none
-    recording_swcodec: "Mono kairė + dešinė"
+    recording: "Mono kairė + dešinė"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "Mono kairė plius dešinė"
+    recording: "Mono kairė plius dešinė"
   </voice>
 </phrase>
 <phrase>
@@ -883,16 +881,13 @@
   desc: in sound settings
   user: core
   <source>
-    *: none
-    swcodec: "Crossfeed"
+    *: "Crossfeed"
   </source>
   <dest>
-    *: none
-    swcodec: "Crossfeedas"
+    *: "Crossfeedas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Crossfeedas"
+    *: "Crossfeedas"
   </voice>
 </phrase>
 <phrase>
@@ -900,16 +895,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "Direct Gain"
+    *: "Direct Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "Tiesioginis stiprinimas"
+    *: "Tiesioginis stiprinimas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Tiesioginis stiprinimas"
+    *: "Tiesioginis stiprinimas"
   </voice>
 </phrase>
 <phrase>
@@ -917,16 +909,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "Cross Gain"
+    *: "Cross Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "Kryžminis stiprinimas"
+    *: "Kryžminis stiprinimas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Kryžminis stiprinimas"
+    *: "Kryžminis stiprinimas"
   </voice>
 </phrase>
 <phrase>
@@ -934,16 +923,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "High-Frequency Attenuation"
+    *: "High-Frequency Attenuation"
   </source>
   <dest>
-    *: none
-    swcodec: "Aukšto dažnio silpninimas"
+    *: "Aukšto dažnio silpninimas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Aukšto dažnio silpninimas"
+    *: "Aukšto dažnio silpninimas"
   </voice>
 </phrase>
 <phrase>
@@ -951,16 +937,13 @@
   desc: in crossfeed settings
   user: core
   <source>
-    *: none
-    swcodec: "High-Frequency Cutoff"
+    *: "High-Frequency Cutoff"
   </source>
   <dest>
-    *: none
-    swcodec: "Aukšto dažnio nukirpimas"
+    *: "Aukšto dažnio nukirpimas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Aukšto dažnio nukirpimas"
+    *: "Aukšto dažnio nukirpimas"
   </voice>
 </phrase>
 <phrase>
@@ -968,16 +951,13 @@
   desc: in the sound settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Equalizer"
+    *: "Equalizer"
   </source>
   <dest>
-    *: none
-    swcodec: "Ekvalaizeris"
+    *: "Ekvalaizeris"
   </dest>
   <voice>
-    *: none
-    swcodec: "Ekvalaizeris"
+    *: "Ekvalaizeris"
   </voice>
 </phrase>
 <phrase>
@@ -985,16 +965,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Enable EQ"
+    *: "Enable EQ"
   </source>
   <dest>
-    *: none
-    swcodec: "Įjungti EQ"
+    *: "Įjungti EQ"
   </dest>
   <voice>
-    *: none
-    swcodec: "Įjungti Ekvalaizerį"
+    *: "Įjungti Ekvalaizerį"
   </voice>
 </phrase>
 <phrase>
@@ -1002,16 +979,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Graphical EQ"
+    *: "Graphical EQ"
   </source>
   <dest>
-    *: none
-    swcodec: "Grafinis EQ"
+    *: "Grafinis EQ"
   </dest>
   <voice>
-    *: none
-    swcodec: "Grafinis ekvalaizeris"
+    *: "Grafinis ekvalaizeris"
   </voice>
 </phrase>
 <phrase>
@@ -1019,16 +993,13 @@
   desc: in eq settings
   user: core
   <source>
-    *: none
-    swcodec: "Precut"
+    *: "Precut"
   </source>
   <dest>
-    *: none
-    swcodec: "Precut"
+    *: "Precut"
   </dest>
   <voice>
-    *: none
-    swcodec: "Pre-cut"
+    *: "Pre-cut"
   </voice>
 </phrase>
 <phrase>
@@ -1036,16 +1007,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Simple EQ Settings"
+    *: "Simple EQ Settings"
   </source>
   <dest>
-    *: none
-    swcodec: "Paprastos EQ nuostatos"
+    *: "Paprastos EQ nuostatos"
   </dest>
   <voice>
-    *: none
-    swcodec: "Paprastos Ekvalaizerio nuostatos"
+    *: "Paprastos Ekvalaizerio nuostatos"
   </voice>
 </phrase>
 <phrase>
@@ -1053,16 +1021,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Advanced EQ Settings"
+    *: "Advanced EQ Settings"
   </source>
   <dest>
-    *: none
-    swcodec: "Sudėtingos EQ nuostatos"
+    *: "Sudėtingos EQ nuostatos"
   </dest>
   <voice>
-    *: none
-    swcodec: "Sudėtingos ekvalaizerio nuostatos"
+    *: "Sudėtingos ekvalaizerio nuostatos"
   </voice>
 </phrase>
 <phrase>
@@ -1070,16 +1035,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Save EQ Preset"
+    *: "Save EQ Preset"
   </source>
   <dest>
-    *: none
-    swcodec: "Išsaugoti EQ nuostatas"
+    *: "Išsaugoti EQ nuostatas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Išsaugoti ekvalaizerio nuostatas"
+    *: "Išsaugoti ekvalaizerio nuostatas"
   </voice>
 </phrase>
 <phrase>
@@ -1087,16 +1049,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Browse EQ Presets"
+    *: "Browse EQ Presets"
   </source>
   <dest>
-    *: none
-    swcodec: "Naršyti EQ nuostatas"
+    *: "Naršyti EQ nuostatas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Naršyti ekvalaizerio nuostatas"
+    *: "Naršyti ekvalaizerio nuostatas"
   </voice>
 </phrase>
 <phrase>
@@ -1104,16 +1063,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Edit mode: %s"
+    *: "Edit mode: %s"
   </source>
   <dest>
-    *: none
-    swcodec: "Keisti tipą: %s"
+    *: "Keisti tipą: %s"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -1121,16 +1077,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "%d Hz Band Gain"
+    *: "%d Hz Band Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "%d Hz bangų stiprinimas"
+    *: "%d Hz bangų stiprinimas"
   </dest>
   <voice>
-    *: none
-    swcodec: "hertz bangų stiprinimas"
+    *: "hertz bangų stiprinimas"
   </voice>
 </phrase>
 <phrase>
@@ -1138,16 +1091,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Low Shelf Filter"
+    *: "Low Shelf Filter"
   </source>
   <dest>
-    *: none
-    swcodec: "Žemų pakopų filtras"
+    *: "Žemų pakopų filtras"
   </dest>
   <voice>
-    *: none
-    swcodec: "Žemų pakopų filtras"
+    *: "Žemų pakopų filtras"
   </voice>
 </phrase>
 <phrase>
@@ -1155,16 +1105,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Peak Filter %d"
+    *: "Peak Filter %d"
   </source>
   <dest>
-    *: none
-    swcodec: "Viršūnių filtras %d"
+    *: "Viršūnių filtras %d"
   </dest>
   <voice>
-    *: none
-    swcodec: "Viršūnių filtras"
+    *: "Viršūnių filtras"
   </voice>
 </phrase>
 <phrase>
@@ -1172,16 +1119,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "High Shelf Filter"
+    *: "High Shelf Filter"
   </source>
   <dest>
-    *: none
-    swcodec: "Aukštų pakopų filtras"
+    *: "Aukštų pakopų filtras"
   </dest>
   <voice>
-    *: none
-    swcodec: "Aukštų pakopų filtras"
+    *: "Aukštų pakopų filtras"
   </voice>
 </phrase>
 <phrase>
@@ -1189,16 +1133,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Cutoff Frequency"
+    *: "Cutoff Frequency"
   </source>
   <dest>
-    *: none
-    swcodec: "Nukirpimo dažnis"
+    *: "Nukirpimo dažnis"
   </dest>
   <voice>
-    *: none
-    swcodec: "Nukirpimo dažnis"
+    *: "Nukirpimo dažnis"
   </voice>
 </phrase>
 <phrase>
@@ -1206,16 +1147,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Centre Frequency"
+    *: "Centre Frequency"
   </source>
   <dest>
-    *: none
-    swcodec: "Centrinis dažnis"
+    *: "Centrinis dažnis"
   </dest>
   <voice>
-    *: none
-    swcodec: "Centrinis dažnis"
+    *: "Centrinis dažnis"
   </voice>
 </phrase>
 <phrase>
@@ -1223,16 +1161,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </source>
   <dest>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </dest>
   <voice>
-    *: none
-    swcodec: "Q"
+    *: "Q"
   </voice>
 </phrase>
 <phrase>
@@ -1240,16 +1175,13 @@
   desc: in the sound settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Dithering"
+    *: "Dithering"
   </source>
   <dest>
-    *: none
-    swcodec: "Svyravimai"
+    *: "Svyravimai"
   </dest>
   <voice>
-    *: none
-    swcodec: "Svyravimai"
+    *: "Svyravimai"
   </voice>
 </phrase>
 <phrase>
@@ -1793,16 +1725,13 @@
   desc: in replaygain
   user: core
   <source>
-    *: none
-    swcodec: "Prevent Clipping"
+    *: "Prevent Clipping"
   </source>
   <dest>
-    *: none
-    swcodec: "Neleisti trūkinėti"
+    *: "Neleisti trūkinėti"
   </dest>
   <voice>
-    *: none
-    swcodec: "Neleisti trūkinėti"
+    *: "Neleisti trūkinėti"
   </voice>
 </phrase>
 <phrase>
@@ -1880,16 +1809,13 @@
   desc: in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Beep Volume"
+    *: "Beep Volume"
   </source>
   <dest>
-    *: none
-    swcodec: "Pypsėjimo garsas"
+    *: "Pypsėjimo garsas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Pypsėjimo garsas"
+    *: "Pypsėjimo garsas"
   </voice>
 </phrase>
 <phrase>
@@ -1897,16 +1823,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Weak"
+    *: "Weak"
   </source>
   <dest>
-    *: none
-    swcodec: "Silpnas"
+    *: "Silpnas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Silpnas"
+    *: "Silpnas"
   </voice>
 </phrase>
 <phrase>
@@ -1914,16 +1837,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Moderate"
+    *: "Moderate"
   </source>
   <dest>
-    *: none
-    swcodec: "Vidutinis"
+    *: "Vidutinis"
   </dest>
   <voice>
-    *: none
-    swcodec: "Vidutinis"
+    *: "Vidutinis"
   </voice>
 </phrase>
 <phrase>
@@ -1931,16 +1851,13 @@
   desc: in beep volume in playback settings
   user: core
   <source>
-    *: none
-    swcodec: "Strong"
+    *: "Strong"
   </source>
   <dest>
-    *: none
-    swcodec: "Stiprus"
+    *: "Stiprus"
   </dest>
   <voice>
-    *: none
-    swcodec: "Stiprus"
+    *: "Stiprus"
   </voice>
 </phrase>
 <phrase>
@@ -2300,17 +2217,16 @@
   user: core
   <source>
     *: "Building database... %d found (OFF to return)"
+    gigabeat*,iaudiom5,iaudiox5,mrobe100,samsungyh*: "Building database... %d found (LEFT to return)"
+    gogearsa9200,ipod*,iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "Building database... %d found (PREV to return)"
     iriverh100,iriverh120,iriverh300: "Building database... %d found (STOP to return)"
-    ipod*: "Building database... %d found (PREV to return)"
-    iaudiox5,iaudiom5,gigabeat*,mrobe100: "Building database... %d found (LEFT to return)"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,gogearsa9200,vibe500: "Building database... %d found (PREV to return)"
   </source>
   <dest>
     *: "Kuriama duomenų bazė... %d rasta (OFF grįžimui)"
-    iriverh100,iriverh120,iriverh300: "Kuriama duomenų bazė... %d rasta (STOP grįžimui)"
+    gigabeat*,iaudiom5,iaudiox5,mrobe100,samsungyh*: "Kuriama duomenų bazė... %d rasta (LEFT grįžimui)"
+    gogearsa9200,iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "Kuriama duomenų bazė... %d rasta (PREV to grįžimui)"
     ipod*: "Kuriama duomenų bazė... %d rasta (PREV grįžimui)"
-    iaudiox5,iaudiom5,gigabeat*,mrobe100: "Kuriama duomenų bazė... %d rasta (LEFT grįžimui)"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,gogearsa9200,vibe500: "Kuriama duomenų bazė... %d rasta (PREV to grįžimui)"
+    iriverh100,iriverh120,iriverh300: "Kuriama duomenų bazė... %d rasta (STOP grįžimui)"
   </dest>
   <voice>
     *: "entries found for database"
@@ -2461,13 +2377,13 @@
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_ALL_TRACKS
-  desc: "<All tracks>" entry in tag browser
+  desc: "[All tracks]" entry in tag browser
   user: core
   <source>
-    *: "<All tracks>"
+    *: "[All tracks]"
   </source>
   <dest>
-    *: "<Visi įrašai>"
+    *: "[Visi įrašai]"
   </dest>
   <voice>
     *: "Visi įrašai"
@@ -2492,16 +2408,13 @@
   desc: in setting_menu()
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Browse Fonts"
+    *: "Browse Fonts"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Naršyti šriftus"
+    *: "Naršyti šriftus"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Naršyti šriftus"
+    *: "Naršyti šriftus"
   </voice>
 </phrase>
 <phrase>
@@ -2763,16 +2676,13 @@
   desc: in settings_menu, option to turn display+buttos by 180 degrees
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Upside Down"
+    *: "Upside Down"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Apverstas"
+    *: "Apverstas"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Apverstas"
+    *: "Apverstas"
   </voice>
 </phrase>
 <phrase>
@@ -2780,16 +2690,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Line Selector Type"
+    *: "Line Selector Type"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Žymeklio tipas"
+    *: "Žymeklio tipas"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Žymeklio tipas"
+    *: "Žymeklio tipas"
   </voice>
 </phrase>
 <phrase>
@@ -2797,16 +2704,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Pointer"
+    *: "Pointer"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Žymeklio rodyklė"
+    *: "Žymeklio rodyklė"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Žymeklio rodyklė"
+    *: "Žymeklio rodyklė"
   </voice>
 </phrase>
 <phrase>
@@ -2814,16 +2718,13 @@
   desc: in settings_menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Bar (Inverse)"
+    *: "Bar (Inverse)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Bar (priešingas)"
+    *: "Bar (priešingas)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Bar (priešingas)"
+    *: "Bar (priešingas)"
   </voice>
 </phrase>
 <phrase>
@@ -3113,16 +3014,13 @@
   desc: should lines scroll out of the screen
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scrolls Out Of View"
+    *: "Screen Scrolls Out of View"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Ekrano slinkimas už ribų"
+    *: "Ekrano slinkimas už ribų"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Ekrano slinkimas už ribų"
+    *: "Ekrano slinkimas už ribų"
   </voice>
 </phrase>
 <phrase>
@@ -3130,16 +3028,13 @@
   desc: Pixels to advance per Screen scroll
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Screen Scroll Step Size"
+    *: "Screen Scroll Step Size"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Ekrano slinkimo žingsnio dydis"
+    *: "Ekrano slinkimo žingsnio dydis"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Ekrano slinkimo žingsnio dydis"
+    *: "Ekrano slinkimo žingsnio dydis"
   </voice>
 </phrase>
 <phrase>
@@ -3195,16 +3090,13 @@
   desc: in the display sub menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Status-/Scrollbar"
+    *: "Status-/Scrollbar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Būsena-/Slinkiklis"
+    *: "Būsena-/Slinkiklis"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Būsena- ir slinkiklis"
+    *: "Būsena- ir slinkiklis"
   </voice>
 </phrase>
 <phrase>
@@ -3212,16 +3104,13 @@
   desc: display menu, F3 substitute
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Scroll Bar"
+    *: "Scroll Bar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Slinkiklis"
+    *: "Slinkiklis"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Slinkiklis"
+    *: "Slinkiklis"
   </voice>
 </phrase>
 <phrase>
@@ -3229,16 +3118,13 @@
   desc: display menu, F3 substitute
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Status Bar"
+    *: "Status Bar"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Būsenos juostelė"
+    *: "Būsenos juostelė"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Būsenos juostelė"
+    *: "Būsenos juostelė"
   </voice>
 </phrase>
 <phrase>
@@ -3263,16 +3149,13 @@
   desc: Volume type title
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Volume Display"
+    *: "Volume Display"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Garsumo rodymas"
+    *: "Garsumo rodymas"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Garsumo rodymas"
+    *: "Garsumo rodymas"
   </voice>
 </phrase>
 <phrase>
@@ -3280,16 +3163,13 @@
   desc: Battery type title
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Battery Display"
+    *: "Battery Display"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Baterijos likučio rodymas"
+    *: "Baterijos likučio rodymas"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Baterijos likučio rodymas"
+    *: "Baterijos likučio rodymas"
   </voice>
 </phrase>
 <phrase>
@@ -3297,16 +3177,13 @@
   desc: Label for type of icon display
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Graphic"
+    *: "Graphic"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Grafinis"
+    *: "Grafinis"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Grafinis"
+    *: "Grafinis"
   </voice>
 </phrase>
 <phrase>
@@ -3314,16 +3191,13 @@
   desc: Label for type of icon display
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Numeric"
+    *: "Numeric"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Skaitinis"
+    *: "Skaitinis"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Skaitinis"
+    *: "Skaitinis"
   </voice>
 </phrase>
 <phrase>
@@ -3467,7 +3341,7 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Minimum Of Range"
+    *: "Minimum of Range"
     masd: none
   </source>
   <dest>
@@ -3484,7 +3358,7 @@
   desc: in the peak meter menu
   user: core
   <source>
-    *: "Maximum Of Range"
+    *: "Maximum of Range"
     masd: none
   </source>
   <dest>
@@ -3543,16 +3417,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Hebrew (ISO-8859-8)"
+    *: "Hebrew (ISO-8859-8)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Hebrew (ISO-8859-8)"
+    *: "Hebrew (ISO-8859-8)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Hebrew"
+    *: "Hebrew"
   </voice>
 </phrase>
 <phrase>
@@ -3574,16 +3445,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Thai (ISO-8859-11)"
+    *: "Thai (ISO-8859-11)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Thai (ISO-8859-11)"
+    *: "Thai (ISO-8859-11)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Thai"
+    *: "Thai"
   </voice>
 </phrase>
 <phrase>
@@ -3591,16 +3459,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Arabic (CP1256)"
+    *: "Arabic (CP1256)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Arabic (CP1256)"
+    *: "Arabic (CP1256)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Arabic"
+    *: "Arabic"
   </voice>
 </phrase>
 <phrase>
@@ -3636,16 +3501,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Japanese (SJIS)"
+    *: "Japanese (SJIS)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Japanese (SJIS)"
+    *: "Japanese (SJIS)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Japanese"
+    *: "Japanese"
   </voice>
 </phrase>
 <phrase>
@@ -3653,16 +3515,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Simp. Chinese (GB2312)"
+    *: "Simp. Chinese (GB2312)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Simp. Chinese (GB2312)"
+    *: "Simp. Chinese (GB2312)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Simplified Chinese"
+    *: "Simplified Chinese"
   </voice>
 </phrase>
 <phrase>
@@ -3670,16 +3529,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Korean (KSX1001)"
+    *: "Korean (KSX1001)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Korean (KSX1001)"
+    *: "Korean (KSX1001)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Korean"
+    *: "Korean"
   </voice>
 </phrase>
 <phrase>
@@ -3687,16 +3543,13 @@
   desc: in codepage setting menu
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Trad. Chinese (BIG5)"
+    *: "Trad. Chinese (BIG5)"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Trad. Chinese (BIG5)"
+    *: "Trad. Chinese (BIG5)"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: "Traditional Chinese"
+    *: "Traditional Chinese"
   </voice>
 </phrase>
 <phrase>
@@ -3720,17 +3573,17 @@
   <source>
     *: none
     button_light: "Button Light Timeout"
-    sansafuze*,sansae200*: "Wheel Light Timeout"
+    sansae200*,sansafuze*: "Wheel Light Timeout"
   </source>
   <dest>
     *: none
     button_light: "Klavišų apšvietimo laikas"
-    sansafuze*,sansae200*: "Rato apšvietimo laikas"
+    sansae200*,sansafuze*: "Rato apšvietimo laikas"
   </dest>
   <voice>
     *: none
     button_light: "Klavišų apšvietimo laikas"
-    sansafuze*,sansae200*: "Rato apšvietimo laikas"
+    sansae200*,sansafuze*: "Rato apšvietimo laikas"
   </voice>
 </phrase>
 <phrase>
@@ -3838,7 +3691,7 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BATTERY_TYPE_ALKALINE
+  id: LANG_BATTERY_TYPE_1
   desc: in battery settings
   user: core
   <source>
@@ -3855,7 +3708,7 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_BATTERY_TYPE_NIMH
+  id: LANG_BATTERY_TYPE_2
   desc: in battery settings
   user: core
   <source>
@@ -3958,16 +3811,13 @@
   desc: select the time format of time in status bar
   user: core
   <source>
-    *: none
-    rtc: "Time Format"
+    *: "Time Format"
   </source>
   <dest>
-    *: none
-    rtc: "Laiko formatas"
+    *: "Laiko formatas"
   </dest>
   <voice>
-    *: none
-    rtc: "Laiko formatas"
+    *: "Laiko formatas"
   </voice>
 </phrase>
 <phrase>
@@ -3975,16 +3825,13 @@
   desc: option for 12 hour clock
   user: core
   <source>
-    *: none
-    rtc: "12 Hour Clock"
+    *: "12 Hour Clock"
   </source>
   <dest>
-    *: none
-    rtc: "12 valandų laikrodis"
+    *: "12 valandų laikrodis"
   </dest>
   <voice>
-    *: none
-    rtc: "12 valandų laikrodis"
+    *: "12 valandų laikrodis"
   </voice>
 </phrase>
 <phrase>
@@ -3992,16 +3839,13 @@
   desc: option for 24 hour clock
   user: core
   <source>
-    *: none
-    rtc: "24 Hour Clock"
+    *: "24 Hour Clock"
   </source>
   <dest>
-    *: none
-    rtc: "24 valandų laikrodis"
+    *: "24 valandų laikrodis"
   </dest>
   <voice>
-    *: none
-    rtc: "24 valandų laikrodis"
+    *: "24 valandų laikrodis"
   </voice>
 </phrase>
 <phrase>
@@ -4011,22 +3855,24 @@
   <source>
     *: none
     rtc: "ON = Set"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansae200*: "SELECT = Set"
+    gogearsa9200,samsungyh*: "PLAY = Set"
     iriverh100,iriverh120,iriverh300: "NAVI = Set"
-    ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,mrobe100,gogearsa9200: "SELECT = Set"
-    vibe500: "OK = Set"
     mpiohd300: "ENTER = Set"
+    vibe500: "OK = Set"
   </source>
   <dest>
     *: none
     rtc: "ON = Nustatyti"
+    gigabeat*,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh10_5gb,mrobe100,sansac200*,sansae200*: "SELECT = Nustatyti"
+    gogearsa9200,samsungyh*: "PLAY = Nustatyti"
     iriverh100,iriverh120,iriverh300: "NAVI = Nustatyti"
-    ipod*,iaudiox5,iaudiom5,iriverh10,iriverh10_5gb,sansae200*,sansac200*,gigabeat*,mrobe100,gogearsa9200: "SELECT = Nustatyti"
-    vibe500: "OK = Nustatyti"
     mpiohd300: "ENTER = Nustatyti"
+    vibe500: "OK = Nustatyti"
   </dest>
   <voice>
     *: none
-    rtc,iriverh100,iriverh120,iriverh300,iriverh10,iriverh10_5gb,iaudiox5,iaudiom5,ipod*,sansae200*,sansac200*,gigabeat*,mrobe100,gogearsa9200: ""
+    gigabeat*,gogearsa9200,iaudiom5,iaudiox5,ipod*,iriverh10,iriverh100,iriverh10_5gb,iriverh120,iriverh300,mrobe100,rtc,sansac200*,sansae200*: ""
   </voice>
 </phrase>
 <phrase>
@@ -4036,27 +3882,27 @@
   <source>
     *: none
     rtc: "OFF = Revert"
-    iriverh100,iriverh120,iriverh300: "STOP = Revert"
-    ipod*,sansac200*,gogearsa9200,mpiohd300: "MENU = Revert"
-    iaudiox5,iaudiom5: "RECORD = Revert"
-    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Revert"
     gigabeatfx: "POWER = Revert"
-    sansafuzeplus: "BACK = Revert"
+    gigabeats,sansafuzeplus: "BACK = Revert"
+    gogearsa9200,ipod*,mpiohd300,sansac200*: "MENU = Revert"
+    iaudiom5,iaudiox5: "RECORD = Revert"
+    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Revert"
+    iriverh100,iriverh120,iriverh300: "STOP = Revert"
     mrobe100: "DISPLAY = Revert"
-    gigabeats: "BACK = Revert"
+    samsungyh*: "REW = Revert"
     vibe500: "CANCEL = Revert"
   </source>
   <dest>
     *: none
     rtc: "OFF = Atstatyti"
-    iriverh100,iriverh120,iriverh300: "STOP = Atstatyti"
-    ipod*,sansac200*,gogearsa9200,mpiohd300: "MENU = Atstatyti"
-    iaudiox5,iaudiom5: "RECORD = Atstatyti"
-    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Atstatyti"
     gigabeatfx: "POWER = Atstatyti"
-    sansafuzeplus: "BACK = Atstatyti"
+    gigabeats,sansafuzeplus: "BACK = Atstatyti"
+    gogearsa9200,ipod*,mpiohd300,sansac200*: "MENU = Atstatyti"
+    iaudiom5,iaudiox5: "RECORD = Atstatyti"
+    iriverh10,iriverh10_5gb,sansae200*,sansafuze*: "PREV = Atstatyti"
+    iriverh100,iriverh120,iriverh300: "STOP = Atstatyti"
     mrobe100: "DISPLAY = Atstatyti"
-    gigabeats: "BACK = Atstatyti"
+    samsungyh*: "REW = Atstatyti"
     vibe500: "CANCEL = Atstatyti"
   </dest>
   <voice>
@@ -4187,16 +4033,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jan"
+    *: "Jan"
   </source>
   <dest>
-    *: none
-    rtc: "Sau"
+    *: "Sau"
   </dest>
   <voice>
-    *: none
-    rtc: "Sausis"
+    *: "Sausis"
   </voice>
 </phrase>
 <phrase>
@@ -4204,16 +4047,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Feb"
+    *: "Feb"
   </source>
   <dest>
-    *: none
-    rtc: "Vas"
+    *: "Vas"
   </dest>
   <voice>
-    *: none
-    rtc: "Vasaris"
+    *: "Vasaris"
   </voice>
 </phrase>
 <phrase>
@@ -4221,16 +4061,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Mar"
+    *: "Mar"
   </source>
   <dest>
-    *: none
-    rtc: "Kov"
+    *: "Kov"
   </dest>
   <voice>
-    *: none
-    rtc: "Kovas"
+    *: "Kovas"
   </voice>
 </phrase>
 <phrase>
@@ -4238,16 +4075,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Apr"
+    *: "Apr"
   </source>
   <dest>
-    *: none
-    rtc: "Bal"
+    *: "Bal"
   </dest>
   <voice>
-    *: none
-    rtc: "Balandis"
+    *: "Balandis"
   </voice>
 </phrase>
 <phrase>
@@ -4255,16 +4089,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "May"
+    *: "May"
   </source>
   <dest>
-    *: none
-    rtc: "Geg"
+    *: "Geg"
   </dest>
   <voice>
-    *: none
-    rtc: "Gegužė"
+    *: "Gegužė"
   </voice>
 </phrase>
 <phrase>
@@ -4272,16 +4103,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jun"
+    *: "Jun"
   </source>
   <dest>
-    *: none
-    rtc: "Bir"
+    *: "Bir"
   </dest>
   <voice>
-    *: none
-    rtc: "Birželis"
+    *: "Birželis"
   </voice>
 </phrase>
 <phrase>
@@ -4289,16 +4117,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Jul"
+    *: "Jul"
   </source>
   <dest>
-    *: none
-    rtc: "Lie"
+    *: "Lie"
   </dest>
   <voice>
-    *: none
-    rtc: "Liepa"
+    *: "Liepa"
   </voice>
 </phrase>
 <phrase>
@@ -4306,16 +4131,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Aug"
+    *: "Aug"
   </source>
   <dest>
-    *: none
-    rtc: "Rgp"
+    *: "Rgp"
   </dest>
   <voice>
-    *: none
-    rtc: "Rugpjūtis"
+    *: "Rugpjūtis"
   </voice>
 </phrase>
 <phrase>
@@ -4323,16 +4145,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Sep"
+    *: "Sep"
   </source>
   <dest>
-    *: none
-    rtc: "Rgs"
+    *: "Rgs"
   </dest>
   <voice>
-    *: none
-    rtc: "Rugsėjis"
+    *: "Rugsėjis"
   </voice>
 </phrase>
 <phrase>
@@ -4340,16 +4159,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Oct"
+    *: "Oct"
   </source>
   <dest>
-    *: none
-    rtc: "Spa"
+    *: "Spa"
   </dest>
   <voice>
-    *: none
-    rtc: "Spalis"
+    *: "Spalis"
   </voice>
 </phrase>
 <phrase>
@@ -4357,16 +4173,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Nov"
+    *: "Nov"
   </source>
   <dest>
-    *: none
-    rtc: "Lap"
+    *: "Lap"
   </dest>
   <voice>
-    *: none
-    rtc: "Lapkritis"
+    *: "Lapkritis"
   </voice>
 </phrase>
 <phrase>
@@ -4374,16 +4187,13 @@
   desc: Maximum 3-letter abbreviation for monthname
   user: core
   <source>
-    *: none
-    rtc: "Dec"
+    *: "Dec"
   </source>
   <dest>
-    *: none
-    rtc: "Gru"
+    *: "Gru"
   </dest>
   <voice>
-    *: none
-    rtc: "Gruodis"
+    *: "Gruodis"
   </voice>
 </phrase>
 <phrase>
@@ -4530,7 +4340,7 @@
   user: core
   <source>
     *: none
-    alarm: "Waking Up In %d:%02d"
+    alarm: "Waking Up in %d:%02d"
   </source>
   <dest>
     *: none
@@ -4582,22 +4392,22 @@
   <source>
     *: none
     alarm: "PLAY=Set OFF=Cancel"
+    gigabeats: "SELECT=Set POWER=Cancel"
     ipod*: "SELECT=Set MENU=Cancel"
     iriverh10,iriverh10_5gb: "SELECT=Set PREV=Cancel"
-    gigabeats: "SELECT=Set POWER=Cancel"
-    vibe500: "OK=Set C=Cancel"
     mpiohd300: "ENTER=Set MENU=Cancel"
     sansafuzeplus: "SELECT=Set  BACK=Cancel"
+    vibe500: "OK=Set C=Cancel"
   </source>
   <dest>
     *: none
     alarm: "PLAY=Nustatyti OFF=Atšaukti"
+    gigabeats: "SELECT=Nustatyti POWER=Atšaukti"
     ipod*: "SELECT=Nustatyti MENU=Atšaukti"
     iriverh10,iriverh10_5gb: "SELECT=Nustatyti PREV=Atšaukti"
-    gigabeats: "SELECT=Nustatyti POWER=Atšaukti"
-    vibe500: "OK=Nustatyti C=Atšaukti"
     mpiohd300: "ENTER=Nustatyti MENU=Atšaukti"
     sansafuzeplus: "SELECT=Nustatyti  BACK=Atšaukti"
+    vibe500: "OK=Nustatyti C=Atšaukti"
   </dest>
   <voice>
     *: none
@@ -5442,23 +5252,6 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_FM_SAVE_CHANGES
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    radio: ""
-  </source>
-  <dest>
-    *: none
-    radio: ""
-  </dest>
-  <voice>
-    *: none
-    radio: ""
-  </voice>
-</phrase>
-<phrase>
   id: LANG_FM_REGION
   desc: fm tuner region setting
   user: core
@@ -5544,20 +5337,17 @@
   </voice>
 </phrase>
 <phrase>
-  id: LANG_RECORDING_FORMAT
-  desc: audio format item in recording menu
+  id: LANG_FORMAT
+  desc: audio format
   user: core
   <source>
-    *: none
-    recording: "Format"
+    *: "Format"
   </source>
   <dest>
-    *: none
-    recording: "Formatas"
+    *: "Formatas"
   </dest>
   <voice>
-    *: none
-    recording: "Formatas"
+    *: "Formatas"
   </voice>
 </phrase>
 <phrase>
@@ -5600,15 +5390,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </source>
   <dest>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "WavPack"
+    recording: "WavPack"
   </voice>
 </phrase>
 <phrase>
@@ -5651,15 +5441,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "Bitrate"
+    recording: "Bitrate"
   </source>
   <dest>
     *: none
-    recording_swcodec: "Bitreitas"
+    recording: "Bitreitas"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "Bitreitas"
+    recording: "Bitreitas"
   </voice>
 </phrase>
 <phrase>
@@ -5702,15 +5492,15 @@
   user: core
   <source>
     *: none
-    recording,play_frequency: "Frequency"
+    play_frequency,recording: "Frequency"
   </source>
   <dest>
     *: none
-    recording,play_frequency: "Dažnis"
+    play_frequency,recording: "Dažnis"
   </dest>
   <voice>
     *: none
-    recording,play_frequency: "Dažnis"
+    play_frequency,recording: "Dažnis"
   </voice>
 </phrase>
 <phrase>
@@ -5719,7 +5509,7 @@
   user: core
   <source>
     *: none
-    recording: "(Same As Source)"
+    recording: "(Same as Source)"
   </source>
   <dest>
     *: none
@@ -5753,18 +5543,18 @@
   user: core
   <source>
     *: none
-    recording: "Microphone"
     iriverh100,iriverh120,iriverh300: "Internal Microphone"
+    recording: "Microphone"
   </source>
   <dest>
     *: none
-    recording: "Mikrofonas"
     iriverh100,iriverh120,iriverh300: "Vidinis mikrofonas"
+    recording: "Mikrofonas"
   </dest>
   <voice>
     *: none
-    recording: "Mikrofonas"
     iriverh100,iriverh120,iriverh300: "Vidinis mikrofonas"
+    recording: "Mikrofonas"
   </voice>
 </phrase>
 <phrase>
@@ -5790,15 +5580,15 @@
   user: core
   <source>
     *: none
-    recording,archosplayer: "Line In"
+    recording: "Line In"
   </source>
   <dest>
     *: none
-    recording,archosplayer: "Line In"
+    recording: "Line In"
   </dest>
   <voice>
     *: none
-    recording,archosplayer: "Line In"
+    recording: "Line In"
   </voice>
 </phrase>
 <phrase>
@@ -5977,7 +5767,7 @@
   user: core
   <source>
     *: none
-    recording: "Set As Recording Directory"
+    recording: "Set as Recording Directory"
   </source>
   <dest>
     *: none
@@ -6642,13 +6432,13 @@
   user: core
   <source>
     *: "Battery: %d%% %dh %dm"
-    archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondio*,iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "Batt: %d%% %dh %dm"
+    ipodmini1g,ipodmini2g,iriverh10: "Batt: %d%% %dh %dm"
+    iriverifp7xx: "%d%% %dh %dm"
   </source>
   <dest>
     *: "Baterija: %d%% %dh %dm"
-    archosplayer,archosrecorder,archosfmrecorder,archosrecorderv2,archosondio*,iriverifp7xx: "%d%% %dh %dm"
-    iriverh10,ipodmini1g,ipodmini2g: "Bat: %d%% %dh %dm"
+    ipodmini1g,ipodmini2g,iriverh10: "Bat: %d%% %dh %dm"
+    iriverifp7xx: "%d%% %dh %dm"
   </dest>
   <voice>
     *: "Baterijos lygis"
@@ -6687,16 +6477,16 @@
   desc: in info menu; name for internal disk with multivolume (keep short!)
   user: core
   <source>
-    *: none
-    multivolume: "Int:"
+    *: "Int:"
+    xduoox3: "mSD1:"
   </source>
   <dest>
-    *: none
-    multivolume: "Vid:"
+    *: "Vid:"
+    xduoox3: "MSD1:"
   </dest>
   <voice>
-    *: none
-    multivolume: "Vidinis"
+    *: "Vidinis"
+    xduoox3: "micro S D 1"
   </voice>
 </phrase>
 <phrase>
@@ -6705,21 +6495,24 @@
   user: core
   <source>
     *: none
-    multivolume: "HD1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "mSD:"
     archosondio*: "MMC:"
+    multivolume: "HD1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "mSD:"
+    xduoox3: "mSD2:"
   </source>
   <dest>
     *: none
-    multivolume: "HD1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "MSD:"
     archosondio*: "MMC:"
+    multivolume: "HD1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "MSD:"
+    xduoox3: "MSD2:"
   </dest>
   <voice>
     *: none
-    multivolume: "H D 1"
-    sansae200*,sansac200*,sansafuze*,sansaclipplus: "micro S D"
     archosondio*: "M M C"
+    multivolume: "H D 1"
+    sansac200*,sansaclipplus,sansae200*,sansafuze*: "micro S D"
+    xduoox3: "micro S D 2"
   </voice>
 </phrase>
 <phrase>
@@ -6979,7 +6772,7 @@
   desc: in playlist menu.
   user: core
   <source>
-    *: "Search In Playlist"
+    *: "Search in Playlist"
   </source>
   <dest>
     *: "Ieškoti grojaraštyje"
@@ -7195,7 +6988,7 @@
     *: "Pavadinimas"
   </dest>
   <voice>
-    *: ""
+    *: "Pavadinimas"
   </voice>
 </phrase>
 <phrase>
@@ -7209,7 +7002,7 @@
     *: "Autorius"
   </dest>
   <voice>
-    *: ""
+    *: "Autorius"
   </voice>
 </phrase>
 <phrase>
@@ -7223,7 +7016,7 @@
     *: "Albumas"
   </dest>
   <voice>
-    *: ""
+    *: "Albumas"
   </voice>
 </phrase>
 <phrase>
@@ -7237,7 +7030,7 @@
     *: "Įrašo nr."
   </dest>
   <voice>
-    *: ""
+    *: "Įrašo nr."
   </voice>
 </phrase>
 <phrase>
@@ -7251,7 +7044,7 @@
     *: "Žanras"
   </dest>
   <voice>
-    *: ""
+    *: "Žanras"
   </voice>
 </phrase>
 <phrase>
@@ -7265,7 +7058,7 @@
     *: "Metai"
   </dest>
   <voice>
-    *: ""
+    *: "Metai"
   </voice>
 </phrase>
 <phrase>
@@ -7279,7 +7072,7 @@
     *: "Trukmė"
   </dest>
   <voice>
-    *: ""
+    *: "Trukmė"
   </voice>
 </phrase>
 <phrase>
@@ -7293,7 +7086,7 @@
     *: "Grojaraštis"
   </dest>
   <voice>
-    *: ""
+    *: "Grojaraštis"
   </voice>
 </phrase>
 <phrase>
@@ -7307,7 +7100,7 @@
     *: "Bitreitas"
   </dest>
   <voice>
-    *: ""
+    *: "Bitreitas"
   </voice>
 </phrase>
 <phrase>
@@ -7321,7 +7114,7 @@
     *: "Albumo autorius"
   </dest>
   <voice>
-    *: ""
+    *: "Albumo autorius"
   </voice>
 </phrase>
 <phrase>
@@ -7335,7 +7128,7 @@
     *: "Disko nr."
   </dest>
   <voice>
-    *: ""
+    *: "Disko nr."
   </voice>
 </phrase>
 <phrase>
@@ -7349,7 +7142,7 @@
     *: "Komentarai"
   </dest>
   <voice>
-    *: ""
+    *: "Komentarai"
   </voice>
 </phrase>
 <phrase>
@@ -7357,13 +7150,13 @@
   desc: in browse_id3
   user: core
   <source>
-    *: " (VBR)"
+    *: "(VBR)"
   </source>
   <dest>
-    *: " (VBR)"
+    *: "(VBR)"
   </dest>
   <voice>
-    *: ""
+    *: "VBR"
   </voice>
 </phrase>
 <phrase>
@@ -7377,7 +7170,7 @@
     *: "Dažnis"
   </dest>
   <voice>
-    *: ""
+    *: "Dažnis"
   </voice>
 </phrase>
 <phrase>
@@ -7391,7 +7184,7 @@
     *: "Įrašo stiprinimas"
   </dest>
   <voice>
-    *: ""
+    *: "Įrašo stiprinimas"
   </voice>
 </phrase>
 <phrase>
@@ -7405,7 +7198,7 @@
     *: "Albumo stiprinimas"
   </dest>
   <voice>
-    *: ""
+    *: "Albumo stiprinimas"
   </voice>
 </phrase>
 <phrase>
@@ -7419,7 +7212,7 @@
     *: "Kelias"
   </dest>
   <voice>
-    *: ""
+    *: "Kelias"
   </voice>
 </phrase>
 <phrase>
@@ -7427,13 +7220,13 @@
   desc: in tag viewer
   user: core
   <source>
-    *: "<No Info>"
+    *: "[No Info]"
   </source>
   <dest>
-    *: "<Nėra informacijos>"
+    *: "[Nėra informacijos]"
   </dest>
   <voice>
-    *: ""
+    *: "Nėra informacijos"
   </voice>
 </phrase>
 <phrase>
@@ -7610,7 +7403,7 @@
   user: core
   <source>
     *: none
-    lcd_non-mono: "Set As Backdrop"
+    lcd_non-mono: "Set as Backdrop"
   </source>
   <dest>
     *: none
@@ -7619,40 +7412,6 @@
   <voice>
     *: none
     lcd_non-mono: "Nustatyti kaip ekrano paveikslėlį"
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BACKDROP_LOADED
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    lcd_non-mono: ""
-  </source>
-  <dest>
-    *: none
-    lcd_non-mono: ""
-  </dest>
-  <voice>
-    *: none
-    lcd_non-mono: ""
-  </voice>
-</phrase>
-<phrase>
-  id: LANG_BACKDROP_FAILED
-  desc: deprecated
-  user: core
-  <source>
-    *: none
-    lcd_non-mono: ""
-  </source>
-  <dest>
-    *: none
-    lcd_non-mono: ""
-  </dest>
-  <voice>
-    *: none
-    lcd_non-mono: ""
   </voice>
 </phrase>
 <phrase>
@@ -8034,21 +7793,23 @@
   user: core
   <source>
     *: none
-    recording: "The disk is full. Press OFF to continue."
-    iriverh100,iriverh120,iriverh300: "The disk is full. Press STOP to continue."
     iaudiom5,iaudiox5: "The disk is full. Press POWER to continue."
-    sansae200*,sansac200*,vibe500: "The disk is full. Press PREV to continue."
+    iriverh100,iriverh120,iriverh300: "The disk is full. Press STOP to continue."
+    recording: "The disk is full. Press OFF to continue."
+    samsungyh*: "Disk full. Press LEFT to continue."
+    sansac200*,sansae200*,vibe500: "The disk is full. Press PREV to continue."
   </source>
   <dest>
     *: none
-    recording: "Diskas pilnas. Spauskite OFF."
-    iriverh100,iriverh120,iriverh300: "Diskas pilnas. Spauskite STOP."
     iaudiom5,iaudiox5: "Diskas pilnas. Spauskite POWER."
-    sansae200*,sansac200*,vibe500: "Diskas pilnas. Spauskite PREV."
+    iriverh100,iriverh120,iriverh300: "Diskas pilnas. Spauskite STOP."
+    recording: "Diskas pilnas. Spauskite OFF."
+    samsungyh*: "Diskas pilnas. Spauskite LEFT."
+    sansac200*,sansae200*,vibe500: "Diskas pilnas. Spauskite PREV."
   </dest>
   <voice>
     *: none
-    recording,iriverh100,iriverh120,iriverh300,iaudiom5,iaudiox5,sansae200*,sansac200*: ""
+    iaudiom5,iaudiox5,iriverh100,iriverh120,iriverh300,recording,sansac200*,sansae200*: ""
   </voice>
 </phrase>
 <phrase>
@@ -8136,23 +7897,21 @@
   user: core
   <source>
     *: "OFF to abort"
-    archosplayer,iriverh100,iriverh120,iriverh300: "STOP to abort"
-    ipod*: "PLAY/PAUSE to abort"
-    iaudiox5,iaudiom5: "Long PLAY to abort"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,vibe500: "PREV to abort"
-    gigabeats: "BACK to abort"
     gigabeatfx: "POWER to abort"
-    sansafuzeplus: "BACK to abort"
+    gigabeats,sansafuzeplus: "BACK to abort"
+    iaudiom5,iaudiox5: "Long PLAY to abort"
+    ipod*: "PLAY/PAUSE to abort"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "PREV to abort"
+    iriverh100,iriverh120,iriverh300: "STOP to abort"
   </source>
   <dest>
     *: "OFF atšaukimui"
-    archosplayer,iriverh100,iriverh120,iriverh300: "STOP atšaukimui"
-    ipod*: "PLAY/PAUSE atšaukimui"
-    iaudiox5,iaudiom5: "Ilgas PLAY atšaukimui"
-    iriverh10,iriverh10_5gb,sansae200*,sansac200*,vibe500: "PREV atšaukimui"
-    gigabeats: "BACK atšaukimui"
     gigabeatfx: "POWER atšaukimui"
-    sansafuzeplus: "BACK atšaukimui"
+    gigabeats,sansafuzeplus: "BACK atšaukimui"
+    iaudiom5,iaudiox5: "Ilgas PLAY atšaukimui"
+    ipod*: "PLAY/PAUSE atšaukimui"
+    iriverh10,iriverh10_5gb,sansac200*,sansae200*,vibe500: "PREV atšaukimui"
+    iriverh100,iriverh120,iriverh300: "STOP atšaukimui"
   </dest>
   <voice>
     *: ""
@@ -9704,7 +9463,7 @@
     *: ""
   </source>
   <dest>
-     *: ""
+    *: ""
   </dest>
   <voice>
     *: "cuesheet"
@@ -9725,20 +9484,20 @@
   </voice>
 </phrase>
 <phrase>
-  id: VOICE_CURRENT_TIME
-  desc: spoken only, for wall clock announce
+  id: LANG_CURRENT_TIME
+  desc: for wall clock announce
   user: core
   <source>
     *: none
-    rtc: ""
+    rtc: "Current Time"
   </source>
   <dest>
     *: none
-    rtc: ""
+    rtc: "Dabartinis laikas"
   </dest>
   <voice>
     *: none
-    rtc: "Dabartinis laikas:"
+    rtc: "Dabartinis laikas"
   </voice>
 </phrase>
 <phrase>
@@ -9746,16 +9505,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Edit mode: %s %s"
+    *: "Edit mode: %s %s"
   </source>
   <dest>
-    *: none
-    swcodec: "Keitimo rėžimas: %s %s"
+    *: "Keitimo rėžimas: %s %s"
   </dest>
   <voice>
-    *: none
-    swcodec: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -9763,16 +9519,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Cutoff"
+    *: "Cutoff"
   </source>
   <dest>
-    *: none
-    swcodec: "Nukirpimas"
+    *: "Nukirpimas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Nukirpimo dažnis"
+    *: "Nukirpimo dažnis"
   </voice>
 </phrase>
 <phrase>
@@ -9780,16 +9533,13 @@
   desc: in the equalizer settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Gain"
+    *: "Gain"
   </source>
   <dest>
-    *: none
-    swcodec: "Stiprinimas"
+    *: "Stiprinimas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Stiprinimas"
+    *: "Stiprinimas"
   </voice>
 </phrase>
 <phrase>
@@ -9797,16 +9547,13 @@
   desc: in wps F2 pressed
   user: core
   <source>
-    *: none
-    lcd_bitmap: "Mode:"
+    *: "Mode:"
   </source>
   <dest>
-    *: none
-    lcd_bitmap: "Rėžimas:"
+    *: "Rėžimas:"
   </dest>
   <voice>
-    *: none
-    lcd_bitmap: ""
+    *: ""
   </voice>
 </phrase>
 <phrase>
@@ -10097,7 +9844,7 @@
     *: "Darbas"
   </dest>
   <voice>
-    *: ""
+    *: "Darbas"
   </voice>
 </phrase>
 <phrase>
@@ -10161,16 +9908,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "o'clock"
+    *: "o'clock"
   </voice>
 </phrase>
 <phrase>
@@ -10178,16 +9922,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "P M"
+    *: "P M"
   </voice>
 </phrase>
 <phrase>
@@ -10195,16 +9936,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "A M"
+    *: "A M"
   </voice>
 </phrase>
 <phrase>
@@ -10212,16 +9950,13 @@
   desc: spoken only, for wall clock announce
   user: core
   <source>
-    *: none
-    rtc: ""
+    *: ""
   </source>
   <dest>
-    *: none
-    rtc: ""
+    *: ""
   </dest>
   <voice>
-    *: none
-    rtc: "oh"
+    *: "oh"
   </voice>
 </phrase>
 <phrase>
@@ -10447,7 +10182,7 @@
     multivolume: "Nėra"
   </voice>
 </phrase>
-<phrase>  
+<phrase>
   id: LANG_TALK_BATTERY_LEVEL
   desc: Setting for spontaneous battery level announcement
   user: core
@@ -10481,15 +10216,15 @@
   user: core
   <source>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Bass Cutoff"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Bass Cutoff"
   </source>
   <dest>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Bosų nukirpimas"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Bosų nukirpimas"
   </dest>
   <voice>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Bosų nukirpimas"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Bosų nukirpimas"
   </voice>
 </phrase>
 <phrase>
@@ -10498,26 +10233,26 @@
   user: core
   <source>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Treble Cutoff"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Treble Cutoff"
   </source>
   <dest>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Aukštų daž. Nukirpimas"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Aukštų daž. Nukirpimas"
   </dest>
   <voice>
     *: none
-    ipodvideo,ipod6g,mpiohd200,mpiohd300,gigabeatfx,mrobe100: "Aukštų daž. Nukirpimas"
+    gigabeatfx,ipod6g,ipodnano3g,ipodnano4g,ipodvideo,mpiohd200,mpiohd300,mrobe100: "Aukštų daž. Nukirpimas"
   </voice>
 </phrase>
 <phrase>
   id: LANG_TAGNAVI_RANDOM
-  desc: "<Random>" entry in tag browser
+  desc: "[Random]" entry in tag browser
   user: core
   <source>
-    *: "<Random>"
+    *: "[Random]"
   </source>
   <dest>
-    *: "<Atsitiktinis>"
+    *: "[Atsitiktinis]"
   </dest>
   <voice>
     *: "Atsitiktinis"
@@ -10542,16 +10277,13 @@
   desc: in keyclick settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Keyclick"
+    *: "Keyclick"
   </source>
   <dest>
-    *: none
-    swcodec: "Klavišo paspaudimas"
+    *: "Klavišo paspaudimas"
   </dest>
   <voice>
-    *: none
-    swcodec: "Klavišo paspaudimas"
+    *: "Klavišo paspaudimas"
   </voice>
 </phrase>
 <phrase>
@@ -10559,16 +10291,13 @@
   desc: in keyclick settings menu
   user: core
   <source>
-    *: none
-    swcodec: "Keyclick Repeats"
+    *: "Keyclick Repeats"
   </source>
   <dest>
-    *: none
-    swcodec: "Klavišo paspaudimų kartojimasis"
+    *: "Klavišo paspaudimų kartojimasis"
   </dest>
   <voice>
-    *: none
-    swcodec: "Klavišo paspaudimų kartojimasis"
+    *: "Klavišo paspaudimų kartojimasis"
   </voice>
 </phrase>
 <phrase>
@@ -10618,7 +10347,7 @@
 </phrase>
 <phrase>
   id: VOICE_OK
-  desc: spoken only, On exiting a context, specifically the quick screen
+  desc: spoken only, on exiting a context, specifically the quick screen
   user: core
   <source>
     *: ""
@@ -10636,7 +10365,7 @@
   user: core
   <source>
     *: none
-    recording: "Stop Recording And Shutdown"
+    recording: "Stop Recording and Shutdown"
   </source>
   <dest>
     *: none
@@ -10653,15 +10382,15 @@
   user: core
   <source>
     *: none
-    gigabeatfx,sansafuzeplus: "Touchpad Sensitivity"
+    fiiom3k,gigabeatfx,sansafuzeplus: "Touchpad Sensitivity"
   </source>
   <dest>
     *: none
-    gigabeatfx,sansafuzeplus: "Jautrumas lietimui"
+    fiiom3k,gigabeatfx,sansafuzeplus: "Jautrumas lietimui"
   </dest>
   <voice>
     *: none
-    gigabeatfx,sansafuzeplus: "Jautrumas lietimui"
+    fiiom3k,gigabeatfx,sansafuzeplus: "Jautrumas lietimui"
   </voice>
 </phrase>
 <phrase>
@@ -10689,11 +10418,11 @@
     *: none
     serial_port: "Serial Bitrate"
   </source>
-  <dest> 
+  <dest>
     *: none
     serial_port: "Serijinis bitreitas"
   </dest>
-  <voice> 
+  <voice>
     *: none
     serial_port: "SSerijinis bitreitas"
   </voice>
@@ -10706,11 +10435,11 @@
     *: none
     serial_port: "Auto"
   </source>
-  <dest> 
+  <dest>
     *: none
     serial_port: "Auto"
   </dest>
-  <voice> 
+  <voice>
     *: none
     serial_port: "Automatinis"
   </voice>
@@ -10723,11 +10452,11 @@
     *: none
     serial_port: "9600"
   </source>
-  <dest> 
+  <dest>
     *: none
     serial_port: "9600"
   </dest>
-  <voice> 
+  <voice>
     *: none
     serial_port: "9600"
   </voice>
@@ -10740,11 +10469,11 @@
     *: none
     serial_port: "19200"
   </source>
-  <dest> 
+  <dest>
     *: none
     serial_port: "19200"
   </dest>
-  <voice> 
+  <voice>
     *: none
     serial_port: "19200"
   </voice>
@@ -10757,11 +10486,11 @@
     *: none
     serial_port: "38400"
   </source>
-  <dest> 
+  <dest>
     *: none
     serial_port: "38400"
   </dest>
-  <voice> 
+  <voice>
     *: none
     serial_port: "38400"
   </voice>
@@ -10774,11 +10503,11 @@
     *: none
     serial_port: "57600"
   </source>
-  <dest> 
+  <dest>
     *: none
     serial_port: "57600"
   </dest>
-  <voice> 
+  <voice>
     *: none
     serial_port: "57600"
   </voice>
@@ -11040,15 +10769,15 @@
   user: core
   <source>
     *: none
-    recording_swcodec: "Mono mode"
+    recording: "Mono mode"
   </source>
   <dest>
     *: none
-    recording_swcodec: "Mono rėžimas"
+    recording: "Mono rėžimas"
   </dest>
   <voice>
     *: none
-    recording_swcodec: "Mono rėžimas"
+    recording: "Mono rėžimas"
   </voice>
 </phrase>
 <phrase>
@@ -11270,7 +10999,7 @@
 </phrase>
 <phrase>
   id: LANG_FILESIZE
-  desc: in record timesplit options and in track information viewer 
+  desc: in record timesplit options and in track information viewer
   user: core
   <source>
     *: "Filesize"

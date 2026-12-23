@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Maurus Cuelenaere
  * Copyright (C) 2006-2007 by Ingenic Semiconductor Inc.
@@ -40,13 +39,16 @@
 #ifndef __JZ4740_H__
 #define __JZ4740_H__
 
-#ifndef __ASSEMBLY__
+#define CACHEALIGN_BITS (5)
+#define CACHEALIGN_SIZE (32)
+
+#ifndef __ASSEMBLER__
 
 #define REG8(addr)     (*(volatile unsigned char  *)(addr))
 #define REG16(addr)    (*(volatile unsigned short *)(addr))
 #define REG32(addr)    (*(volatile unsigned int   *)(addr))
 
-#endif /* !ASSEMBLY */
+#endif /* !__ASSEMBLER__ */
 
 /*************************************************************************
  *  Boot ROM Specification
@@ -1421,7 +1423,7 @@
 #define SSI_CR1_MULTS        (1 << 22)
 #define SSI_CR1_FMAT_BIT    20
 #define SSI_CR1_FMAT_MASK    (0x3 << SSI_CR1_FMAT_BIT)
-  #define SSI_CR1_FMAT_SPI      (0 << SSI_CR1_FMAT_BIT) /* Motorola¡¯s SPI format */
+  #define SSI_CR1_FMAT_SPI      (0 << SSI_CR1_FMAT_BIT) /* Motorola’s SPI format */
   #define SSI_CR1_FMAT_SSP      (1 << SSI_CR1_FMAT_BIT) /* TI's SSP format */
   #define SSI_CR1_FMAT_MW1      (2 << SSI_CR1_FMAT_BIT) /* National Microwire 1 format */
   #define SSI_CR1_FMAT_MW2      (3 << SSI_CR1_FMAT_BIT) /* National Microwire 2 format */
@@ -2528,7 +2530,7 @@
 // Module Operation Definitions
 //
 //----------------------------------------------------------------------
-#ifndef __ASSEMBLY__
+#ifndef __ASSEMBLER__
 
 /***************************************************************************
  * GPIO
@@ -4975,7 +4977,7 @@ do{                                 \
 }while(0)
 
 
-#endif /* !__ASSEMBLY__ */
+#endif /* !__ASSEMBLER__ */
 
 
 #ifndef _IPU_H_
@@ -4986,6 +4988,7 @@ do{                                 \
 #define IPU_V_BASE  0xB3080000
 #define IPU__SIZE   0x00001000
 
+#ifndef __ASSEMBLER__
 struct ipu_module
 {
     unsigned int reg_ctrl;             // 0x0
@@ -5022,7 +5025,7 @@ struct Ration2m
     float ratio;
     int n, m;
 };
-
+#endif /* !__ASSEMBLER__ */
 
 // Register offset
 #define  REG_CTRL           0x0

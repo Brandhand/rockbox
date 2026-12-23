@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007, 2009 by Karl Kurbjun
  *
@@ -23,13 +22,20 @@
 
 #include "system-arm.h"
 #include "mmu-arm.h"
+#include "cpucache-arm.h"
 
-#define CPUFREQ_SLEEP       32768
+#ifdef SANSA_CONNECT
+#define CPUFREQ_DEFAULT  74250000
+#define CPUFREQ_NORMAL   74250000
+#define CPUFREQ_MAX     148500000
+#else
 #define CPUFREQ_DEFAULT  87500000
 #define CPUFREQ_NORMAL   87500000
 #define CPUFREQ_MAX     175000000
+#endif
 
 void udelay(int usec);
+void mdelay(int msec);
 
 #if defined(CREATIVE_ZVx) && defined(BOOTLOADER)
     /* hacky.. */

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Rob Purchase
  *
@@ -34,11 +33,6 @@
 /* IRQ status registers of debug interest only */
 #define STS    (*(volatile unsigned long *)0xF3001008)
 #define SRC    (*(volatile unsigned long *)0xF3001010)
-
-bool dbg_ports(void)
-{
-    return false;
-}
 
 bool dbg_hw_info(void)
 {

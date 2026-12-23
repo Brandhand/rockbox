@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Will Robertson
  *
@@ -95,7 +94,13 @@ char buf[255];
 #define MY_BITMAP_PART   rb->lcd_mono_bitmap_part
 #endif
 
-#if LCD_WIDTH > LCD_HEIGHT
+#if (LCD_WIDTH == 400) && (LCD_HEIGHT == 240)
+/* boxes as wide as the screen allows make a board taller than it: take
+ * the 320x240 ones, which its board items are drawn for */
+#define BOX_WIDTH ((320-(MARGIN*2))/BOARD_SIZE)
+#define BOX_HEIGHT ((BOX_WIDTH*2)/3)
+
+#elif LCD_WIDTH > LCD_HEIGHT
 #define BOX_WIDTH ((LCD_WIDTH-(MARGIN*2))/BOARD_SIZE)
 #define BOX_HEIGHT ((BOX_WIDTH*2)/3)
 
@@ -204,7 +209,7 @@ static const struct button_mapping *plugin_contexts[] = { pla_main_ctx };
 static void init_board(void)
 {
     int i,j;
-    rb->srand(*rb->current_tick);
+
     for(i=0;i<12;i++)
     {  /* Hopefully about 50% each colour */
         for(j=0;j<BOARD_SIZE+2;j++)
@@ -385,9 +390,13 @@ static int calc_strength(int colour, int x, int y)
                 if(a && b) /* diagonally adjacent, give less influence */
                 {
                     score += 5;
-                    if(board[x + a][y + b].tank || board[x + a][y + b].farm)
+                    if(board[x + a][y + b].tank)
                         score += 15;
-                    if(board[x + a][y + b].plane || board[x + a][y + b].ind)
+                    if(board[x + a][y + b].farm)
+                        score += 15;
+                    if(board[x + a][y + b].plane)
+                        score += 20;
+                    if (board[x + a][y + b].ind)
                         score += 20;
                     if(board[x + a][y + b].nuke)
                         score += 10;
@@ -397,10 +406,14 @@ static int calc_strength(int colour, int x, int y)
                 else
                 {
                     score += 10;
-                    if(board[x + a][y + b].tank || board[x + a][y + b].farm)
+                    if(board[x + a][y + b].tank)
                         score += 30;
-                    if(board[x + a][y + b].plane || board[x + a][y + b].ind)
-                        score += 40;
+                    if(board[x + a][y + b].farm)
+                        score += 30;
+                    if(board[x + a][y + b].plane)
+                        score += 20;
+                    if(board[x + a][y + b].ind)
+                        score += 20;
                     if(board[x + a][y + b].nuke)
                         score += 20;
                     if(board[x + a][y + b].men)
@@ -583,7 +596,7 @@ static int settings_menu(void)
                                                          };
             static int sel=1;
             rb->set_option("Computer difficulty", &sel,
-                           INT, difficulty_options, 3, NULL);
+                           RB_INT, difficulty_options, 3, NULL);
             superdom_settings.compdiff=sel+1;
             break;
         }
@@ -652,7 +665,7 @@ static int start_menu(void)
 {
     int selection = 0;
 
-    MENUITEM_STRINGLIST(menu, "Super Domination Menu", NULL,
+    MENUITEM_STRINGLIST(menu, "Super Domination", NULL,
                         "Play Super Domination", "Settings",
                         "Help", "Playback Control", "Quit");
 
@@ -689,7 +702,7 @@ static int save_game(void)
     char savepath[MAX_PATH];
 
     rb->snprintf(savepath, sizeof(savepath), "/Savegame.ssg");
-    if(rb->kbd_input(savepath, MAX_PATH))
+    if(rb->kbd_input(savepath, MAX_PATH, NULL))
     {
         DEBUGF("Keyboard input failed\n");
         return -1;
@@ -739,7 +752,7 @@ static int save_game(void)
 
 static int ingame_menu(void)
 {
-    MENUITEM_STRINGLIST(menu, "Super Domination Menu", NULL,
+    MENUITEM_STRINGLIST(menu, "Super Domination", NULL,
                         "Return to game", "Save Game",
                         "Playback Control", "Quit");
 
@@ -1450,7 +1463,6 @@ static int show_inventory(void)
 {
     struct simplelist_info info;
     rb->simplelist_info_init(&info, "Inventory", 9, NULL);
-    info.hide_selection = true;
     info.get_name = inventory_data;
     if(rb->simplelist_show_list(&info))
     {
@@ -1900,7 +1912,7 @@ static void computer_allocate(void)
     int men_needed;
     struct threat targets[2];
     int numtargets;
-    struct cursor adj;
+    struct cursor adj = { 0, 0 };
 
     compres.cash += compres.bank;
     compres.bank = 0;
@@ -1942,37 +1954,32 @@ static void computer_allocate(void)
             }
         }
     }
-    if(superdom_settings.compdiff>=AI_BUILD_INDS_FARMS_LEVEL && compres.cash>=PRICE_FACTORY)
+    if(superdom_settings.compdiff>=AI_BUILD_INDS_FARMS_LEVEL && compres.cash>=PRICE_FACTORY+100)
     {
-        while(compres.cash>=PRICE_FACTORY)
+        int cnt = 0;
+        do
         {
             if(compres.farms<compres.inds)
             {
-                while(compres.farms<compres.inds && compres.cash>=PRICE_FARM)
+                i = rb->rand()%BOARD_SIZE + 1;
+                j = rb->rand()%BOARD_SIZE + 1;
+                if(board[i][j].colour == COLOUR_DARK && !board[i][j].farm)
                 {
-                    i = rb->rand()%BOARD_SIZE + 1;
-                    j = rb->rand()%BOARD_SIZE + 1;
-                    if(board[i][j].colour == COLOUR_DARK && !board[i][j].farm)
-                    {
-                        buy_resources(COLOUR_DARK, 3, i, j, 0);
-                        break;
-                    }
+                    buy_resources(COLOUR_DARK, 3, i, j, 0);
+                    break;
                 }
             }
             else
             {
-                while(compres.inds<compres.farms && compres.cash>=PRICE_FACTORY)
+                i = rb->rand()%BOARD_SIZE + 1;
+                j = rb->rand()%BOARD_SIZE + 1;
+                if(board[i][j].colour == COLOUR_DARK && !board[i][j].ind)
                 {
-                    i = rb->rand()%BOARD_SIZE + 1;
-                    j = rb->rand()%BOARD_SIZE + 1;
-                    if(board[i][j].colour == COLOUR_DARK && !board[i][j].ind)
-                    {
-                        buy_resources(COLOUR_DARK, 4, i, j, 0);
-                        break;
-                    }
+                    buy_resources(COLOUR_DARK, 4, i, j, 0);
+                    break;
                 }
             }
-        }
+        } while(compres.cash>=PRICE_FACTORY + 100 && cnt++ < 3);
     }
     /* AI will buy nukes first if possible */
     if(compres.cash > PRICE_NUKE + PRICE_TANK && superdom_settings.compdiff>=AI_BUILD_NUKES_LEVEL)
@@ -2414,7 +2421,7 @@ static int average_strength(int colour)
 
 enum plugin_status plugin_start(const void* parameter)
 {
-    rb->srand(*rb->current_tick);
+
 #if LCD_DEPTH > 1
     rb->lcd_set_backdrop(NULL);
     rb->lcd_set_foreground(LCD_BLACK);

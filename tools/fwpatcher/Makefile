@@ -4,11 +4,10 @@
 #   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 #   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 #                     \/            \/     \/    \/            \/
-# $Id$
 #
 
 #value for crosscompiling on linux
-PREFIX=i586-mingw32msvc-
+PREFIX=i686-w64-mingw32-
 
 #value for compiling on cygwin
 #PREFIX=

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Maurus Cuelenaere
  *
@@ -28,5 +27,10 @@ void rebuffer(void);
 extern int waiting;
 
 extern volatile unsigned short dma0_stopped;
+
+#ifdef ZVM_SDRAM_ENGINE
+extern volatile unsigned short eng_req;
+void engine_pull(void);
+#endif
 
 #endif

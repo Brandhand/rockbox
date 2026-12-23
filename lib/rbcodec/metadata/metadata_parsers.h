@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Dave Chapman
  *
@@ -19,14 +18,12 @@
  *
  ****************************************************************************/
 
-#if CONFIG_CODEC == SWCODEC
 char* id3_get_num_genre(unsigned int genre_num);
-#endif
+int getid3v1len(int fd);
 int getid3v2len(int fd);
 bool setid3v1title(int fd, struct mp3entry *entry);
 void setid3v2title(int fd, struct mp3entry *entry);
 bool get_mp3_metadata(int fd, struct mp3entry* id3);
-#if CONFIG_CODEC == SWCODEC
 bool get_adx_metadata(int fd, struct mp3entry* id3);
 bool get_aiff_metadata(int fd, struct mp3entry* id3);
 bool get_flac_metadata(int fd, struct mp3entry* id3);
@@ -51,9 +48,13 @@ bool get_vox_metadata(int fd, struct mp3entry* id3);
 bool get_wave64_metadata(int fd, struct mp3entry* id3);
 bool get_tta_metadata(int fd, struct mp3entry* id3);
 bool get_ay_metadata(int fd, struct mp3entry* id3);
+#ifdef HAVE_FPU
+bool get_vtx_metadata(int fd, struct mp3entry* id3);
+#endif
 bool get_gbs_metadata(int fd, struct mp3entry* id3);
 bool get_hes_metadata(int fd, struct mp3entry* id3);
 bool get_sgc_metadata(int fd, struct mp3entry* id3);
 bool get_vgm_metadata(int fd, struct mp3entry* id3);
 bool get_kss_metadata(int fd, struct mp3entry* id3);
-#endif /* CONFIG_CODEC == SWCODEC */
+bool get_aac_metadata(int fd, struct mp3entry* id3);
+bool get_dsd_metadata(int fd, struct mp3entry* id3);

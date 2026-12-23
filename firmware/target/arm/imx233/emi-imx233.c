@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2013 by Amaury Pouly
  *
@@ -22,6 +21,12 @@
 #include "clkctrl-imx233.h"
 #include "string.h"
 
+#include "regs/clkctrl.h"
+#include "regs/emi.h"
+#include "regs/dram.h"
+
+#define HW_DRAM_CTLxx(xx) (*(&HW_DRAM_CTL00 + (xx)))
+
 struct emi_reg_t
 {
     int index;
@@ -34,6 +39,7 @@ struct emi_reg_t
  * Values from IMX233 manual, for Mobile DDR 7.5ns (133 MHz and 64MHz)
  * Make sure the last value is written to register 40. */
 
+#if IMX233_SUBTARGET >= 3700
 static struct emi_reg_t settings_60M[15] ICONST_ATTR =
 {
     {4, 0x01000101}, /* DLL bypass mode, concurrent auto-precharge and bank split */
@@ -76,7 +82,6 @@ static struct emi_reg_t settings_155M[15] ICONST_ATTR __attribute__((alias("sett
 
 static void set_frequency(unsigned long freq) ICODE_ATTR;
 
-#if IMX233_SUBTARGET >= 3700
 static void set_frequency(unsigned long freq)
 {
     /** WARNING all restriction of imx233_emi_set_frequency apply here !! */
@@ -108,10 +113,10 @@ static void set_frequency(unsigned long freq)
              * clk_emi@64 MHz */
             break;
     }
-    BF_WR(CLKCTRL_FRAC, CLKGATEEMI, 0);
-    BF_WR(CLKCTRL_FRAC, EMIFRAC, fracdiv);
-    BF_WR(CLKCTRL_EMI, CLKGATE, 0);
-    BF_WR(CLKCTRL_EMI, DIV_EMI, div);
+    BF_WR(CLKCTRL_FRAC, CLKGATEEMI(0));
+    BF_WR(CLKCTRL_FRAC, EMIFRAC(fracdiv));
+    BF_WR(CLKCTRL_EMI, CLKGATE(0));
+    BF_WR(CLKCTRL_EMI, DIV_EMI(div));
 }
 
 void imx233_emi_set_frequency(unsigned long freq) ICODE_ATTR;

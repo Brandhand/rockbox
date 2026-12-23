@@ -2,7 +2,7 @@ DEFINES=
 CC=gcc
 LD=gcc
 CFLAGS=-g -std=c99 -W -Wall $(DEFINES)
-LDFLAGS=
+LDFLAGS=-lz
 BINS=atjboottool
 
 all: $(BINS)
@@ -10,7 +10,7 @@ all: $(BINS)
 %.o: %.c
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-atjboottool: atjboottool.o misc.o atj_tables.o
+atjboottool: atjboottool.o fwu.o fw.o afi.o misc.o atj_tables.o
 	$(LD) -o $@ $^ $(LDFLAGS)
 
 clean:

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Daniel Stenberg
  *
@@ -159,7 +158,7 @@ static void handle_scroll_wheel(int new_scroll)
         wheel_velocity = (7*wheel_velocity + v) / 8;
     }
 
-    if (queue_empty(&button_queue)) {
+    if (button_queue_empty()) {
         int key = wheel_keycode;
 
         if (v >= WHEEL_REPEAT_VELOCITY && prev_keypost == key) {
@@ -171,7 +170,7 @@ static void handle_scroll_wheel(int new_scroll)
         prev_keypost = wheel_keycode;
 
         /* post wheel keycode with wheel data */
-        queue_post(&button_queue, key,
+        button_queue_post(key,
                    (wheel_velocity >= WHEEL_ACCEL_START ? (1ul << 31) : 0)
                     | wheel_delta | wheel_velocity);
         /* message posted - reset delta */
@@ -265,7 +264,7 @@ void button_init_device(void)
     GPIOA_INT_CLR = GPIOA_INT_STAT;
 
 #ifdef IPOD_1G2G
-    if ((IPOD_HW_REVISION >> 16) == 1)
+    if ((IPOD_HW_REVISION >> 16) != 2)
     {   /* enable scroll wheel */
         GPIOB_ENABLE |= 0x01;
         GPIOB_OUTPUT_EN |= 0x01;
@@ -289,7 +288,7 @@ int button_read_device(void)
     static unsigned char last_wheel_value = 0;
     unsigned char wheel_value;
 
-    if ((IPOD_HW_REVISION >> 16) == 1)
+    if ((IPOD_HW_REVISION >> 16) != 2)
     {
         if (!hold_button && (wheel_timeout == 0))
         {

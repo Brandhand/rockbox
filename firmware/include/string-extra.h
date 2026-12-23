@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Thomas Martitz
  *
@@ -25,11 +24,12 @@
 #include "strlcat.h"
 #include "strcasecmp.h"
 #include "strcasestr.h"
+#include "strmemccpy.h"
 #include "strtok_r.h"
 #include "memset16.h"
 
 #if defined(WIN32) || defined(APPLICATION) \
-        || defined(__PCTOOL__)
+        || defined(__PCTOOL__) || defined(SIMULATOR)
 #ifndef mempcpy
 #define mempcpy __builtin_mempcpy
 #endif
@@ -68,5 +68,7 @@ static inline char * strmemcpy(char *dst, const char *src, size_t len)
        size_t __len = strlen(_s); \
        strmemdupa(__s, MIN(__n, __len)); })
 #endif /* strndupa */
+
+char *itoa_buf(char *buf, size_t bufsz, long int i);
 
 #endif /* STRING_EXTRA_H */

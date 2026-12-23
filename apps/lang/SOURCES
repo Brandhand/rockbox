@@ -1,4 +1,3 @@
-afrikaans.lang
 basque.lang
 bulgarian.lang
 catala.lang
@@ -21,6 +20,7 @@ italiano.lang
 latviesu.lang
 lietuviu.lang
 magyar.lang
+moldoveneste.lang
 nederlands.lang
 norsk.lang
 norsk-nynorsk.lang
@@ -36,9 +36,8 @@ svenska.lang
 tagalog.lang
 turkce.lang
 ukrainian.lang
-wallisertitsch.lang
+vlaams.lang
 walon.lang
-#ifdef HAVE_LCD_BITMAP /* Not for the Player */
 arabic.lang
 chinese-simp.lang
 chinese-trad.lang
@@ -46,4 +45,4 @@ hindi.lang
 japanese.lang
 korean.lang
 thai.lang
-#endif /* HAVE_LCD_BITMAP */
+vietnamese.lang

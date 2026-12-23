@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Dave Chapman
  *
@@ -38,12 +37,24 @@
 #ifndef MKNKBOOT_H
 #define MKNKBOOT_H
 
+#include <sys/types.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 struct filebuf {
     off_t len;
     unsigned char* buf;
 };
 
+int verifyfirm(const struct filebuf* firmdata);
 int mknkboot(const struct filebuf *indata, const struct filebuf *bootdata,
              struct filebuf *outdata);
+int mknkboot_single(const struct filebuf *bootdata, struct filebuf *outdata);
+
+#ifdef __cplusplus
+}
+#endif
 #endif
 

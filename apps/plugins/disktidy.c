@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 David Dent
  *
@@ -27,6 +26,7 @@
 #define DEFAULT_FILES PLUGIN_APPS_DATA_DIR "/disktidy.config"
 #define CUSTOM_FILES  PLUGIN_APPS_DATA_DIR "/disktidy_custom.config"
 #define LAST_RUN_STATS_FILE PLUGIN_APPS_DATA_DIR "/disktidy.stats"
+#define CLEANING_STR "Cleaning..."
 #define DIR_STACK_SIZE 25
 
 struct dir_info {
@@ -51,6 +51,12 @@ struct run_statistics {
 #endif
 };
 
+struct stats_text {
+    struct viewport vp;
+    char** arr;
+    int len;
+};
+
 struct tidy_type {
     char filestring[64];
     int  pre;
@@ -64,6 +70,7 @@ static size_t tidy_type_count;
 static bool user_abort;
 static bool tidy_loaded_and_changed = false;
 static bool stats_file_exists = false;
+static bool sbs_has_title;
 
 static void dir_stack_init(struct dir_stack *dstack)
 {
@@ -176,7 +183,7 @@ static void tidy_load_file(const char* file)
             str++;
         unsigned i = find_file_string(str, last_group);
 
-        tidy_types[i].remove = rb->strcmp(remove, "yes");
+        tidy_types[i].remove = !rb->strcmp(remove, "yes");
 
         if (i >= tidy_type_count)
         {
@@ -222,8 +229,24 @@ static bool load_run_stats(void)
     return load_success;
 }
 
+static void display_run_stats_cb(unsigned short id, void *data, void *userdata)
+{
+    (void)id;
+    (void)data;
+    struct stats_text *text = (struct stats_text *) userdata;
+    display_text(text->len, text->arr, NULL, &text->vp, false);
+}
+
+static void display_run_stats_cleanup(void *userdata)
+{
+    struct stats_text *text = (struct stats_text *) userdata;
+    rb->remove_event_ex(GUI_EVENT_NEED_UI_UPDATE, display_run_stats_cb, text);
+}
+
 static enum plugin_status display_run_stats(void)
 {
+    struct stats_text text;
+
     if (!load_run_stats()) {
         rb->splash(HZ * 2, "Unable to load last run stats");
         return PLUGIN_OK;
@@ -247,9 +270,10 @@ static enum plugin_status display_run_stats(void)
         magnitude++;
     }
 
-    char total_removed[8];
-    rb->snprintf(total_removed, sizeof(total_removed), "%d",
-                 run_stats.files_removed + run_stats.dirs_removed);
+    char total_removed[8] = "Nothing";
+    int num_removed = run_stats.files_removed + run_stats.dirs_removed;
+    if (num_removed)
+        rb->snprintf(total_removed, sizeof(total_removed), "%d", num_removed);
 
     char files_removed[8];
     rb->snprintf(files_removed, sizeof(files_removed), "%d",
@@ -259,55 +283,91 @@ static enum plugin_status display_run_stats(void)
     rb->snprintf(dirs_removed, sizeof(dirs_removed), "%d",
                  run_stats.dirs_removed);
 
-    char removed_size[9];
-    rb->snprintf(removed_size, sizeof(removed_size), "%d.%d%s",
+    char removed_size[11];
+    rb->snprintf(removed_size, sizeof(removed_size), "(%d.%d%s)",
                  (int)rm_size, (int)((rm_size - (int)rm_size) * 100),
                  size_units[magnitude]);
 
-    char run_time[9];
-    rb->snprintf(run_time, sizeof(run_time), "%02d:%02d:%02d",
-                 run_stats.run_duration / 3600, run_stats.run_duration / 60,
-                 run_stats.run_duration % 60);
+    char run_time[12] = "in <1s";
+    int s = run_stats.run_duration % 60;
+    int m = run_stats.run_duration / 60;
+    int h =  run_stats.run_duration / 3600;
+    if (h)
+        rb->snprintf(run_time, sizeof(run_time), "in %dh %dm, %ds", h, m, s);
+    else if (m)
+        rb->snprintf(run_time, sizeof(run_time), "in %dm %ds", m, s);
+    else if (s)
+        rb->snprintf(run_time, sizeof(run_time), "in %ds", s);
 
 #if CONFIG_RTC
+    struct tm tm = *rb->get_time();
     char last_run[18];
-    rb->snprintf(last_run, sizeof(last_run), "%02d:%02d %d/%s/%d",
-                 run_stats.last_run_time.tm_hour,
-                 run_stats.last_run_time.tm_min, run_stats.last_run_time.tm_mday,
-                 months[run_stats.last_run_time.tm_mon],
-                 2000 + (run_stats.last_run_time.tm_year % 100));
+    if (tm.tm_mday == run_stats.last_run_time.tm_mday &&
+        tm.tm_mon == run_stats.last_run_time.tm_mon &&
+        tm.tm_year == run_stats.last_run_time.tm_year)
+    {
+        rb->snprintf(last_run, sizeof(last_run), "%02d:%02d Today",
+                     run_stats.last_run_time.tm_hour,
+                     run_stats.last_run_time.tm_min);
+    }
+    else
+        rb->snprintf(last_run, sizeof(last_run), "%02d:%02d %d/%s/%d",
+                     run_stats.last_run_time.tm_hour,
+                     run_stats.last_run_time.tm_min, run_stats.last_run_time.tm_mday,
+                     months[run_stats.last_run_time.tm_mon],
+                     2000 + (run_stats.last_run_time.tm_year % 100));
 #endif
 
     char* last_run_text[] = {
-        "Last Run Stats" , ""           , "",
-        "Total Removed: ", total_removed, "",
-        "Files Removed: ", files_removed, "",
-        "Dirs Removed: " , dirs_removed , "",
-        "Removed Size: " , removed_size , "",
-        "Run Time: "     , run_time     , "",
 #if CONFIG_RTC
-        "Run: "          , last_run
+        last_run, "",
 #endif
+        total_removed, "removed", removed_size,  "",
+        files_removed, run_stats.files_removed == 1 ? "file" : "files,",
+        dirs_removed , run_stats.dirs_removed == 1 ? "dir" : "dirs", "",
+        run_time     , "",
     };
-
-    static struct style_text display_style[] = {
-        { 0, C_ORANGE | TEXT_CENTER },
-        { 3, C_BLUE },
-        { 6, C_BLUE },
-        { 9, C_BLUE },
-        { 12, C_BLUE },
-        { 15, C_BLUE },
+    text.arr = last_run_text;
+    text.len = ARRAYLEN(last_run_text);
+    if (!num_removed)
+    {
+        /* Hide superfluous zeros if nothing was removed */
+        text.arr[text.len - 9] = "";
+        text.arr[text.len - 8] = run_time;
+        text.arr[text.len - 7] = "";
+        text.len -= 6;
+    }
 #if CONFIG_RTC
-        { 18, C_BLUE },
+    sbs_has_title = rb->sb_set_title_text(last_run, Icon_NOICON, SCREEN_MAIN);
+    if (sbs_has_title)
+    {
+        text.arr += 2;
+        text.len -=2;
+#else
+    sbs_has_title = rb->sb_set_title_text("Last Run", Icon_NOICON, SCREEN_MAIN);
+    if (sbs_has_title)
+    {
 #endif
-        LAST_STYLE_ITEM
-    };
-
-    if (display_text(ARRAYLEN(last_run_text), last_run_text,
-                     display_style, NULL, true)) {
-        return PLUGIN_USB_CONNECTED;
+        rb->send_event(GUI_EVENT_ACTIONREDRAW, (void*)1);
     }
 
+    rb->viewport_set_defaults(&text.vp, SCREEN_MAIN);
+
+    if (display_text(text.len, text.arr, NULL, &text.vp, false))
+        return PLUGIN_USB_CONNECTED;
+
+    rb->add_event_ex(GUI_EVENT_NEED_UI_UPDATE, false, display_run_stats_cb, &text);
+    while (true) /* keep info on screen until cancelled */
+    {
+        int button = rb->get_action(CONTEXT_STD, HZ/2);
+        if (button == ACTION_STD_CANCEL || button == ACTION_STD_MENU)
+            break;
+
+        if (rb->default_event_handler_ex(button, display_run_stats_cleanup, &text)
+             == SYS_USB_CONNECTED)
+            return PLUGIN_USB_CONNECTED;
+    }
+    display_run_stats_cleanup(&text);
     return PLUGIN_OK;
 }
 
@@ -337,17 +397,34 @@ static bool tidy_remove_item(const char *item, int attr)
     return false;
 }
 
-static void tidy_lcd_status(const char *name)
+static void tidy_lcd_status(const char *name, struct viewport *vp)
 {
-    /* display status text */
-    rb->lcd_clear_display();
-    rb->lcd_puts(0, 0, "Working ...");
-    rb->lcd_puts(0, 1, name);
-#ifdef HAVE_LCD_BITMAP
-    rb->lcd_putsf(0, 2, "Cleaned up %d items",
-        run_stats.files_removed + run_stats.dirs_removed);
-#endif
-    rb->lcd_update();
+    static long next_tick;
+    int i, num_removed;
+    struct screen *display;
+    struct viewport *last_vp;
+
+    if (TIME_AFTER(next_tick, *rb->current_tick))
+        return;
+
+    next_tick = *rb->current_tick + HZ/10;
+
+    display = rb->screens[SCREEN_MAIN];
+    last_vp = display->set_viewport(vp);
+    display->clear_viewport();
+
+    i = 0;
+    num_removed = run_stats.files_removed + run_stats.dirs_removed;
+    if (!sbs_has_title)
+        display->puts(0, i++, CLEANING_STR);
+    display->puts(0, i++, name);
+    if (num_removed)
+        display->putsf(0, i++, num_removed == 1 ? "%d item removed" : "%d items removed", num_removed);
+    else
+        display->puts(0, i++, "Nothing removed");
+
+    display->update_viewport();
+    display->set_viewport(last_vp);
 }
 
 static int tidy_path_append_entry(char *path, struct dirent *entry, int *path_length)
@@ -398,6 +475,8 @@ static enum plugin_status tidy_clean(char *path, int *path_length) {
     struct dir_info dinfo;
     struct dirent *entry;
     struct dirinfo info;
+    struct viewport vp;
+    rb->viewport_set_defaults(&vp, SCREEN_MAIN);
     DIR *dir, *dir_test;
     /* Set to true when directory and its contents are to be deleted */
     bool rm_all = false;
@@ -426,7 +505,7 @@ static enum plugin_status tidy_clean(char *path, int *path_length) {
         /* Restore path to poped dir */
         tidy_path_remove_entry(path, dinfo.path_length, path_length);
         dir = dinfo.dir;
-        tidy_lcd_status(path);
+        tidy_lcd_status(path, &vp);
 
         while ((entry = rb->readdir(dir))) {
             /* Check for user input and usb connect */
@@ -476,7 +555,7 @@ static enum plugin_status tidy_clean(char *path, int *path_length) {
 
                         if (dir_test) {
                             dir = dir_test;
-                            tidy_lcd_status(path);
+                            tidy_lcd_status(path, &vp);
                         }
                     }
                 }
@@ -508,7 +587,7 @@ static enum plugin_status tidy_clean(char *path, int *path_length) {
                             rm_all_start_depth = dir_stack_size(&dstack);
                         }
 
-                        tidy_lcd_status(path);
+                        tidy_lcd_status(path, &vp);
                     }
                 }
             } else {
@@ -543,6 +622,10 @@ static enum plugin_status tidy_do(void)
     /* clean disk and display num of items removed */
     char path[MAX_PATH];
 
+    sbs_has_title = rb->sb_set_title_text(CLEANING_STR, Icon_NOICON, SCREEN_MAIN);
+    if (sbs_has_title)
+        rb->send_event(GUI_EVENT_ACTIONREDRAW, (void*)1);
+
     run_stats.files_removed = 0;
     run_stats.dirs_removed = 0;
     run_stats.removed_size = 0;
@@ -569,15 +652,11 @@ static enum plugin_status tidy_do(void)
 
     if (status == PLUGIN_OK)
     {
-        rb->lcd_clear_display();
         if (user_abort)
         {
-            rb->splash(HZ, "User aborted");
-            rb->lcd_clear_display();
+            user_abort = false;
+            rb->splash(HZ, ID2P(LANG_CANCEL));
         }
-        rb->lcd_update();
-        rb->splashf(HZ*2, "Cleaned up %d items",
-            run_stats.files_removed + run_stats.dirs_removed);
     }
 
     return status;
@@ -645,8 +724,11 @@ static bool tidy_types_selected(void)
     return false;
 }
 
-static int disktidy_menu_cb(int action, const struct menu_item_ex *this_item)
+static int disktidy_menu_cb(int action,
+                            const struct menu_item_ex *this_item,
+                            struct gui_synclist *this_list)
 {
+    (void)this_list;
     int item = ((intptr_t)this_item);
 
     if (action == ACTION_REQUEST_MENUITEM &&
@@ -665,7 +747,7 @@ static enum plugin_status tidy_lcd_menu(void)
     int selection = 0;
     struct simplelist_info list;
 
-    MENUITEM_STRINGLIST(menu, "Disktidy Menu", disktidy_menu_cb,
+    MENUITEM_STRINGLIST(menu, "Disk Tidy", disktidy_menu_cb,
                         "Start Cleaning", "Files to Clean", "Last Run Stats",
                         "Playback Control", "Quit");
 
@@ -673,7 +755,13 @@ static enum plugin_status tidy_lcd_menu(void)
         switch(rb->do_menu(&menu, &selection, NULL, false)) {
             case 0:
                 if (tidy_types_selected()) {
+#ifdef HAVE_DIRCACHE
+                    rb->splash(0, ID2P(LANG_WAIT));
+                    rb->dircache_wait();
+#endif
                     disktidy_status = tidy_do();
+                    if (disktidy_status == PLUGIN_OK)
+                        disktidy_status = display_run_stats();
                 } else {
                     rb->splash(HZ * 2, "Select at least one file type to clean");
                 }
@@ -685,7 +773,10 @@ static enum plugin_status tidy_lcd_menu(void)
                 list.get_icon = get_icon;
                 list.get_name = get_name;
                 list.action_callback = list_action_callback;
+                bool show_icons = rb->global_settings->show_icons;
+                rb->global_settings->show_icons = true;
                 rb->simplelist_show_list(&list);
+                rb->global_settings->show_icons = show_icons;
                 break;
             case 2:
                 disktidy_status = display_run_stats();
@@ -715,7 +806,7 @@ static void save_config(void)
         return;
 
     for (unsigned i=0; i<tidy_type_count; i++)
-        rb->fdprintf(fd, "%s%s%s: %s\n", 
+        rb->fdprintf(fd, "%s%s%s: %s\n",
                      tidy_types[i].filestring[0] == '#' ? "\\" : "",
                      tidy_types[i].filestring,
                      tidy_types[i].directory ? "/" : "",

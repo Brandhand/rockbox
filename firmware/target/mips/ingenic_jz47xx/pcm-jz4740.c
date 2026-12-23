@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Maurus Cuelenaere
  *
@@ -26,14 +25,14 @@
 #include "sound.h"
 #include "pcm.h"
 #include "pcm-internal.h"
+#include "pcm_sink.h"
 #include "jz4740.h"
-
 
 /****************************************************************************
  ** Playback DMA transfer
  **/
 
-void pcm_play_dma_postinit(void)
+static void sink_dma_postinit(void)
 {
     audiohw_postinit();
 
@@ -47,7 +46,7 @@ void pcm_play_dma_postinit(void)
     __aic_flush_fifo();
 }
 
-void pcm_play_dma_init(void)
+static void sink_dma_init(void)
 {
     /* TODO */
 
@@ -57,10 +56,10 @@ void pcm_play_dma_init(void)
     audiohw_init();
 }
 
-void pcm_dma_apply_settings(void)
+static void sink_set_freq(uint16_t freq)
 {
     /* TODO */
-    audiohw_set_frequency(pcm_sampr);
+    audiohw_set_frequency(freq);
 }
 
 static const void* playback_address;
@@ -68,6 +67,8 @@ static inline void set_dma(const void *addr, size_t size)
 {
     int burst_size;
     logf("%x %d %x", (unsigned int)addr, size, REG_AIC_SR);
+
+    commit_discard_dcache_range(addr, size);
 
     if(size % 16)
     {
@@ -88,7 +89,6 @@ static inline void set_dma(const void *addr, size_t size)
         burst_size = DMAC_DCMD_DS_16BYTE;
     }
 
-    __dcache_writeback_all();
     REG_DMAC_DCCSR(DMA_AIC_TX_CHANNEL) = DMAC_DCCSR_NDES;
     REG_DMAC_DSAR(DMA_AIC_TX_CHANNEL)  = PHYSADDR((unsigned long)addr);
     REG_DMAC_DTAR(DMA_AIC_TX_CHANNEL)  = PHYSADDR((unsigned long)AIC_DR);
@@ -134,19 +134,7 @@ void DMA_CALLBACK(DMA_AIC_TX_CHANNEL)(void)
     }
 }
 
-void pcm_play_dma_start(const void *addr, size_t size)
-{
-    dma_enable();
-
-    set_dma(addr, size);
-
-    __aic_enable_transmit_dma();
-    __aic_enable_replay();
-
-    REG_DMAC_DCCSR(DMA_AIC_TX_CHANNEL) |= DMAC_DCCSR_EN;
-}
-
-void pcm_play_dma_stop(void)
+static void sink_dma_stop(void)
 {
     int flags = disable_irq_save();
 
@@ -160,8 +148,22 @@ void pcm_play_dma_stop(void)
     restore_irq(flags);
 }
 
+static void sink_dma_start(const void *addr, size_t size)
+{
+    sink_dma_stop();
+
+    dma_enable();
+
+    set_dma(addr, size);
+
+    __aic_enable_transmit_dma();
+    __aic_enable_replay();
+
+    REG_DMAC_DCCSR(DMA_AIC_TX_CHANNEL) |= DMAC_DCCSR_EN;
+}
+
 static unsigned int play_lock = 0;
-void pcm_play_lock(void)
+static void sink_lock(void)
 {
     int flags = disable_irq_save();
 
@@ -171,7 +173,7 @@ void pcm_play_lock(void)
     restore_irq(flags);
 }
 
-void pcm_play_unlock(void)
+static void sink_unlock(void)
 {
     int flags = disable_irq_save();
 
@@ -181,77 +183,28 @@ void pcm_play_unlock(void)
     restore_irq(flags);
 }
 
-void pcm_play_dma_pause(bool pause)
-{
-    int flags = disable_irq_save();
-
-    if(pause)
-        REG_DMAC_DCCSR(DMA_AIC_TX_CHANNEL) &= ~DMAC_DCCSR_EN;
-    else
-        REG_DMAC_DCCSR(DMA_AIC_TX_CHANNEL) |= DMAC_DCCSR_EN;
-
-    restore_irq(flags);
-}
-
-static int get_dma_count(void)
-{
-    int count = REG_DMAC_DTCR(DMA_AIC_TX_CHANNEL);
-    switch(REG_DMAC_DCMD(DMA_AIC_TX_CHANNEL) & DMAC_DCMD_DS_MASK)
-    {
-        case DMAC_DCMD_DS_16BIT:
-            count *= 2;
-            break;
-        case DMAC_DCMD_DS_32BIT:
-            count *= 4;
-            break;
-        case DMAC_DCMD_DS_16BYTE:
-            count *= 16;
-            break;
-    }
-
-    return count;
-}
-
-size_t pcm_get_bytes_waiting(void)
-{
-    int bytes, flags = disable_irq_save();
-
-    if(REG_DMAC_DCCSR(DMA_AIC_TX_CHANNEL) & DMAC_DCCSR_EN)
-        bytes = get_dma_count() & ~3;
-    else
-        bytes = 0;
-
-    restore_irq(flags);
-
-    return bytes;
-}
-
-const void * pcm_play_dma_get_peak_buffer(int *count)
-{
-    int flags = disable_irq_save();
-
-    const void* addr;
-    if(REG_DMAC_DCCSR(DMA_AIC_TX_CHANNEL) & DMAC_DCCSR_EN)
-    {
-        int bytes = get_dma_count();
-        *count = bytes >> 2;
-        addr = (const void*)((int)(playback_address + bytes + 2) & ~3);
-    }
-    else
-    {
-        *count = 0;
-        addr = NULL;
-    }
-
-    restore_irq(flags);
-
-    return addr;
-}
-
 void audiohw_close(void)
 {
     /* TODO: prevent pop */
 }
+
+struct pcm_sink builtin_pcm_sink = {
+    .caps = {
+        .samprs       = hw_freq_sampr,
+        .num_samprs   = HW_NUM_FREQ,
+        .default_freq = HW_FREQ_DEFAULT,
+        .volume_type  = PCM_NATIVE_VOLUME_TYPE,
+    },
+    .ops = {
+        .init     = sink_dma_init,
+        .postinit = sink_dma_postinit,
+        .set_freq = sink_set_freq,
+        .lock     = sink_lock,
+        .unlock   = sink_unlock,
+        .play     = sink_dma_start,
+        .stop     = sink_dma_stop,
+    },
+};
 
 #ifdef HAVE_RECORDING
 /* TODO */

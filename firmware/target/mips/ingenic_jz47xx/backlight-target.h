@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Maurus Cuelenaere
  *
@@ -26,6 +25,8 @@
 bool backlight_hw_init(void);
 void backlight_hw_on(void);
 void backlight_hw_off(void);
+#ifdef HAVE_BACKLIGHT_BRIGHTNESS
 void backlight_hw_brightness(int brightness);
+#endif /* HAVE_BACKLIGHT_BRIGHTNESS */
 
 #endif /* BACKLIGHT_TARGET_H */

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 by Daniel Stenberg
  *
@@ -38,11 +37,13 @@
 #endif
 #include "logf.h"
 #include "serial.h"
-#include "format.h"
+#include "vuprintf.h"
 
 #ifdef HAVE_USBSTACK
 #include "usb_core.h"
 #include "usbstack/usb_serial.h"
+#else
+#undef USB_ENABLE_SERIAL
 #endif
 
 #ifdef ROCKBOX_HAS_LOGDISKF
@@ -59,9 +60,10 @@ static int logdiskfindex;
 #ifdef ROCKBOX_HAS_LOGF
 
 #ifndef __PCTOOL__
-unsigned char logfbuffer[MAX_LOGF_SIZE];
+unsigned char logfbuffer[MAX_LOGF_SIZE + 1];
 int logfindex;
 bool logfwrap;
+bool logfenabled = true;
 #endif
 
 #ifdef HAVE_REMOTE_LCD
@@ -192,7 +194,7 @@ static void check_logfindex(void)
     }
 }
 
-static int logf_push(void *userp, unsigned char c)
+static int logf_push(void *userp, int c)
 {
     (void)userp;
 
@@ -209,11 +211,14 @@ static int logf_push(void *userp, unsigned char c)
     }
 #endif
 
-    return true;
+    return 1;
 }
 
 void _logf(const char *fmt, ...)
 {
+    if (!logfenabled)
+        return;
+
     #ifdef USB_ENABLE_SERIAL
     int old_logfindex = logfindex;
     #endif
@@ -266,10 +271,14 @@ void logf_panic_dump(int *y)
         return;
     }
 
+    /* Explicitly null-terminate our buffer */
+    logfbuffer[MAX_LOGF_SIZE] = 0;
+
     lcd_puts(1, (*y)++, "start of logf data");
     lcd_update();
-    i = logfindex - 2; /* The last actual characer (i.e. not '\0') */
 
+    /* The intent is to dump the newest log entries first! */
+    i = logfindex - 2; /* The last actual characer (i.e. not '\0') */
     while(i >= 0)
     {
         while(logfbuffer[i] != 0 && i>=0)
@@ -294,19 +303,20 @@ void logf_panic_dump(int *y)
             }
             if(strlen( &logfbuffer[i + 1]) > 0)
             {
-                lcd_putsf(1, (*y)++, "%*s", (MAX_LOGF_SIZE-i) &logfbuffer[i + 1]);
+                lcd_putsf(1, (*y)++, "%*s", (MAX_LOGF_SIZE-i), &logfbuffer[i + 1]);
                 lcd_update();
             }
         }
         i--;
     }
+
     lcd_puts(1, (*y)++, "end of logf data");
     lcd_update();
 }
 #endif
 
 #ifdef ROCKBOX_HAS_LOGDISKF
-static int logdiskf_push(void *userp, unsigned char c)
+static int logdiskf_push(void *userp, int c)
 {
     (void)userp;
 
@@ -315,11 +325,11 @@ static int logdiskf_push(void *userp, unsigned char c)
     {
         strcpy(&logdiskfbuffer[logdiskfindex-8], "LOGFULL");
         logdiskfindex=MAX_LOGDISKF_SIZE;
-        return false;
+        return 0;
     }
     logdiskfbuffer[logdiskfindex++] = c;
 
-    return true;
+    return 1;
 }
 
 static void flush_buffer(void);

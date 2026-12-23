@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Björn Stenberg
  *
@@ -20,8 +19,9 @@
  ****************************************************************************/
 
 #include <stdbool.h>
-#include <string.h>
+#include <string-extra.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "backlight.h"
 #include "action.h"
 #include "lcd.h"
@@ -29,7 +29,6 @@
 #include "icons.h"
 #include "font.h"
 #include "audio.h"
-#include "mp3_playback.h"
 #include "usb.h"
 #include "settings.h"
 #include "status.h"
@@ -40,7 +39,6 @@
 #include "powermgmt.h"
 #include "talk.h"
 #include "misc.h"
-#include "metadata.h"
 #include "screens.h"
 #include "debug.h"
 #include "led.h"
@@ -55,228 +53,8 @@
 #include "language.h"
 #include "replaygain.h"
 
-#if defined(ARCHOS_FMRECORDER) || defined(ARCHOS_RECORDERV2)
-#include "adc.h"
-#endif
-
-#if (CONFIG_STORAGE & STORAGE_MMC) && (defined(ARCHOS_ONDIOSP) || defined(ARCHOS_ONDIOFM))
-int mmc_remove_request(void)
-{
-    struct queue_event ev;
-    FOR_NB_SCREENS(i)
-        screens[i].clear_display();
-    splash(0, ID2P(LANG_REMOVE_MMC));
-
-    while (1)
-    {
-        queue_wait_w_tmo(&button_queue, &ev, HZ/2);
-        switch (ev.id)
-        {
-            case SYS_HOTSWAP_EXTRACTED:
-                return SYS_HOTSWAP_EXTRACTED;
-
-            case SYS_USB_DISCONNECTED:
-                return SYS_USB_DISCONNECTED;
-        }
-    }
-}
-#endif
-
-/* the charging screen is only used for archos targets */
-#if CONFIG_CHARGING && !defined(HAVE_POWEROFF_WHILE_CHARGING) && defined(CPU_SH)
-
-#ifdef HAVE_LCD_BITMAP
-static void charging_display_info(bool animate)
-{
-    unsigned char charging_logo[36];
-    const int pox_x = (LCD_WIDTH - sizeof(charging_logo)) / 2;
-    const int pox_y = 32;
-    static unsigned phase = 3;
-    unsigned i;
-
-#if !defined(NEED_ATA_POWER_BATT_MEASURE)
-    {
-        int battv = battery_voltage();
-        lcd_putsf(0, 7, "  Batt: %d.%02dV %d%%  ", battv / 1000,
-                 (battv % 1000) / 10, battery_level());
-    }
-#elif defined(ARCHOS_FMRECORDER) || defined(ARCHOS_RECORDERV2)
-    /* IDE power is normally off here, so display input current instead */
-    lcd_putsf(7, 7, "%dmA  ", 
-              (adc_read(ADC_EXT_POWER) * EXT_SCALE_FACTOR) / 10000);
-#endif
-
-#ifdef ARCHOS_RECORDER
-    lcd_puts(0, 2, "Charge mode:");
-
-    const char *s;
-    if (charge_state == CHARGING)
-        s = str(LANG_BATTERY_CHARGE);
-    else if (charge_state == TOPOFF)
-        s = str(LANG_BATTERY_TOPOFF_CHARGE);
-    else if (charge_state == TRICKLE)
-        s = str(LANG_BATTERY_TRICKLE_CHARGE);
-    else
-        s = "not charging";
-
-    lcd_puts(0, 3, s);
-    if (!charger_enabled())
-        animate = false;
-#endif /* ARCHOS_RECORDER */
-
-    /* middle part */
-    memset(charging_logo+3, 0x00, 32);
-    charging_logo[0] = 0x3C;
-    charging_logo[1] = 0x24;
-    charging_logo[2] = charging_logo[35] = 0xFF;
-
-    if (!animate)
-    {   /* draw the outline */
-        /* middle part */
-        lcd_mono_bitmap(charging_logo, pox_x, pox_y + 8,
-                        sizeof(charging_logo), 8);
-        lcd_set_drawmode(DRMODE_FG);
-        /* upper line */
-        charging_logo[0] = charging_logo[1] = 0x00;
-        memset(charging_logo+2, 0x80, 34);
-        lcd_mono_bitmap(charging_logo, pox_x, pox_y, sizeof(charging_logo), 8);
-        /* lower line */
-        memset(charging_logo+2, 0x01, 34);
-        lcd_mono_bitmap(charging_logo, pox_x, pox_y + 16,
-                        sizeof(charging_logo), 8);
-        lcd_set_drawmode(DRMODE_SOLID);
-    }
-    else
-    {   /* animate the middle part */
-        for (i = 3; i<MIN(sizeof(charging_logo)-1, phase); i++)
-        {
-            if ((i-phase) % 8 == 0)
-            {   /* draw a "bubble" here */
-                unsigned bitpos;
-                bitpos = (phase + i/8) % 15; /* "bounce" effect */
-                if (bitpos > 7)
-                    bitpos = 14 - bitpos;
-                charging_logo[i] = BIT_N(bitpos);
-            }
-        }
-        lcd_mono_bitmap(charging_logo, pox_x, pox_y + 8,
-                        sizeof(charging_logo), 8);
-        phase++;
-    }
-    lcd_update();
-}
-#else /* not HAVE_LCD_BITMAP */
-
-static unsigned long logo_chars[4];
-static const unsigned char logo_pattern[] = {
-    0x07, 0x04, 0x1c, 0x14, 0x1c, 0x04, 0x07, 0, /* char 1 */
-    0x1f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1f, 0, /* char 2 */
-    0x1f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1f, 0, /* char 3 */
-    0x1f, 0x01, 0x01, 0x01, 0x01, 0x01, 0x1f, 0, /* char 4 */
-};
-
-static void logo_lock_patterns(bool on)
-{
-    int i;
-
-    if (on)
-    {
-        for (i = 0; i < 4; i++)
-            logo_chars[i] = lcd_get_locked_pattern();
-    }
-    else
-    {
-        for (i = 0; i < 4; i++)
-            lcd_unlock_pattern(logo_chars[i]);
-    }
-}
-
-static void charging_display_info(bool animate)
-{
-    int battv;
-    unsigned i, ypos;
-    static unsigned phase = 3;
-    char buf[32];
-
-    battv = battery_voltage();
-    lcd_putsf(4, 1, " %d.%02dV", battv / 1000, (battv % 1000) / 10);
-
-    memcpy(buf, logo_pattern, 32); /* copy logo patterns */
-
-    if (!animate) /* build the screen */
-    {
-        lcd_double_height(false);
-        lcd_puts(0, 0, "[Charging]");
-        for (i = 0; i < 4; i++)
-            lcd_putc(i, 1, logo_chars[i]);
-    }
-    else          /* animate the logo */
-    {
-        for (i = 3; i < MIN(19, phase); i++)
-        {
-            if ((i - phase) % 5 == 0)
-            {    /* draw a "bubble" here */
-                ypos = (phase + i/5) % 9; /* "bounce" effect */
-                if (ypos > 4)
-                    ypos = 8 - ypos;
-                buf[5 - ypos + 8 * (i/5)] |= 0x10u >> (i%5);
-            }
-        }
-        phase++;
-    }
-
-    for (i = 0; i < 4; i++)
-        lcd_define_pattern(logo_chars[i], buf + 8 * i);
-
-    lcd_update();
-}
-#endif /* (not) HAVE_LCD_BITMAP */
-
-/* blocks while charging, returns on event:
-   1 if charger cable was removed
-   2 if Off/Stop key was pressed
-   3 if On key was pressed
-   4 if USB was connected */
-
-int charging_screen(void)
-{
-    unsigned int button;
-    int rc = 0;
-
-    ide_power_enable(false); /* power down the disk, else would be spinning */
-
-    lcd_clear_display();
-    backlight_set_timeout(global_settings.backlight_timeout);
-#ifdef HAVE_REMOTE_LCD
-    remote_backlight_set_timeout(global_settings.remote_backlight_timeout);
-#endif
-    backlight_set_timeout_plugged(global_settings.backlight_timeout_plugged);
-
-#ifdef HAVE_LCD_CHARCELLS
-    logo_lock_patterns(true);
-#endif
-    charging_display_info(false);
-
-    do
-    {
-        gui_syncstatusbar_draw(&statusbars, false);
-        charging_display_info(true);
-        button = get_action(CONTEXT_STD,HZ/3);
-        if (button == ACTION_STD_OK)
-            rc = 2;
-        else if (usb_detect() == USB_INSERTED)
-            rc = 3;
-        /* do not depend on power management thread here */
-        else if (!(power_input_status() & POWER_INPUT_MAIN_CHARGER))
-            rc = 1;
-    } while (!rc);
-
-#ifdef HAVE_LCD_CHARCELLS
-    logo_lock_patterns(false);
-#endif
-    return rc;
-}
-#endif /* CONFIG_CHARGING && !HAVE_POWEROFF_WHILE_CHARGING && defined(CPU_SH) */
+#include "ctype.h"
+#include "plugin.h"
 
 #if CONFIG_CHARGING
 void charging_splash(void)
@@ -287,7 +65,7 @@ void charging_splash(void)
 #endif
 
 
-#if defined(HAVE_LCD_BITMAP) && (CONFIG_RTC != 0)
+#if (CONFIG_RTC != 0)
 
 /* little helper function for voice output */
 static void say_time(int cursorpos, const struct tm *tm)
@@ -345,7 +123,7 @@ static void say_time(int cursorpos, const struct tm *tm)
 #define OFF_YEAR    9
 #define OFF_DAY     14
 
-bool set_time_screen(const char* title, struct tm *tm)
+bool set_time_screen(const char* title, struct tm *tm, bool set_date)
 {
     struct viewport viewports[NB_SCREENS];
     bool done = false, usb = false;
@@ -361,6 +139,10 @@ bool set_time_screen(const char* title, struct tm *tm)
         offsets_ptr[IDX_DAY] = OFF_YEAR;
     }
 
+    int last_item = IDX_DAY; /*time & date*/
+    if (!set_date)
+        last_item = IDX_SECONDS; /*time*/
+
     /* speak selection when screen is entered */
     say_time(cursorpos, tm);
 
@@ -372,8 +154,18 @@ bool set_time_screen(const char* title, struct tm *tm)
         int button;
         unsigned int i, realyear, min, max;
         unsigned char *ptr[6];
+#if (CONFIG_PLATFORM & PLATFORM_HOSTED)
+        /* The format strings in the snprintf can in theory need 60 characters
+           This will not happen in practice (because seconds are 0..60 and not
+           full-range integers etc.), but -D_FORTIFY_SOURCE will still warn
+           about it, so we use 60 characters for HOSTED to make the compiler
+           happy. Native builds still use 20, which is enough in practice.  */
+        unsigned char buffer[60];
+#else
         unsigned char buffer[20];
+#endif
         int *valptr = NULL;
+
         static unsigned char daysinmonth[] =
             {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
 
@@ -419,12 +211,13 @@ bool set_time_screen(const char* title, struct tm *tm)
             /* 6 possible cursor possitions, 2 values stored for each: x, y */
             unsigned int cursor[6][2];
             struct viewport *vp = &viewports[s];
+            struct viewport *last_vp;
             struct screen *screen = &screens[s];
             static unsigned char rtl_idx[] =
                 { IDX_SECONDS, IDX_MINUTES, IDX_HOURS, IDX_DAY, IDX_MONTH, IDX_YEAR };
 
             viewport_set_defaults(vp, s);
-            screen->set_viewport(vp);
+            last_vp = screen->set_viewport(vp);
             nb_lines = viewport_get_nb_lines(vp);
 
             /* minimum lines needed is 2 + title line */
@@ -440,12 +233,10 @@ bool set_time_screen(const char* title, struct tm *tm)
             else
                 prev_line_height = 0;
 
-            screen->getstringsize(SEPARATOR, &separator_width, NULL);
-
             /* weekday */
-            screen->getstringsize(str(LANG_WEEKDAY_SUNDAY + tm->tm_wday),
-                                     &weekday_width, NULL);
-            screen->getstringsize(" ", &separator_width, NULL);
+            weekday_width = screen->getstringsize(str(LANG_WEEKDAY_SUNDAY + tm->tm_wday),
+                                     NULL, NULL);
+            separator_width = screen->getstringsize(SEPARATOR, NULL, NULL);
 
             for(i=0, j=0; i < 6; i++)
             {
@@ -454,7 +245,7 @@ bool set_time_screen(const char* title, struct tm *tm)
                     j = weekday_width + separator_width;
                     prev_line_height *= 2;
                 }
-                screen->getstringsize(ptr[i], &width, NULL);
+                width = screen->getstringsize(ptr[i], NULL, NULL);
                 cursor[i][INDEX_Y] = prev_line_height;
                 cursor[i][INDEX_X] = j;
                 j += width + separator_width;
@@ -495,7 +286,7 @@ bool set_time_screen(const char* title, struct tm *tm)
             if (nb_lines > 5)
                 screen->puts(0, 5, str(LANG_TIME_REVERT));
             screen->update_viewport();
-            screen->set_viewport(NULL);
+            screen->set_viewport(last_vp);
         }
 
         /* set the most common numbers */
@@ -532,11 +323,11 @@ bool set_time_screen(const char* title, struct tm *tm)
         button = get_action(CONTEXT_SETTINGS_TIME, TIMEOUT_BLOCK);
         switch ( button ) {
             case ACTION_STD_PREV:
-                cursorpos = clamp_value_wrap(--cursorpos, 5, 0);
+                cursorpos = clamp_value_wrap(--cursorpos, last_item, 0);
                 say_time(cursorpos, tm);
                 break;
             case ACTION_STD_NEXT:
-                cursorpos = clamp_value_wrap(++cursorpos, 5, 0);
+                cursorpos = clamp_value_wrap(++cursorpos, last_item, 0);
                 say_time(cursorpos, tm);
                 break;
             case ACTION_SETTINGS_INC:
@@ -572,51 +363,14 @@ bool set_time_screen(const char* title, struct tm *tm)
 #endif
     return usb;
 }
-#endif /* defined(HAVE_LCD_BITMAP) && (CONFIG_RTC != 0) */
-
-#if (CONFIG_KEYPAD == RECORDER_PAD) && !defined(HAVE_SW_POWEROFF)
-#include "scroll_engine.h"
-bool shutdown_screen(void)
-{
-    int button;
-    bool done = false;
-    long time_entered = current_tick;
-
-    lcd_scroll_stop();
-
-    splash(0, str(LANG_CONFIRM_SHUTDOWN));
-
-    while(!done && TIME_BEFORE(current_tick,time_entered+HZ*2))
-    {
-        button = get_action(CONTEXT_STD,HZ);
-        switch(button)
-        {
-            case ACTION_STD_CANCEL:
-                sys_poweroff();
-                break;
-
-            /* do nothing here, because ACTION_NONE might be caused
-             * by timeout or button release. In case of timeout the loop
-             * is terminated by TIME_BEFORE */
-            case ACTION_NONE:
-                break;
-
-            default:
-                if(default_event_handler(button) == SYS_USB_CONNECTED)
-                    return true;
-                done = true;
-                break;
-        }
-    }
-    return false;
-}
-#endif
+#endif /* (CONFIG_RTC != 0) */
 
 static const int id3_headers[]=
 {
+    LANG_TAGNAVI_ALL_TRACKS,
     LANG_ID3_TITLE,
     LANG_ID3_ARTIST,
-    LANG_ID3_COMPOSER,    
+    LANG_ID3_COMPOSER,
     LANG_ID3_ALBUM,
     LANG_ID3_ALBUMARTIST,
     LANG_ID3_GROUPING,
@@ -627,32 +381,132 @@ static const int id3_headers[]=
     LANG_ID3_YEAR,
     LANG_ID3_LENGTH,
     LANG_ID3_PLAYLIST,
+    LANG_FORMAT,
     LANG_ID3_BITRATE,
     LANG_ID3_FREQUENCY,
-#if CONFIG_CODEC == SWCODEC
     LANG_ID3_TRACK_GAIN,
-    LANG_ID3_ALBUM_GAIN,
-#endif
+    LANG_ALBUM_GAIN,
     LANG_FILESIZE,
     LANG_ID3_PATH,
+    LANG_DATE,
+    LANG_TIME,
 };
 
 struct id3view_info {
     struct mp3entry* id3;
+    struct tm *modified;
+    int track_ct;
     int count;
+    struct playlist_info *playlist;
+    int playlist_display_index;
+    int playlist_amount;
     int info_id[ARRAYLEN(id3_headers)];
 };
 
-static const char* id3_get_info(int selected_item, void* data,
-                                char *buffer, size_t buffer_len)
+/* Spell out a buffer, but when successive digits are encountered, say
+   the whole number. Useful for some ID3 tags that usually contain a
+   number but are in fact free-form. */
+static void say_number_and_spell(char *buf, bool year_style)
+{
+    char *ptr = buf;
+    while(*ptr) {
+        if(isdigit(*ptr)) {
+            /* parse the number */
+            int n = atoi(ptr);
+            /* skip over digits to rest of string */
+            while(isdigit(*++ptr));
+            /* say the number */
+            if(year_style)
+                talk_value(n, UNIT_DATEYEAR, true);
+            else talk_number(n, true);
+        }else{
+            /* Spell a sequence of non-digits */
+            char tmp, *start = ptr;
+            while(*++ptr && !isdigit(*ptr));
+            /* temporarily truncate the string here */
+            tmp = *ptr;
+            *ptr = '\0';
+            talk_spell(start, true);
+            *ptr = tmp; /* restore string */
+        }
+    }
+}
+
+/* Say a replaygain ID3 value from its text form */
+static void say_gain(char *buf)
+{
+    /* Expected form is "-5.74 dB". We'll try to parse out the number
+       until the dot, say it (forcing the + sign), then say dot and
+       spell the following numbers, and then say the decibel unit. */
+    char *ptr = buf;
+    if(*ptr == '-' || *ptr == '+')
+        /* skip sign */
+        ++ptr;
+    /* See if we can parse out a number. */
+    if(isdigit(*ptr)) {
+        char tmp;
+        /* skip successive digits */
+        while(isdigit(*++ptr));
+        /* temporarily truncate the string here */
+        tmp = *ptr;
+        *ptr = '\0';
+        /* parse out the number we just skipped */
+        talk_value(atoi(buf), UNIT_SIGNED, true); /* say the number with sign */
+        *ptr = tmp; /* restore the string */
+        if(*ptr == '.') {
+            /* found the dot, get fractional part */
+            buf = ptr;
+            while (isdigit(*++ptr));
+            while (*--ptr == '0');
+            if (ptr > buf) {
+                tmp = *++ptr;
+                *ptr = '\0';
+                talk_id(LANG_POINT, true);
+                while (*++buf == '0')
+                    talk_id(VOICE_ZERO, true);
+                talk_number(atoi(buf), true);
+                *ptr = tmp;
+            }
+            ptr = buf;
+            while (isdigit(*++ptr));
+        }
+        buf = ptr;
+        if(strlen(buf) >2 && !strcmp(buf+strlen(buf)-2, "dB")) {
+            /* String does end with "dB" */
+            /* point to that "dB" */
+            ptr = buf+strlen(buf)-2;
+            /* backup any spaces */
+            while (ptr >buf && ptr[-1] == ' ')
+                --ptr;
+            if (ptr > buf)
+                talk_spell(buf, true);
+            else talk_id(VOICE_DB, true); /* say the dB unit */
+        }else /* doesn't end with dB, just spell everything after the
+                 number of dot. */
+            talk_spell(buf, true);
+    }else /* we didn't find a number, just spell everything */
+        talk_spell(buf, true);
+}
+
+static const char * id3_get_or_speak_info(int selected_item, void* data,
+                                          char *buffer, size_t buffer_len,
+                                          bool say_it)
 {
     struct id3view_info *info = (struct id3view_info*)data;
     struct mp3entry* id3 =info->id3;
+    const unsigned char * const *unit;
+    unsigned int unit_ct;
+    unsigned long length;
+    bool pl_modified;
+    struct tm *tm = info->modified;
     int info_no=selected_item/2;
     if(!(selected_item%2))
     {/* header */
+        if(say_it)
+            talk_id(id3_headers[info->info_id[info_no]], false);
         snprintf(buffer, buffer_len,
-                 "[%s]", str(id3_headers[info->info_id[info_no]]));
+                 info->info_id[info_no] > 0 ? "[%s]" : "%s",
+                 str(id3_headers[info->info_id[info_no]]));
         return buffer;
     }
     else
@@ -661,127 +515,334 @@ static const char* id3_get_info(int selected_item, void* data,
         char * val=NULL;
         switch(id3_headers[info->info_id[info_no]])
         {
+            case LANG_TAGNAVI_ALL_TRACKS:
+                if (info->track_ct <= 1)
+                    return NULL;
+                itoa_buf(buffer, buffer_len, info->track_ct);
+                val = buffer;
+                if(say_it)
+                    talk_number(info->track_ct, true);
+                break;
             case LANG_ID3_TITLE:
                 val=id3->title;
+                if(say_it && val)
+                    talk_spell(val, true);
                 break;
             case LANG_ID3_ARTIST:
                 val=id3->artist;
+                if(say_it && val)
+                    talk_spell(val, true);
                 break;
             case LANG_ID3_ALBUM:
                 val=id3->album;
+                if(say_it && val)
+                    talk_spell(val, true);
                 break;
             case LANG_ID3_ALBUMARTIST:
                 val=id3->albumartist;
+                if(say_it && val)
+                    talk_spell(val, true);
                 break;
             case LANG_ID3_GROUPING:
                 val=id3->grouping;
+                if(say_it && val)
+                    talk_spell(val, true);
                 break;
             case LANG_ID3_DISCNUM:
                 if (id3->disc_string)
+                {
                     val = id3->disc_string;
+                    if(say_it)
+                        say_number_and_spell(val, false);
+                }
                 else if (id3->discnum)
                 {
-                    snprintf(buffer, buffer_len, "%d", id3->discnum);
+                    itoa_buf(buffer, buffer_len, id3->discnum);
                     val = buffer;
+                    if(say_it)
+                        talk_number(id3->discnum, true);
                 }
                 break;
             case LANG_ID3_TRACKNUM:
                 if (id3->track_string)
-                    val = id3->track_string;
-                else if (id3->tracknum)
                 {
-                    snprintf(buffer, buffer_len, "%d", id3->tracknum);
+                    val = id3->track_string;
+                    if(say_it)
+                        say_number_and_spell(val, false);
+                }
+                else if (id3->tracknum >= 0)
+                {
+                    itoa_buf(buffer, buffer_len, id3->tracknum);
                     val = buffer;
+                    if(say_it)
+                        talk_number(id3->tracknum, true);
                 }
                 break;
             case LANG_ID3_COMMENT:
                 if (!id3->comment)
                     return NULL;
-                snprintf(buffer, buffer_len, "%s", id3->comment);
-                val=buffer;
+
+
+                val = id3->comment;
+                if(say_it && val)
+                    talk_spell(val, true);
                 break;
             case LANG_ID3_GENRE:
                 val = id3->genre_string;
+                if(say_it && val)
+                    talk_spell(val, true);
                 break;
-            case LANG_ID3_YEAR:
+            case LANG_ID3_YEAR: {
+                const char *format = str(LANG_VOICED_DATE_FORMAT);
+                bool numericyear = strrchr(format, 'y');
                 if (id3->year_string)
+                {
                     val = id3->year_string;
+                    if(say_it && val)
+                        say_number_and_spell(val, !numericyear);
+                }
                 else if (id3->year)
                 {
-                    snprintf(buffer, buffer_len, "%d", id3->year);
+                    itoa_buf(buffer, buffer_len, id3->year);
                     val = buffer;
+                    if(say_it) {
+                        if (numericyear)
+                            talk_number(id3->year, true);
+                        else
+                            talk_value(id3->year, UNIT_DATEYEAR, true);
+                    }
                 }
                 break;
+            }
             case LANG_ID3_LENGTH:
-                format_time(buffer, buffer_len, id3->length);
+                length = info->track_ct > 1 ? id3->length : id3->length / 1000;
+
+                format_time_auto(buffer, buffer_len,
+                                 length, UNIT_SEC | UNIT_TRIM_ZERO, true);
                 val=buffer;
+                if(say_it)
+                    talk_value(length, UNIT_TIME, true);
                 break;
             case LANG_ID3_PLAYLIST:
-                snprintf(buffer, buffer_len, "%d/%d",
-                         playlist_get_display_index(), playlist_amount());
-                val=buffer;
+                if (info->playlist_display_index == 0 || info->playlist_amount == 0 )
+                    return NULL;
+
+                pl_modified = playlist_modified(info->playlist);
+
+                snprintf(buffer, buffer_len, "%d/%d%s",
+                         info->playlist_display_index, info->playlist_amount,
+                         pl_modified ? "* " :"  ");
+                val = buffer;
+                size_t prefix_len = strlen(buffer);
+                buffer += prefix_len;
+                buffer_len -= prefix_len;
+
+                if (info->playlist)
+                     playlist_name(info->playlist, buffer, buffer_len);
+                else
+                {
+                    if (playlist_allow_dirplay(NULL))
+                        strmemccpy(buffer, "(Folder)", buffer_len);
+                    else if (playlist_dynamic_only())
+                        strmemccpy(buffer, "(Dynamic)", buffer_len);
+                    else
+                        playlist_name(NULL, buffer, buffer_len);
+                }
+
+                if(say_it)
+                {
+                    talk_number(info->playlist_display_index, true);
+                    talk_id(VOICE_OF, true);
+                    talk_number(info->playlist_amount, true);
+
+                    if (pl_modified)
+                        talk_spell("Modified", true);
+                    if (buffer) /* playlist name */
+                        talk_spell(buffer, true);
+                }
+                break;
+            case LANG_FORMAT:
+                if (id3->codectype == AFMT_UNKNOWN && info->track_ct > 1)
+                    return NULL;
+
+                val = (char*) get_codec_string(id3->codectype);
+                if(say_it)
+                    talk_spell(val, true);
                 break;
             case LANG_ID3_BITRATE:
-                snprintf(buffer, buffer_len, "%d kbps%s", id3->bitrate,
+                if (!id3->bitrate)
+                    return NULL;
+                snprintf(buffer, buffer_len, "%d kbps%s%s", id3->bitrate,
+            id3->vbr ? " " : "",
             id3->vbr ? str(LANG_ID3_VBR) : (const unsigned char*) "");
                 val=buffer;
+                if(say_it)
+                {
+                    talk_value(id3->bitrate, UNIT_KBIT, true);
+                    if(id3->vbr)
+                        talk_id(LANG_ID3_VBR, true);
+                }
                 break;
             case LANG_ID3_FREQUENCY:
+                if (!id3->frequency)
+                    return NULL;
                 snprintf(buffer, buffer_len, "%ld Hz", id3->frequency);
                 val=buffer;
+                if(say_it)
+                    talk_value(id3->frequency, UNIT_HERTZ, true);
                 break;
-#if CONFIG_CODEC == SWCODEC
             case LANG_ID3_TRACK_GAIN:
                 replaygain_itoa(buffer, buffer_len, id3->track_level);
                 val=(id3->track_level) ? buffer : NULL; /* only show level!=0 */
+                if(say_it && val)
+                    say_gain(val);
                 break;
-            case LANG_ID3_ALBUM_GAIN:
+            case LANG_ALBUM_GAIN:
                 replaygain_itoa(buffer, buffer_len, id3->album_level);
                 val=(id3->album_level) ? buffer : NULL; /* only show level!=0 */
+                if(say_it && val)
+                    say_gain(val);
                 break;
-#endif
             case LANG_ID3_PATH:
                 val=id3->path;
-                break;    
+                if(say_it && val)
+                    talk_fullpath(val, true);
+                break;
             case LANG_ID3_COMPOSER:
                 val=id3->composer;
+                if(say_it && val)
+                    talk_spell(val, true);
                 break;
             case LANG_FILESIZE: /* not LANG_ID3_FILESIZE because the string is shared */
-                output_dyn_value(buffer, buffer_len, id3->filesize, byte_units, true);
+                if (!id3->filesize)
+                    return NULL;
+                if (info->track_ct > 1)
+                {
+                    unit = kibyte_units;
+                    unit_ct = 3;
+                }
+                else
+                {
+                    unit = byte_units;
+                    unit_ct = 4;
+                }
+                output_dyn_value(buffer, buffer_len, id3->filesize, unit, unit_ct, true);
                 val=buffer;
+                if(say_it && val)
+                    output_dyn_value(NULL, 0, id3->filesize, unit, unit_ct, true);
+                break;
+            case LANG_DATE:
+                if (!tm)
+                    return NULL;
+
+                snprintf(buffer, buffer_len, "%04d/%02d/%02d",
+                         tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday);
+
+                val = buffer;
+                if (say_it)
+                    talk_date(tm, true);
+                break;
+            case LANG_TIME:
+                if (!tm)
+                    return NULL;
+
+                snprintf(buffer, buffer_len, "%02d:%02d:%02d",
+                         tm->tm_hour, tm->tm_min, tm->tm_sec);
+
+                val = buffer;
+                if (say_it)
+                    talk_time(tm, true);
                 break;
         }
+        if((!val || !*val) && say_it)
+            talk_id(LANG_ID3_NO_INFO, true);
         return val && *val ? val : NULL;
     }
 }
 
-bool browse_id3(void)
+/* gui_synclist callback */
+static const char* id3_get_name_cb(int selected_item, void* data,
+                                   char *buffer, size_t buffer_len)
+{
+    return id3_get_or_speak_info(selected_item, data, buffer,
+                                 buffer_len, false) ? : "";
+}
+
+static int id3_speak_item(int selected_item, void* data)
+{
+    char buffer[MAX_PATH];
+    selected_item &= ~1; /* Make sure it's even, to indicate the header */
+    /* say field name */
+    id3_get_or_speak_info(selected_item, data, buffer, MAX_PATH, true);
+    /* and field value */
+    id3_get_or_speak_info(selected_item+1, data, buffer, MAX_PATH, true);
+    return 0;
+}
+
+/* Note: If track_ct > 1, filesize value will be treated as
+ * KiB (instead of Bytes), and length as s instead of ms.
+ */
+bool browse_id3_ex(struct mp3entry *id3, struct playlist_info *playlist,
+                int playlist_display_index, int playlist_amount,
+                struct tm *modified, int track_ct,
+                int (*view_text)(const char *title, const char *text))
 {
     struct gui_synclist id3_lists;
-    struct mp3entry* id3 = audio_current_track();
     int key;
     unsigned int i;
     struct id3view_info info;
-    info.count = 0;
     info.id3 = id3;
+    info.modified = modified;
+    info.track_ct = track_ct;
+    info.playlist = playlist;
+    info.playlist_amount = playlist_amount;
     bool ret = false;
-    push_current_activity(ACTIVITY_ID3SCREEN);
+    int curr_activity = get_current_activity();
+    bool is_curr_track_info = curr_activity != ACTIVITY_PLUGIN &&
+                              curr_activity != ACTIVITY_PLAYLISTVIEWER;
+    if (is_curr_track_info)
+        push_current_activity(ACTIVITY_ID3SCREEN);
+refresh_info:
+    info.count = 0;
+    info.playlist_display_index = playlist_display_index;
     for (i = 0; i < ARRAYLEN(id3_headers); i++)
     {
         char temp[8];
         info.info_id[i] = i;
-        if (id3_get_info((i*2)+1, &info, temp, 8) != NULL)
+        if (id3_get_or_speak_info((i*2)+1, &info, temp, 8, false) != NULL)
             info.info_id[info.count++] = i;
     }
 
-    gui_synclist_init(&id3_lists, &id3_get_info, &info, true, 2, NULL);
+    gui_synclist_init(&id3_lists, &id3_get_name_cb, &info, true, 2, NULL);
+    if(global_settings.talk_menu)
+        gui_synclist_set_voice_callback(&id3_lists, id3_speak_item);
     gui_synclist_set_nb_items(&id3_lists, info.count*2);
+    gui_synclist_set_title(&id3_lists, str(LANG_TRACK_INFO), Icon_NOICON);
     gui_synclist_draw(&id3_lists);
+    gui_synclist_speak_item(&id3_lists);
     while (true) {
-        key = get_action(CONTEXT_LIST,HZ/2);
-        if(!gui_synclist_do_button(&id3_lists, &key,LIST_WRAP_UNLESS_HELD))
+        if(!list_do_action(CONTEXT_LIST|ALLOW_SOFTLOCK,HZ/2, &id3_lists, &key)
+           && key!=ACTION_NONE && key!=ACTION_UNKNOWN)
         {
-            if (key == ACTION_STD_OK || key == ACTION_STD_CANCEL)
+            if (key == ACTION_STD_OK)
+            {
+                gui_synclist_scroll_stop(&id3_lists);
+                int header_id = id3_headers[info.info_id[id3_lists.selected_item/2]];
+                char* title_and_text[2];
+                title_and_text[0] = str(header_id);
+
+                char buffer[MAX_PATH];
+                title_and_text[1] = (char*)id3_get_or_speak_info(id3_lists.selected_item+1,&info, buffer, sizeof(buffer), false);
+
+                if (view_text)
+                    view_text(title_and_text[0], title_and_text[1]);
+                else
+                    plugin_load(VIEWERS_DIR"/view_text.rock", title_and_text);
+                gui_synclist_set_title(&id3_lists, str(LANG_TRACK_INFO), Icon_NOICON);
+                gui_synclist_draw(&id3_lists);
+                continue;
+            }
+            if (key == ACTION_STD_CANCEL)
             {
                 ret = false;
                 break;
@@ -793,85 +854,109 @@ bool browse_id3(void)
                 break;
             }
         }
+        else if (is_curr_track_info)
+        {
+            if (!audio_status())
+            {
+                ret = false;
+                break;
+            }
+            else
+            {
+                playlist_display_index = playlist_get_display_index();
+                if (playlist_display_index != info.playlist_display_index)
+                    goto refresh_info;
+            }
+        }
     }
+    FOR_NB_SCREENS(i)
+        screens[i].scroll_stop(); /* when custom lists are used */
 
-    pop_current_activity();
+    if (is_curr_track_info)
+        pop_current_activity();
     return ret;
+}
+
+bool browse_id3(struct mp3entry *id3, int playlist_display_index, int playlist_amount,
+                struct tm *modified, int track_ct,
+                int (*view_text)(const char *title, const char *text))
+{
+    return browse_id3_ex(id3, NULL, playlist_display_index, playlist_amount,
+                         modified, track_ct, view_text);
 }
 
 static const char* runtime_get_data(int selected_item, void* data,
                                     char* buffer, size_t buffer_len)
 {
     (void)data;
-    int t;
+    long t;
     switch (selected_item)
     {
-        case 0: return str(LANG_RUNNING_TIME);
-        case 1: t = global_status.runtime;      break;
+        case 0:return str(LANG_RUNNING_TIME);
+        case 1: {
+            update_runtime();
+             t = global_status.runtime;
+            break;
+        }
         case 2: return str(LANG_TOP_TIME);
         case 3: t = global_status.topruntime;   break;
         default:
             return "";
     }
 
-    snprintf(buffer, buffer_len, "%dh %dm %ds",
-        t / 3600, (t % 3600) / 60, t % 60);
+    format_time_auto(buffer, buffer_len, t, UNIT_SEC, false);
+
     return buffer;
 }
 
 static int runtime_speak_data(int selected_item, void* data)
 {
-    (void) data;
-    talk_ids(false,
-             (selected_item < 2) ? LANG_RUNNING_TIME : LANG_TOP_TIME,
+    (void)data;
+    talk_ids(false,(selected_item < 2) ? LANG_RUNNING_TIME : LANG_TOP_TIME,
              TALK_ID((selected_item < 2) ? global_status.runtime
-                     : global_status.topruntime, UNIT_TIME));
+                                         : global_status.topruntime, UNIT_TIME));
     return 0;
 }
 
-
-bool view_runtime(void)
+static int runtime_info_cb(int action, struct gui_synclist *lists)
 {
-    static const char *lines[]={ID2P(LANG_CLEAR_TIME)};
-    static const struct text_message message={lines, 1};
+    static const char *lines[]={ ID2P(LANG_RUNNING_TIME), ID2P(LANG_CLEAR_TIME),
+                                 ID2P(LANG_TOP_TIME),     ID2P(LANG_CLEAR_TIME)};
 
-    struct gui_synclist lists;
-    int action;
-    gui_synclist_init(&lists, runtime_get_data, NULL, false, 2, NULL);
-#if !defined(HAVE_LCD_CHARCELLS)
-    gui_synclist_set_title(&lists, str(LANG_RUNNING_TIME), NOICON);
-#else
-    gui_synclist_set_title(&lists, NULL, NOICON);
-#endif
-    if(global_settings.talk_menu)
-        gui_synclist_set_voice_callback(&lists, runtime_speak_data);
-    gui_synclist_set_icon_callback(&lists, NULL);
-    gui_synclist_set_nb_items(&lists, 4);
-    gui_synclist_speak_item(&lists);
-    while(1)
-    {
-        global_status.runtime += ((current_tick - lasttime) / HZ);
-        
-        lasttime = current_tick;
-        gui_synclist_draw(&lists);
-        list_do_action(CONTEXT_STD, HZ,
-                    &lists, &action, LIST_WRAP_UNLESS_HELD);
-        if(action == ACTION_STD_CANCEL)
-            break;
-        if(action == ACTION_STD_OK) {
-            if(gui_syncyesno_run(&message, NULL, NULL)==YESNO_YES)
-            {
-                if (!(gui_synclist_get_sel_pos(&lists)/2))
-                    global_status.runtime = 0;
-                else
-                    global_status.topruntime = 0;
-                gui_synclist_speak_item(&lists);
-            }
+    if (action == ACTION_NONE)
+        return ACTION_REDRAW;
+
+    if(action == ACTION_STD_OK) {
+        int selected = (gui_synclist_get_sel_pos(lists));
+
+        const struct text_message message={lines + selected, 2};
+
+        if(gui_syncyesno_run(&message, NULL, NULL)==YESNO_YES)
+        {
+            if (selected == 0)
+                global_status.runtime = 0;
+            else /*selected == 2*/
+                global_status.topruntime = 0;
+            gui_synclist_speak_item(lists);
         }
-        if(default_event_handler(action) == SYS_USB_CONNECTED)
-            return true;
+        action = ACTION_REDRAW;
     }
-    return false;
+    return action;
+}
+
+int view_runtime(void)
+{
+    struct simplelist_info info;
+
+    simplelist_info_init(&info, NULL, 2, NULL);
+    info.get_name = runtime_get_data;
+    info.action_callback = runtime_info_cb;
+    info.timeout = HZ;
+    info.selection_size = 2;
+    if(global_settings.talk_menu)
+        info.get_talk = runtime_speak_data;
+    info.scroll_all = true;
+    return simplelist_show_list(&info);
 }
 
 #ifdef HAVE_TOUCHSCREEN
@@ -921,13 +1006,13 @@ int calibrate(void)
     enum touchscreen_mode old_mode = touchscreen_get_mode();
     struct touchscreen_calibration cal;
     int i, ret = 0;
-    
+
     /* hide the statusbar */
     viewportmanager_theme_enable(SCREEN_MAIN, false, NULL);
 
     touchscreen_disable_mapping(); /* set raw mode */
     touchscreen_set_mode(TOUCHSCREEN_POINT);
-    
+
     for(i=0; i<3; i++)
     {
         screen->clear_display();

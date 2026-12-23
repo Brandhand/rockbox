@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 Nicolas Pennequin
  *
@@ -21,15 +20,19 @@
 
  /* This stuff is for the wps engine only.. anyone caught using this outside
   * of apps/gui/wps_engine will be shot on site! */
- 
+
 #ifndef _WPS_ENGINE_INTERNALS_
 #define _WPS_ENGINE_INTERNALS_
 
 #include "tag_table.h"
+#include "skin_engine.h"
 #include "skin_parser.h"
+#include "gesture.h"
 #ifndef __PCTOOL__
 #include "core_alloc.h"
 #endif
+
+struct wps_data;
 
 struct skin_stats {
     size_t buflib_handles;
@@ -41,6 +44,12 @@ int skin_get_num_skins(void);
 struct skin_stats *skin_get_stats(int number, int screen);
 #define skin_clear_stats(stats) memset(stats, 0, sizeof(struct skin_stats))
 bool skin_backdrop_get_debug(int index, char **path, int *ref_count, size_t *size);
+
+/* Set up skin data from a format buffer (isfile = false)
+                       or from skin file (isfile = true) */
+bool skin_data_load(enum skinnable_screens skin, enum screen_type screen,
+                    struct wps_data *wps_data, const char *buf, bool isfile,
+                    struct skin_stats *stats);
 
 /* Timeout unit expressed in HZ. In WPS, all timeouts are given in seconds
    (possibly with a decimal fraction) but stored as integer values.
@@ -64,6 +73,7 @@ struct wps_token {
         unsigned short i;
         long l;
         OFFSETTYPE(void*) data;
+        void *xdata;
     } value;
 
     enum skin_token_type type; /* enough to store the token type */
@@ -72,74 +82,80 @@ struct wps_token {
     bool next;
 };
 
-char* get_dir(char* buf, int buf_size, const char* path, int level);
+struct wps_subline_timeout {
+    unsigned long next_tick;
+    unsigned short hide;
+    unsigned short show;
+};
 
+char* get_dir(char* buf, int buf_size, const char* path, int level);
 
 struct skin_token_list {
     OFFSETTYPE(struct wps_token *) token;
     OFFSETTYPE(struct skin_token_list *) next;
 };
 
-#ifdef HAVE_LCD_BITMAP
 struct gui_img {
-    OFFSETTYPE(struct viewport*) vp;    /* The viewport to display this image in */
-    short int x;                  /* x-pos */
-    short int y;                  /* y-pos */
-    short int num_subimages;      /* number of sub-images */
-    short int subimage_height;    /* height of each sub-image */
+    int16_t x;                  /* x-pos */
+    int16_t y;                  /* y-pos */
+    int16_t num_subimages;      /* number of sub-images */
+    int16_t subimage_height;    /* height of each sub-image */
     struct bitmap bm;
     int buflib_handle;
     OFFSETTYPE(char*) label;
-    bool loaded;            /* load state */
     int display;
+    bool loaded;            /* load state */
     bool using_preloaded_icons; /* using the icon system instead of a bmp */
     bool is_9_segment;
+    bool dither;
 };
 
 struct image_display {
     OFFSETTYPE(char*) label;
-    int subimage;
     OFFSETTYPE(struct wps_token*) token; /* the token to get the subimage number from */
-    int offset; /* offset into the bitmap strip to start */
+    int16_t subimage;
+    int16_t offset; /* offset into the bitmap strip to start */
 };
 
 struct progressbar {
     enum skin_token_type type;
-    OFFSETTYPE(struct viewport *) vp;
+    bool  follow_lang_direction;
+    bool horizontal;
+    char setting_offset;
     /* regular pb */
-    short x;
+    int16_t x;
     /* >=0: explicitly set in the tag -> y-coord within the viewport
        <0 : not set in the tag -> negated 1-based line number within
             the viewport. y-coord will be computed based on the font height */
-    short y;
-    short width;
-    short height;
-    bool  follow_lang_direction;
-    
+    int16_t y;
+    int16_t width;
+    int16_t height;
+
     OFFSETTYPE(struct gui_img *) image;
-    
     bool invert_fill_direction;
     bool nofill;
     bool noborder;
     bool nobar;
+    /* peak meter bars: fall back at the peak release rate and mark the
+     * held peak, as the recording screen's peak meter does */
+    bool hold;
+    int hold_size;          /* thickness of the held peak, in pixels */
+    int level, hold_pos;    /* in units of MAX_PEAK */
+    long last_tick, hold_tick;
     OFFSETTYPE(struct gui_img *) slider;
-    bool horizontal;
+
     OFFSETTYPE(struct gui_img *) backdrop;
-    int setting_id; /* for the setting bar type */
-    
+    const struct settings_list *setting;
 };
 
 struct draw_rectangle {
-    int x;
-    int y;
-    int width;
-    int height;
+    int16_t x;
+    int16_t y;
+    int16_t width;
+    int16_t height;
     unsigned start_colour;
     unsigned end_colour;
 };
-#endif
-
-
 
 struct align_pos {
     char* left;
@@ -147,11 +163,7 @@ struct align_pos {
     char* right;
 };
 
-#ifdef HAVE_LCD_BITMAP
 #define WPS_MAX_TOKENS      1150
-#else
-#define WPS_MAX_TOKENS      64
-#endif
 
 enum wps_parse_error {
     PARSE_OK,
@@ -183,10 +195,11 @@ struct gradient_config {
 #define VP_DEFAULT_LABEL_STRING "|"
 struct skin_viewport {
     struct viewport vp;   /* The LCD viewport struct */
+    struct frame_buffer_t framebuf; /* holds reference to current framebuffer */
+    OFFSETTYPE(char*) label;
+    int16_t parsed_fontid;
     char hidden_flags;
     bool is_infovp;
-    OFFSETTYPE(char*) label;
-    int   parsed_fontid;
 #if (LCD_DEPTH > 1) || (defined(HAVE_REMOTE_LCD) && (LCD_REMOTE_DEPTH > 1))
     bool output_to_backdrop_buffer;
     bool fgbg_changed;
@@ -196,7 +209,6 @@ struct skin_viewport {
 #endif
 };
 struct viewport_colour {
-    OFFSETTYPE(struct viewport *) vp;
     unsigned colour;
 };
 
@@ -204,20 +216,22 @@ struct viewport_colour {
 struct touchregion {
     OFFSETTYPE(char*) label;            /* label to identify this region */
     OFFSETTYPE(struct skin_viewport*) wvp;/* The viewport this region is in */
-    short int x;             /* x-pos */
-    short int y;             /* y-pos */
-    short int width;         /* width */
-    short int height;        /* height */
+    int16_t x;             /* x-pos */
+    int16_t y;             /* y-pos */
+    int16_t width;         /* width */
+    int16_t height;        /* height */
+    int16_t wpad;          /* padding to width */
+    int16_t hpad;          /* padding to height */
     bool reverse_bar;        /* if true 0% is the left or top */
     bool allow_while_locked;
+    bool user_region;        /* if true this is a user-defined region */
     enum {
         PRESS,               /* quick press only */
         LONG_PRESS,          /* Long press without repeat */
         REPEAT,              /* long press allowing repeats */
-    } press_length;          
+    } press_length;
     int action;              /* action this button will return */
-    bool armed;              /* A region is armed on press. Only armed regions are triggered
-                                on repeat or release. */
+
     union {                  /* Extra data, action dependant */
         struct touchsetting {
             const struct settings_list *setting; /* setting being controlled */
@@ -232,8 +246,6 @@ struct touchregion {
     OFFSETTYPE(struct progressbar*) bar;
 };
 
-
-
 struct touchregion_lastpress {
     OFFSETTYPE(struct touchregion *) region;
     long timeout;
@@ -241,7 +253,6 @@ struct touchregion_lastpress {
 #endif
 
 struct playlistviewer {
-    OFFSETTYPE(struct viewport *) vp;
     bool show_icons;
     int start_offset;
     OFFSETTYPE(struct skin_element *) line;
@@ -263,20 +274,19 @@ struct playlistviewer {
 
 struct skin_albumart {
     /* Album art support */
-    int x;
-    int y;
-    int width;
-    int height;
+    int16_t x;
+    int16_t y;
+    int16_t width;
+    int16_t height;
 
     unsigned char xalign; /* WPS_ALBUMART_ALIGN_LEFT, _CENTER, _RIGHT */
     unsigned char yalign; /* WPS_ALBUMART_ALIGN_TOP, _CENTER, _BOTTOM */
     unsigned char state; /* WPS_ALBUMART_NONE, _CHECK, _LOAD */
-    
-    OFFSETTYPE(struct viewport *) vp;
+
     int draw_handle;
 };
 #endif
-    
+
 
 struct line {
     unsigned update_mode;
@@ -307,15 +317,26 @@ struct logical_if {
 };
 
 struct substring {
-    int start;
-    int length;
+    int16_t start;
+    int16_t length;
     bool expect_number;
     OFFSETTYPE(struct wps_token *) token;
 };
 
 struct listitem {
     bool wrap;
-    short offset;
+    int16_t offset;
+};
+
+struct listitem_viewport_cfg {
+    struct wps_data *data;
+    OFFSETTYPE(char *)   label;
+    int16_t     width;
+    int16_t     height;
+    int16_t     xmargin;
+    int16_t     ymargin;
+    bool    tile;
+    struct skin_viewport selected_item_vp;
 };
 
 #ifdef HAVE_SKIN_VARIABLES
@@ -344,47 +365,42 @@ struct wps_data
     int buflib_handle;
 
     OFFSETTYPE(struct skin_element *) tree;
-#ifdef HAVE_LCD_BITMAP
     OFFSETTYPE(struct skin_token_list *) images;
-    OFFSETTYPE(int *) font_ids;
-    int font_count;
-#endif
+    OFFSETTYPE(int16_t *) font_ids;
+    int16_t font_count;
 #ifdef HAVE_BACKDROP_IMAGE
-    int backdrop_id;
+    int16_t backdrop_id;
     bool use_extra_framebuffer;
 #endif
 
 #ifdef HAVE_TOUCHSCREEN
-    OFFSETTYPE(struct skin_token_list *) touchregions;
     bool touchscreen_locked;
+    OFFSETTYPE(struct skin_token_list *) touchregions;
+    struct gesture gesture;
 #endif
 #ifdef HAVE_ALBUMART
     OFFSETTYPE(struct skin_albumart *) albumart;
     int    playback_aa_slot;
     /* copy of albumart to survive skin resets, used to check if albumart
      * dimensions changed on skin change */
-    short last_albumart_width, last_albumart_height;
+    int16_t last_albumart_width, last_albumart_height;
 #endif
+    int16_t max_depth;
 
 #ifdef HAVE_SKIN_VARIABLES
     OFFSETTYPE(struct skin_token_list *) skinvars;
 #endif
 
-#ifdef HAVE_LCD_BITMAP
     bool peak_meter_enabled;
     bool wps_sb_tag;
     bool show_sb_on_wps;
-#else /*HAVE_LCD_CHARCELLS */
-    unsigned short wps_progress_pat[8];
-    bool full_line_progressbar;
-#endif
     bool wps_loaded;
 };
 
 #ifndef __PCTOOL__
 static inline char* get_skin_buffer(struct wps_data* data)
 {
-    if (data->buflib_handle >= 0)
+    if (data->buflib_handle > 0)
         return core_get_data(data->buflib_handle);
     return NULL;
 }
@@ -393,30 +409,6 @@ static inline char* get_skin_buffer(struct wps_data* data)
 #endif
 
 /* wps_data end */
-
-/* wps_state
-   holds the data which belongs to the current played track,
-   the track which will be played afterwards, current path to the track
-   and some status infos */
-struct wps_state
-{
-    struct mp3entry* id3;
-    struct mp3entry* nid3;
-    int  ff_rewind_count;
-    bool ff_rewind;
-    bool paused;
-    bool is_fading;
-};
-
-/* change the ff/rew-status
-   if ff_rew = true then we are in skipping mode
-   else we are in normal mode */
-/* void wps_state_update_ff_rew(bool ff_rew); Currently unused */
-
-/* change the tag-information of the current played track
-   and the following track */
-/* void wps_state_update_id3_nid3(struct mp3entry *id3, struct mp3entry *nid3); Currently unused */
-/* wps_state end*/
 
 /* gui_wps
    defines a wps with its data, state,
@@ -443,6 +435,12 @@ const char *get_cuesheetid3_token(struct wps_token *token, struct mp3entry *id3,
                                   int offset_tracks, char *buf, int buf_size);
 const char *get_id3_token(struct wps_token *token, struct mp3entry *id3,
                           char *filename, char *buf, int buf_size, int limit, int *intval);
+/* whole-playlist progress backing %pX (number and bar forms) */
+bool wps_get_playlist_percent(struct mp3entry *id3, unsigned long elapsed_ms,
+                              unsigned long *elapsed_s, unsigned long *total_s);
+void wps_playlist_percent_enable(void);
+void wps_playlist_percent_prepare(void);
+
 #if CONFIG_TUNER
 const char *get_radio_token(struct wps_token *token, int preset_offset,
                             char *buf, int buf_size, int limit, int *intval);
@@ -451,9 +449,7 @@ const char *get_radio_token(struct wps_token *token, int preset_offset,
 enum skin_find_what {
     SKIN_FIND_VP = 0,
     SKIN_FIND_UIVP,
-#ifdef HAVE_LCD_BITMAP
     SKIN_FIND_IMAGE,
-#endif
 #ifdef HAVE_TOUCHSCREEN
     SKIN_FIND_TOUCHREGION,
 #endif
@@ -463,7 +459,8 @@ enum skin_find_what {
 };
 void *skin_find_item(const char *label, enum skin_find_what what,
                      struct wps_data *data);
-#ifdef SIMULATOR
+
+#if defined(SIMULATOR) || defined(CHECKWPS)
 #define DEBUG_SKIN_ENGINE
 extern bool debug_wps;
 #endif

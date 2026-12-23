@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2011 Amaury Pouly
  *
@@ -333,6 +332,7 @@ void elf_simplify(struct elf_params_t *params)
         {
             cur_sec->size += sections[i].size;
             sections[i].size = 0; // will be ignored by rebuilding (see below)
+            free(sections[i].name);
         }
         else if(sections[i].type == EST_LOAD)
         {
@@ -676,12 +676,13 @@ bool elf_read_file(struct elf_params_t *params, elf_read_fn_t read,
     }
     char *strtab = elf_load_section(&shdr[ehdr.e_shstrndx], read, printf, user);
     if(!strtab)
+    {
         printf(user, false, OFF, "elf file has no valid section string table\n");
+        goto Lerr;
+    }
     for(int i = 1; i < ehdr.e_shnum; i++)
     {
         const char *sec_name = &strtab[shdr[i].sh_name];
-        if(strtab == NULL)
-            sec_name = NULL;
 
         if(shdr[i].sh_type == SHT_PROGBITS && shdr[i].sh_flags & SHF_ALLOC)
         {

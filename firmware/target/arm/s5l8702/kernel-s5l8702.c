@@ -5,9 +5,8 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id: kernel-s5l8700.c 28795 2010-12-11 17:52:52Z Buschel $
  *
- * Copyright © 2009 Bertrik Sikken
+ * Copyright Â© 2009 Bertrik Sikken
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -21,6 +20,7 @@
 #include "config.h"
 #include "system.h"
 #include "kernel.h"
+#include "clocking-s5l8702.h"
 
 /*  S5L8702 driver for the kernel timer
 
@@ -38,15 +38,15 @@ void INT_TIMERB(void)
 void tick_start(unsigned int interval_in_ms)
 {
     int cycles = 10 * interval_in_ms;
-    
-    /* configure timer for 10 kHz (12 MHz / 16 / 75) */
+
+    /* configure timer for 10 kHz (crystal / 16 / prescaler) */
     TBCMD = (1 << 1);   /* TB_CLR */
-    TBPRE = 75 - 1;     /* prescaler */
+    TBPRE = S5L8702_OSC0_HZ / 16 / 10000 - 1;
     TBCON = (0 << 13) | /* TB_INT1_EN */
             (1 << 12) | /* TB_INT0_EN */
             (0 << 11) | /* TB_START */
             (2 << 8) |  /* TB_CS = ECLK / 16 */
-            (1 << 6) |  /* select ECLK (12 MHz) */
+            (1 << 6) |  /* select ECLK */
             (0 << 4);   /* TB_MODE_SEL = interval mode */
     TBDATA0 = cycles;   /* set interval period */
     TBCMD = (1 << 0);   /* TB_EN */

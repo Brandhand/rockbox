@@ -1,4 +1,4 @@
-INCLUDES+=-I$(ROOT_DIR)
+INCLUDES+=-I$(ROOT_DIR) -I$(ROOT_DIR)/../include/
 LINKER_FILE=hwstub.lds
 TMP_LDS=$(BUILD_DIR)/link.lds
 TMP_MAP=$(BUILD_DIR)/hwstub.map
@@ -8,7 +8,7 @@ LDFLAGS=-lgcc -Os -nostdlib -T$(TMP_LDS) -Wl,-Map,$(TMP_MAP) $(INCLUDES) -L$(BUI
 
 SRC:=$(shell cat $(ROOT_DIR)/SOURCES | $(CC) $(INCLUDES) \
     $(DEFINES) -E -P -include "config.h" - 2>/dev/null \
-    | grep -v "^\#")
+    | grep -v "^#")
 SRC:=$(foreach src,$(SRC),$(BUILD_DIR)/$(src))
 OBJ=$(SRC:.c=.o)
 OBJ:=$(OBJ:.S=.o)
@@ -19,7 +19,9 @@ DEPS=$(foreach obj,$(OBJ),$(obj).d)
 
 EXEC+=$(EXEC_ELF) $(EXEC_BIN)
 
-SILENT?=@
+ifndef V
+SILENT=@
+endif
 PRINTS=$(SILENT)$(call info,$(1))
 
 all: $(EXEC)
@@ -45,7 +47,7 @@ $(TMP_LDS): $(LINKER_FILE)
 $(EXEC_ELF): $(OBJ) $(TMP_LDS)
 	$(call PRINTS,LD $(@F))
 	$(SILENT)$(LD) $(LDFLAGS) -o $@ $(OBJ_EXCEPT_CRT0)
-	
+
 $(EXEC_BIN): $(EXEC_ELF)
 	$(call PRINTS,OC $(@F))
 	$(SILENT)$(OC) -O binary $< $@

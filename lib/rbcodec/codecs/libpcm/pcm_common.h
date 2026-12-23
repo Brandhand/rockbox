@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2009 Yoshihisa Uchida
  *
@@ -47,7 +46,7 @@ else if ((data) < (min)) data = min;
  */
 #define MSADPCM_NUM_COEFF 7
 
-struct pcm_format {
+struct libpcm_pcm_format {
     /*
      * RIFF: wFormatTag (in 'fmt ' chunk)
      * AIFF: compressionType (in 'COMM' chunk)
@@ -138,7 +137,7 @@ struct pcm_codec {
      *     true:  RIFF/AIFF header check OK
      *     false: RIFF/AIFF header check NG
      */
-    bool (*set_format)(struct pcm_format *format);
+    bool (*set_format)(struct libpcm_pcm_format *format);
 
     /*
      * get seek position

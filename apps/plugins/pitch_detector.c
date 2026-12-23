@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008    Lechner Michael / smoking gnu
  *
@@ -143,6 +142,7 @@ typedef int32_t fixed;
 #define LCD_FACTOR (fp_div(int2fixed(LCD_WIDTH), int2fixed(100)))
 /* The threshold for the YIN algorithm */
 #define DEFAULT_YIN_THRESHOLD 5  /* 0.10 */
+#ifndef SIMULATOR
 static const fixed yin_threshold_table[] IDATA_ATTR =
 {
     float2fixed(0.01),
@@ -160,6 +160,7 @@ static const fixed yin_threshold_table[] IDATA_ATTR =
     float2fixed(0.45),
     float2fixed(0.50),
 };
+#endif /* !SIMULATOR */
 
 /* Structure for the reference frequency (frequency of A)
  * It's used for scaling the frequency before finding out
@@ -246,7 +247,7 @@ static volatile int audio_tail = 0; /* which of the two buffers to record? */
 #ifndef SIMULATOR
 static int16_t audio_data[2][BUFFER_SIZE] MEM_ALIGN_ATTR;
 static fixed yin_buffer[YIN_BUFFER_SIZE] IBSS_ATTR;
-#ifdef PLUGIN_USE_IRAM
+#ifdef USE_IRAM
 static int16_t iram_audio_data[BUFFER_SIZE] IBSS_ATTR;
 #else
 #define iram_audio_data audio_data[audio_head]
@@ -353,7 +354,7 @@ static void load_settings(void)
     }
 
     /* basic consistency check */
-    if(rb->filesize(fd) == sizeof(settings)){
+    if(rb->ffilesize(fd) == sizeof(settings)){
         rb->read(fd, &settings, sizeof(settings));
         rb->memcpy(&hdd_settings, &settings, sizeof(settings));
     }
@@ -503,19 +504,19 @@ static bool main_menu(void)
                 rb->set_option(
                     "Algorithm Pickiness (Lower -> more discriminating)",
                     &settings.yin_threshold,
-                    INT, yin_threshold_text,
+                    RB_INT, yin_threshold_text,
                     sizeof(yin_threshold_text) / sizeof(yin_threshold_text[0]),
                     NULL);
                 break;
             case 5:
                 rb->set_option("Display Accidentals As",
                                &settings.use_sharps,
-                               BOOL, accidental_text, 2, NULL);
+                               RB_BOOL, accidental_text, 2, NULL);
                 break;
             case 6:
                 rb->set_option("Key Transposition",
                               &settings.key_transposition,
-                              INT, transpose_text, 12, NULL);
+                              RB_INT, transpose_text, 12, NULL);
                 break;
             case 7:
                 rb->set_bool("Display Frequency (Hz)",
@@ -1013,6 +1014,11 @@ static void record_and_get_pitch(void)
                     break;
 
                 case PLA_CANCEL:
+#if (CONFIG_KEYPAD == IPOD_1G2G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_3G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_4G_PAD)
+                case PLA_UP:
+#endif
                     rb->pcm_stop_recording();
                     quit = main_menu();
                     if(!quit)
@@ -1040,7 +1046,7 @@ static void record_and_get_pitch(void)
             #ifdef HAVE_SCHEDULER_BOOSTCTRL
                 rb->trigger_cpu_boost();
             #endif
-#ifdef PLUGIN_USE_IRAM
+#ifdef USE_IRAM
                 rb->memcpy(iram_audio_data, audio_data[audio_head],
                            settings.sample_size * sizeof (int16_t));
 #endif
@@ -1077,7 +1083,7 @@ static void record_and_get_pitch(void)
         }
     }
     rb->pcm_close_recording();
-    rb->pcm_set_frequency(HW_SAMPR_RESET | SAMPR_TYPE_REC);
+    rb->mixer_set_frequency(HW_SAMPR_RESET | SAMPR_TYPE_REC);
 #ifdef HAVE_SCHEDULER_BOOSTCTRL
     rb->cancel_cpu_boost();
 #endif
@@ -1111,7 +1117,7 @@ static void init_everything(void)
     sample_rate = rb->round_value_to_list32(9000, rb->rec_freq_sampr,
                                             REC_NUM_FREQ, false);
     sample_rate = rb->rec_freq_sampr[sample_rate];
-    rb->pcm_set_frequency(sample_rate | SAMPR_TYPE_REC);
+    rb->mixer_set_frequency(sample_rate | SAMPR_TYPE_REC);
     rb->pcm_init_recording();
 
     /* avoid divsion by zero */

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Linus Nielsen Feltzing, Uwe Freese, Laurent Baum
  *
@@ -23,6 +22,7 @@
 #include "rtc.h"
 #include "kernel.h"
 #include "system.h"
+#include "timefuncs.h"
 
 void rtc_init(void)
 {
@@ -35,10 +35,12 @@ int rtc_read_datetime(struct tm *tm)
     tm->tm_sec = BCD2DEC(BCDSEC);
     tm->tm_min = BCD2DEC(BCDMIN);
     tm->tm_hour = BCD2DEC(BCDHOUR);
-    tm->tm_wday = BCD2DEC(BCDDAY) - 1; /* timefuncs wants 0..6 for wday */
     tm->tm_mday = BCD2DEC(BCDDATE);
     tm->tm_mon = BCD2DEC(BCDMON) - 1;
     tm->tm_year = BCD2DEC(BCDYEAR) + 100;
+
+    set_day_of_week(tm);
+    set_day_of_year(tm);
 
     return 1;
 }
@@ -64,13 +66,13 @@ int rtc_write_datetime(const struct tm *tm)
 /* Check whether the unit has been started by the RTC alarm function */
 bool rtc_check_alarm_started(bool release_alarm)
 {
-    if (GSTATUS3) 
+    if (GSTATUS3)
     {
-        GSTATUS3 &= ~release_alarm;  
+        GSTATUS3 &= ~release_alarm;
         return true;
-    } 
-    else 
-    { 
+    }
+    else
+    {
         return false;
     }
 }

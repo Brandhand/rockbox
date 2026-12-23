@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Sebastian Henriksen, Hardeep Sidhu
  *
@@ -36,6 +35,7 @@
 #include "onplay.h"
 #include "playlist.h"
 #include "settings.h"
+#include "rbpaths.h"
 #include "splash.h"
 #include "tree.h"
 #include "yesno.h"
@@ -45,6 +45,8 @@
 #include "talk.h"
 #include "playlist_viewer.h"
 #include "bookmark.h"
+#include "root_menu.h"
+#include "general.h"
 
 /* Use for recursive directory search */
 struct add_track_context {
@@ -52,64 +54,71 @@ struct add_track_context {
     int count;
 };
 
+enum catbrowse_status_flags{
+    CATBROWSE_NOTHING = 0,
+    CATBROWSE_CATVIEW,
+    CATBROWSE_PLAYLIST
+};
+
 /* keep track of most recently used playlist */
 static char most_recent_playlist[MAX_PATH];
+/* we need playlist_dir_length for easy removal of playlist dir prefix */
+static size_t playlist_dir_length;
+/* keep track of what browser(s) are current to prevent reentry */
+static int browser_status = CATBROWSE_NOTHING;
 
-/* directory where our playlists our stored */
-static char playlist_dir[MAX_PATH];
-static int  playlist_dir_length;
-static bool playlist_dir_exists = false;
-
-/* Retrieve playlist directory from config file and verify it exists */
-static bool initialized = false;
-static int initialize_catalog(void)
+static size_t get_directory(char* dirbuf, size_t dirbuf_sz)
 {
+    const char *pl_dir = PLAYLIST_CATALOG_DEFAULT_DIR;
 
-    if (!initialized)
+    /* directory config is of the format: "dir: /path/to/dir" */
+    if (global_settings.playlist_catalog_dir[0] != '\0')
     {
-        bool default_dir = true;
-
-        /* directory config is of the format: "dir: /path/to/dir" */
-        if (global_settings.playlist_catalog_dir[0] &&
-            strcmp(global_settings.playlist_catalog_dir,
-                   PLAYLIST_CATALOG_DEFAULT_DIR))
-        {
-            strcpy(playlist_dir, global_settings.playlist_catalog_dir);
-            default_dir = false;
-        }
-
-        /* fall back to default directory if no or invalid config */
-        if (default_dir)
-        {
-            strcpy(playlist_dir, PLAYLIST_CATALOG_DEFAULT_DIR);
-            if (!dir_exists(playlist_dir))
-                mkdir(playlist_dir);
-        }
-
-        playlist_dir_length = strlen(playlist_dir);
-
-        if (dir_exists(playlist_dir))
-        {
-            playlist_dir_exists = true;
-            memset(most_recent_playlist, 0, sizeof(most_recent_playlist));
-            initialized = true;
-        }
+        pl_dir = global_settings.playlist_catalog_dir;
     }
 
-    if (!playlist_dir_exists)
+    return path_append(dirbuf, pl_dir, PA_SEP_SOFT, dirbuf_sz);
+}
+
+/* Retrieve playlist directory from config file and verify it exists
+ * attempts to create directory
+ * catalog dir is returned in dirbuf */
+static int initialize_catalog_buf(char* dirbuf, size_t dirbuf_sz)
+{
+    playlist_dir_length = get_directory(dirbuf, dirbuf_sz);
+    if (playlist_dir_length >= dirbuf_sz)
     {
-        if (mkdir(playlist_dir) < 0) {
-            splashf(HZ*2, ID2P(LANG_CATALOG_NO_DIRECTORY), playlist_dir);
+        return -2;
+    }
+
+    if (!dir_exists(dirbuf))
+    {
+        if (mkdir(dirbuf) < 0) {
+            if (global_settings.talk_menu) {
+                talk_id(LANG_CATALOG_NO_DIRECTORY, true);
+                talk_dir_or_spell(dirbuf, NULL, true);
+                talk_force_enqueue_next();
+            }
+            /* (voiced above) */
+            splashf(HZ*2, str(LANG_CATALOG_NO_DIRECTORY), dirbuf);
             return -1;
         }
         else {
-            playlist_dir_exists = true;
             memset(most_recent_playlist, 0, sizeof(most_recent_playlist));
-            initialized = true;
         }
     }
 
     return 0;
+}
+
+/* Retrieve playlist directory from config file and verify it exists
+ * attempts to create directory
+ * Don't inline as we want the stack to be freed ASAP */
+static NO_INLINE int initialize_catalog(void)
+{
+    char playlist_dir[MAX_PATH];
+
+    return initialize_catalog_buf(playlist_dir, sizeof(playlist_dir));
 }
 
 void catalog_set_directory(const char* directory)
@@ -120,61 +129,126 @@ void catalog_set_directory(const char* directory)
     }
     else
     {
-        strcpy(global_settings.playlist_catalog_dir, directory);
+        path_append(global_settings.playlist_catalog_dir, directory,
+                    PA_SEP_SOFT, sizeof(global_settings.playlist_catalog_dir));
     }
-    initialized = false;
     initialize_catalog();
 }
 
-const char* catalog_get_directory(void)
+void catalog_get_directory(char* dirbuf, size_t dirbuf_sz)
 {
-    if (initialize_catalog() == -1)
-        return "";
-    return playlist_dir;
+    if (initialize_catalog_buf(dirbuf, dirbuf_sz) < 0)
+    {
+        dirbuf[0] = '\0';
+        return;
+    }
 }
 
 /* Display all playlists in catalog.  Selected "playlist" is returned.
-   If "view" mode is set then we're not adding anything into playlist. */
-static int display_playlists(char* playlist, bool view)
+ * If status is CATBROWSE_CATVIEW then we're not adding anything into playlist */
+static int display_playlists(char* playlist, enum catbrowse_status_flags status)
 {
-    struct browse_context browse;
-    char selected_playlist[MAX_PATH];
+    static bool reopen_last_playlist = false;
+    static int most_recent_selection = 0;
     int result = -1;
+    char selected_playlist[MAX_PATH];
+    selected_playlist[0] = '\0';
 
-    browse_context_init(&browse, SHOW_M3U,
-                        BROWSE_SELECTONLY|(view? 0: BROWSE_NO_CONTEXT_MENU),
-                        str(LANG_CATALOG), NOICON,
-                        playlist_dir, most_recent_playlist);
+    browser_status |= status;
+    bool view = (status == CATBROWSE_CATVIEW);
 
-    browse.buf = selected_playlist;
-    browse.bufsize = sizeof(selected_playlist);
+    struct browse_context browse = {
+        .dirfilter = SHOW_M3U,
+        .flags = BROWSE_SELECTONLY | (view ? 0 : BROWSE_NO_CONTEXT_MENU),
+        .title = str(LANG_PLAYLISTS),
+        .icon = Icon_Playlist,
+        .root = selected_playlist,
+        .selected = &most_recent_playlist[playlist_dir_length + 1],
+        .buf = selected_playlist,
+        .bufsize = sizeof(selected_playlist),
+    };
 
 restart:
+    /* set / restore the root directory for the browser */
+    catalog_get_directory(selected_playlist, sizeof(selected_playlist));
     browse.flags &= ~BROWSE_SELECTED;
-    rockbox_browse(&browse);
 
-    if (browse.flags & BROWSE_SELECTED)
+    if (view && reopen_last_playlist)
     {
-        strlcpy(most_recent_playlist, selected_playlist+playlist_dir_length+1,
-            sizeof(most_recent_playlist));
-
-        if (view)
+        switch (playlist_viewer_ex(most_recent_playlist, &most_recent_selection))
         {
-            
-            if (!bookmark_autoload(selected_playlist))
+            case PLAYLIST_VIEWER_OK:
             {
-                if (playlist_viewer_ex(selected_playlist) == PLAYLIST_VIEWER_CANCEL)
-                    goto restart;
+                result = 0;
+                break;
             }
-            result = 0;
-        }
-        else
-        {
-            result = 0;
-            strlcpy(playlist, selected_playlist, MAX_PATH);
+            case PLAYLIST_VIEWER_CANCEL:
+            {
+                reopen_last_playlist = false;
+                goto restart;
+            }
+            case PLAYLIST_VIEWER_USB:
+            case PLAYLIST_VIEWER_MAINMENU:
+            /* Fall through */
+            default:
+                break;
         }
     }
+    else /* browse playlist dir */
+    {
+        int browse_ret = rockbox_browse(&browse);
+        if (browse_ret == GO_TO_WPS
+            || (view && browse_ret == GO_TO_PREVIOUS_MUSIC))
+            result = 0;
+    }
 
+    if (browse.flags & BROWSE_SELECTED) /* User picked a playlist */
+    {
+        if (strcmp(most_recent_playlist, selected_playlist)) /* isn't most recent one */
+        {
+            path_append(most_recent_playlist, selected_playlist,
+                        PA_SEP_SOFT, sizeof(most_recent_playlist));
+            most_recent_selection = 0;
+            reopen_last_playlist = false;
+        }
+
+        if (view) /* display playlist contents or resume bookmark */
+        {
+
+            int res = bookmark_autoload(selected_playlist);
+            if (res == BOOKMARK_DO_RESUME)
+               result = 0;
+            else if (res == BOOKMARK_CANCEL)
+                goto restart;
+            else
+            {
+                switch (playlist_viewer_ex(selected_playlist, &most_recent_selection)) {
+                    case PLAYLIST_VIEWER_OK:
+                    {
+                        reopen_last_playlist = true;
+                        result = 0;
+                        break;
+                    }
+                    case PLAYLIST_VIEWER_CANCEL:
+                    {
+                        goto restart;
+                    }
+                    case PLAYLIST_VIEWER_USB:
+                    case PLAYLIST_VIEWER_MAINMENU:
+                    /* Fall through */
+                    default:
+                        reopen_last_playlist = true;
+                        break;
+                }
+            }
+        }
+        else /* we're just adding something to a playlist */
+        {
+            result = 0;
+            strmemccpy(playlist, selected_playlist, MAX_PATH);
+        }
+    }
+    browser_status &= ~status;
     return result;
 }
 
@@ -183,14 +257,14 @@ restart:
 static void display_insert_count(int count)
 {
     static long talked_tick = 0;
-    if(global_settings.talk_menu && count && 
+    if(global_settings.talk_menu && count &&
         (talked_tick == 0 || TIME_AFTER(current_tick, talked_tick+5*HZ)))
     {
         talked_tick = current_tick;
         talk_number(count, false);
         talk_id(LANG_PLAYLIST_INSERT_COUNT, true);
     }
-
+    /* (voiced above) */
     splashf(0, str(LANG_PLAYLIST_INSERT_COUNT), count, str(LANG_OFF_ABORT));
 }
 
@@ -212,8 +286,8 @@ static int add_track_to_playlist(char* filename, void* context)
 
 /* Add "sel" file into specified "playlist".  How to insert depends on type
    of file */
-static int add_to_playlist(const char* playlist, bool new_playlist,
-                           const char* sel, int sel_attr)
+int catalog_insert_into(const char* playlist, bool new_playlist,
+                        const char* sel, int sel_attr)
 {
     int fd;
     int result = -1;
@@ -224,8 +298,10 @@ static int add_to_playlist(const char* playlist, bool new_playlist,
         fd = open(playlist, O_CREAT|O_WRONLY|O_APPEND, 0666);
 
     if(fd < 0)
+    {
+        splash(HZ*2, ID2P(LANG_FAILED));
         return result;
-
+    }
     /* In case we're in the playlist directory */
     reload_directory();
 
@@ -249,7 +325,7 @@ static int add_to_playlist(const char* playlist, bool new_playlist,
             goto exit;
 
         i = lseek(f, 0, SEEK_CUR);
-        fs = filesize(f);
+        fs = ffilesize(f);
         while (i < fs)
         {
             int n;
@@ -272,13 +348,16 @@ static int add_to_playlist(const char* playlist, bool new_playlist,
     else if (sel_attr & ATTR_DIRECTORY)
     {
         /* search directory for tracks and append to playlist */
-        bool recurse = false;
+        bool recurse;
         const char *lines[] = {
             ID2P(LANG_RECURSE_DIRECTORY_QUESTION), sel};
         const struct text_message message={lines, 2};
         struct add_track_context context;
 
-        if (global_settings.recursive_dir_insert != RECURSE_ASK)
+
+        if (sel[1] == '\0' && sel[0] == PATH_ROOTCHR)
+            recurse = true;
+        else if (global_settings.recursive_dir_insert != RECURSE_ASK)
             recurse = (bool)global_settings.recursive_dir_insert;
         else
         {
@@ -301,70 +380,141 @@ exit:
     close(fd);
     return result;
 }
-static bool in_cat_viewer = false;
+
 bool catalog_view_playlists(void)
 {
-    bool retval = true;
-    if (in_cat_viewer)
+    if ((browser_status & CATBROWSE_CATVIEW) == CATBROWSE_CATVIEW)
         return false;
 
-    if (initialize_catalog() == -1)
+    if (initialize_catalog() < 0)
         return false;
 
-    in_cat_viewer = true;
-    retval = (display_playlists(NULL, true) != -1);
-    in_cat_viewer = false;
-    return retval;
+    return (display_playlists(NULL, CATBROWSE_CATVIEW) >= 0);
 }
 
-static bool in_add_to_playlist = false;
+static void apply_playlist_extension(char* buf, size_t buf_size)
+{
+    size_t len = strlen(buf);
+    if(len > 4 && !strcasecmp(&buf[len-4], ".m3u"))
+        strlcat(buf, "8", buf_size);
+    else if(len <= 5 || strcasecmp(&buf[len-5], ".m3u8"))
+        strlcat(buf, ".m3u8", buf_size);
+}
+
+static int remove_extension(char* path)
+{
+    char *dot = strrchr(path, '.');
+    if (dot)
+       *dot = '\0';
+
+    return 0;
+}
+
+
+bool catalog_pick_new_playlist_name(char *pl_name, size_t buf_size,
+                                    const char* curr_pl_name)
+{
+    char bmark_file[MAX_PATH + 7], *p;
+    bool do_save = false;
+    while (!do_save && !remove_extension(pl_name) &&
+           !kbd_input(pl_name, buf_size - 7, NULL))
+    {
+        if (*pl_name == PATH_SEPCH) /* Require absolute filenames */
+        {
+            p = strrchr(pl_name, PATH_SEPCH);
+            do_save = *(p + 1);   /* Disallow empty filename */
+
+            /* prevent illegal characters */
+            fix_path_part(p, 1, strlen(p + 1));
+
+            /* Create dir if necessary */
+            if (do_save && p != (char *) pl_name)
+            {
+                *p = '\0';
+                do_save = dir_exists(pl_name) || mkdir(pl_name) == 0;
+                if (!do_save)
+                    splashf(HZ*2, ID2P(LANG_CATALOG_NO_DIRECTORY), pl_name);
+                *p = PATH_SEPCH;
+            }
+        }
+        apply_playlist_extension(pl_name, buf_size);
+
+        /* warn before overwriting existing (different) playlist */
+        if (do_save && (!curr_pl_name || strcmp(curr_pl_name, pl_name)))
+        {
+            if (file_exists(pl_name))
+                do_save = yesno_pop(ID2P(LANG_REALLY_OVERWRITE));
+
+            if (do_save) /* delete bookmark file unrelated to new playlist */
+            {
+                snprintf(bmark_file, sizeof(bmark_file), "%s.bmark", pl_name);
+                if (file_exists(bmark_file))
+                    remove(bmark_file);
+            }
+        }
+    }
+    return do_save;
+}
+
+static int (*ctx_add_to_playlist)(const char* playlist, bool new_playlist);
 bool catalog_add_to_a_playlist(const char* sel, int sel_attr,
-                               bool new_playlist, char *m3u8name)
+                               bool new_playlist, char *m3u8name,
+                               void (*add_to_pl_cb))
 {
     int result;
-    char playlist[MAX_PATH];
-    if (in_add_to_playlist)
+    char playlist[MAX_PATH + 7]; /* room for /.m3u8\0*/
+    size_t basename_start;
+    if ((browser_status & CATBROWSE_PLAYLIST) == CATBROWSE_PLAYLIST)
         return false;
 
-    if (initialize_catalog() == -1)
+    if (initialize_catalog_buf(playlist, sizeof(playlist)) < 0)
         return false;
 
     if (new_playlist)
     {
-        size_t len;
         if (m3u8name == NULL)
         {
-            /*If sel is a folder, we prefill the text field with its name*/
-            const char *name = strrchr(sel, '/');
-            snprintf(playlist, MAX_PATH, "%s/%s.m3u8",
-                     playlist_dir,
-                     (name!=NULL && (sel_attr & ATTR_DIRECTORY))?name+1:"");
+            const char *name;
+            /* If sel is empty, root, or playlist directory  we use 'all' */
+            if (!sel || !strcmp(sel, "/") || !strcmp(sel, playlist))
+            {
+                sel = "/";
+                name = "/all";
+            }
+            else /*If sel is a folder, we prefill the text field with its name*/
+                name = strrchr(sel, '/');
+
+            if (name == NULL || ((sel_attr & ATTR_DIRECTORY) != ATTR_DIRECTORY))
+                create_numbered_filename(playlist, playlist, PLAYLIST_UNTITLED_PREFIX,
+                                         ".m3u8", 1 IF_CNFN_NUM_(, NULL));
+            else
+            {
+                basename_start = strlen(playlist) + 1;
+                strlcat(playlist, name, sizeof(playlist));
+                fix_path_part(playlist, basename_start,
+                              sizeof(playlist) - 1 - basename_start) ;
+                apply_playlist_extension(playlist, sizeof(playlist));
+            }
         }
         else
-            strcpy(playlist, m3u8name);
+            strmemccpy(playlist, m3u8name, sizeof(playlist));
 
-        len = strlen(playlist);
-
-        if(len > 4 && !strcasecmp(&playlist[len-4], ".m3u"))
-            strcat(playlist, "8");
-        else if(len <= 5 || strcasecmp(&playlist[len-5], ".m3u8"))
-            strcat(playlist, ".m3u8");
-        
-        if (kbd_input(playlist, MAX_PATH))
+        if (!catalog_pick_new_playlist_name(playlist, sizeof(playlist), NULL))
             return false;
     }
     else
     {
-        in_add_to_playlist = true;
-        result = display_playlists(playlist, false);
-        in_add_to_playlist = false;
-
-        if (result == -1)
+        if (display_playlists(playlist, CATBROWSE_PLAYLIST) < 0)
             return false;
     }
 
-    if (add_to_playlist(playlist, new_playlist, sel, sel_attr) == 0)
-        return true;
+    if (add_to_pl_cb != NULL)
+    {
+        ctx_add_to_playlist = add_to_pl_cb;
+        result = ctx_add_to_playlist(playlist, new_playlist);
+    }
     else
-        return false;
+        result = catalog_insert_into(playlist, new_playlist, sel, sel_attr);
+
+    return (result == 0);
 }

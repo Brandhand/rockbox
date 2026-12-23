@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2007 by Jonathan Gordon
  *
@@ -42,17 +41,23 @@
 #include "statusbar-skinned.h"
 #include "debug.h"
 #include "line.h"
+#include "fixedpoint.h"
 
 #define ICON_PADDING 1
 #define ICON_PADDING_S "1"
 
+#ifdef HAVE_TOUCHSCREEN
+/* used in gui_synclist->scroll_mode */
+enum {
+    SCROLL_NONE = 0,        /* no scrolling */
+    SCROLL_BAR,             /* scroll by using the scrollbar */
+    SCROLL_SWIPE,           /* scroll by wiping over the screen */
+    SCROLL_KINETIC,         /* state after releasing swipe */
+};
+#endif
+
 /* these are static to make scrolling work */
 static struct viewport list_text[NB_SCREENS], title_text[NB_SCREENS];
-
-#ifdef HAVE_TOUCHSCREEN
-static int y_offset;
-static bool hide_selection;
-#endif
 
 /* list-private helpers from the generic list.c (move to header?) */
 int gui_list_get_item_offset(struct gui_synclist * gui_list, int item_width,
@@ -91,11 +96,57 @@ static int list_icon_width(enum screen_type screen)
     return get_icon_width(screen) + ICON_PADDING * 2;
 }
 
-static bool draw_title(struct screen *display, struct gui_synclist *list)
+static void _default_listdraw_fn(struct list_putlineinfo_t *list_info)
+{
+    struct screen *display = list_info->display; 
+    int x = list_info->x;
+    int y = list_info->y;
+    int item_indent = list_info->item_indent;
+    int item_offset = list_info->item_offset;
+    int icon = list_info->icon;
+    bool is_selected = list_info->is_selected;
+    bool is_title = list_info->is_title;
+    bool show_cursor = list_info->show_cursor;
+    bool have_icons = list_info->have_icons;
+    struct line_desc *linedes = list_info->linedes;
+    const char *dsp_text = list_info->dsp_text;
+
+    if (is_title)
+    {
+        if (have_icons)
+            display->put_line(x, y, linedes, "$"ICON_PADDING_S"I$t",
+                    icon, dsp_text);
+        else
+            display->put_line(x, y, linedes, "$t", dsp_text);
+    }
+    else if (show_cursor && have_icons)
+    {
+    /* the list can have both, one of or neither of cursor and item icons,
+     * if both don't apply icon padding twice between the icons */
+        display->put_line(x, y, 
+                linedes, "$*s$"ICON_PADDING_S"I$i$"ICON_PADDING_S"s$*t",
+                item_indent, is_selected ? Icon_Cursor : Icon_NOICON,
+                icon, item_offset, dsp_text);
+    }
+    else if (show_cursor || have_icons)
+    {
+        display->put_line(x, y, linedes, "$*s$"ICON_PADDING_S"I$*t", item_indent,
+                show_cursor ? (is_selected ? Icon_Cursor:Icon_NOICON):icon,
+                item_offset, dsp_text);
+    }
+    else
+    {
+        display->put_line(x, y, linedes, "$*s$*t", item_indent, item_offset, dsp_text);
+    }
+}
+
+static bool draw_title(struct screen *display,
+                       struct gui_synclist *list,
+                       list_draw_item *callback_draw_item)
 {
     const int screen = display->screen_type;
     struct viewport *title_text_vp = &title_text[screen];
-    struct line_desc line = LINE_DESC_DEFINIT;
+    struct line_desc linedes = LINE_DESC_DEFINIT;
 
     if (sb_set_title_text(list->title, list->title_icon, screen))
         return false; /* the sbs is handling the title */
@@ -103,29 +154,41 @@ static bool draw_title(struct screen *display, struct gui_synclist *list)
     if (!list_display_title(list, screen))
         return false;
     *title_text_vp = *(list->parent[screen]);
-    line.height = list->line_height[screen];
-    title_text_vp->height = line.height;
+    linedes.height = list->line_height[screen];
+    title_text_vp->height = linedes.height;
 
 #if LCD_DEPTH > 1
     /* XXX: Do we want to support the separator on remote displays? */
     if (display->screen_type == SCREEN_MAIN && global_settings.list_separator_height != 0)
-        line.separator_height = abs(global_settings.list_separator_height)
+        linedes.separator_height = abs(global_settings.list_separator_height)
                                 + (lcd_get_dpi() > 200 ? 2 : 1);
 #endif
 
 #ifdef HAVE_LCD_COLOR
     if (list->title_color >= 0)
-        line.style |= (STYLE_COLORED|list->title_color);
+        linedes.style |= (STYLE_COLORED|list->title_color);
 #endif
-    line.scroll = true;
+    linedes.scroll = true;
 
     display->set_viewport(title_text_vp);
+    int icon = list->title_icon;
+    int icon_w = list_icon_width(display->screen_type);
+    bool have_icons = false;
+    if (icon != Icon_NOICON && list->show_icons)
+    {
+        have_icons = true;
+    }
 
-    if (list->title_icon != Icon_NOICON && global_settings.show_icons)
-        put_line(display, 0, 0, &line, "$"ICON_PADDING_S"I$t",
-                 list->title_icon, list->title);
-    else
-        put_line(display, 0, 0, &line, "$t", list->title);
+    struct list_putlineinfo_t list_info =
+    {
+        .x = 0, .y = 0, .item_indent = 0, .item_offset = 0,
+         .line = -1, .icon = icon, .icon_width = icon_w,
+        .display = display, .vp = title_text_vp, .linedes = &linedes, .list = list,
+        .dsp_text = list->title,
+        .is_selected = false, .is_title = true, .show_cursor = false,
+        .have_icons = have_icons
+    };
+    callback_draw_item(&list_info);
 
     return true;
 }
@@ -134,23 +197,31 @@ void list_draw(struct screen *display, struct gui_synclist *list)
 {
     int start, end, item_offset, i;
     const int screen = display->screen_type;
+    list_draw_item *callback_draw_item;
+
     const int list_start_item = list->start_item[screen];
-    const bool scrollbar_in_left = (global_settings.scrollbar == SCROLLBAR_LEFT);
-    const bool scrollbar_in_right = (global_settings.scrollbar == SCROLLBAR_RIGHT);
-    const bool show_cursor = !global_settings.cursor_style &&
-                        list->show_selection_marker;
-    const bool have_icons = global_settings.show_icons && list->callback_get_item_icon;
+    const bool scrollbar_in_left = (list->scrollbar == SCROLLBAR_LEFT);
+    const bool scrollbar_in_right = (list->scrollbar == SCROLLBAR_RIGHT);
+    const bool show_cursor = (list->cursor_style == SYNCLIST_CURSOR_NOSTYLE);
+    const bool have_icons = list->callback_get_item_icon && list->show_icons;
+
     struct viewport *parent = (list->parent[screen]);
     struct line_desc linedes = LINE_DESC_DEFINIT;
     bool show_title;
     struct viewport *list_text_vp = &list_text[screen];
     int indent = 0;
 
-    display->set_viewport(parent);
+    if (list->callback_draw_item != NULL)
+        callback_draw_item = list->callback_draw_item;
+    else
+        callback_draw_item = _default_listdraw_fn;
+
+    struct viewport * last_vp = display->set_viewport(parent);
     display->clear_viewport();
-    display->scroll_stop_viewport(list_text_vp);
+    if (!list->scroll_all)
+        display->scroll_stop_viewport(list_text_vp);
     *list_text_vp = *parent;
-    if ((show_title = draw_title(display, list)))
+    if ((show_title = draw_title(display, list, callback_draw_item)))
     {
         int title_height = title_text[screen].height;
         list_text_vp->y += title_height;
@@ -170,12 +241,15 @@ void list_draw(struct screen *display, struct gui_synclist *list)
     end = start + nb_lines;
 
 #ifdef HAVE_TOUCHSCREEN
-    if (list->selected_item == 0 || (list->nb_items < nb_lines))
-        y_offset = 0; /* reset in case it's a new list */
+    /* y_pos needs to be clamped now since it can overflow the maximum
+     * in some cases, and we have no easy way to prevent this beforehand */
+    int max_y_pos = list->nb_items * linedes.height - list_text[screen].height;
+    if (max_y_pos > 0 && list->y_pos > max_y_pos)
+        list->y_pos = max_y_pos;
 
-    int draw_offset = y_offset;
+    int draw_offset = list_start_item * linedes.height - list->y_pos;
     /* draw some extra items to not have empty lines at the top and bottom */
-    if (y_offset > 0)
+    if (draw_offset > 0)
     {
         /* make it negative for more consistent apparence when switching
          * directions */
@@ -183,31 +257,56 @@ void list_draw(struct screen *display, struct gui_synclist *list)
         if (start > 0)
             start--;
     }
-    else if (y_offset < 0)
-        end++;
+    else if (draw_offset < 0) {
+        if(end < list->nb_items)
+            end++;
+    }
+
+    /* If the viewport is not an exact multiple of the line height, then
+     * there will be space for one more partial line. */
+    int spare_space = list_text_vp->height - linedes.height * nb_lines;
+    if(nb_lines < list->nb_items && spare_space > 0 && end < list->nb_items)
+        if(end < list->nb_items)
+            end++;
 #else
     #define draw_offset 0
 #endif
 
     /* draw the scrollbar if its needed */
-    if (global_settings.scrollbar != SCROLLBAR_OFF)
+    if (list->scrollbar != SCROLLBAR_OFF)
     {
         /* if the scrollbar is shown the text viewport needs to shrink */
         if (nb_lines < list->nb_items)
         {
             struct viewport vp = *list_text_vp;
             vp.width = SCROLLBAR_WIDTH;
+#ifndef HAVE_TOUCHSCREEN
+            /* touchscreens must use full viewport height
+             * due to pixelwise rendering */
             vp.height = linedes.height * nb_lines;
+#endif
             list_text_vp->width -= SCROLLBAR_WIDTH;
             if (scrollbar_in_right)
                 vp.x += list_text_vp->width;
             else /* left */
                 list_text_vp->x += SCROLLBAR_WIDTH;
-            display->set_viewport(&vp);
+            struct viewport *last = display->set_viewport(&vp);
+
+#ifndef HAVE_TOUCHSCREEN
+            /* button targets go itemwise */
+            int scrollbar_items = list->nb_items;
+            int scrollbar_min = list_start_item;
+            int scrollbar_max = list_start_item + nb_lines;
+#else
+            /* touchscreens use pixelwise scrolling */
+            int scrollbar_items = list->nb_items * linedes.height;
+            int scrollbar_min = list->y_pos;
+            int scrollbar_max = list->y_pos + list_text_vp->height;
+#endif
             gui_scrollbar_draw(display,
                     (scrollbar_in_left? 0: 1), 0, SCROLLBAR_WIDTH-1, vp.height,
-                    list->nb_items, list_start_item, list_start_item + nb_lines,
-                    VERTICAL);
+                    scrollbar_items, scrollbar_min, scrollbar_max, VERTICAL);
+            display->set_viewport(last);
         }
         /* shift everything a bit in relation to the title */
         else if (!VP_IS_RTL(list_text_vp) && scrollbar_in_left)
@@ -216,23 +315,35 @@ void list_draw(struct screen *display, struct gui_synclist *list)
             indent += SCROLLBAR_WIDTH;
     }
 
+    display->set_viewport(list_text_vp);
+    int icon_w = list_icon_width(screen);
+    int character_width = display->getcharwidth();
+
+    struct list_putlineinfo_t list_info =
+    {
+        .x = 0, .y = 0, .vp = list_text_vp, .list = list,
+        .icon_width = icon_w, .is_title = false, .show_cursor = show_cursor,
+        .have_icons = have_icons, .linedes = &linedes, .display = display
+    };
+
     for (i=start; i<end && i<list->nb_items; i++)
     {
         /* do the text */
         enum themable_icons icon;
         unsigned const char *s;
-        char entry_buffer[MAX_PATH];
+        extern char simplelist_buffer[SIMPLELIST_MAX_LINES * SIMPLELIST_MAX_LINELENGTH];
+        /*char entry_buffer[MAX_PATH]; use the buffer from gui/list.c instead */
         unsigned char *entry_name;
-        int text_pos = 0;
         int line = i - start;
         int line_indent = 0;
         int style = STYLE_DEFAULT;
         bool is_selected = false;
-        icon = list->callback_get_item_icon ?
-                    list->callback_get_item_icon(i, list->data) : Icon_NOICON;
-        s = list->callback_get_item_name(i, list->data, entry_buffer,
-                                         sizeof(entry_buffer));
-        entry_name = P2STR(s);
+        s = list->callback_get_item_name(i, list->data, simplelist_buffer,
+                                         sizeof(simplelist_buffer));
+        if (P2ID((unsigned char *)s) > VOICEONLY_DELIMITER)
+            entry_name = "";
+        else
+            entry_name = P2STR(s);
 
         while (*entry_name == '\t')
         {
@@ -241,36 +352,45 @@ void list_draw(struct screen *display, struct gui_synclist *list)
         }
         if (line_indent)
         {
-            if (global_settings.show_icons)
-                line_indent *= list_icon_width(screen);
+            if (list->show_icons)
+                line_indent *= icon_w;
             else
-                line_indent *= display->getcharwidth();
+                line_indent *= character_width;
         }
         line_indent += indent;
 
-        display->set_viewport(list_text_vp);
         /* position the string at the correct offset place */
         int item_width,h;
         display->getstringsize(entry_name, &item_width, &h);
-        item_offset = gui_list_get_item_offset(list, item_width, text_pos,
+        item_offset = gui_list_get_item_offset(list, item_width, indent + (list->show_icons ? icon_w : 0),
                 display, list_text_vp);
 
         /* draw the selected line */
         if(
 #ifdef HAVE_TOUCHSCREEN
             /* don't draw it during scrolling */
-            !hide_selection &&
+            list->scroll_mode == SCROLL_NONE &&
 #endif
                 i >= list->selected_item
-                && i <  list->selected_item + list->selected_size
-                && list->show_selection_marker)
+                && i <  list->selected_item + list->selected_size)
         {/* The selected item must be displayed scrolling */
-            if (global_settings.cursor_style == 1
+#ifdef HAVE_LCD_COLOR
+            if (list->selection_color)
+            {
+                /* Display gradient line selector */
+                style = STYLE_GRADIENT;
+                linedes.text_color = list->selection_color->text_color;
+                linedes.line_color = list->selection_color->line_color;
+                linedes.line_end_color = list->selection_color->line_end_color;
+            }
+            else
+#endif
+            if (list->cursor_style == SYNCLIST_CURSOR_INVERT
 #ifdef HAVE_REMOTE_LCD
                     /* the global_settings.cursor_style check is here to make
                     * sure if they want the cursor instead of bar it will work
                     */
-                    || (display->depth < 16 && global_settings.cursor_style)
+                    || (display->depth < 16 && list->cursor_style)
 #endif
             )
             {
@@ -278,14 +398,14 @@ void list_draw(struct screen *display, struct gui_synclist *list)
                 style = STYLE_INVERT;
             }
 #ifdef HAVE_LCD_COLOR
-            else if (global_settings.cursor_style == 2)
+            else if (list->cursor_style == SYNCLIST_CURSOR_COLOR)
             {
                 /* Display colour line selector */
                 style = STYLE_COLORBAR;
                 linedes.text_color = global_settings.lst_color;
                 linedes.line_color = global_settings.lss_color;
             }
-            else if (global_settings.cursor_style == 3)
+            else if (list->cursor_style == SYNCLIST_CURSOR_GRADIENT)
             {
                 /* Display gradient line selector */
                 style = STYLE_GRADIENT;
@@ -309,73 +429,94 @@ void list_draw(struct screen *display, struct gui_synclist *list)
             }
         }
 #endif
-
         linedes.style = style;
-        linedes.scroll = is_selected ?: list->scroll_all;
+        linedes.scroll = is_selected ? true : list->scroll_all;
         linedes.line = i % list->selected_size;
+        icon = list->callback_get_item_icon ?
+                    list->callback_get_item_icon(i, list->data) : Icon_NOICON;
 
-        /* the list can have both, one of or neither of cursor and item icons,
-         * if both don't apply icon padding twice between the icons */
-        if (show_cursor && have_icons)
-            put_line(display, 0, line * linedes.height + draw_offset,
-                    &linedes, "$*s$"ICON_PADDING_S"I$i$"ICON_PADDING_S"s$*t",
-                    line_indent, is_selected ? Icon_Cursor : Icon_NOICON,
-                    icon, item_offset, entry_name);
-        else if (show_cursor || have_icons)
-            put_line(display, 0, line * linedes.height + draw_offset,
-                    &linedes, "$*s$"ICON_PADDING_S"I$*t", line_indent,
-                    show_cursor ? (is_selected ? Icon_Cursor:Icon_NOICON):icon,
-                    item_offset, entry_name);
-        else
-            put_line(display, 0, line * linedes.height + draw_offset,
-                    &linedes, "$*s$*t", line_indent, item_offset, entry_name);
+
+        list_info.y = line * linedes.height + draw_offset;
+        list_info.is_selected = is_selected;
+        list_info.item_indent = line_indent;
+        list_info.line = i;
+        list_info.icon = icon;
+        list_info.dsp_text = entry_name;
+        list_info.item_offset = item_offset;
+
+        callback_draw_item(&list_info);
     }
-    display->set_viewport(parent);
-    display->update_viewport();
-    display->set_viewport(NULL);
+    display->set_viewport(last_vp);
 }
 
 #if defined(HAVE_TOUCHSCREEN)
 /* This needs to be fixed if we ever get more than 1 touchscreen on a target. */
 
-/* difference in pixels between draws, above it means enough to start scrolling */
-#define SCROLL_BEGIN_THRESHOLD 3 
-
-static enum {
-    SCROLL_NONE,            /* no scrolling */
-    SCROLL_BAR,             /* scroll by using the scrollbar */
-    SCROLL_SWIPE,           /* scroll by wiping over the screen */
-    SCROLL_KINETIC,         /* state after releasing swipe */
-} scroll_mode;
-
-static int scrollbar_scroll(struct gui_synclist * gui_list,
-                                              int y)
+static void do_touch_scroll(struct gui_synclist *gui_list, int new_y_pos)
 {
-    const int screen = screens[SCREEN_MAIN].screen_type;
+    if (new_y_pos < 0)
+        new_y_pos = 0;
+
+    int line_height = gui_list->line_height[SCREEN_MAIN];
+    int new_start = new_y_pos / line_height;
+    int nb_lines = list_get_nb_lines(gui_list, SCREEN_MAIN);
+    if (new_start > gui_list->nb_items - nb_lines)
+    {
+        new_start = gui_list->nb_items - nb_lines;
+        new_y_pos = new_start * line_height;
+    }
+
+    int new_item = new_start + nb_lines/2;
+    if (gui_list->selected_size > 1)
+        new_item -= new_item % gui_list->selected_size;
+
+    gui_list->selected_item = new_item;
+    gui_list->start_item[SCREEN_MAIN] = new_start;
+    gui_list->y_pos = new_y_pos;
+}
+
+/* Handle touch scrolling using the scrollbar. Pass the screen y-coordinate
+ * of the current touch position. */
+static int scrollbar_scroll(struct gui_synclist *gui_list, int y)
+{
+    const enum screen_type screen = SCREEN_MAIN;
     const int nb_lines = list_get_nb_lines(gui_list, screen);
 
-    if (nb_lines <  gui_list->nb_items)
+    if (nb_lines < gui_list->nb_items)
     {
-        /* scrollbar scrolling is still line based */
-        y_offset = 0;
-        int scrollbar_size = nb_lines*gui_list->line_height[screen];
-        int actual_y = y - list_text[screen].y;
+        const int line_height = gui_list->line_height[screen];
+        int bar_height = list_text[screen].height;
+        int bar_y = y - list_text[screen].y;
 
-        int new_selection = (actual_y * gui_list->nb_items)
-                / scrollbar_size;
+        if (bar_y < 0)
+            bar_y = 0;
+        else if(bar_y >= bar_height)
+            bar_y = bar_height - 1;
 
-        int start_item = new_selection - nb_lines/2;
-        if(start_item < 0)
-            start_item = 0;
-        else if(start_item > gui_list->nb_items - nb_lines)
-            start_item = gui_list->nb_items - nb_lines;
+        int new_y_pos = (bar_y * gui_list->nb_items * line_height) / bar_height;
+        new_y_pos -= (nb_lines * line_height) / 2;
 
-        gui_list->start_item[screen] = start_item;
+        do_touch_scroll(gui_list, new_y_pos);
 
         return ACTION_REDRAW;
     }
 
     return ACTION_NONE;
+}
+
+/* Handle swipe scrolling on a list. 'delta' is the distance to scroll
+ * relative to gui_list->scroll_base_y, which should be set up at the
+ * beginning of scrolling. */
+static int swipe_scroll(struct gui_synclist *gui_list, int delta)
+{
+    /* nothing to do if the list does not scroll */
+    const int nb_lines = list_get_nb_lines(gui_list, SCREEN_MAIN);
+    if (nb_lines >= gui_list->nb_items)
+        return ACTION_NONE;
+
+    do_touch_scroll(gui_list, gui_list->scroll_base_y - delta);
+
+    return ACTION_REDRAW;
 }
 
 /* kinetic scrolling, based on
@@ -399,214 +540,188 @@ static int scrollbar_scroll(struct gui_synclist * gui_list,
  * relatively accurate
  */
 
-
 #define SIGN(a) ((a) < 0 ? -1 : 1)
-/* these could possibly be configurable */
-/* the lower the smoother */
 #define RELOAD_INTERVAL (HZ/25)
-/* the higher the earler the list stops */
-#define DECELERATION (1000*RELOAD_INTERVAL/HZ)
+#define RELOAD_INTERVAL_FP ((RELOAD_INTERVAL << LIST_KINETIC_FRACBITS) / HZ)
 
-/* this array holds data to compute the initial velocity v0 */
-static struct kinetic_info {
-    int difference;
-    long ticks;
-} kinetic_data[4];
-static size_t cur_idx;
+struct kinetic_cb_data {
+    struct gui_synclist *list;
+    long velocity;
+    long distance;
+    long scroll_duration;
+    long press_duration;
+};
 
-static struct cb_data {
-    struct gui_synclist *list;  /* current list */
-    int velocity;               /* in pixel/s */
-} cb_data;
+struct kinetic {
+    /* callback for performing the scroll animation */
+    struct kinetic_cb_data cb_data;
+    struct timeout tmo;
+};
 
-/* data member points to the above struct */
-static struct timeout kinetic_tmo;
-
-static bool is_kinetic_over(void)
-{
-    return !cb_data.velocity && (scroll_mode == SCROLL_KINETIC);
-}
+static struct kinetic kinetic;
+static struct gesture_vel list_gvel;
 
 /*
- * collect data about how fast the list is moved in order to compute
- * the initial velocity from it later */
-static void kinetic_stats_collect(const int difference)
+ * NOTE: defaults were chosen for the Shanling Q1, and may need
+ *       tuning for other devices
+ */
+
+const struct list_kinetic_scroll_settings list_kinetic_scroll_accel_default = {
+    .a0 = 200 << LIST_KINETIC_FRACBITS,         /* 200.0 */
+    .a1 = (6 << LIST_KINETIC_FRACBITS) / 5,     /* 1.2 */
+};
+
+const struct list_kinetic_scroll_settings list_kinetic_scroll_brake_default = {
+    .a0 = 200 << LIST_KINETIC_FRACBITS,         /* 200.0 */
+    .a1 = (1 << LIST_KINETIC_FRACBITS) / 2,     /* 0.5 */
+};
+
+const struct list_kinetic_scroll_settings list_kinetic_scroll_decel_default = {
+    .a0 = 2000 << LIST_KINETIC_FRACBITS,        /* 2000.0 */
+    .a1 = (1 << LIST_KINETIC_FRACBITS) / 2,     /* 0.5 */
+    .delay = 125 * HZ / 1000,                   /* 125 ms */
+};
+
+const struct list_kinetic_scroll_settings list_kinetic_scroll_press_default = {
+    .a0 = 35000 << LIST_KINETIC_FRACBITS,       /* 35000.0 */
+    .a1 = 4 << LIST_KINETIC_FRACBITS,           /* 4.0 */
+    .delay = 250 * HZ / 1000,                   /* 250 ms */
+};
+
+static void kinetic_stop_scrolling(struct kinetic *k, struct gui_synclist *list)
 {
-    static long last_tick;
-    /* collect velocity statistics */
-    kinetic_data[cur_idx].difference = difference;
-    kinetic_data[cur_idx].ticks = current_tick - last_tick;
-
-    last_tick = current_tick;
-    cur_idx += 1;
-    if (cur_idx >= ARRAYLEN(kinetic_data))
-        cur_idx = 0; /* rewind the index */
-}
-
-/*
- * resets the statistic */
-static void kinetic_stats_reset(void)
-{
-    memset(kinetic_data, 0, sizeof(kinetic_data));
-    cur_idx = 0;
-}
-
-/* cancels all currently active kinetic scrolling */
-static void kinetic_force_stop(void)
-{
-    timeout_cancel(&kinetic_tmo);
-    kinetic_stats_reset();
-}
-
-/* helper for gui/list.c to cancel scrolling if a normal button event comes
- * through dpad or keyboard or whatever */
-void _gui_synclist_stop_kinetic_scrolling(void)
-{
-    y_offset = 0;
-    if (scroll_mode == SCROLL_KINETIC)
-        kinetic_force_stop();
-    scroll_mode = SCROLL_NONE;
-    hide_selection = false;
-}
-/*
- * returns false if scrolling should be stopped entirely
- *
- * otherwise it returns true even if it didn't actually scroll,
- * but scrolling mode shouldn't be changed
- **/
-
- 
-static int scroll_begin_threshold;
-static int threshold_accumulation;
-static bool swipe_scroll(struct gui_synclist * gui_list, int difference)
-{
-    /* fixme */
-    const enum screen_type screen = screens[SCREEN_MAIN].screen_type;
-    const int nb_lines = list_get_nb_lines(gui_list, screen);
-    const int line_height = gui_list->line_height[screen];
-
-    if (UNLIKELY(scroll_begin_threshold == 0))
-        scroll_begin_threshold = touchscreen_get_scroll_threshold();
-
-    /* make selecting items easier */
-    threshold_accumulation += abs(difference);
-    if (threshold_accumulation < scroll_begin_threshold && scroll_mode == SCROLL_NONE)
-        return false;
-
-    threshold_accumulation = 0;
-
-    /* does the list even scroll? if no, return but still show
-     * the caller that we would scroll */
-    if (nb_lines >= gui_list->nb_items)
-        return true;
-
-    const int old_start = gui_list->start_item[screen];
-    int new_start_item = -1;
-    int line_diff = 0;
-
-    /* don't scroll at the edges of the list */
-    if ((old_start == 0 && difference > 0)
-     || (old_start == (gui_list->nb_items - nb_lines) && difference < 0))
+    if (k->cb_data.list == list)
     {
-        y_offset = 0;
-        gui_list->start_item[screen] = old_start;
-        return scroll_mode != SCROLL_KINETIC; /* stop kinetic at the edges */
+        k->cb_data.list = NULL;
+        k->cb_data.velocity = 0;
+        k->cb_data.distance = 0;
+        timeout_cancel(&k->tmo);
     }
+}
 
-    /* add up y_offset over time and translate to lines
-     * if scrolled enough */
-    y_offset += difference;
-    if (abs(y_offset) > line_height)
+/* helper for gui/list.c to cancel scrolling if a normal button event comes */
+void _gui_synclist_stop_kinetic_scrolling(struct gui_synclist *list)
+{
+    if (list->scroll_mode == SCROLL_KINETIC)
     {
-        line_diff = y_offset/line_height;
-        y_offset -= line_diff * line_height;
+        kinetic_stop_scrolling(&kinetic, list);
+        list->scroll_mode = SCROLL_NONE;
     }
+}
 
-    if(line_diff != 0)
-    {
-        int selection_offset = gui_list->selected_item - old_start;
-        new_start_item = old_start - line_diff;
-        /* check if new_start_item is bigger than list item count */
-        if(new_start_item > gui_list->nb_items - nb_lines)
-            new_start_item = gui_list->nb_items - nb_lines;
-        /* set new_start_item to 0 if it's negative */
-        if(new_start_item < 0)
-            new_start_item = 0;
+static long kinetic_calc_accel(long input, long duration,
+                               const struct list_kinetic_scroll_settings *param)
+{
+    if (duration < param->delay)
+        return 0;
 
-        gui_list->start_item[screen] = new_start_item;
-        /* keep selected item in sync */
-        gui_list->selected_item = new_start_item + selection_offset;
-    }
+    long x1 = input < 0 ? -input : input;
+    long r = fp_mul(param->a1, x1, LIST_KINETIC_FRACBITS) +
+             param->a0 + (1 << (LIST_KINETIC_FRACBITS - 1));
 
-    return true;
+    return SIGN(input) * r;
 }
 
 static int kinetic_callback(struct timeout *tmo)
 {
-    /* cancel if screen was pressed */
-    if (scroll_mode != SCROLL_KINETIC)
+    struct kinetic_cb_data *data = (struct kinetic_cb_data*)tmo->data;
+    struct gui_synclist *list = data->list;
+    int pixel_diff, action;
+
+    /* deal with cancellation */
+    if (!list || list->scroll_mode != SCROLL_KINETIC)
         return 0;
 
-    struct cb_data *data = (struct cb_data*)tmo->data;
-    /* ds = v*dt */
-    int pixel_diff = data->velocity * RELOAD_INTERVAL / HZ;
-    /* remember signedness to detect stopping */
-    int old_sign = SIGN(data->velocity);
-    /* advance the list */
-    if (!swipe_scroll(data->list, pixel_diff))
+    long abs_vel = data->velocity < 0 ? -data->velocity : data->velocity;
+    long vel_sgn = SIGN(data->velocity);
+
+    data->distance += fp_mul(abs_vel, RELOAD_INTERVAL_FP, LIST_KINETIC_FRACBITS);
+    data->scroll_duration += RELOAD_INTERVAL;
+
+    pixel_diff = data->distance >> LIST_KINETIC_FRACBITS;
+    data->distance -= pixel_diff << LIST_KINETIC_FRACBITS;
+
+    action = swipe_scroll(list, pixel_diff * vel_sgn);
+    if (action == ACTION_REDRAW)
     {
-        /* nothing to scroll? */
+        /* force the list to redraw */
+        button_queue_post(BUTTON_REDRAW, 0);
+    }
+
+    /* calculate and apply deceleration */
+    long abs_decel = 0;
+    abs_decel += kinetic_calc_accel(abs_vel, data->scroll_duration,
+                                    &global_settings.kinetic_scroll_decel);
+    abs_decel += kinetic_calc_accel(abs_vel, data->press_duration,
+                                    &global_settings.kinetic_scroll_press);
+    abs_decel = fp_mul(abs_decel, RELOAD_INTERVAL_FP, LIST_KINETIC_FRACBITS);
+
+    /*
+     * Ensure velocity is smoothly reduced to zero to avoid jerky
+     * scrolling near the end of scrolling.
+     */
+    if (abs_vel < (3 << LIST_KINETIC_FRACBITS))
         data->velocity = 0;
-    }
+    else if (abs_vel < abs_decel)
+        data->velocity /= 3;
     else
-    {
-        /* decelerate by a fixed amount
-         * decrementing v0 over time by the deceleration is
-         * equivalent to computing v = a*t + v0 */
-        data->velocity -= SIGN(data->velocity)*DECELERATION;
-        if (SIGN(data->velocity) != old_sign)
-            data->velocity = 0;
-    }
+        data->velocity -= SIGN(data->velocity) * abs_decel;
 
-    /* let get_action() timeout, which loads to a
-     * gui_synclist_draw() call from the main thread */
-    queue_post(&button_queue, BUTTON_REDRAW, 0);
-    /* stop if the velocity hit or crossed zero */
-    if (!data->velocity)
+    /* stop scrolling if we didn't move, it means we hit the end */
+    if (list->y_pos == list->scroll_base_y && pixel_diff != 0)
+        data->velocity = 0;
+    else
+        /* update base y since our scroll distance doesn't accumulate. */
+        list->scroll_base_y = list->y_pos;
+
+    if (data->velocity == 0)
     {
-        kinetic_stats_reset();
+        list->scroll_mode = SCROLL_NONE;
         return 0;
     }
-    return RELOAD_INTERVAL; /* cancel or reload */
+
+    return RELOAD_INTERVAL;
 }
 
-/*
- * computes the initial velocity v0 and sets up the timer */
-static bool kinetic_setup_scroll(struct gui_synclist *list)
+/* Computes the initial velocity v0 and sets up the timer */
+static bool kinetic_start_scrolling(struct kinetic *k, struct gui_synclist *list)
 {
-    /* compute initial velocity */
-    int i, _i, v0, len = ARRAYLEN(kinetic_data);
-    for(i = 0, _i = 0, v0 = 0; i < len; i++)
-    {   /* in pixel/s */
-        if (kinetic_data[i].ticks > 0)
-        {
-            v0 += kinetic_data[i].difference*HZ/kinetic_data[i].ticks;
-            _i++;
-        }
-    }
-    if (_i > 0)
-        v0 /= _i;
-    else
-        v0 = 0;
+    int xvel, yvel;
+    gesture_vel_get(&list_gvel, &xvel, &yvel);
+    if (yvel == 0)
+        return false;
 
-    if (v0 != 0)
+    long yvel_fp = yvel << LIST_KINETIC_FRACBITS;
+    int vel_sgn = SIGN(k->cb_data.velocity);
+
+    if (list->scroll_mode == SCROLL_KINETIC)
     {
-        cb_data.list = list;
-        cb_data.velocity = v0;
-        timeout_register(&kinetic_tmo, kinetic_callback, RELOAD_INTERVAL, (intptr_t)&cb_data);
-        return true;
+        long accel;
+        if (SIGN(yvel) == vel_sgn)
+            accel = kinetic_calc_accel(k->cb_data.velocity, LONG_MAX,
+                                       &global_settings.kinetic_scroll_accel);
+        else
+            accel = -kinetic_calc_accel(k->cb_data.velocity, LONG_MAX,
+                                        &global_settings.kinetic_scroll_brake);
+
+        yvel_fp += accel;
     }
-    return false;
+
+    k->cb_data.list = list;
+    k->cb_data.velocity += yvel_fp;
+    /* also reset distance & scroll duration after a direction change */
+    if (list->scroll_mode != SCROLL_KINETIC ||
+        vel_sgn != SIGN(k->cb_data.velocity))
+    {
+        k->cb_data.distance = 0;
+        k->cb_data.scroll_duration = 0;
+    }
+
+    list->scroll_mode = SCROLL_KINETIC;
+    list->scroll_base_y = list->y_pos;
+    timeout_register(&k->tmo, kinetic_callback, RELOAD_INTERVAL,
+                     (intptr_t)&k->cb_data);
+    return true;
 }
 
 #define OUTSIDE    0
@@ -621,19 +736,21 @@ static bool kinetic_setup_scroll(struct gui_synclist *list)
 
 static int get_click_location(struct gui_synclist *list, int x, int y)
 {
-    int screen = SCREEN_MAIN;
-    struct viewport *parent, *title, *text;
+    const enum screen_type screen = SCREEN_MAIN;
     int retval = OUTSIDE;
 
-    parent = list->parent[screen];
+    struct viewport *parent = list->parent[screen];
+    struct viewport *text = &list_text[screen];
+    struct viewport *title = &title_text[screen];
+
     if (viewport_point_within_vp(parent, x, y))
     {
         /* see if the title was clicked */
-        title = &title_text[screen];
         if (viewport_point_within_vp(title, x, y))
             retval = TITLE_TEXT;
-        /* check the icon too */
-        if (list->title_icon != Icon_NOICON && global_settings.show_icons)
+
+        /* check the title icon */
+        if (list->title_icon != Icon_NOICON && list->show_icons)
         {
             int width = list_icon_width(screen);
             struct viewport vp = *title;
@@ -645,24 +762,31 @@ static int get_click_location(struct gui_synclist *list, int x, int y)
             if (viewport_point_within_vp(&vp, x, y))
                 retval = TITLE_ICON;
         }
-        /* check scrollbar. assume it's shown, if it isn't it will be handled
-         * later */
+
+        /* check scrollbar if shown */
         if (retval == OUTSIDE)
         {
             bool on_scrollbar_clicked;
-            int adj_x = x - parent->x;
-            switch (global_settings.scrollbar)
+            int adj_x = x - text->x;
+            switch (list->scrollbar)
             {
-                case SCROLLBAR_LEFT:
-                    on_scrollbar_clicked = adj_x <= SCROLLBAR_WIDTH; break;
-                case SCROLLBAR_RIGHT:
-                    on_scrollbar_clicked = adj_x > (title->x + title->width - SCROLLBAR_WIDTH); break;
+                case SCROLLBAR_OFF:
+                    /*fall-through*/
                 default:
-                    on_scrollbar_clicked = false; break;
+                    on_scrollbar_clicked = false;
+                    break;
+                case SCROLLBAR_LEFT:
+                    on_scrollbar_clicked = adj_x <= SCROLLBAR_WIDTH;
+                    break;
+                case SCROLLBAR_RIGHT:
+                    on_scrollbar_clicked = adj_x > (text->x + text->width - SCROLLBAR_WIDTH);
+                    break;
             }
             if (on_scrollbar_clicked)
                 retval = SCROLLBAR;
         }
+
+        /* check the text area */
         if (retval == OUTSIDE)
         {
             text = &list_text[screen];
@@ -675,167 +799,164 @@ static int get_click_location(struct gui_synclist *list, int x, int y)
     return retval;
 }
 
-unsigned gui_synclist_do_touchscreen(struct gui_synclist * list)
+
+static int list_do_flick(const struct gesture_event *gevent)
 {
-    enum screen_type screen;
-    struct viewport *parent;
-    short x, y;
-    int action, adj_x, adj_y, line, line_height, list_start_item;
-    bool recurse;
-    static bool initial_touch = true;
-    static int last_y;
-    
-    screen = SCREEN_MAIN;
-    parent = list->parent[screen];
-    line_height = list->line_height[screen];
-    list_start_item = list->start_item[screen];
-    /* start with getting the action code and finding the click location */
-    action = action_get_touchscreen_press(&x, &y);
-    adj_x = x - parent->x;
-    adj_y = y - parent->y;
+    if (!global_settings.touch_enable_flick_shortcuts)
+        return ACTION_NONE;
 
-
-    /* some defaults before running the state machine */
-    recurse = false;
-    hide_selection = false;
-
-    switch (scroll_mode)
+    switch (gesture_flick_get(gevent))
     {
-        case SCROLL_NONE:
+    case GESTURE_FLICK_TOP:
+        return ACTION_STD_QUICKSCREEN;
+    case GESTURE_FLICK_LEFT:
+        return ACTION_STD_CANCEL;
+    case GESTURE_FLICK_RIGHT:
+        return ACTION_TREE_WPS;
+    default:
+        return ACTION_NONE;
+    }
+}
+
+unsigned gui_synclist_do_touchscreen(struct gui_synclist *list)
+{
+    struct touchevent tevent;
+    struct gesture_event gevent;
+
+    action_get_touch_event(&tevent);
+    if (!action_gesture_get_event(&gevent))
+        return ACTION_NONE;
+
+    const enum screen_type screen = SCREEN_MAIN;
+    struct viewport *list_vp = list->parent[screen];
+    int adj_x = gevent.x - list_vp->x;
+    int adj_y = gevent.y - list_vp->y;
+    int line_height = list->line_height[screen];
+    int start_item = list->start_item[screen];
+    int start_y = start_item * line_height;
+    int action = ACTION_NONE;
+    int click_loc;
+
+    if (action_gesture_is_pressed())
+        kinetic.cb_data.press_duration = gevent.last_tick - gevent.start_tick;
+    else
+        kinetic.cb_data.press_duration = -1;
+
+    switch (gevent.id)
+    {
+    case GESTURE_NONE:
+        if (!action_gesture_is_pressed())
+            break;
+        /* fallthrough */
+
+    case GESTURE_TAP:
+    case GESTURE_LONG_PRESS:
+        /* In kinetic mode taps and presses only decelerate scrolling.
+         * User needs to wait until scrolling stops to select an item. */
+        if (list->scroll_mode == SCROLL_KINETIC)
         {
-            int click_loc;
-            if (initial_touch)
+            if (gevent.id != GESTURE_NONE)
+                gesture_vel_reset(&list_gvel);
+            break;
+        }
+
+        click_loc = get_click_location(list, gevent.x, gevent.y);
+        if (click_loc & LIST)
+        {
+            int line;
+            if(!skinlist_get_item(&screens[screen], list, adj_x, adj_y, &line))
             {
-                /* on the first touch last_y has to be reset to avoid
-                 * glitches with touches from long ago */
-                last_y = adj_y;
-                initial_touch = false;
+                line = (adj_y - (start_y - list->y_pos)) / line_height;
+                if (list_display_title(list, screen))
+                    line -= 1;
             }
 
-            line = 0; /* silence gcc 'used uninitialized' warning */
-            click_loc = get_click_location(list, x, y);
-            if (click_loc & LIST)
+            int new_item = start_item + line;
+            if (new_item < list->nb_items)
             {
-                if(!skinlist_get_item(&screens[screen], list, adj_x, adj_y, &line))
-                {
-                    /* selection needs to be corrected if items are only partially visible */
-                    line = (adj_y - y_offset) / line_height;
-                    if (list_display_title(list, screen))
-                        line -= 1; /* adjust for the list title */
-                }
-                if (line >= list->nb_items)
-                    return ACTION_NONE;
-                list->selected_item = list_start_item+line;
+                if (list->selected_size > 1)
+                    new_item -= new_item % list->selected_size;
 
+                list->selected_item = new_item;
                 gui_synclist_speak_item(list);
-            }
-            if (action == BUTTON_TOUCHSCREEN)
-            {
-                /* if not scrolling, the user is trying to select */
-                int diff = adj_y - last_y;
-                if ((click_loc & LIST) && swipe_scroll(list, diff))
-                    scroll_mode = SCROLL_SWIPE;
-                else if (click_loc & SCROLLBAR)
-                    scroll_mode = SCROLL_BAR;
-            }
-            else if (action == BUTTON_REPEAT)
-            {
-                if (click_loc & LIST)
-                {
-                    /* held a single line for a while, bring up the context menu */
-                    gui_synclist_select_item(list, list_start_item + line);
-                    /* don't sent context repeatedly */
-                    action_wait_for_release();
-                    initial_touch = true;
-                    return ACTION_STD_CONTEXT;
-                }
-            }
-            else if (action & BUTTON_REL)
-            {
-                initial_touch = true;
-                if (click_loc & LIST)
-                {   /* release on list item enters it */
-                    gui_synclist_select_item(list, list_start_item + line);
-                    return ACTION_STD_OK;
-                }
-                else if (click_loc & TITLE_TEXT)
-                {   /* clicking the title goes one level up (cancel) */
-                    return ACTION_STD_CANCEL;
-                }
-                else if (click_loc & TITLE_ICON)
-                {   /* clicking the title icon goes back to the root */
-                    return ACTION_STD_MENU;
-                }
-            }
-            break;
-        }
-        case SCROLL_SWIPE:
-        {
-            /* when swipe scrolling, we accept outside presses as well and
-             * grab the entire screen (i.e. click_loc does not matter) */
-            int diff = adj_y - last_y;
-            hide_selection = true;
-            kinetic_stats_collect(diff);
-            if (swipe_scroll(list, diff))
-            {
-                /* letting the pen go enters kinetic scrolling */
-                if ((action & BUTTON_REL))
-                {
-                    if (kinetic_setup_scroll(list))
-                    {
-                        hide_selection = true;
-                        scroll_mode = SCROLL_KINETIC;
-                    }
-                    else
-                        scroll_mode = SCROLL_NONE;
-                }
-            }
-            else if (action & BUTTON_REL)
-                scroll_mode = SCROLL_NONE;
 
-            if (scroll_mode == SCROLL_NONE)
-                initial_touch = true;
-            break;
-        }
-        case SCROLL_KINETIC:
-        {
-            /* during kinetic scrolling we need to handle cancellation.
-             * This state is actually only entered upon end of it as this
-             * function is not called during the animation. */
-            if (!is_kinetic_over())
-            {   /* a) the user touched the screen (manual cancellation) */
-                kinetic_force_stop();
-                if (get_click_location(list, x, y) & SCROLLBAR)
-                    scroll_mode = SCROLL_BAR;
+                if (gevent.id == GESTURE_TAP)
+                    action = ACTION_STD_OK;
+                else if (gevent.id == GESTURE_LONG_PRESS)
+                    action = ACTION_STD_CONTEXT;
                 else
-                    scroll_mode = SCROLL_SWIPE;
+                    action = ACTION_REDRAW;
             }
-            else
-            {   /* b) kinetic scrolling stopped on its own */
-                /* need to re-run this with SCROLL_NONE since otherwise
-                 * the next touch is not detected correctly */
-                scroll_mode = SCROLL_NONE;
-                recurse = true;
-            }
-            break;
         }
-        case SCROLL_BAR:
+        else if ((click_loc & TITLE) && gevent.id == GESTURE_TAP)
         {
-            hide_selection = true;
-            /* similarly to swipe scroll, using the scrollbar grabs
-             * focus so the click location is irrelevant */
-            scrollbar_scroll(list, adj_y);
-            if (action & BUTTON_REL)
-                scroll_mode = SCROLL_NONE;
+            if (click_loc & TITLE_TEXT)
+                action = ACTION_STD_CANCEL;
+            else if (click_loc & TITLE_ICON)
+                action = ACTION_STD_MENU;
+        }
+        else if (gevent.id != GESTURE_NONE && (click_loc & SCROLLBAR))
+        {
+            action = scrollbar_scroll(list, gevent.y);
+
+            /* allow long press to become a motion event */
+            if (gevent.id != GESTURE_TAP)
+                break;
+        }
+
+        if (action != ACTION_REDRAW)
+            gui_synclist_select_item(list, list->selected_item);
+        if (gevent.id != GESTURE_NONE)
+            action_gesture_reset();
+        break;
+
+    case GESTURE_DRAGSTART:
+        gesture_vel_reset(&list_gvel);
+        /* fallthrough */
+
+    case GESTURE_DRAG:
+        gesture_vel_process(&list_gvel, &tevent);
+
+        action = list_do_flick(&gevent);
+        if (action != ACTION_NONE)
+        {
+            action_gesture_reset();
             break;
         }
+
+        if (list->scroll_mode == SCROLL_NONE)
+        {
+            list->scroll_base_y = list->y_pos;
+            click_loc = get_click_location(list, gevent.ox, gevent.oy);
+
+            if (click_loc & SCROLLBAR)
+                list->scroll_mode = SCROLL_BAR;
+            else if (click_loc & LIST)
+                list->scroll_mode = SCROLL_SWIPE;
+        }
+
+        if (list->scroll_mode == SCROLL_BAR)
+            action = scrollbar_scroll(list, gevent.y);
+        else if (list->scroll_mode == SCROLL_SWIPE)
+            action = swipe_scroll(list, gevent.y - gevent.oy);
+        break;
+
+    case GESTURE_RELEASE:
+        if (list->scroll_mode == SCROLL_BAR)
+            list->scroll_mode = SCROLL_NONE;
+        else if(!kinetic_start_scrolling(&kinetic, list) &&
+                list->scroll_mode != SCROLL_KINETIC)
+            list->scroll_mode = SCROLL_NONE;
+
+        action_gesture_reset();
+        action = ACTION_REDRAW;
+        break;
+
+    default:
+        break;
     }
 
-    /* register y position unless forcefully reset */
-    if (!initial_touch)
-        last_y = adj_y;
-
-    return recurse ? gui_synclist_do_touchscreen(list) : ACTION_REDRAW;
+    return action;
 }
 
 #endif

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Michiel van der Kolk, Jens Arnold
  *
@@ -53,7 +52,7 @@ int my_close(int id);
 #endif
 
 #define lseek(a,b,c)       rb->lseek((a),(b),(c))
-#define filesize(a)        rb->filesize((a))
+#define ffilesize(a)       rb->ffilesize((a))
 #define read(a,b,c)        rb->read((a),(b),(c))
 #define write(a,b,c)       rb->write((a),(b),(c))
 #undef  strtok
@@ -76,6 +75,8 @@ int my_close(int id);
 #define strcmp(a,b)        rb->strcmp((a),(b))
 #undef  strncmp
 #define strncmp(a,b,c)     rb->strncmp((a),(b),(c))
+#undef  strncpy
+#define strncpy(a,b,c)     rb->strncpy((a),(b),(c))
 #undef  strchr
 #define strchr(a,b)        rb->strchr((a),(b))
 #undef  strrchr
@@ -87,6 +88,7 @@ int my_close(int id);
 #define srand(a)           rb->srand((a))
 #define rand()             rb->rand()
 #define atoi(a)            rb->atoi((a))
+#define strtol(a,b,c)      rb->strtol((a),(b),(c))
 #define strcat(a,b)        rb->strcat((a),(b))
 #define snprintf           rb->snprintf
 

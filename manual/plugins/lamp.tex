@@ -1,4 +1,3 @@
-% $Id$ %
 \subsection{Lamp}
 Lamp is a simple plugin to use your player as a lamp (flashlight, torch).
 You get an empty screen with maximum brightness.
@@ -28,6 +27,10 @@ You get an empty screen with maximum brightness.
     Toggle the button light
         \\
   }
-    \PluginCancel{} or \PluginExit
-    & Exit to menu\\
+    \nopt{IPOD_4G_PAD,IPOD_3G_PAD}{\PluginCancel{} or \PluginExit}
+    \opt{IPOD_4G_PAD,IPOD_3G_PAD}{\ButtonMenu}
+        &
+    \opt{HAVEREMOTEKEYMAP}{
+        & }
+    Exit to menu\\
 \end{btnmap}

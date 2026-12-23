@@ -5,7 +5,6 @@
 *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
 *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
 *                     \/            \/     \/    \/            \/
-* $Id$
 *
 * Additional LCD routines not present in the rockbox core
 * Drawing functions
@@ -24,7 +23,6 @@
 
 #include "plugin.h"
 
-#ifdef HAVE_LCD_BITMAP
 #include "xlcd.h"
 
 /* sort the given coordinates by increasing x value */
@@ -170,9 +168,109 @@ void xlcd_filltriangle_screen(struct screen* display,
         xlcd_filltriangle_vertical(display, x1, y1, x2, y2, x3, y3);
 }
 
-#if LCD_DEPTH >= 8 && LCD_DEPTH <= 16
+static void xlcd_fillcircle_horizontal(struct screen* display,
+                                       int cx, int cy, int radius)
+{
+    int d = 3 - (radius * 2);
+    int x = 0;
+    int y = radius;
+    while(x <= y)
+    {
+        display->hline(cx - x, cx + x, cy + y);
+        display->hline(cx - x, cx + x, cy - y);
+        display->hline(cx - y, cx + y, cy + x);
+        display->hline(cx - y, cx + y, cy - x);
+        if(d < 0)
+        {
+            d += (x * 4) + 6;
+        }
+        else
+        {
+            d += ((x - y) * 4) + 10;
+            --y;
+        }
+        ++x;
+    }
+}
 
-#ifdef HAVE_LCD_COLOR
+static void xlcd_fillcircle_vertical(struct screen* display,
+                                     int cx, int cy, int radius)
+{
+    int d = 3 - (radius * 2);
+    int x = 0;
+    int y = radius;
+    while(x <= y)
+    {
+        display->vline(cx + x, cy + y, cy - y);
+        display->vline(cx - x, cy + y, cy - y);
+        display->vline(cy + x, cx + y, cx - y);
+        display->vline(cy - x, cx + y, cx - y);
+        if(d < 0)
+        {
+            d += (x * 4) + 6;
+        }
+        else
+        {
+            d += ((x - y) * 4) + 10;
+            --y;
+        }
+        ++x;
+    }
+}
+
+void xlcd_fillcircle_screen(struct screen* display,
+                            int cx, int cy, int radius)
+{
+    if(display->pixel_format == HORIZONTAL_PACKING || display->depth >= 8)
+        xlcd_fillcircle_horizontal(display, cx, cy, radius);
+    else
+        xlcd_fillcircle_vertical(display, cx, cy, radius);
+}
+
+void xlcd_fillcircle(int cx, int cy, int radius)
+{
+    xlcd_fillcircle_screen(rb->screens[SCREEN_MAIN], cx, cy, radius);
+}
+
+void xlcd_drawcircle_screen(struct screen* display,
+                                   int cx, int cy, int radius)
+{
+    int d = 3 - (radius * 2);
+    int x = 0;
+    int y = radius;
+    while(x <= y)
+    {
+        display->drawpixel(cx + x, cy + y);
+        display->drawpixel(cx - x, cy + y);
+        display->drawpixel(cx + x, cy - y);
+        display->drawpixel(cx - x, cy - y);
+        display->drawpixel(cx + y, cy + x);
+        display->drawpixel(cx - y, cy + x);
+        display->drawpixel(cx + y, cy - x);
+        display->drawpixel(cx - y, cy - x);
+        if(d < 0)
+        {
+            d += (x * 4) + 6;
+        }
+        else
+        {
+            d += ((x - y) * 4) + 10;
+            --y;
+        }
+        ++x;
+    }
+}
+
+void xlcd_drawcircle(int cx, int cy, int radius)
+{
+    /* default is main screen */
+    xlcd_drawcircle_screen(rb->screens[SCREEN_MAIN], cx, cy, radius);
+}
+
+
+#if LCD_DEPTH >= 8 && LCD_DEPTH <= 16
+#if 0 /* unused functions, enable when needed */
+#if defined(HAVE_LCD_COLOR) && (LCD_DEPTH == 16)
 static const fb_data graylut[256] = {
 #if LCD_PIXELFORMAT == RGB565
     0x0000, 0x0000, 0x0000, 0x0020, 0x0020, 0x0821, 0x0821, 0x0841,
@@ -242,22 +340,23 @@ static const fb_data graylut[256] = {
     0xbef7, 0xdef7, 0xdef7, 0xdfff, 0xdfff, 0xffff, 0xffff, 0xffff
 #endif /* LCD_PIXELFORMAT */
 };
-#endif /* HAVE_LCD_COLOR */
+#endif /* HAVE_LCD_COLOR && LCD_DEPTH == 16 */
 
-/* unused functions, enable when needed */
-#if 0
 /* Draw a partial greyscale bitmap, canonical 8 bit format */
 void xlcd_gray_bitmap_part(const unsigned char *src, int src_x, int src_y,
                            int stride, int x, int y, int width, int height)
 {
+    size_t dst_stride;
+    fb_data *lcd_fb = get_framebuffer(NULL, &dst_stride);
+
     const unsigned char *src_end;
     fb_data *dst;
 
     /* nothing to draw? */
-    if ((width <= 0) || (height <= 0) || (x >= LCD_WIDTH) || (y >= LCD_HEIGHT) 
+    if ((width <= 0) || (height <= 0) || (x >= LCD_WIDTH) || (y >= LCD_HEIGHT)
         || (x + width <= 0) || (y + height <= 0))
         return;
-        
+
     /* clipping */
     if (x < 0)
     {
@@ -278,7 +377,7 @@ void xlcd_gray_bitmap_part(const unsigned char *src, int src_x, int src_y,
 
     src    += stride * src_y + src_x; /* move starting point */
     src_end = src + stride * height;
-    dst     = rb->lcd_framebuffer + LCD_WIDTH * y + x;
+    dst     = lcd_fb + dst_stride * y + x;
 
     do
     {
@@ -299,7 +398,7 @@ void xlcd_gray_bitmap_part(const unsigned char *src, int src_x, int src_y,
 #endif
 
         src +=  stride;
-        dst += LCD_WIDTH;
+        dst += dst_stride;
     }
     while (src < src_end);
 }
@@ -310,21 +409,24 @@ void xlcd_gray_bitmap(const unsigned char *src, int x, int y, int width,
 {
     xlcd_gray_bitmap_part(src, 0, 0, width, x, y, width, height);
 }
-#endif
+#endif // unused functions
 
 #ifdef HAVE_LCD_COLOR
 /* Draw a partial colour bitmap, canonical 24 bit RGB format */
 void xlcd_color_bitmap_part(const unsigned char *src, int src_x, int src_y,
                             int stride, int x, int y, int width, int height)
 {
+    size_t dst_stride;
+    fb_data *lcd_fb = get_framebuffer(NULL, &dst_stride);
+
     const unsigned char *src_end;
     fb_data *dst;
 
     /* nothing to draw? */
-    if ((width <= 0) || (height <= 0) || (x >= LCD_WIDTH) || (y >= LCD_HEIGHT) 
+    if ((width <= 0) || (height <= 0) || (x >= LCD_WIDTH) || (y >= LCD_HEIGHT)
         || (x + width <= 0) || (y + height <= 0))
         return;
-        
+
     /* clipping */
     if (x < 0)
     {
@@ -345,7 +447,7 @@ void xlcd_color_bitmap_part(const unsigned char *src, int src_x, int src_y,
 
     src    += 3 * (stride * src_y + src_x); /* move starting point */
     src_end = src + 3 * stride * height;
-    dst     = rb->lcd_framebuffer + LCD_WIDTH * y + x;
+    dst     = lcd_fb + dst_stride * y + x;
 
     do
     {
@@ -372,7 +474,7 @@ void xlcd_color_bitmap_part(const unsigned char *src, int src_x, int src_y,
         while (src_row < row_end);
 
         src +=  3 * stride;
-        dst += LCD_WIDTH;
+        dst += dst_stride;
     }
     while (src < src_end);
 }
@@ -386,5 +488,3 @@ void xlcd_color_bitmap(const unsigned char *src, int x, int y, int width,
 #endif /* HAVE_LCD_COLOR */
 
 #endif /* LCD_DEPTH >= 8 */
-
-#endif /* HAVE_LCD_BITMAP */

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2014 by Michael Sevakis
  *
@@ -27,10 +26,10 @@
 /* filesystem-win32.c contains some string functions that could be useful
  * elsewhere; just move them away to unicode.c or something if they prove
  * so. */
-size_t strlcpy_ucs2utf8(char *buffer, const unsigned short *ucs,
-                        size_t bufsize);
+size_t strlcpy_utf16utf8(char *buffer, const unsigned short *utf16,
+                         size_t bufsize);
 
-#define strlcpy_from_os strlcpy_ucs2utf8
+#define strlcpy_from_os strlcpy_utf16utf8
 #endif /* __MINGW32__ */
 
 #endif /* !OSFUNCTIONS_DECLARED */
@@ -50,12 +49,12 @@ size_t strlcpy_ucs2utf8(char *buffer, const unsigned short *ucs,
 
 #ifndef OSFUNCTIONS_DECLARED
 /* Wrap for off_t <=> long conversions */
-static inline off_t os_filesize_(int osfd)
+static inline off_t os_ffilesize_(int osfd)
     { return _filelength(osfd); }
 static inline int os_ftruncate_(int osfd, off_t length)
     { return _chsize(osfd, length); }
 
-#define os_filesize     os_filesize_
+#define os_ffilesize    os_ffilesize_
 #define os_ftruncate    os_ftruncate_
 #define os_fsync        _commit
 #define os_fstat        _fstat

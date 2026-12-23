@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2004 by Dave Hooper
  *
@@ -13,7 +12,7 @@
  * bottom of the COPYING file for details on this license.
  *
  * Original code from http://www.beermex.com/@spc/ihpfirm.src.zip
- * Details at http://www.rockbox.org/twiki/bin/view/Main/IriverToolsGuide
+ * Details at http://www.rockbox.org/wiki/IriverToolsGuide
  *
  ****************************************************************************/
 #include <stdio.h>
@@ -99,17 +98,19 @@ static FILE * openoutfile( const char * filename )
 int iriver_decode(const char *infile_name, const char *outfile_name, BOOL modify,
                   enum striptype stripmode )
 {
+    int rv = 0;
     FILE * infile = NULL;
     FILE * outfile = NULL;
     int i = -1;
     unsigned char headerdata[512];
-    unsigned long dwLength1, dwLength2, dwLength3, fp = 0;
+    unsigned int dwLength1, dwLength2, dwLength3, fp = 0;
+    unsigned int minsize, maxsize, sizes[2];
     unsigned char blockdata[16+16];
     unsigned char out[16];
     unsigned char newmunge;
     signed long lenread;
     int s = 0;
-    unsigned char * pChecksums, * ppChecksums = 0;
+    unsigned char * pChecksums = NULL, * ppChecksums = NULL;
     unsigned char ck;
 
     infile = openinfile(infile_name);
@@ -120,9 +121,8 @@ int iriver_decode(const char *infile_name, const char *outfile_name, BOOL modify
     {
         fprintf( stderr, "This doesn't look like a valid encrypted iHP "
                  "firmware - reason: header length\n" );
-        fclose(infile);
-        fclose(outfile);
-        return -1;
+        rv = -1;
+        goto bail;
     };
 
     i = testheader( headerdata );
@@ -130,9 +130,8 @@ int iriver_decode(const char *infile_name, const char *outfile_name, BOOL modify
     {
         fprintf( stderr, "This firmware is for an unknown model, or is not"
                  " a valid encrypted iHP firmware\n" );
-        fclose(infile);
-        fclose(outfile);
-        return -2;
+        rv = -2;
+        goto bail;
     };
     fprintf( stderr, "Model %s\n", models[ i ] );
 
@@ -143,20 +142,20 @@ int iriver_decode(const char *infile_name, const char *outfile_name, BOOL modify
     dwLength3 = headerdata[8] | (headerdata[9]<<8) |
         (headerdata[10]<<16) | (headerdata[11]<<24);
 
-    if( dwLength1 < firmware_minsize[ i ] ||
-        dwLength1 > firmware_maxsize[ i ] ||
-        dwLength2 < firmware_minsize[ i ] ||
-        dwLength2 > dwLength1 ||
+    if( dwLength2 > dwLength1 ||
         dwLength3 > dwLength1 ||
         dwLength2>>9 != dwLength3 ||
         dwLength2+dwLength3+512 != dwLength1 )
     {
         fprintf( stderr, "This doesn't look like a valid encrypted "
                  "iHP firmware - reason: file 'length' data\n" );
-        fclose(infile);
-        fclose(outfile);
-        return -3;
+        rv = -3;
+        goto bail;
     };
+
+    minsize = firmware_minsize[i];
+    maxsize = firmware_maxsize[i];
+    sizes[0] = sizes[1] = 0;
 
     pChecksums = ppChecksums = (unsigned char *)( malloc( dwLength3 ) );
 
@@ -183,6 +182,12 @@ int iriver_decode(const char *infile_name, const char *outfile_name, BOOL modify
             blockdata[i] = newmunge;
             ck += out[i];
         }
+
+        if (fp <= 32)
+            sizes[fp / 16 - 1] = (out[0] << 24) |
+                                 (out[1] << 16) |
+                                 (out[2] <<  8) |
+                                 (out[3] <<  0);
 
         if( fp > ESTF_SIZE || stripmode != STRIP_HEADER_CHECKSUM_ESTF )
         {
@@ -211,13 +216,23 @@ int iriver_decode(const char *infile_name, const char *outfile_name, BOOL modify
             s+=16;
     };
 
+    if( sizes[0] < minsize ||
+        sizes[1] < minsize ||
+        sizes[0] > maxsize ||
+        sizes[1] > maxsize )
+    {
+        fprintf( stderr, "This doesn't look like a valid encrypted "
+                 "iHP firmware - reason: ESTFBINR 'length' data\n" );
+        rv = -4;
+        goto bail;
+    };
+
     if( fp != dwLength2 )
     {
         fprintf( stderr, "This doesn't look like a valid encrypted "
                  "iHP firmware - reason: 'length2' mismatch\n" );
-        fclose(infile);
-        fclose(outfile);
-        return -4;
+        rv = -5;
+        goto bail;
     };
 
     fp = 0;
@@ -232,9 +247,8 @@ int iriver_decode(const char *infile_name, const char *outfile_name, BOOL modify
         {
             fprintf( stderr, "This doesn't look like a valid encrypted "
                      "iHP firmware - reason: Checksum mismatch!" );
-            fclose(infile);
-            fclose(outfile);
-            return -5;
+            rv = -6;
+            goto bail;
         };
         ppChecksums += lenread;
     };
@@ -243,9 +257,8 @@ int iriver_decode(const char *infile_name, const char *outfile_name, BOOL modify
     {
         fprintf( stderr, "This doesn't look like a valid encrypted "
                  "iHP firmware - reason: 'length3' mismatch\n" );
-        fclose(infile);
-        fclose(outfile);
-        return -6;
+        rv = -7;
+        goto bail;
     };
 
 
@@ -267,22 +280,30 @@ int iriver_decode(const char *infile_name, const char *outfile_name, BOOL modify
             break;
     };
 
-    return 0;
+bail:
+    if (infile != NULL)
+        fclose(infile);
+    if (outfile != NULL)
+        fclose(outfile);
+    free(pChecksums);
+    return rv;
 }
 
 int iriver_encode(const char *infile_name, const char *outfile_name, BOOL modify )
 {
+    int rv = 0;
     FILE * infile = NULL;
     FILE * outfile = NULL;
     int i = -1;
     unsigned char headerdata[512];
-    unsigned long dwLength1, dwLength2, dwLength3, fp = 0;
+    unsigned int dwLength1, dwLength2, dwLength3, fp = 0;
+    unsigned int minsize, maxsize, sizes[2];
     unsigned char blockdata[16+16];
     unsigned char out[16];
     unsigned char newmunge;
     signed long lenread;
     int s = 0;
-    unsigned char * pChecksums, * ppChecksums;
+    unsigned char * pChecksums = NULL, * ppChecksums = NULL;
     unsigned char ck;
 
     infile = openinfile(infile_name);
@@ -293,9 +314,8 @@ int iriver_encode(const char *infile_name, const char *outfile_name, BOOL modify
     {
         fprintf( stderr, "This doesn't look like a valid decoded "
                  "iHP firmware - reason: header length\n" );
-        fclose(infile);
-        fclose(outfile);
-        return -1;
+        rv = -1;
+        goto bail;
     };
 
     if( modify )
@@ -308,9 +328,8 @@ int iriver_encode(const char *infile_name, const char *outfile_name, BOOL modify
     {
         fprintf( stderr, "This firmware is for an unknown model, or is not"
                  " a valid decoded iHP firmware\n" );
-        fclose(infile);
-        fclose(outfile);
-        return -2;
+        rv = -2;
+        goto bail;
     };
     fprintf( stderr, "Model %s\n", models[ i ] );
 
@@ -321,19 +340,19 @@ int iriver_encode(const char *infile_name, const char *outfile_name, BOOL modify
     dwLength3 = headerdata[8] | (headerdata[9]<<8) |
         (headerdata[10]<<16) | (headerdata[11]<<24);
 
-    if( dwLength1 < firmware_minsize[i] ||
-        dwLength1 > firmware_maxsize[i] ||
-        dwLength2 < firmware_minsize[i] ||
-        dwLength2 > dwLength1 ||
+    if( dwLength2 > dwLength1 ||
         dwLength3 > dwLength1 ||
         dwLength2+dwLength3+512 != dwLength1 )
     {
         fprintf( stderr, "This doesn't look like a valid decoded iHP"
                  " firmware - reason: file 'length' data\n" );
-        fclose(infile);
-        fclose(outfile);
-        return -3;
+        rv = -3;
+        goto bail;
     };
+
+    minsize = firmware_minsize[i];
+    maxsize = firmware_maxsize[i];
+    sizes[0] = sizes[1] = 0;
 
     pChecksums = ppChecksums = (unsigned char *)( malloc( dwLength3 ) );
 
@@ -345,6 +364,13 @@ int iriver_encode(const char *infile_name, const char *outfile_name, BOOL modify
            ( lenread = fread( blockdata+16, 1, 16, infile ) ) == 16 )
     {
         fp += 16;
+
+        if (fp <= 32)
+            sizes[fp / 16 - 1] = (blockdata[28] << 24) |
+                                 (blockdata[29] << 16) |
+                                 (blockdata[30] <<  8) |
+                                 (blockdata[31] <<  0);
+
         for( i=0; i<16; ++i )
         {
             newmunge = blockdata[16+((12+i)&0xf)] ^ blockdata[i];
@@ -365,13 +391,23 @@ int iriver_encode(const char *infile_name, const char *outfile_name, BOOL modify
             s+=16;
     };
 
+    if( sizes[0] < minsize ||
+        sizes[1] < minsize ||
+        sizes[0] > maxsize ||
+        sizes[1] > maxsize )
+    {
+        fprintf( stderr, "This doesn't look like a valid decoded iHP"
+                 " firmware - reason: ESTFBINR 'length' data\n" );
+        rv = -4;
+        goto bail;
+    };
+
     if( fp != dwLength2 )
     {
         fprintf( stderr, "This doesn't look like a valid decoded "
                  "iHP firmware - reason: 'length1' mismatch\n" );
-        fclose(infile);
-        fclose(outfile);
-        return -4;
+        rv = -5;
+        goto bail;
     };
 
     /* write out remainder w/out applying descrambler */
@@ -390,14 +426,17 @@ int iriver_encode(const char *infile_name, const char *outfile_name, BOOL modify
     {
         fprintf( stderr, "This doesn't look like a valid decoded "
                  "iHP firmware - reason: 'length2' mismatch\n" );
-        fclose(infile);
-        fclose(outfile);
-        return -5;
+        rv = -6;
+        goto bail;
     };
 
     fprintf( stderr, "File encoded successfully and checksum table built!\n" );
 
-    fclose(infile);
-    fclose(outfile);
-    return 0;
+bail:
+    if (infile != NULL)
+        fclose(infile);
+    if (outfile != NULL)
+        fclose(outfile);
+    free(pChecksums);
+    return rv;
 }

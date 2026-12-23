@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2013 Amaury Pouly
  *
@@ -22,10 +21,6 @@
 #define ATA_TARGET_H
 
 #include "config.h"
-
-#ifdef BOOTLOADER
-#define ATA_DRIVER_CLOSE
-#endif
 
 #ifdef HAVE_ATA_DMA
 /* FIXME does this chips does MWDMA ? */

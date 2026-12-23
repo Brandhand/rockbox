@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 Björn Stenberg
  *
@@ -23,27 +22,35 @@
 
 #include "config.h"
 #include "timefuncs.h"
+#include "metadata.h"
+#ifndef WARBLE
+#include "playlist.h"
+#endif
 
 struct screen;
 
-#if CONFIG_CHARGING && !defined(HAVE_POWEROFF_WHILE_CHARGING) && defined(CPU_SH)
-int charging_screen(void);
-#endif
 #if CONFIG_CHARGING || defined(SIMULATOR)
 void charging_splash(void);
 #endif
 
-#if (CONFIG_STORAGE & STORAGE_MMC)
+#if CONFIG_STORAGE_HAS(MMC)
 int mmc_remove_request(void);
 #endif
 
 #if CONFIG_RTC
-bool set_time_screen(const char* title, struct tm *tm);
+bool set_time_screen(const char* title, struct tm *tm, bool set_date);
 #endif
 
-bool shutdown_screen(void);
-bool browse_id3(void);
-bool view_runtime(void);
+#ifndef WARBLE
+bool browse_id3_ex(struct mp3entry *id3, struct playlist_info *playlist,
+                int playlist_display_index, int playlist_amount,
+                struct tm *modified, int track_ct,
+                int (*view_text)(const char *title, const char *text));
+#endif
+bool browse_id3(struct mp3entry *id3, int playlist_display_index, int playlist_amount,
+                struct tm *modified, int track_ct,
+                int (*view_text)(const char *title, const char *text));
+int  view_runtime(void);
 
 #ifdef HAVE_TOUCHSCREEN
 int calibrate(void);

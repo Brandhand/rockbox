@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Ulf Ralberg
  *
@@ -41,7 +40,9 @@ struct regs
     void (*start)(void); /* Start function */
 };
 
+#ifndef PSP
 #define DEFAULT_STACK_SIZE 0x100 /* tiny, ignored anyway */
+#endif
 #else
 #include "asm/thread.h"
 #endif /* HAVE_SDL_THREADS */
@@ -127,12 +128,12 @@ struct thread_entry
     unsigned char priority;      /* Scheduled priority (higher of base or
                                     all threads blocked by this one) */
 #endif
-#ifndef HAVE_SDL_THREADS
-    unsigned short stack_size;   /* Size of stack in bytes */
-#endif
     unsigned char state;         /* Thread slot state (STATE_*) */
 #ifdef HAVE_SCHEDULER_BOOSTCTRL
     unsigned char cpu_boost;     /* CPU frequency boost flag */
+#endif
+#ifndef HAVE_SDL_THREADS
+    size_t stack_size;           /* Size of stack in bytes */
 #endif
 };
 
@@ -186,14 +187,21 @@ static FORCE_INLINE
 void format_thread_name(char *buf, size_t bufsize,
                         const struct thread_entry *thread);
 
+/* in IRAM (thread-common.c), declared so for targets that reach small data
+ * relative to $gp (MIPS -G) */
+#if NUM_CORES > 1
+extern struct core_entry * __cores[NUM_CORES] IBSS_ATTR;
+#else
+extern struct core_entry __cores[NUM_CORES] IBSS_ATTR;
+#endif
+extern struct thread_entry * __threads[MAXTHREADS] IBSS_ATTR;
+
 static FORCE_INLINE
     struct core_entry * __core_id_entry(unsigned int core)
 {
 #if NUM_CORES > 1
-    extern struct core_entry * __cores[NUM_CORES];
     return __cores[core];
 #else
-    extern struct core_entry __cores[NUM_CORES];
     return &__cores[core];
 #endif
 }
@@ -204,7 +212,6 @@ static FORCE_INLINE
 static FORCE_INLINE
     struct thread_entry * __thread_slot_entry(unsigned int slotnum)
 {
-    extern struct thread_entry * __threads[MAXTHREADS];
     return __threads[slotnum];
 }
 
@@ -322,7 +329,7 @@ static inline void rtr_queue_remove(struct __rtr_queue *rtrp,
     lldc_remove(rtrp, &thread->rtr);
 }
 
-#define TMO_NOT_QUEUED (NULL + 1)
+#define TMO_NOT_QUEUED ((struct __tmo_queue_node *)1)
 
 static inline bool tmo_is_queued(struct thread_entry *thread)
 {
@@ -417,6 +424,11 @@ static inline void blocker_splay_init(struct blocker_splay *blsplay)
     threadbit_clear(&blsplay->mask);
 #endif
     corelock_init(&blsplay->cl);
+}
+
+static inline long get_tmo_tick(struct thread_entry *thread)
+{
+    return thread->tmo_tick;
 }
 
 #endif /* THREAD_INTERNAL_H */

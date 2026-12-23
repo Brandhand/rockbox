@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (c) 2004,2005 by Marcoen Hirschberg
  *
@@ -27,14 +26,13 @@
  */
 #ifndef _RBUNICODE_H_
 #define _RBUNICODE_H_
- 
+
 #include "config.h"
+#include <stdbool.h>
 
 #define MASK   0xC0 /* 11000000 */
 #define COMP   0x80 /* 10x      */
 
-#ifdef HAVE_LCD_BITMAP
- 
 enum codepages {
     ISO_8859_1 = 0, /* Latin1 */
     ISO_8859_7,     /* Greek */
@@ -55,30 +53,18 @@ enum codepages {
     INIT_CODEPAGE = ISO_8859_1,
 };
 
-#else /* !HAVE_LCD_BITMAP, reduced support */
-
-enum codepages {
-    ISO_8859_1 = 0, /* Latin1 */
-    ISO_8859_7,     /* Greek */
-    WIN_1251,       /* Cyrillic */
-    ISO_8859_9,     /* Turkish */
-    ISO_8859_2,     /* Latin Extended */
-    WIN_1250,       /* Central European */
-    WIN_1252,       /* Western European */
-    UTF_8,          /* Unicode */
-    NUM_CODEPAGES,
-    INIT_CODEPAGE = ISO_8859_1,
-};
-
-#endif
-
 /* Encode a UCS value as UTF-8 and return a pointer after this UTF-8 char. */
 unsigned char* utf8encode(unsigned long ucs, unsigned char *utf8);
 unsigned char* iso_decode(const unsigned char *latin1, unsigned char *utf8, int cp, int count);
+unsigned char* iso_decode_ex(const unsigned char *iso, unsigned char *utf8, int cp, int count, int utf8_size);
+
 unsigned char* utf16LEdecode(const unsigned char *utf16, unsigned char *utf8, int count);
 unsigned char* utf16BEdecode(const unsigned char *utf16, unsigned char *utf8, int count);
+unsigned char* utf16decode(const unsigned char *utf16, unsigned char *utf8, int count, int utf8_size, bool le);
+bool utf16_has_bom(const unsigned char *utf16, bool *le);
+unsigned long utf16len_utf8(const unsigned char *utf8);
 unsigned long utf8length(const unsigned char *utf8);
-const unsigned char* utf8decode(const unsigned char *utf8, unsigned short *ucs);
+const unsigned char* utf8decode(const unsigned char *utf8, ucschar_t *ucs);
 void set_codepage(int cp);
 int get_codepage(void);
 int utf8seek(const unsigned char* utf8, int offset);
@@ -89,8 +75,9 @@ const char *get_current_codepage_name_linux(void);
 #endif
 #endif /* APPLICATION */
 
-#if 0 /* not needed just now */
-void unicode_init(void);
+#ifdef UTF8PROC_EXPORTS
+void utf8_normalize(char *string);
+void unicode_init(void) INIT_ATTR;
 #else
 #define unicode_init() do {} while (0)
 #endif

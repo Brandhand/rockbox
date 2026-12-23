@@ -1,3 +1,7 @@
+/* See https://rockchip.fr/Rockchip%20RK27xx%20TRM%20V1.1.pdf */
+#define CACHEALIGN_BITS 5
+#define CACHEALIGN_SIZE 32
+
 /* ARM part only for now */
 #define AHB_SRAM 0x00000000
 
@@ -8,7 +12,8 @@
 #define FLASH_BANK1 0x11000000
 
 #define USB_NUM_ENDPOINTS 16
-#define USB_DEVBSS_ATTR
+/* cache aligned */
+#define USB_DEVBSS_ATTR        __attribute__((aligned(CACHEALIGN_SIZE)))
 
 /* Timers */
 #define APB0_TIMER             (ARM_BUS0_BASE + 0x00000000)
@@ -210,7 +215,7 @@
 #define IOMUX_GPIO_A1          (0<<2)
 #define IOMUX_UART0_RXD        (2<<0)
 #define IOMUX_LCD_D16          (1<<0)
-#define IOMUX_GPIO_A0          (0<<0)                 
+#define IOMUX_GPIO_A0          (0<<0)
 
 #define SCU_IOMUXB_CON         (*(volatile unsigned long *)(APB0_SCU + 0x34))
 /* bits 31 - 23 reserved */
@@ -313,7 +318,7 @@
 #define SD_CLOCK_DIS           (1<<11)
 #define SD_CLOCK_EN            (0<<11)
 #define SD_DIV(x)              ((x)&0x7ff)
-                 
+
 #define SD_INT                 (*(volatile unsigned long *)(APB0_SD + 0x24))
 #define CMD_RES_STAT           (1<<6)
 #define DATA_XFER_STAT         (1<<5)
@@ -424,6 +429,8 @@
 #define GPIO_PECON             (*(volatile unsigned long *)(APB0_GPIO1 + 0x04))
 #define GPIO_PFDR              (*(volatile unsigned long *)(APB0_GPIO1 + 0x08))
 #define GPIO_PFCON             (*(volatile unsigned long *)(APB0_GPIO1 + 0x0C))
+/* undocumented, kept over a reset: the OF leaves its boot request here */
+#define GPIO1_BOOTMODE         (*(volatile unsigned long *)(APB0_GPIO1 + 0x1C))
 
 #define GPIO1_TEST             (*(volatile unsigned long *)(APB0_GPIO1 + 0x20))
 #define GPIO_IEE               (*(volatile unsigned long *)(APB0_GPIO1 + 0x24))
@@ -811,6 +818,7 @@
 #define RXVOIDINTEN            (1<<5)
 #define RXERRINTEN             (1<<6)
 #define RXACKINTEN             (1<<7)
+#define RXCFINTE               (1<<12)
 /* bits 31:8 reserved for EP0 */
 /* bits 31:14 reserved for others */
 
@@ -833,6 +841,7 @@
 #define TXERRINTEN             (1<<5)
 #define TXACKINTEN             (1<<6)
 #define TXDMADNEN              (1<<7) /* reserved for EP0 */
+#define TXCFINTE               (1<<12)
 /* bits 31:8 reserved */
 
 /* TXnBUF bits */
@@ -912,14 +921,35 @@
 #define FL_RST                 (1<<0)
 
 #define BCHCTL                 (*(volatile unsigned long *)(AHB0_NANDC + 0x0C))
-/* bit 13 is used but unknown */
+/* ECC strength select: clear = t=8, set = t=14. Both are m=13, poly 0x25af.
+ * The OF uses t=8 for the boot region and for Samsung media, t=14 for the
+ * data area on some devices. Established by decoding both modes against real
+ * media until the stored ECC bytes reproduced. */
+#define BCH_T14                (1<<13)
 /* bit 12 is used but unknown */
 #define BCH_WR                 (1<<1)
 #define BCH_RST                (1<<0)
 
 #define BCHST                  (*(volatile unsigned long *)(AHB0_NANDC + 0xD0))
-/* bit 2 ERR ?? */
-/* bit 0 ?? */
+/* Read once FLCTL reports FL_RDY for the sector:
+ *
+ *   bit 0     result valid
+ *   bit 2     error - UNCORRECTABLE when set together with bit 0
+ *   bits 6:3  number of corrected bit errors
+ *
+ * From the rk2705 NAND bootloader's ECC read loop:
+ *     tst r0,#1 ; tst r0,#4     both set -> sector is uncorrectable
+ *     lsl r0,#25 ; lsr r0,#28   -> (BCHST >> 3) & 0xf, corrected bits
+ *     cmp r0,#3                 >= 3 triggers a block refresh
+ * The threshold agrees with MlcRefreshHook in the Samsung OF's flash.o, i.e.
+ * two independent firmwares. */
+#define BCH_VALID              (1<<0)
+#define BCH_ERR                (1<<2)
+#define BCH_CORRECTED(st)      (((st) >> 3) & 0xf)
+#define BCH_UNCORRECTABLE(st)  \
+    (((st) & (BCH_VALID|BCH_ERR)) == (BCH_VALID|BCH_ERR))
+/* corrected-bit count at which the OF schedules a block refresh */
+#define BCH_REFRESH_THRESHOLD  3
 
 #define FLASH_DATA(n)          (*(volatile unsigned char *)(AHB0_NANDC + 0x200 + (n<<9)))
 #define FLASH_ADDR(n)          (*(volatile unsigned char *)(AHB0_NANDC + 0x204 + (n<<9)))
@@ -1062,10 +1092,10 @@
 #define CTLL_DINC_INC        (0<<7)
 #define CTLL_SRC_TR_WIDTH_32 (2<<4)
 #define CTLL_SRC_TR_WIDTH_16 (1<<4)
-#define CTLL_SRC_TR_WIDTH_8  (0<<4)     
+#define CTLL_SRC_TR_WIDTH_8  (0<<4)
 #define CTLL_DST_TR_WIDTH_32 (2<<1)
 #define CTLL_DST_TR_WIDTH_16 (1<<1)
-#define CTLL_DST_TR_WIDTH_8  (0<<1)     
+#define CTLL_DST_TR_WIDTH_8  (0<<1)
 #define CTLL_INT_EN          (1<<0)
 
 #define DWDMA_CTL_H(n)       (*(volatile unsigned long *)(AHB1_DWDMA + 0x1C + 0x58*n))
@@ -1159,3 +1189,5 @@
 
 /* Timer frequency */
 #define TIMER_FREQ 50000000
+
+#define HAVE_DBG_PORTS

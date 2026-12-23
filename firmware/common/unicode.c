@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (c) 2004,2005 by Marcoen Hirschberg
  *
@@ -44,6 +43,10 @@
 #define O_NOISODECODE 0
 #endif
 
+#ifdef UTF8PROC_EXPORTS
+#include "utf8proc.h"
+#endif
+
 #define getle16(p) (p[0] | (p[1] << 8))
 #define getbe16(p) ((p[0] << 8) | p[1])
 
@@ -59,8 +62,9 @@
 #define open_noiso_internal open
 #endif /* !APPLICATION */
 
-#if 0 /* not needed just now (will probably end up a spinlock) */
 #include "mutex.h"
+
+#if 0 /* not needed just now (will probably end up a spinlock) */
 static struct mutex cp_mutex SHAREDBSS_ATTR;
 #define cp_lock_init()   mutex_init(&cp_mutex)
 #define cp_lock_enter()  mutex_lock(&cp_mutex)
@@ -87,8 +91,6 @@ struct cp_info
     const char  *filename;
     const char  *name;
 };
-
-#ifdef HAVE_LCD_BITMAP
 
 #define MAX_CP_TABLE_SIZE  32768
 
@@ -118,27 +120,6 @@ static const struct cp_info cp_info[NUM_CODEPAGES+1] =
     [UTF_8]               = { CP_TID_NONE, NULL   , "UTF-8"       },
 };
 
-#else /* !HAVE_LCD_BITMAP, reduced support */
-
-#define MAX_CP_TABLE_SIZE  768
-
-#define CPF_ISOMINI "isomini.cp"
-
-static const struct cp_info cp_info[NUM_CODEPAGES+1] =
-{
-    [0 ... NUM_CODEPAGES] = { CP_TID_NONE, NULL       , "unknown"    },
-    [ISO_8859_1]          = { CP_TID_NONE, NULL       , "ISO-8859-1" },
-    [ISO_8859_7]          = { CP_TID_ISO , CPF_ISOMINI, "ISO-8859-7" },
-    [WIN_1251]            = { CP_TID_ISO , CPF_ISOMINI, "CP1251"     },
-    [ISO_8859_9]          = { CP_TID_ISO , CPF_ISOMINI, "ISO-8859-9" },
-    [ISO_8859_2]          = { CP_TID_ISO , CPF_ISOMINI, "ISO-8859-2" },
-    [WIN_1250]            = { CP_TID_ISO , CPF_ISOMINI, "CP1250"     },
-    [WIN_1252]            = { CP_TID_ISO , CPF_ISOMINI, "CP1252"     },
-    [UTF_8]               = { CP_TID_ISO , NULL       , "UTF-8"      },
-};
-
-#endif /* HAVE_LCD_BITMAP */
-
 static int default_cp = INIT_CODEPAGE;
 static int default_cp_tid = CP_TID_NONE;
 static int default_cp_handle = 0;
@@ -150,7 +131,7 @@ static int volatile cp_table_ref = 0;
 
 /* non-default codepage table buffer (cannot be bufalloced! playback itself
    may be making the load request) */
-static unsigned short codepage_table[MAX_CP_TABLE_SIZE+1];
+static unsigned short codepage_table[MAX_CP_TABLE_SIZE+1]; // XXX convert to ucschar_t if we ever need > 16bit mappings?
 
 #if defined(APPLICATION) && defined(__linux__)
 static const char * const name_codepages_linux[NUM_CODEPAGES+1] =
@@ -189,15 +170,23 @@ static unsigned short default_cp_table_buf[MAX_CP_TABLE_SIZE+1];
     default_cp_table_buf
 #define cp_table_free(handle) \
     do {} while (0)
-#define cp_table_alloc(filename, size, opsp) \
+#define cp_table_alloc(size, opsp) \
     ({ (void)(opsp); 1; })
+#define cp_table_pin(handle) \
+    do { (void)handle; } while(0)
+#define cp_table_unpin(handle) \
+    do { (void)handle; } while(0)
 #else
-#define cp_table_alloc(filename, size, opsp) \
-    core_alloc_ex((filename), (size), (opsp))
+#define cp_table_alloc(size, opsp) \
+    core_alloc_ex((size), (opsp))
 #define cp_table_free(handle) \
     core_free(handle)
 #define cp_table_get_data(handle) \
     core_get_data(handle)
+#define cp_table_pin(handle) \
+    core_pin(handle)
+#define cp_table_unpin(handle) \
+    core_unpin(handle)
 #endif
 
 static const unsigned char utf8comp[6] =
@@ -214,21 +203,8 @@ static inline void cptable_tohw16(uint16_t *buf, unsigned int count)
     (void)buf; (void)count;
 }
 
-static int move_callback(int handle, void *current, void *new)
-{
-    /* we don't keep a pointer but we have to stop it if this applies to a
-       buffer not yet swapped-in since it will likely be in use in an I/O
-       call */
-    return (handle != default_cp_handle || default_cp_table_ref != 0) ?
-                BUFLIB_CB_CANNOT_MOVE : BUFLIB_CB_OK;
-    (void)current; (void)new;
-}
-
 static int alloc_and_load_cp_table(int cp, void *buf)
 {
-    static struct buflib_callbacks ops =
-        { .move_callback = move_callback };
-
     /* alloc and read only if there is an associated file */
     const char *filename = cp_info[cp].filename;
     if (!filename)
@@ -245,19 +221,23 @@ static int alloc_and_load_cp_table(int cp, void *buf)
     if (fd < 0)
         return -1;
 
-    off_t size = filesize(fd);
+    off_t size = ffilesize(fd);
 
     if (size > 0 && size <= MAX_CP_TABLE_SIZE*2 &&
         !(size % (off_t)sizeof (uint16_t))) {
 
         /* if the buffer is provided, use that but don't alloc */
-        int handle = buf ? 0 : cp_table_alloc(filename, size, &ops);
-        if (handle > 0)
+        int handle = buf ? 0 : cp_table_alloc(size, NULL);
+        if (handle > 0) {
+            cp_table_pin(handle);
             buf = cp_table_get_data(handle);
+        }
 
         if (buf && read(fd, buf, size) == size) {
             close(fd);
             cptable_tohw16(buf, size / sizeof (uint16_t));
+            if (handle > 0)
+                cp_table_unpin(handle);
             return handle;
         }
 
@@ -269,8 +249,8 @@ static int alloc_and_load_cp_table(int cp, void *buf)
     return -1;
 }
 
-/* Encode a UCS value as UTF-8 and return a pointer after this UTF-8 char. */
-unsigned char* utf8encode(unsigned long ucs, unsigned char *utf8)
+/* returns number of additional bytes required in encoded string (bytes_count - 1) */
+static int utf8_ucs_get_extra_bytes_count(unsigned long ucs)
 {
     int tail = 0;
 
@@ -278,16 +258,37 @@ unsigned char* utf8encode(unsigned long ucs, unsigned char *utf8)
         while (ucs >> (5*tail + 6))
             tail++;
 
+    return tail;
+}
+
+static unsigned char * utf8encode_internal(unsigned long ucs, unsigned char *utf8, int tail)
+{
     *utf8++ = (ucs >> (6*tail)) | utf8comp[tail];
     while (tail--)
         *utf8++ = ((ucs >> (6*tail)) & (MASK ^ 0xFF)) | COMP;
-
     return utf8;
 }
 
+FORCE_INLINE static unsigned char* utf8encode_ex(unsigned long ucs, unsigned char *utf8, int* utf8_size)
+{
+    const int tail = utf8_ucs_get_extra_bytes_count(ucs);
+    *utf8_size -= tail + 1;
+    return  *utf8_size < 0 ? utf8 : utf8encode_internal(ucs, utf8, tail);
+}
+
+/* Encode a UCS value as UTF-8 and return a pointer after this UTF-8 char. */
+unsigned char* utf8encode(unsigned long ucs, unsigned char *utf8)
+{
+    return utf8encode_internal(ucs, utf8, utf8_ucs_get_extra_bytes_count(ucs));
+}
+
+unsigned char* iso_decode(const unsigned char *iso, unsigned char *utf8, int cp, int count)
+{
+    return iso_decode_ex(iso, utf8, cp, count, INT_MAX);
+}
+
 /* Recode an iso encoded string to UTF-8 */
-unsigned char* iso_decode(const unsigned char *iso, unsigned char *utf8,
-                          int cp, int count)
+unsigned char* iso_decode_ex(const unsigned char *iso, unsigned char *utf8, int cp, int count, int utf8_size)
 {
     uint16_t *table = NULL;
 
@@ -346,11 +347,14 @@ unsigned char* iso_decode(const unsigned char *iso, unsigned char *utf8,
 
     cp_lock_leave();
 
-    while (count--) {
-        unsigned short ucs, tmp;
+    while (count-- && utf8_size > 0) {
+        ucschar_t ucs, tmp;
 
         if (*iso < 128 || cp == UTF_8) /* Already UTF-8 */
+        {
             *utf8++ = *iso++;
+            --utf8_size;
+        }
 
         else {
             /* tid tells us which table to use and how */
@@ -368,14 +372,13 @@ unsigned char* iso_decode(const unsigned char *iso, unsigned char *utf8,
                     ucs = table[tmp];
                     break;
 
-#ifdef HAVE_LCD_BITMAP
                 case CP_TID_932: /* Japanese */
                     if (*iso > 0xA0 && *iso < 0xE0) {
                         tmp = *iso++ | (0xA100 - 0x8000);
                         ucs = table[tmp];
                         break;
                     }
-
+                    /* fallthrough */
                 case CP_TID_936: /* Simplified Chinese */
                 case CP_TID_949: /* Korean */
                 case CP_TID_950: /* Traditional Chinese */
@@ -392,7 +395,6 @@ unsigned char* iso_decode(const unsigned char *iso, unsigned char *utf8,
                     ucs = table[tmp];
                     count--;
                     break;
-#endif /* HAVE_LCD_BITMAP */
 
                 default:
                     ucs = *iso++;
@@ -401,7 +403,8 @@ unsigned char* iso_decode(const unsigned char *iso, unsigned char *utf8,
 
             if (ucs == 0) /* unknown char, use replacement char */
                 ucs = 0xfffd;
-            utf8 = utf8encode(ucs, utf8);
+
+            utf8 = utf8encode_ex(ucs, utf8, &utf8_size);
         }
     }
 
@@ -418,49 +421,65 @@ unsigned char* iso_decode(const unsigned char *iso, unsigned char *utf8,
     return utf8;
 }
 
-/* Recode a UTF-16 string with little-endian byte ordering to UTF-8 */
-unsigned char* utf16LEdecode(const unsigned char *utf16, unsigned char *utf8,
-        int count)
+unsigned char* utf16decode(const unsigned char *utf16, unsigned char *utf8,
+        int count, int utf8_size, bool le)
 {
+    // little-endian flag is used as significant byte index
+    if (le)
+        le = 1;
+
     unsigned long ucs;
 
-    while (count > 0) {
+    while (count > 0 && utf8_size > 0) {
         /* Check for a surrogate pair */
-        if (utf16[1] >= 0xD8 && utf16[1] < 0xE0) {
-            ucs = 0x10000 + ((utf16[0] << 10) | ((utf16[1] - 0xD8) << 18)
-                    | utf16[2] | ((utf16[3] - 0xDC) << 8));
+        if (*(utf16 + le) >= 0xD8 && *(utf16 + le) < 0xE0) {
+            ucs = 0x10000 + ((utf16[1 - le] << 10) | ((utf16[le] - 0xD8) << 18)
+                  | utf16[2 + (1 - le)] | ((utf16[2 + le] - 0xDC) << 8));
             utf16 += 4;
             count -= 2;
         } else {
-            ucs = getle16(utf16);
+            ucs = utf16[le] << 8 | utf16[1 - le];
             utf16 += 2;
             count -= 1;
         }
-        utf8 = utf8encode(ucs, utf8);
+        utf8 = utf8encode_ex(ucs, utf8, &utf8_size);
     }
     return utf8;
 }
 
 /* Recode a UTF-16 string with big-endian byte ordering to UTF-8 */
+unsigned char* utf16LEdecode(const unsigned char *utf16, unsigned char *utf8,
+        int count)
+{
+    return utf16decode(utf16, utf8, count, INT_MAX, true);
+}
+
 unsigned char* utf16BEdecode(const unsigned char *utf16, unsigned char *utf8,
         int count)
 {
-    unsigned long ucs;
+    return utf16decode(utf16, utf8, count, INT_MAX, false);
+}
 
-    while (count > 0) {
-        if (*utf16 >= 0xD8 && *utf16 < 0xE0) { /* Check for a surrogate pair */
-            ucs = 0x10000 + (((utf16[0] - 0xD8) << 18) | (utf16[1] << 10)
-                    | ((utf16[2] - 0xDC) << 8) | utf16[3]);
-            utf16 += 4;
-            count -= 2;
-        } else {
-            ucs = getbe16(utf16);
-            utf16 += 2;
-            count -= 1;
-        }
-        utf8 = utf8encode(ucs, utf8);
+bool utf16_has_bom(const unsigned char *utf16, bool *le)
+{
+    unsigned long ucs = utf16[0] << 8 | utf16[1];
+
+    if (ucs == 0xFEFF) /* Check for BOM */
+    {
+        *le  = false;
+        return true;
     }
-    return utf8;
+
+    if (ucs == 0xFFFE)
+    {
+        *le = true;
+        return true;
+    }
+
+    /* If there is no BOM let's try to guess it. If one of the bytes is 0x00, it is
+       probably the most significant one. */
+    *le = utf16[1] == 0;
+    return false;
 }
 
 #if 0 /* currently unused */
@@ -496,8 +515,25 @@ unsigned long utf8length(const unsigned char *utf8)
     return l;
 }
 
+/* Take a utf8 string and return the encoded length in utf16 code units */
+unsigned long utf16len_utf8(const unsigned char *utf8)
+{
+    ucschar_t cp;
+    unsigned long length = 0;
+    while (*utf8) {
+        utf8 = utf8decode(utf8, &cp);
+#ifdef UNICODE32
+        if (cp >= 0x10000)
+            length++;
+#endif
+        length++;
+    }
+
+    return length;
+}
+
 /* Decode 1 UTF-8 char and return a pointer to the next char. */
-const unsigned char* utf8decode(const unsigned char *utf8, unsigned short *ucs)
+const unsigned char* utf8decode(const unsigned char *utf8, ucschar_t *ucs)
 {
     unsigned char c = *utf8++;
     unsigned long code;
@@ -537,8 +573,16 @@ const unsigned char* utf8decode(const unsigned char *utf8, unsigned short *ucs)
         /* Invalid UTF-8 char */
         code = 0xfffd;
     }
-    /* currently we don't support chars above U-FFFF */
-    *ucs = (code < 0x10000) ? code : 0xfffd;
+
+#ifdef UNICODE32
+    if (code > 0x10ffff)
+        code = 0xfffd;
+#else
+    if (code > 0xffff)
+        code = 0xfffd;
+#endif
+
+    *ucs = code;
     return utf8;
 }
 
@@ -611,9 +655,32 @@ const char * get_codepage_name(int cp)
     return cp_info[cp].name;
 }
 
-#if 0 /* not needed just now */
+#ifdef UTF8PROC_EXPORTS
+static utf8proc_int32_t normbuf[2048];
+static struct mutex norm_mutex SHAREDBSS_ATTR;
+
+void utf8_normalize(char *string)
+{
+    utf8proc_ssize_t result, orig;
+
+    if (!string || !*string)
+         return;
+
+    mutex_lock(&norm_mutex);
+    orig = strlen(string);
+    result = utf8proc_decompose(string, 0, normbuf, sizeof(normbuf)/4 -1, UTF8PROC_NULLTERM);
+    if (result > 0) {
+        result = utf8proc_reencode(normbuf, result, UTF8PROC_NULLTERM|UTF8PROC_COMPOSE|UTF8PROC_STABLE);
+        if (result > 0 && result <= orig && strcmp((char*)normbuf, string))
+            strcpy(string, (char*)normbuf);
+    }
+    mutex_unlock(&norm_mutex);
+}
+
 void unicode_init(void)
 {
     cp_lock_init();
+    mutex_init(&norm_mutex);
 }
+
 #endif

@@ -8,26 +8,27 @@
 #
 
 # global CC options for all platforms
-CCOPTS="-W -Wall -Wundef -O -nostdlib -ffreestanding -Wstrict-prototypes -pipe -std=gnu99"
+CCOPTS="-W -Wall -Wextra -Wundef -Wno-format-security -Os -nostdlib -ffreestanding -Wstrict-prototypes -pipe -std=gnu11 -funit-at-a-time -fno-delete-null-pointer-checks -fno-strict-overflow -fno-common"
 
 # LD options for the core
 LDOPTS=""
 # LD options for the core + plugins
 GLOBAL_LDOPTS=""
+LDMAP_OPT="-Map"
 
 extradefines=""
 use_logf="#undef ROCKBOX_HAS_LOGF"
 use_bootchart="#undef DO_BOOTCHART"
 use_logf_serial="#undef LOGF_SERIAL"
 
-scriptver=`echo '$Revision$' | sed -e 's:\\$::g' -e 's/Revision: //'`
-
 rbdir="/.rockbox"
 bindir=
 libdir=
 sharedir=
-
+sdl_config=sdl2-config
+arm_thumb_boot=
 thread_support="ASSEMBLER_THREADS"
+sysfont="08-Schumacher-Clean"
 app_lcd_width=
 app_lcd_height=
 app_lcd_orientation=
@@ -51,14 +52,20 @@ input() {
 
 prefixtools () {
  prefix="$1"
+ if [ -n "$ARG_COMPILER_PREFIX" ]; then
+  echo "WARNING: asked to override target toolchain $1 with $ARG_COMPILER_PREFIX"
+  echo "WARNING: overriding the toolchain means you are running an untested configuration"
+  echo "WARNING: you build might be broken because of that"
+  prefix="$ARG_COMPILER_PREFIX"
+ fi
  CC=${prefix}gcc
  CPP=${prefix}cpp
  WINDRES=${prefix}windres
  DLLTOOL=${prefix}dlltool
  DLLWRAP=${prefix}dllwrap
- RANLIB=${prefix}ranlib
+ RANLIB=${prefix}gcc-ranlib
  LD=${prefix}ld
- AR=${prefix}ar
+ AR=${prefix}gcc-ar
  AS=${prefix}as
  OC=${prefix}objcopy
 }
@@ -127,9 +134,28 @@ app_set_lcd_size () {
     app_lcd_height="#define LCD_HEIGHT $app_lcd_height"
 }
 
+# RBVP targets: LCD size and format options, shared by every architecture.
+rbvp_lcd_options () {
+  app_set_lcd_size 320 240
+  case "${ARG_LCDFORMAT:-rgb565}" in
+    rgb565)          rbvp_format=RGB565;               rbvp_depth=16; bmp2rb_format=4 ;;
+    rgb565swapped)   rbvp_format=RGB565SWAPPED;        rbvp_depth=16; bmp2rb_format=5 ;;
+    rgb888)          rbvp_format=RGB888;               rbvp_depth=24; bmp2rb_format=9 ;;
+    xrgb8888)        rbvp_format=XRGB8888;             rbvp_depth=32; bmp2rb_format=10 ;;
+    mono)            rbvp_format=VERTICAL_PACKING;     rbvp_depth=1;  bmp2rb_format=0 ;;
+    greyvertical)    rbvp_format=VERTICAL_PACKING;     rbvp_depth=2;  bmp2rb_format=2 ;;
+    greyhorizontal)  rbvp_format=HORIZONTAL_PACKING;   rbvp_depth=2;  bmp2rb_format=6 ;;
+    greyinterleaved) rbvp_format=VERTICAL_INTERLEAVED; rbvp_depth=2;  bmp2rb_format=7 ;;
+    *) echo "Unknown --lcdformat: $ARG_LCDFORMAT"; exit 1 ;;
+  esac
+  rbvp_lcd_format="#define RBVP_LCD_PIXELFORMAT $rbvp_format"
+  rbvp_lcd_depth="#define RBVP_LCD_DEPTH $rbvp_depth"
+  bmp2rb_native="$rootdir/tools/bmp2rb -f $bmp2rb_format"
+}
+
 findarmgcc() {
   prefixtools arm-elf-eabi-
-  gccchoice="4.4.4"
+  gccchoice="9.5.0"
 }
 
 # scan the $PATH for the given command
@@ -151,19 +177,44 @@ findtool(){
   fi
 }
 
-# scan the $PATH for sdl-config - check whether for a (cross-)win32
+# scan the $PATH for ${sdl_config} - check whether for a (cross-)win32
 # sdl as requested
 findsdl(){
-  # sdl-config might (not) be prefixed for cross compiles so try both.
-  files="${CROSS_COMPILE}sdl-config:sdl-config"
+  files=${sdl_config}
+  if [ -n "$CROSS_COMPILE" ]; then
+    # ${sdl_config} might (not) be prefixed for cross compiles so try both.
+    files="${CROSS_COMPILE}${sdl_config}:${files}"
+  fi
   winbuild="$1"
 
+  paths2check="$PATH"
+
+  if [ -n "$CROSS_COMPILE" ]; then
+    # add cross compile sys-root-directories to search in:
+    sysroot=$($CPP --print-sysroot 2>&1)
+    if [ $? -eq 0 ];
+    then
+      subdirs="bin:mingw/bin:sbin:mingw/sbin"
+      IFS=":"
+      for subdir in $subdirs
+      do
+        if [ -e "${sysroot}/${subdir}" ]; then
+          paths2check="${sysroot}/${subdir}:${paths2check}"
+        fi
+      done
+    else
+      echo "WARNING: unable to get sys-root directory from your cross-compiler" >&2
+      echo "WARNING: $CPP --print-sysroot returns" >&2
+      echo "WARNING: ${sysroot}" >&2
+    fi
+  fi
+
+  # search for the correct ${sdl_config}
   IFS=":"
-  for file in $files
+  for path in $paths2check
   do
-    for path in $PATH
+    for file in $files
     do
-      #echo "checks for $file in $path" >&2
       if test -f "$path/$file"; then
         if [ "0" != `$path/$file --libs |grep -c mwindows` ]; then
           if [ "yes" = "${winbuild}" ]; then
@@ -217,7 +268,6 @@ EOF
 }
 
 simcc () {
-
  # default tool setup for native building
  prefixtools "$CROSS_COMPILE"
  ARG_ARM_THUMB=0 # can't use thumb in native builds
@@ -228,14 +278,48 @@ simcc () {
 
  app_type=$1
  winbuild=""
- GCCOPTS=`echo $CCOPTS | sed -e s/-ffreestanding// -e s/-nostdlib// -e s/-Wundef//`
+ macbuild=""
+ GCCOPTS=`echo $CCOPTS | sed -e s/\ -ffreestanding// -e s/\ -nostdlib//`
+
+ if [ "yes" = "$use_debug" ]; then
+    GCCOPTS=`echo $GCCOPTS | sed -e s/\ -Os/\ -Og/`
+ fi
 
  GCCOPTS="$GCCOPTS -fno-builtin -g"
+
+ if [ "$ARG_ADDR_SAN" = "1" ] ; then
+   # Use AddressSanitizer!
+   echo "Using AddressSanitizer"
+   GCCOPTS="$GCCOPTS -fsanitize=address -fPIC"
+   LDOPTS="$LDOPTS -fsanitize=address -lasan"
+ fi
+
+ if [ "$ARG_UBSAN" = "1" ] ; then
+   echo "Using UBSan"
+   GCCOPTS="$GCCOPTS -fsanitize=undefined -fPIC"
+   LDOPTS="$LDOPTS -fsanitize=undefined"
+ fi
+
+ # Clear FUNKEY_SDK SDL1.2 path from LDOPTS
+ if [ "$modelname" = "rgnano" ]; then
+   LDOPTS=""
+ fi
+
+ # Some linux setups like to warn about unused results. They are correct,
+ # but cleaning this up is a lot of work.
+ GCCOPTS="$GCCOPTS -Wno-unused-result"
  GCCOPTIMIZE=''
  LDOPTS="$LDOPTS -lm" # button-sdl.c uses sqrt()
  sigaltstack=""
  fibers=""
  endian="" # endianess of the dap doesnt matter here
+
+ # build a 32-bit simulator
+ if [ "$ARG_32BIT" = "1" ]; then
+     echo "Building 32-bit simulator"
+     GCCOPTS="$GCCOPTS -m32"
+     LDOPTS="$LDOPTS -m32"
+ fi
 
  # default output binary name, don't override app_get_platform()
  if [ "$app_type" != "sdl-app" ]; then
@@ -243,16 +327,44 @@ simcc () {
  fi
 
  # default share option, override below if needed
- SHARED_LDFLAG="-shared"
+ SHARED_LDFLAGS="-shared"
  SHARED_CFLAGS="-fPIC -fvisibility=hidden"
 
  if [ "$win32crosscompile" = "yes" ]; then
    # We are crosscompiling
    # add cross-compiler option(s)
-   LDOPTS="$LDOPTS -mconsole"
+   GCCOPTS="$GCCOPTS -Wno-format"
+   LDOPTS="$LDOPTS -mconsole -static"
+   GLOBAL_LDOPTS=`echo $GLOBAL_LDOPTS | sed -e s/\-Wl,-z,defs//`
+   GLOBAL_LDOPTS=`echo $GLOBAL_LDOPTS | sed -e s/\-Wl,-z,noexecstack//`
+   LDOPTS=`echo $LDOPTS | sed -e s/-ldl// -e s/-lrt// -e s/-lasound//`
    output="$output.exe"
    winbuild="yes"
-   CROSS_COMPILE=${CROSS_COMPILE:-"i586-mingw32msvc-"}
+
+   if [ -z "$CROSS_COMPILE" ]; then
+     if [ "$win64" = "yes" ]; then
+       CROSS_COMPILE=${CROSS_COMPILE:-"x86_64-w64-mingw32-"}
+     else
+       # different possible names; try to find the correct one:
+       names="i686-w64-mingw32 i686-pc-mingw32 i586-mingw32msvc"
+
+       for name in $names
+       do
+         if which "${name}-gcc" >/dev/null 2>&1 ; then
+           CROSS_COMPILE="${name}-"
+           break
+         fi
+       done
+
+       if [ -z "$CROSS_COMPILE" ]; then
+         echo "WARNING: unable to find cross-compiler for 32-bit Windows environment!"
+         echo "WARNING: it's none of \"$names\"."
+         echo "WARNING: set your compiler prefix with CROSS_COMPILE=\"your-prefix-\" and"
+         echo "WARNING: re-run configure again!"
+         exit 2
+       fi
+     fi
+   fi
    SHARED_CFLAGS=''
    prefixtools "$CROSS_COMPILE"
    fibers=`check_fiber`
@@ -287,6 +399,11 @@ simcc () {
    sigaltstack=`check_sigaltstack`
    echo "Linux host detected"
    LDOPTS="$LDOPTS -ldl"
+   # newer glibc implementations use byteswap.h
+   if echo "#include <byteswap.h>" | gcc -E - > /dev/null 2>&1; then
+       echo "Using byteswap.h"
+       extradefines="$extradefines -DOS_USE_BYTESWAP_H"
+   fi
    ;;
 
    FreeBSD)
@@ -296,10 +413,19 @@ simcc () {
    ;;
 
    Darwin)
-   sigaltstack=`check_sigaltstack`
+   # FIXME: sigaltstack fails with "Operation not permitted"
+   # in make_context (firmware/asm/thread-unix.c) on latest
+   # versions of macOS (≥ 26.4). Fall back to SDL threads.
    echo "Darwin host detected"
+   if $CC --version | grep -q "clang"; then
+    CC=gcc-16
+    AR=gcc-ar-16
+    CPP=cpp-16
+   fi
    LDOPTS="$LDOPTS -ldl"
-   SHARED_LDFLAG="-dynamiclib -Wl\,-single_module"
+   SHARED_LDFLAGS="-dynamiclib -Wl,-no_warn_duplicate_libraries"
+   LDMAP_OPT="-map"
+   macbuild="yes"
    ;;
 
    SunOS)
@@ -317,7 +443,7 @@ simcc () {
  esac
  fi
 
- if [ "$winbuild" != "yes" ]; then
+ if [ "$winbuild" != "yes" ] && [ "$macbuild" != "yes" ]; then
    GLOBAL_LDOPTS="$GLOBAL_LDOPTS -Wl,-z,defs"
    if [ "`uname -m`" = "i686" ]; then
      echo "Enabling MMX support"
@@ -329,17 +455,29 @@ simcc () {
 
  if [ -n `echo $app_type | grep "sdl"` ]; then
     if [ -z "$sdl" ]; then
-        echo "configure didn't find sdl-config, which indicates that you"
+        echo "configure didn't find ${sdl_config}, which indicates that you"
         echo "don't have SDL (properly) installed. Please correct and"
         echo "re-run configure!"
         exit 2
-    else 
-        # generic sdl-config checker
-        GCCOPTS="$GCCOPTS `$sdl --cflags`"
-        LDOPTS="$LDOPTS `$sdl --libs`"
+    else
+        echo Using $sdl - version `$sdl --version`
+
+        # generic ${sdl_config} checker
+        sdlccopts=$($sdl --cflags)
+        if $sdl --static-libs > /dev/null 2>&1 ; then
+          sdlldopts=$(CC="$CC" $sdl --static-libs)
+        else
+          echo "Your ${sdl_config} does not know about static libs, falling back to shared library"
+          sdlldopts=$($sdl --libs)
+#          if [ "$win32crosscompile" = "yes" ] ; then
+              LDOPTS=`echo $LDOPTS | sed -e s/-static//`
+#          fi
+        fi
+        GCCOPTS="$GCCOPTS ${sdlccopts}"
+        LDOPTS="$LDOPTS ${sdlldopts}"
     fi
  fi
- 
+
 
  GCCOPTS="$GCCOPTS -I\$(SIMDIR)"
  # x86_64 supports MMX by default
@@ -387,6 +525,14 @@ EOF
  # on cygwin
  rm -f $tmpdir/conftest-$id*
 
+ # AddressSanitizer requires SDL threads
+ if [ "$ARG_ADDR_SAN" = "1" ] ; then
+     ARG_THREAD_SUPPORT=1
+ fi
+ if [ "$ARG_UBSAN" = "1" ] ; then
+     ARG_THREAD_SUPPORT=1
+ fi
+
  thread_support=
  if [ -z "$ARG_THREAD_SUPPORT" ] || [ "$ARG_THREAD_SUPPORT" = "0" ]; then
    if [ "$sigaltstack" = "0" ]; then
@@ -416,27 +562,13 @@ EOF
 # the gcc version should most likely match what versions we build with
 # rockboxdev.sh
 #
-shcc () {
- prefixtools sh-elf-
- GCCOPTS="$CCOPTS -m1"
- GCCOPTIMIZE="-fomit-frame-pointer -fschedule-insns"
- endian="big"
- gccchoice="4.0.3"
-}
-
-calmrisccc () {
- prefixtools calmrisc16-unknown-elf-
- GCCOPTS="-Wl\,--no-check-sections $CCOPTS"
- GCCOPTIMIZE="-fomit-frame-pointer"
- endian="big"
-}
 
 coldfirecc () {
  prefixtools m68k-elf-
  GCCOPTS="$CCOPTS -mcpu=5249 -malign-int -mstrict-align"
  GCCOPTIMIZE="-fomit-frame-pointer"
  endian="big"
- gccchoice="4.5.2"
+ gccchoice="9.5.0"
 }
 
 arm7tdmicc () {
@@ -453,23 +585,9 @@ arm9tdmicc () {
  endian="little"
 }
 
-arm940tbecc () {
- findarmgcc
- GCCOPTS="$CCOPTS -mbig-endian -mcpu=arm940t"
- GCCOPTIMIZE="-fomit-frame-pointer"
- endian="big"
-}
-
 arm940tcc () {
  findarmgcc
  GCCOPTS="$CCOPTS -mcpu=arm940t"
- GCCOPTIMIZE="-fomit-frame-pointer"
- endian="little"
-}
-
-arm946cc () {
- findarmgcc
- GCCOPTS="$CCOPTS -mcpu=arm9e"
  GCCOPTIMIZE="-fomit-frame-pointer"
  endian="little"
 }
@@ -483,14 +601,15 @@ arm926ejscc () {
 
 arm1136jfscc () {
  findarmgcc
- GCCOPTS="$CCOPTS -mcpu=arm1136jf-s"
+ GCCOPTS="$CCOPTS -mcpu=arm1136jf-s -mfloat-abi=softfp"
  GCCOPTIMIZE="-fomit-frame-pointer"
  endian="little"
 }
 
 arm1176jzscc () {
  findarmgcc
- GCCOPTS="$CCOPTS -mcpu=arm1176jz-s"
+ # Rockbox runs with SCTLR.U clear, so no unaligned accesses (as arm1176jzlinuxcc)
+ GCCOPTS="$CCOPTS -mcpu=arm1176jz-s -mno-unaligned-access"
  GCCOPTIMIZE="-fomit-frame-pointer"
  endian="little"
 }
@@ -502,6 +621,13 @@ arm7ejscc () {
  endian="little"
 }
 
+armcortexm7cc () {
+ findarmgcc
+ GCCOPTS="$CCOPTS -march=armv7e-m -mcpu=cortex-m7"
+ GCCOPTIMIZE="-fomit-frame-pointer"
+ endian="little"
+}
+
 mipselcc () {
  prefixtools mipsel-elf-
  # mips is predefined, but we want it for paths. use __mips instead
@@ -509,142 +635,30 @@ mipselcc () {
  GCCOPTS="$GCCOPTS -ffunction-sections -msoft-float -G 0 -Wno-parentheses"
  GCCOPTIMIZE="-fomit-frame-pointer"
  endian="little"
- gccchoice="4.1.2"
+ gccchoice="9.5.0"
 }
 
-maemocc () {
- # Scratchbox sets up "gcc" based on the active target
- prefixtools ""
-
- GCCOPTS=`echo $CCOPTS | sed -e s/-ffreestanding// -e s/-nostdlib// -e s/-Wundef//`
- GCCOPTS="$GCCOPTS -fno-builtin -g -I\$(SIMDIR)"
- GCCOPTIMIZE=''
- LDOPTS="-lm -ldl $LDOPTS"
- GLOBAL_LDOPTS="$GLOBAL_LDOPTS -Wl,-z,defs"
- SHARED_LDFLAG="-shared"
- SHARED_CFLAGS=''
+mipsr2elcc () {
+ prefixtools mipsel-elf-
+ # mips is predefined, but we want it for paths. use __mips instead
+ GCCOPTS="$CCOPTS -march=mips32r2 -mno-mips16 -mno-long-calls -Umips"
+ GCCOPTS="$GCCOPTS -ffunction-sections -msoft-float -G 0 -Wno-parentheses"
+ GCCOPTIMIZE="-fomit-frame-pointer"
  endian="little"
- thread_support="HAVE_SIGALTSTACK_THREADS"
-
- is_n900=0
- # Determine maemo version
- if pkg-config --atleast-version=5 maemo-version; then
-    if [ "$1" == "4" ]; then
-        echo "ERROR: Maemo 4 SDK required."
-        exit 1
-    fi
-    extradefines="$extradefines -DMAEMO5"
-    echo "Found N900 maemo version"
-    is_n900=1
- elif pkg-config --atleast-version=4 maemo-version; then
-    if [ "$1" == "5" ]; then
-        echo "ERROR: Maemo 5 SDK required."
-        exit 1
-    fi
-    extradefines="$extradefines -DMAEMO4"
-    echo "Found N8xx maemo version"
- else
-    echo "Unable to determine maemo version. Is the maemo-version-dev package installed?"
-    exit 1
- fi
-
- # SDL
- if [ $is_n900 -eq 1 ]; then
-    GCCOPTS="$GCCOPTS `pkg-config --cflags sdl`"
-    LDOPTS="$LDOPTS `pkg-config --libs sdl`"
- else
-    GCCOPTS="$GCCOPTS `sdl-config --cflags`"
-    LDOPTS="$LDOPTS `sdl-config --libs`"
- fi
-
- # glib and libosso support
- GCCOPTS="$GCCOPTS `pkg-config --cflags libosso glib-2.0 gthread-2.0`"
- LDOPTS="$LDOPTS `pkg-config --libs libosso glib-2.0 gthread-2.0`"
-
- # libhal support: Battery monitoring
- GCCOPTS="$GCCOPTS `pkg-config --cflags hal`"
- LDOPTS="$LDOPTS `pkg-config --libs hal`"
-
- GCCOPTS="$GCCOPTS -O2 -fno-strict-aliasing"
- if [ $is_n900 -eq 1 ]; then
-    # gstreamer support: Audio output.
-    GCCOPTS="$GCCOPTS `pkg-config --cflags gstreamer-base-0.10 gstreamer-plugins-base-0.10 gstreamer-app-0.10`"
-    LDOPTS="$LDOPTS `pkg-config --libs gstreamer-base-0.10 gstreamer-plugins-base-0.10 gstreamer-app-0.10`"
-
-    # N900 specific: libplayback support
-    GCCOPTS="$GCCOPTS `pkg-config --cflags libplayback-1`"
-    LDOPTS="$LDOPTS `pkg-config --libs libplayback-1`"
-
-    # N900 specific: Enable ARMv7 NEON support
-    if sb-conf show -A |grep -q -i arm; then
-        echo "Detected ARM target"
-        GCCOPTS="$GCCOPTS -mcpu=cortex-a8 -mtune=cortex-a8 -mfpu=neon -mfloat-abi=softfp"
-        extradefines="$extradefines -DMAEMO_ARM_BUILD"
-    else
-        echo "Detected x86 target"
-    fi
- else
-    # N8xx specific: Enable armv5te instructions
-    if sb-conf show -A |grep -q -i arm; then
-        echo "Detected ARM target"
-        GCCOPTS="$GCCOPTS -mcpu=arm1136jf-s -mfloat-abi=softfp -mfpu=vfp"
-        extradefines="$extradefines -DMAEMO_ARM_BUILD"
-    else
-        echo "Detected x86 target"
-    fi
- fi
+ gccchoice="9.5.0"
 }
 
-pandoracc () {
- # Note: The new "Ivanovic" pandora toolchain is not able to compile rockbox.
- #       You have to use the sebt3 toolchain:
- #       http://www.gp32x.com/board/index.php?/topic/58490-yactfeau/
-
- PNDSDK="/usr/local/angstrom/arm"
- if [ ! -x $PNDSDK/bin/arm-angstrom-linux-gnueabi-gcc ]; then
-     echo "Pandora SDK gcc not found in $PNDSDK/bin/arm-angstrom-linux-gnueabi-gcc"
-     exit
- fi
-
- PATH=$PNDSDK/bin:$PATH:$PNDSDK/arm-angstrom-linux-gnueabi/usr/bin
- PKG_CONFIG_PATH=$PNDSDK/arm-angstrom-linux-gnueabi/usr/lib/pkgconfig
- LDOPTS="-L$PNDSDK/arm-angstrom-linux-gnueabi/usr/lib -Wl,-rpath,$PNDSDK/arm-angstrom-linux-gnueabi/usr/lib $LDOPTS"
- PKG_CONFIG="pkg-config"
-
- GCCOPTS=`echo $CCOPTS | sed -e s/-ffreestanding// -e s/-nostdlib// -e s/-Wundef//`
- GCCOPTS="$GCCOPTS -fno-builtin -g -I\$(SIMDIR)"
- GCCOPTIMIZE=''
- LDOPTS="-lm -ldl $LDOPTS"
- GLOBAL_LDOPTS="$GLOBAL_LDOPTS -Wl,-z,defs"
- SHARED_LDFLAG="-shared"
- SHARED_CFLAGS=''
- endian="little"
- thread_support="HAVE_SIGALTSTACK_THREADS"
-
- # Include path
- GCCOPTS="$GCCOPTS -I$PNDSDK/arm-angstrom-linux-gnueabi/usr/include"
-
- # Set up compiler
- gccchoice="4.3.3"
- prefixtools "$PNDSDK/bin/arm-angstrom-linux-gnueabi-"
-
- # Detect SDL
- GCCOPTS="$GCCOPTS `$PNDSDK/bin/sdl-config --cflags`"
- LDOPTS="$LDOPTS `$PNDSDK/bin/sdl-config --libs`"
-
- # Compiler options
- GCCOPTS="$GCCOPTS -O2 -fno-strict-aliasing"
- GCCOPTS="$GCCOPTS -march=armv7-a -mtune=cortex-a8 -mfpu=neon -mfloat-abi=softfp"
- GCCOPTS="$GCCOPTS -ffast-math -fsingle-precision-constant"
-}
-
-ypr0cc () {
-
+arm1176jzlinuxcc () {
  GCCOPTS=`echo $CCOPTS | sed -e s/-ffreestanding// -e s/-nostdlib//`
+ # Although the ARM1176JZ-S supports unaligned accesses, those seems to disabled
+ # by the kernel. Since GCC emits unaligned accesses by default on ARMv6, we
+ # need to disable that
+ GCCOPTS="$GCCOPTS -mcpu=arm1176jz-s -mno-unaligned-access -mfloat-abi=softfp"
  GCCOPTIMIZE=''
  LDOPTS="-lasound -lpthread -lm -ldl -lrt $LDOPTS"
- GLOBAL_LDOPTS="$GLOBAL_LDOPTS -Wl,-z,defs"
- SHARED_LDFLAG="-shared"
+ GLOBAL_LDOPTS="$GLOBAL_LDOPTS -Wl,-z,defs" # warn about undefined symbols in shared libraries
+ GLOBAL_LDOPTS="$GLOBAL_LDOPTS -Wl,-z,noexecstack" # Stack is not executable
+ SHARED_LDFLAGS="-shared"
  SHARED_CFLAGS=''
  endian="little"
  app_type="ypr0"
@@ -653,8 +667,18 @@ ypr0cc () {
  GCCOPTS="$GCCOPTS  -D_GNU_SOURCE=1 -U_FORTIFY_SOURCE -D_REENTRANT"
 
  # Set up compiler
- gccchoice="4.4.6"
- prefixtools "arm-ypr0-linux-gnueabi-"
+ gccchoice="9.5.0"
+ prefixtools "arm-rockbox-linux-gnueabi-"
+}
+
+ypr0cc () {
+ arm1176jzlinuxcc
+ app_type="ypr0"
+}
+
+sonynwzcc () {
+ arm1176jzlinuxcc
+ app_type="sonynwz"
 }
 
 androidcc () {
@@ -664,72 +688,75 @@ androidcc () {
         exit
     fi
     if [ -z "$ANDROID_NDK_PATH" ]; then
-        echo "ERROR: You need the Android NDK installed (r16 or higher) and have the ANDROID_NDK_PATH"
+        echo "ERROR: You need the Android NDK installed (r10e to r17) and have the ANDROID_NDK_PATH"
         echo "environment variable point to the root directory of the Android NDK."
         exit
     fi
-    buildhost=$(uname | tr "[:upper:]" "[:lower:]")
-    GCCOPTS=`echo $CCOPTS | sed -e s/-ffreestanding// -e s/-nostdlib// -e s/-Wundef//`
+    make_toolchain="${ANDROID_NDK_PATH}/build/tools/make-standalone-toolchain.sh"
+    if [ ! -f "$make_toolchain" ]; then
+        echo "ERROR: You need the Android NDK installed (r10e to r17). Please note that"
+        echo "versions newer than r17 are not supported because they do not contain GCC."
+        exit
+    fi
+
+    # the prebuilt android NDK only supports x86_64 architecture anyway, so we can take shortcuts
+    buildhost=$(uname | tr "[:upper:]" "[:lower:]")-x86_64
+    GCCOPTS=`echo $CCOPTS | sed -e s/-ffreestanding// -e s/-nostdlib//`
     LDOPTS="$LDOPTS -ldl -llog"
     if [ "$modelname" != "ibassodx50" ] && [ "$modelname" != "ibassodx90" ]; then
         LDOPTS="$LDOPTS -Wl,-soname,librockbox.so -shared"
     fi
-    SHARED_LDFLAG="-shared"
+    SHARED_LDFLAGS="-shared"
     SHARED_CFLAGS=''
     GLOBAL_LDOPTS="-Wl,-z,defs -Wl,-z,noexecstack"
-    ANDROID_ARCH=$1 # for android.make too
-    gccchoice="4.6"
+    thread_support="HAVE_SIGALTSTACK_THREADS"
+    ANDROID_ARCH=$2 # for android.make too
+    ANDROID_PLATFORM_VERSION=$1
+    GCCOPTS="$GCCOPTS $3"
+    gccchoice="4.9"
+    rm -rf "${pwd}/android-toolchain" # old toolchain must be removed before running script
     # arch dependant stuff
     case $ANDROID_ARCH in
         armeabi)
             endian="little"
             gcctarget="arm-linux-androideabi-"
-            # sigaltstack is not available in pre-android-9, however asm
-            # threads work fine so far
-            thread_support="ASSEMBLER_THREADS"
-            GCCOPTS="$GCCOPTS -march=armv5te -mtune=xscale -msoft-float -fomit-frame-pointer \
-                    --sysroot=$ANDROID_NDK_PATH/platforms/android-16/arch-arm"
-            LDOPTS="$LDOPTS --sysroot=$ANDROID_NDK_PATH/platforms/android-16/arch-arm"
+            echo "${make_toolchain} --toolchain=arm-linux-androideabi-${gccchoice} --platform=android-$ANDROID_PLATFORM_VERSION --install-dir=${pwd}/android-toolchain"
+            ${make_toolchain} --toolchain=arm-linux-androideabi-${gccchoice} --platform=android-$ANDROID_PLATFORM_VERSION --install-dir=${pwd}/android-toolchain
+            if [ ${?} != 0 ]; then
+                exit
+            fi
+	    # Android 4.4 (API 19) doesn't support anything older than armv7.
+            GCCOPTS="$GCCOPTS -fomit-frame-pointer -fuse-ld=bfd"
             ;;
-        mips)
+        aarch64)
             endian="little"
-            gcctarget="mipsel-linux-android-"
-            thread_support="HAVE_SIGALTSTACK_THREADS"
-            GCCOPTS="$GCCOPTS -march=mips32 -mtune=r4600 -mno-mips16 -mno-long-calls -fomit-frame-pointer \
-                    --sysroot=$ANDROID_NDK_PATH/platforms/android-14/arch-mips -fPIC"
-            LDOPTS="$LDOPTS --sysroot=$ANDROID_NDK_PATH/platforms/android-14/arch-mips"
-            ;;
-        x86)
-            endian="little"
-            gcctarget="i686-linux-android-"
-            gccdir=x86-$gccchoice
-            thread_support="HAVE_SIGALTSTACK_THREADS"
-            GCCOPTS="$GCCOPTS -Wa,--noexecstack -ffunction-sections -fomit-frame-pointer\
-                    --sysroot=$ANDROID_NDK_PATH/platforms/android-9/arch-x86"
-            LDOPTS="$LDOPTS --sysroot=$ANDROID_NDK_PATH/platforms/android-9/arch-x86"
+            gcctarget="arm-linux-androideabi-"
+            echo "${make_toolchain} --toolchain=aarch64-linux-android-${gccchoice} --platform=android-$ANDROID_PLATFORM_VERSION --install-dir=${pwd}/android-toolchain"
+            ${make_toolchain} --toolchain=aarch64-linux-android-${gccchoice} --platform=android-$ANDROID_PLATFORM_VERSION --install-dir=${pwd}/android-toolchain
+            if [ ${?} != 0 ]; then
+                exit
+            fi
+            GCCOPTS="$GCCOPTS -fomit-frame-pointer -fuse-ld=bfd"  # what default cpu arch/tune to use?
             ;;
         *)
             echo "ERROR: androidcc(): Unknown target architecture"
             exit
             ;;
     esac
-    echo "Application environment deemed $endian endian"
-    if [ -z "$gccdir" ]; then
-        gccdir=$gcctarget$gccchoice
-    fi
-    if [ -d $ANDROID_NDK_PATH/toolchains/$gccdir/prebuilt/$buildhost-x86 ]; then
-        gccprefix=$ANDROID_NDK_PATH/toolchains/$gccdir/prebuilt/$buildhost-x86
-    else
-        gccprefix=$ANDROID_NDK_PATH/toolchains/$gccdir/prebuilt/$buildhost-x86_64
-    fi
-    PATH=$PATH:$gccprefix/bin
+
+    LDOPTS="$LDOPTS -fuse-ld=bfd --sysroot=${pwd}/android-toolchain/sysroot"
+    GCCOPTS="$GCCOPTS --sysroot=${pwd}/android-toolchain/sysroot"
+    echo "Using endian ${endian}"
+    echo "Using gccchoice ${gccchoice}"
+    echo "Using gcctarget ${gcctarget}"
+    PATH=$PATH:${pwd}/android-toolchain/bin
     prefixtools $gcctarget
 }
 
 androidndkcc()
 {
     if ! [ -d "$ANDROID_NDK_PATH" ]; then
-        echo "ERROR: You need the Android NDK installed (r16 or higher) and have the ANDROID_NDK_PATH"
+        echo "ERROR: You need the Android NDK installed (r10e or higher) and have the ANDROID_NDK_PATH"
         echo "environment variable point to the root directory of the Android NDK."
         exit
     fi
@@ -741,28 +768,30 @@ androidndkcc()
         exit
     fi
 
-    buildhost=$(uname -s | tr "[:upper:]" "[:lower:]")
-    buildhost="${buildhost}-$(uname -m)"
+    # the prebuilt android NDK only supports x86_64 architecture anyway, so we can take shortcuts
+    buildhost=$(uname -s | tr "[:upper:]" "[:lower:]")-x86_64
 
-    GCCOPTS=`echo $CCOPTS | sed -e s/-ffreestanding// -e s/-nostdlib// -e s/-Wundef//`
+    GCCOPTS=`echo $CCOPTS | sed -e s/-ffreestanding// -e s/-nostdlib//`
     LDOPTS="$LDOPTS -ldl -llog"
-    SHARED_LDFLAG="-shared"
+    SHARED_LDFLAGS="-shared"
     SHARED_CFLAGS=''
     GLOBAL_LDOPTS="-Wl,-z,defs -Wl,-z,noexecstack"
 
+    ANDROID_PLATFORM_VERSION=$1
+    GCCOPTS="$GCCOPTS $3"
+
     # arch dependant stuff
-    case $1 in
+    case $2 in
         armeabi)
             endian="little"
-            gccchoice="4.6"
+            gccchoice="4.9"
             gcctarget="arm-linux-androideabi-"
-            echo "${make_toolchain} --system=${buildhost} --toolchain=arm-linux-androideabi-4.6 --platform=android-16 --install-dir=${pwd}/android-toolchain"
-            ${make_toolchain} --system=${buildhost} --toolchain=arm-linux-androideabi-4.6 --platform=android-16 --install-dir=${pwd}/android-toolchain
+            echo "${make_toolchain} --toolchain=arm-linux-androideabi-4.9 --platform=android-$ANDROID_PLATFORM_VERSION --install-dir=${pwd}/android-toolchain"
+            ${make_toolchain} --toolchain=arm-linux-androideabi-4.9 --platform=android-$ANDROID_PLATFORM_VERSION --install-dir=${pwd}/android-toolchain
             if [ ${?} != 0 ]; then
                 exit
             fi
-            GCCOPTS="$GCCOPTS -march=armv5te -mtune=xscale -msoft-float -fomit-frame-pointer --sysroot=${pwd}/android-toolchain/sysroot"
-            LDOPTS="$LDOPTS --sysroot=${pwd}/android-toolchain/sysroot"
+            GCCOPTS="$GCCOPTS -fomit-frame-pointer"
             ;;
         *)
             echo "ERROR: androidndkcc(): Unknown target architecture"
@@ -770,12 +799,241 @@ androidndkcc()
             ;;
     esac
 
+    # -fuse-ld=bfd is needed because toolchain defaults to 'gold'
+    # which often crashes when linking.
+    LDOPTS="$LDOPTS -fuse-ld=bfd --sysroot=${pwd}/android-toolchain/sysroot"
+    GCCOPTS="$GCCOPTS -fuse-ld=bfd --sysroot=${pwd}/android-toolchain/sysroot"
+
     echo "Using endian ${endian}"
     echo "Using gccchoice ${gccchoice}"
     echo "Using gcctarget ${gcctarget}"
 
     PATH=$PATH:${pwd}/android-toolchain/bin
     prefixtools $gcctarget
+}
+
+mipsellinuxcc () {
+ GCCOPTS=`echo $CCOPTS | sed -e s/-ffreestanding// -e s/-nostdlib//`
+ GCCOPTS="$GCCOPTS -march=mips32r2 -mhard-float -mno-mips16 -mno-long-calls -Umips -fPIC"
+ GCCOPTIMIZE=''
+ LDOPTS="-lasound -lpthread -lm -ldl -lrt $LDOPTS"
+ GLOBAL_LDOPTS="$GLOBAL_LDOPTS -Wl,-z,defs"
+ SHARED_LDFLAGS="-shared"
+ SHARED_CFLAGS='-fPIC -fvisibility=hidden'
+ endian="little"
+ thread_support="HAVE_SIGALTSTACK_THREADS"
+
+ # Include path
+ GCCOPTS="$GCCOPTS  -D_GNU_SOURCE=1 -U_FORTIFY_SOURCE -D_REENTRANT"
+
+ # Set up compiler
+ gccchoice="9.5.0"
+ prefixtools "mipsel-rockbox-linux-gnu-"
+}
+
+rgnanocc () {
+    if [ -z "$FUNKEY_SDK_PATH" ]; then
+        echo "ERROR: You need the FunKey-SDK installed and have the FUNKEY_SDK_PATH"
+        echo "environment variable point to the root directory of the FunKey-SDK."
+        echo "More info at https://wiki.funkey-project.com/wiki/Setting_up_the_SDK"
+        exit
+    fi
+
+    $FUNKEY_SDK_PATH/relocate-sdk.sh
+
+    arch="arm"
+    arch_version="7"
+    arch_profile="classic"
+
+    CC=$FUNKEY_SDK_PATH/bin/arm-funkey-linux-musleabihf-gcc
+    CPP=$FUNKEY_SDK_PATH/bin/arm-funkey-linux-musleabihf-cpp
+    LD=$FUNKEY_SDK_PATH/bin/arm-funkey-linux-musleabihf-ld
+    AR=$FUNKEY_SDK_PATH/bin/arm-funkey-linux-musleabihf-gcc-ar
+    AS=$FUNKEY_SDK_PATH/bin/arm-funkey-linux-musleabihf-as
+    OC=$FUNKEY_SDK_PATH/bin/arm-funkey-linux-musleabihf-objcopy
+    WINDRES=$FUNKEY_SDK_PATH/bin/arm-funkey-linux-musleabihf-windres
+    DLLTOOL=$FUNKEY_SDK_PATH/bin/arm-funkey-linux-musleabihf-dlltool
+    DLLWRAP=$FUNKEY_SDK_PATH/bin/arm-funkey-linux-musleabihf-dllwrap
+    RANLIB=$FUNKEY_SDK_PATH/bin/arm-funkey-linux-musleabihf-gcc-ranlib
+
+    GCCOPTS=`echo $CCOPTS | sed -e s/\ -ffreestanding// -e s/\ -nostdlib//`
+
+    if [ "yes" = "$use_debug" ]; then
+        GCCOPTS=`echo $GCCOPTS | sed -e s/\ -Os/\ -Og/`
+    fi
+
+    GCCOPTS="$GCCOPTS -fno-builtin -g -Wno-unused-result"
+    GCCOPTS="$GCCOPTS -I$FUNKEY_SDK_PATH/arm-funkey-linux-musleabihf/sysroot/usr/include/SDL"
+    GCCOPTS="$GCCOPTS -D_GNU_SOURCE=1 -D_REENTRANT -masm-syntax-unified"
+
+    SHARED_LDFLAGS="-shared"
+    SHARED_CFLAGS="-fPIC -fvisibility=hidden"
+
+    LDOPTS="-lm -ldl $LDOPTS -L$FUNKEY_SDK_PATH/arm-funkey-linux-musleabihf/sysroot/usr/lib -lSDL -lpthread"
+    GLOBAL_LDOPTS="$GLOBAL_LDOPTS -Wl,-z,defs"
+
+    thread_support="HAVE_SDL_THREADS"
+    sdl="$FUNKEY_SDK_PATH/arm-funkey-linux-musleabihf/sysroot/usr/bin/sdl-config"
+    rbdir="/FunKey/.rockbox"
+}
+
+devkitarmcc () {
+    if [ -z "$DEVKITPRO" ]; then
+        echo "ERROR: You need a devkitPro toolchain and libraries installed"
+        echo "and have the DEVKITPRO environment variable point to the root"
+        echo "of the devkitPro installation."
+        echo "More info at https://devkitpro.org/wiki/Getting_Started"
+        exit
+    fi
+
+    if [ -z "$DEVKITARM" ]; then
+        echo "ERROR: You need devkitARM toolchain installed and have the DEVKITARM"
+        echo "environment variable point to the root directory of the sdk."
+        exit
+    fi
+
+    # check for additional dependencies
+    if [ ! -e "$DEVKITPRO/portlibs/3ds/lib/libCTRL.a" ]; then
+        echo "ERROR: You need to install libCTRL utility library."
+        echo "https://github.com/kynex7510/CTRL"
+        exit
+    fi
+
+    if [ ! -e "$DEVKITPRO/portlibs/3ds/lib/libdl.a" ]; then
+        echo "ERROR: You need to install libdl implementation for 3ds (CTRDL)"
+        echo "https://github.com/kynex7510/CTRDL"
+        exit
+    fi
+
+    if [ ! -n "`findtool makerom`" ]; then
+        echo "ERROR: makerom not found, please install and run configure again."
+        echo "https://github.com/3DSGuy/Project_CTR"
+        exit
+    fi
+
+    if [ ! -n "`findtool bannertool`" ]; then
+        echo "ERROR: bannertool not found, please install and run configure again."
+        echo "https://github.com/carstene1ns/3ds-bannertool"
+        exit
+    fi
+
+    arch="arm"
+    arch_version="6"
+    arch_profile="classic"
+
+    CC=$DEVKITARM/bin/arm-none-eabi-gcc
+    CPP=$DEVKITARM/bin/arm-none-eabi-cpp
+    LD=$DEVKITARM/bin/arm-none-eabi-ld
+    AR=$DEVKITARM/bin/arm-none-eabi-gcc-ar
+    AS=$DEVKITARM/bin/arm-none-eabi-as
+    OC=$DEVKITARM/bin/arm-none-eabi-objcopy
+    WINDRES=windres
+    DLLTOOL=dlltool
+    DLLWRAP=dllwrap
+    RANLIB=$DEVKITARM/bin/arm-none-eabi-gcc-ranlib
+
+    # default cflags, we need -nostdlib and -ffreestanding for shared libraries to work in devkitARM
+    GCCOPTS="$CCOPTS"
+
+    if [ "yes" = "$use_debug" ]; then
+        GCCOPTS=`echo $GCCOPTS | sed -e s/\ -Os/\ -Og/`
+    fi
+
+    GCCOPTS="$GCCOPTS -fno-builtin -g -Wno-unused-result -Wno-char-subscripts"
+    GCCOPTS="$GCCOPTS -I$DEVKITPRO/libctru/include -I$DEVKITPRO/portlibs/3ds/include"
+    GCCOPTS="$GCCOPTS -mword-relocations -ffunction-sections -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft"
+    GCCOPTS="$GCCOPTS -D_GNU_SOURCE=1 -D_REENTRANT -masm-syntax-unified"
+
+    SHARED_LDFLAGS="-shared"
+    SHARED_CFLAGS="-fPIC -fvisibility=hidden"
+
+    LDOPTS="-specs=3dsx.specs -L$DEVKITPRO/libctru/lib -L$DEVKITPRO/portlibs/3ds/lib -ldl -lCTRL -lcitro2d -lcitro3d -lctru -lm"
+    GLOBAL_LDOPTS="$GLOBAL_LDOPTS -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft"
+
+    # let's allow building shared libraries even if unresolved symbols are found,
+    # CTRDL (libdl) implementation will use a custom resolver for resolve symbols at runtime.
+    # TODO: use ResGen command to automatically detect unresolved symbols.
+    GLOBAL_LDOPTS=`echo $GLOBAL_LDOPTS | sed -e s/\-Wl,-z,defs//`
+
+    # devkitarm already defines getcwd
+    GLOBAL_LDOPTS="$GLOBAL_LDOPTS -Wl,-wrap,getcwd"
+
+    ARG_PREFIX="romfs"
+
+    extradefines="-D__3DS__"
+    rbdir="/3ds/.rockbox"
+}
+
+pspsdkcc () {
+    if [ -z "$PSPDEV" ]; then
+        echo "ERROR: You need the PSPDEV SDK installed and have the PSPDEV environment"
+        echo "variable point to the root of the SDK installation."
+        echo "More info at https://pspdev.github.io/"
+        exit
+    fi
+
+    # Allegrex is a 32-bit MIPS CPU. GCC reports __mips=2 (its ISA baseline),
+    # but Rockbox uses ARCH_VERSION for the register width.
+    arch="mips"
+    arch_version="32"
+
+    CC=$PSPDEV/bin/psp-gcc
+    CPP=$PSPDEV/bin/psp-cpp
+    LD=$PSPDEV/bin/psp-ld
+    AR=$PSPDEV/bin/psp-gcc-ar
+    AS=$PSPDEV/bin/psp-as
+    OC=$PSPDEV/bin/psp-objcopy
+    WINDRES=windres
+    DLLTOOL=dlltool
+    DLLWRAP=dllwrap
+    RANLIB=$PSPDEV/bin/psp-ranlib
+
+    GCCOPTS=`echo $CCOPTS | sed -e s/\ -ffreestanding// -e s/\ -nostdlib// -e s/\ -Wstrict-prototypes//`
+
+    if [ "yes" = "$use_debug" ]; then
+        GCCOPTS=`echo $GCCOPTS | sed -e s/\ -Os/\ -Og/`
+    fi
+
+    # use psp-config to set PSPSDK variable at runtime
+    PSPSDK=$(psp-config --pspsdk-path)
+
+    GCCOPTS="$GCCOPTS -fno-builtin -g -Wno-unused-result"
+    GCCOPTS="$GCCOPTS -I$PSPDEV/psp/include -I$PSPSDK/include"
+    # mips is predefined, but we want it for paths. use __mips instead
+    GCCOPTS="$GCCOPTS -G0 -Umips"
+    GCCOPTS="$GCCOPTS -D_GNU_SOURCE=1 -D_REENTRANT"
+
+    SHARED_LDFLAGS="-L$PSPDEV/psp/lib -lpspmodinfo -Wl,-zmax-page-size=128 -nostartfiles"
+    SHARED_CFLAGS=""
+
+    LDOPTS="-L$PSPDEV/psp/lib -L$PSPSDK/lib -lm -lpspaudio -lpspdisplay -lpspgu -lpspge -lpsphprm -lpspctrl -lpsppower -lpspdebug -lpspsystemctrl_user -lpspkubridge"
+    GLOBAL_LDOPTS="$GLOBAL_LDOPTS -specs=$PSPSDK/lib/prxspecs -Wl,-q,-T$PSPSDK/lib/linkfile.prx -Wl,-zmax-page-size=128"
+
+    # PSPDEV already defines getcwd
+    GLOBAL_LDOPTS="$GLOBAL_LDOPTS -Wl,-wrap,getcwd"
+
+    ARG_PREFIX=""
+
+    extradefines="-D__PSP__"
+}
+
+
+do_bootloader() {
+      appsdir='$(ROOTDIR)/bootloader'
+      apps="bootloader"
+      flash=""
+      if test -n "$boottool"; then
+          tool="$boottool"
+      fi
+      if test -n "$bootoutput"; then
+          output=$bootoutput
+      fi
+      if test -n "$arm_thumb_boot" && test -z "$ARG_ARM_THUMB"; then
+          ARG_ARM_THUMB=1
+      fi
+      extradefines="$extradefines -DBOOTLOADER -ffunction-sections -fdata-sections"
+      bootloader="1"
+      if [ -n "${sysfontbl}" ] ; then sysfont=$sysfontbl ; fi
 }
 
 whichadvanced () {
@@ -789,20 +1047,16 @@ whichadvanced () {
     interact=1
     echo ""
     printf "Enter your developer options (press only enter when done)\n\
-(D)EBUG, (L)ogf, Boot(c)hart, (S)imulator, (P)rofiling, (V)oice, (W)in32 crosscompile,\n\
-(T)est plugins, S(m)all C lib, Logf to Ser(i)al port:"
-    if [ "$modelname" = "archosplayer" ]; then
-      printf ", Use (A)TA poweroff"
-    fi
-    if [ "$t_model" = "ondio" ]; then
-      printf ", (B)acklight MOD"
-    fi
+(D)EBUG, (L)ogf, Boot(c)hart, (S)imulator, (B)ootloader, (P)rofiling, (V)oice, (U)SB Serial,\n\
+(W)in32 crosscompile, Win(6)4 crosscompile, (T)est plugins, (O)mit plugins, \n\
+S(m)all C lib, Logf to Ser(i)al port, LTO Build(X), (E)rror on warnings"
     if [ "$modelname" = "iaudiom5" ]; then
       printf ", (F)M radio MOD"
     fi
     if [ "$modelname" = "iriverh120" ]; then
       printf ", (R)TC MOD"
     fi
+    printf ":"
     echo ""
   fi
 
@@ -836,6 +1090,10 @@ whichadvanced () {
         echo "Including test plugins"
         extradefines="$extradefines -DHAVE_TEST_PLUGINS"
         ;;
+      [Oo])
+        echo "Disabling building of plugins"
+        plugins="no"
+        ;;
       [Cc])
         echo "bootchart enabled (logf also enabled)"
         bootchart="yes"
@@ -850,6 +1108,10 @@ whichadvanced () {
         echo "Simulator build enabled"
         simulator="yes"
         ;;
+      [Bb])
+        echo "Bootloader build selected"
+        do_bootloader
+        ;;
       [Pp])
         if [ "yes" = "$use_debug" ]; then
           echo "Profiling is incompatible with debug"
@@ -861,18 +1123,6 @@ whichadvanced () {
       [Vv])
         echo "Voice build selected"
         voice="yes"
-        ;;
-      [Aa])
-        if [ "$modelname" = "archosplayer" ]; then
-          have_ata_poweroff="#define HAVE_ATA_POWER_OFF"
-          echo "ATA power off enabled"
-        fi
-        ;;
-      [Bb])
-        if [ "$t_model" = "ondio" ]; then
-          have_backlight="#define HAVE_BACKLIGHT"
-          echo "Backlight functions enabled"
-        fi
         ;;
       [Ff])
         if [ "$modelname" = "iaudiom5" ]; then
@@ -887,9 +1137,32 @@ whichadvanced () {
           echo "RTC functions enabled (DS1339/DS3231)"
         fi
         ;;
+      [Uu])
+        echo "USB Serial support enabled"
+        use_usb_serial="#define USB_ENABLE_SERIAL"
+        logf="yes"
+        ;;
       [Ww])
-        echo "Enabling Windows 32 cross-compiling"
+        echo "Enabling Windows cross-compiling (32-bit)"
         win32crosscompile="yes"
+        win64=""
+        ;;
+      [6])
+        echo "Enabling Windows cross-compiling (64-bit)"
+        win32crosscompile="yes"
+        win64="yes"
+        ;;
+      [Xx])
+        echo "LTO build enabled"
+        LTO_ARG="export USE_LTO=y"
+#       GCCOPTS=`echo $GCCOPTS | sed -e s/-funit-at-a-time/-flto/`
+        GCCOPTS="$GCCOPTS -flto"
+        GLOBAL_LDOPTS="-flto $GLOBAL_LDOPTS"
+        ;;
+      [Ee])
+        echo "Treating all warnings as errors"
+        GCCOPTS="$GCCOPTS -Werror"
+        CCOPTS="$CCOPTS -Werror"
         ;;
       "") # Match enter press when finished with advanced options
         cont=0
@@ -917,6 +1190,9 @@ whichadvanced () {
     for thislang in `echo $voicelanguage | sed 's/,/ /g'`; do
       voiceconfig "$thislang"
     done
+    if [ -z "$POOL" ] ; then
+	echo " \$POOL is not set, will use <builddir>/voice-pool by default"
+    fi
   fi
   if [ "yes" = "$use_debug" ]; then
     debug="-DDEBUG"
@@ -934,7 +1210,6 @@ whichadvanced () {
   if [ "yes" = "$simulator" ]; then
     debug="-DDEBUG"
     extradefines="$extradefines -DSIMULATOR -DHAVE_TEST_PLUGINS"
-    archosrom=""
     flash=""
   fi
   if [ "yes" = "$profile" ]; then
@@ -956,7 +1231,6 @@ voiceconfig () {
         FLITE_OPTS=""
         DEFAULT_TTS="flite"
         DEFAULT_TTS_OPTS=$FLITE_OPTS
-        DEFAULT_NOISEFLOOR="500"
         DEFAULT_CHOICE="l"
     fi
     if [ -n "`findtool espeak`" ]; then
@@ -964,39 +1238,34 @@ voiceconfig () {
         ESPEAK_OPTS=""
         DEFAULT_TTS="espeak"
         DEFAULT_TTS_OPTS=$ESPEAK_OPTS
-        DEFAULT_NOISEFLOOR="500"
+        DEFAULT_CHOICE="e"
+    fi
+    if [ -n "`findtool espeak-ng`" ]; then
+        ESPEAK="(e)Speak-ng "
+        ESPEAK_OPTS=""
+        DEFAULT_TTS="espeak-ng"
+        DEFAULT_TTS_OPTS=$ESPEAK_OPTS
         DEFAULT_CHOICE="e"
     fi
     if [ -n "`findtool festival`" ]; then
         FESTIVAL="(F)estival "
-        case "$thislang" in
-            "italiano")
-            FESTIVAL_OPTS="--language italian"
-            ;;
-            "espanol")
-            FESTIVAL_OPTS="--language spanish"
-            ;;
-            "finnish")
-            FESTIVAL_OPTS="--language finnish"
-            ;;
-            "czech")
-            FESTIVAL_OPTS="--language czech"
-            ;;
-            *)
-            FESTIVAL_OPTS=""
-            ;;
-        esac
+        FESTIVAL_OPTS=""
         DEFAULT_TTS="festival"
         DEFAULT_TTS_OPTS=$FESTIVAL_OPTS
-        DEFAULT_NOISEFLOOR="500"
         DEFAULT_CHOICE="f"
+    fi
+    if [ -n "`findtool mimic`" ]; then
+        MIMIC="(M)imic "
+        MIMIC_OPTS=""
+        DEFAULT_TTS="mimic"
+        DEFAULT_TTS_OPTS=$MIMIC_OPTS
+        DEFAULT_CHOICE="M"
     fi
     if [ -n "`findtool swift`" ]; then
         SWIFT="S(w)ift "
         SWIFT_OPTS=""
         DEFAULT_TTS="swift"
         DEFAULT_TTS_OPTS=$SWIFT_OPTS
-        DEFAULT_NOISEFLOOR="500"
         DEFAULT_CHOICE="w"
     fi
     # Allow SAPI if Windows is in use
@@ -1005,53 +1274,83 @@ voiceconfig () {
         SAPI_OPTS=""
         DEFAULT_TTS="sapi"
         DEFAULT_TTS_OPTS=$SAPI_OPTS
-        DEFAULT_NOISEFLOOR="500"
-        DEFAULT_CHOICE="s"
+        DEFAULT_CHOICE="S"
+    fi
+    if [ -n "`findtool gtts-cli`" ]; then
+        GTTS="(g)tts "
+        GTTS_OPTS=""
+        DEFAULT_TTS="gtts"
+        DEFAULT_TTS_OPTS=$GTTS_OPTS
+        DEFAULT_CHOICE="g"
+    fi
+    if python3 -m piper_tts -V > /dev/null ; then
+        PIPER="(p)iper "
+        PIPER_OPTS=""
+        DEFAULT_TTS="piper"
+        DEFAULT_TTS_OPTS=$PIPER_OPTS
+        DEFAULT_CHOICE="p"
+    fi
+    if [ -n "`findtool rbspeak`" ]; then
+        RBSPEAK="(O)ther "
+        RBSPEAK_OPTS=""
+        DEFAULT_TTS="rbspeak"
+        DEFAULT_TTS_OPTS=$RBSPEAK_OPTS
+        DEFAULT_CHOICE="O"
     fi
 
-    if [ "$FESTIVAL" = "$FLITE" ] && [ "$FLITE" = "$ESPEAK" ] && [ "$ESPEAK" = "$SAPI" ] && [ "$SAPI" = "$SWIFT" ]; then
-        echo "You need Festival, eSpeak or Flite in your path, or SAPI available to build voice files"
+    if [ "$FESTIVAL" = "$FLITE" ] && [ "$FLITE" = "$ESPEAK" ] && [ "$ESPEAK" = "$SAPI" ] && [ "$SAPI" = "$MIMIC" ] && [ "$MIMIC" = "$SWIFT" ] && [ "$SWIFT" = "$GTTS" ] && [ "$GTTS" = "$PIPER" ] && [ "$PIPER" = "$RBSPEAK" ] ; then
+        echo "You need Festival, eSpeak, Mimic, Flite, piper, gtts, or rbspeak in your path, or SAPI available to build voice files"
         exit 3
     fi
 
     if [ "$ARG_TTS" ]; then
         option=$ARG_TTS
     else
-        echo "TTS engine to use: ${FLITE}${FESTIVAL}${ESPEAK}${SAPI}${SWIFT}(${DEFAULT_CHOICE})?"
+        echo "TTS engine to use: ${FLITE}${FESTIVAL}${ESPEAK}${MIMIC}${SAPI}${SWIFT}${GTTS}${RBSPEAK}${PIPER}(${DEFAULT_CHOICE})?"
         option=`input`
         if [ -z "$option" ]; then option=${DEFAULT_CHOICE}; fi
         advopts="$advopts --tts=$option"
     fi
     case "$option" in
-        [Ll])
+        [Ll]|flite)
         TTS_ENGINE="flite"
-        NOISEFLOOR="500" # TODO: check this value
         TTS_OPTS=$FLITE_OPTS
         ;;
-        [Ee])
+        [Ee]|espeak)
         TTS_ENGINE="espeak"
-        NOISEFLOOR="500"
         TTS_OPTS=$ESPEAK_OPTS
         ;;
-        [Ff])
+        [Ff]|festival)
         TTS_ENGINE="festival"
-        NOISEFLOOR="500"
         TTS_OPTS=$FESTIVAL_OPTS
         ;;
-        [Ss])
+        [Mm]|mimic)
+        TTS_ENGINE="mimic"
+        TTS_OPTS=$MIMIC_OPTS
+        ;;
+        [Ss]|sapi)
         TTS_ENGINE="sapi"
-        NOISEFLOOR="500"
         TTS_OPTS=$SAPI_OPTS
         ;;
-	[Ww])
+	[Ww]|swift)
         TTS_ENGINE="swift"
-        NOISEFLOOR="500"
         TTS_OPTS=$SWIFT_OPTS
+	;;
+	[Gg]|gtts)
+        TTS_ENGINE="gtts"
+        TTS_OPTS=$GTTS_OPTS
+	;;
+	[Pp]|piper)
+        TTS_ENGINE="piper"
+        TTS_OPTS=$PIPER_OPTS
+	;;
+	[Oo]|rbspeak)
+        TTS_ENGINE="rbspeak"
+        TTS_OPTS=$RBSPEAK_OPTS
 	;;
         *)
         TTS_ENGINE=$DEFAULT_TTS
         TTS_OPTS=$DEFAULT_TTS_OPTS
-        NOISEFLOOR=$DEFAULT_NOISEFLOOR
     esac
     echo "Using $TTS_ENGINE for TTS"
 
@@ -1083,6 +1382,74 @@ voiceconfig () {
         advopts="$advopts --voice=$CHOICE"
         echo "Festival voice set to $TTS_FESTIVAL_VOICE"
         echo "(voice_$TTS_FESTIVAL_VOICE)" > festival-prolog.scm
+    elif [ "$TTS_ENGINE" = "piper" ]; then
+	if [ -z "$PIPER_MODEL_DIR" ]; then
+	    echo "Please set PIPER_MODEL_DIR!";
+	    exit 1
+	fi
+	models=`(cd $PIPER_MODEL_DIR ; ls -1 *onnx)`
+	for model in $models; do
+	    model=`basename "$model" .onnx`
+	    PIPER_MODEL="$model"  # Default
+	    break;
+        done
+        if [ "$ARG_VOICE" ]; then
+            CHOICE=$ARG_VOICE
+        else
+	    i=1
+	    for model in $models; do
+		model=`basename "$model" .onnx`
+		printf "%3d. %s\n" "$i" "$model"
+                i=`expr $i + 1`
+            done
+            printf "Please select which piper model to use (default is $PIPER_MODEL): "
+            CHOICE=`input`
+	fi
+        i=1
+        for model in $models; do
+	    model=`basename "$model" .onnx`
+            if [ "$i" = "$CHOICE" -o "$model" = "$CHOICE" ]; then
+                PIPER_MODEL="$model"
+		break;
+            fi
+            i=`expr $i + 1`
+        done
+
+	TTS_OPTS="$TTS_OPTS -m $PIPER_MODEL"
+        advopts="$advopts --voice=$PIPER_MODEL"
+        echo "Piper model set to $PIPER_MODEL"
+    elif [ "$TTS_ENGINE" = "mimic" ]; then
+	voicelist=`mimic -lv | cut -d':' -f2`
+        for voice in $voicelist; do
+            TTS_MIMIC_VOICE="$voice" # Default choice
+            break
+        done
+        if [ "$ARG_VOICE" ]; then
+            CHOICE=$ARG_VOICE
+        else
+            i=1
+            for voice in $voicelist; do
+                printf "%3d. %s\n" "$i" "$voice"
+                i=`expr $i + 1`
+            done
+            printf "Please select which Mimic voice to use (default is $TTS_MIMIC_VOICE): "
+            CHOICE=`input`
+        fi
+        i=1
+        for voice in $voicelist; do
+            if [ "$i" = "$CHOICE" -o "$voice" = "$CHOICE" ]; then
+                TTS_MIMIC_VOICE="$voice"
+		break
+            fi
+            i=`expr $i + 1`
+        done
+        advopts="$advopts --voice=$CHOICE"
+        echo "Mimic voice set to $TTS_MIMIC_VOICE"
+	TTS_OPTS="$TTS_OPTS -voice $TTS_MIMIC_VOICE"
+    elif [ "$TTS_ENGINE" = "espeak" ] ; then
+	if [ -n "`findtool espeak-ng`" ] ; then
+	    TTS_ENGINE="espeak-ng"
+	fi
     fi
 
     # Read custom tts options from command line
@@ -1091,20 +1458,9 @@ voiceconfig () {
         echo "$TTS_ENGINE options set to $TTS_OPTS"
     fi
 
-    if [ "$swcodec" = "yes" ]; then
-        ENCODER="rbspeexenc"
-        ENC_OPTS="-q 4 -c 10"
-    else
-        if [ -n "`findtool lame`" ]; then
-            ENCODER="lame"
-            ENC_OPTS="--resample 12 -t -m m -h -V 9.999 -S -B 64 --vbr-new"
-         else
-            echo "You need LAME in the system path to build voice files for"
-            echo "HWCODEC targets."
-            exit 4
-         fi
-    fi
- 
+    ENCODER="rbspeexenc"
+    ENC_OPTS="-q 7 -c 10"
+
     echo "Using $ENCODER for encoding voice clips"
 
     # Read custom encoder options from command line
@@ -1122,7 +1478,7 @@ voiceconfig () {
 picklang() {
     # figure out which languages that are around
     for file in $rootdir/apps/lang/*.lang; do
-        clean=`basename $file .lang`
+        clean=`basename "$file" .lang`
         langs="$langs $clean"
     done
 
@@ -1192,6 +1548,10 @@ help() {
                       order. So --type=b stands for Bootloader build, while
                       --type=ab stands for "Backlight MOD" build.
 
+    --lcdformat=F     Sets the LCD pixel format for RBVP targets: rgb565,
+                      rgb565swapped, rgb888, xrgb8888, mono, greyvertical,
+                      greyhorizontal or greyinterleaved.
+
     --lcdwidth=X      Sets the width of the LCD. Used only for application
                       targets.
 
@@ -1224,11 +1584,19 @@ help() {
     --no-thumb        The opposite of --thumb (don't use thumb even for targets
                       where this is the default
     --sdl-threads     Force use of SDL threads. They have inferior performance,
-                      but are better debuggable with GDB
+                      but are better debuggable with GDB and valgrind
     --no-sdl-threads  Disallow use of SDL threads. This prevents the default
                       behavior of falling back to them if no native thread
                       support was found.
+    --with-address-sanitizer
+                      Enables the AddressSanitizer feature. Forces SDL threads.
+    --with-ubsan      Enables the UB Sanitizer feature.  Forces SDL threads.
+    --with-stack-protector[=MODE]
+                      Enable -fstack-protector-MODE option. With no MODE,
+                      enables the normal -fstack-protector option.
+    --32-bit          Force a 32-bit simulator (use with --sdl-threads for duke3d)
     --prefix          Target installation directory
+    --compiler-prefix Override compiler prefix (inherently dangerous)
     --help            Shows this message (must not be used with other options)
 
 EOF
@@ -1249,13 +1617,19 @@ ARG_VOICE=
 ARG_ARM_THUMB=
 ARG_PREFIX="$PREFIX"
 ARG_THREAD_SUPPORT=
-err=            
+ARG_32BIT=
+ARG_ADDR_SAN=
+ARG_UBSAN=
+ARG_STACK_PROTECTOR=
+ARG_PLUGINS=
+err=
 for arg in "$@"; do
 	case "$arg" in
 		--ccache)     ARG_CCACHE=1;;
 		--no-ccache)  ARG_CCACHE=0;;
 		--encopts=*)  ARG_ENCOPTS=`echo "$arg" | cut -d = -f 2`;;
 		--language=*) ARG_LANG=`echo "$arg" | cut -d = -f 2`;;
+		--lcdformat=*) ARG_LCDFORMAT=`echo "$arg" | cut -d = -f 2`;;
 		--lcdwidth=*) ARG_LCDWIDTH=`echo "$arg" | cut -d = -f 2`;;
 		--lcdheight=*) ARG_LCDHEIGHT=`echo "$arg" | cut -d = -f 2`;;
 		--ram=*)      ARG_RAM=`echo "$arg" | cut -d = -f 2`;;
@@ -1265,12 +1639,19 @@ for arg in "$@"; do
 		--ttsopts=*)  ARG_TTSOPTS=`echo "$arg" | cut -d = -f 2`;;
 		--type=*)     ARG_TYPE=`echo "$arg" | cut -d = -f 2`;;
 		--voice=*)    ARG_VOICE=`echo "$arg" | cut -d = -f 2`;;
+		--plugins=*)  ARG_PLUGINS=`echo "$arg" | cut -d = -f 2`;;
 		--thumb)      ARG_ARM_THUMB=1;;
 		--no-thumb)   ARG_ARM_THUMB=0;;
+		--32-bit)     ARG_32BIT=1;;
         --sdl-threads)ARG_THREAD_SUPPORT=1;;
         --no-sdl-threads)
                       ARG_THREAD_SUPPORT=0;;
+        --with-address-sanitizer) ARG_ADDR_SAN=1;;
+        --with-ubsan) ARG_UBSAN=1;;
+        --with-stack-protector=*) ARG_STACK_PROTECTOR=`echo "$arg" | cut -d = -f 2`;;
+        --with-stack-protector) ARG_STACK_PROTECTOR=default;;
         --prefix=*)   ARG_PREFIX=`echo "$arg" | cut -d = -f 2`;;
+        --compiler-prefix=*)   ARG_COMPILER_PREFIX=`echo "$arg" | cut -d = -f 2`;;
 		--help)       help;;
 		*)            err=1; echo "[ERROR] Option '$arg' unsupported";;
 	esac
@@ -1363,58 +1744,70 @@ if [ "$ARG_TARGET" ]; then
 else
   echo "Enter target platform:"
 cat <<EOF
- ==Archos==               ==iriver==             ==Apple iPod==
-  0) Player/Studio        10) H120/H140          20) Color/Photo
-  1) Recorder             11) H320/H340          21) Nano 1G
-  2) FM Recorder          12) iHP-100/110/115    22) Video
-  3) Recorder v2          13) iFP-790            23) 3G
-  4) Ondio SP             14) H10 20Gb           24) 4G Grayscale
-  5) Ondio FM             15) H10 5/6Gb          25) Mini 1G
-  6) AV300                                       26) Mini 2G
-                          ==Toshiba==            27) 1G, 2G
- ==Cowon/iAudio==         40) Gigabeat F/X       28) Nano 2G
- 30) X5/X5V/X5L           41) Gigabeat S         29) Classic/6G
- 31) M5/M5L
- 32) 7                    ==Olympus=             ==SanDisk==
- 33) D2                   70) M:Robe 500         50) Sansa e200
- 34) M3/M3L               71) M:Robe 100         51) Sansa e200R
-                                                 52) Sansa c200
- ==Creative==             ==Philips==            53) Sansa m200
- 89) Zen X-Fi Style       100) GoGear SA9200     54) Sansa c100
- 90) Zen Vision:M 30GB    101) GoGear HDD1630/   55) Sansa Clip
- 91) Zen Vision:M 60GB         HDD1830           56) Sansa e200v2
- 92) Zen Vision           102) GoGear HDD6330    57) Sansa m200v4
- 93) Zen X-Fi2                                   58) Sansa Fuze
- 94) Zen X-Fi3            ==Meizu==              59) Sansa c200v2
- 96) Zen X-Fi             110) M6SL              60) Sansa Clipv2
- 97) Zen X-Mozaic         111) M6SP              61) Sansa View
- 98) Zen                  112) M3                62) Sansa Clip+
-                                                 63) Sansa Fuze v2
- ==Onda==                 ==Tatung==             64) Sansa Fuze+
- 120) VX747               150) Elio TPJ-1022     65) Sansa Clip Zip
- 121) VX767                                      66) Sansa Connect
- 122) VX747+              ==Packard Bell==
- 123) VX777               160) Vibe 500          ==Logik==
-                                                 80) DAX 1GB MP3/DAB
- ==Samsung==              ==MPIO==
- 140) YH-820              170) HD200             ==Lyre project==
- 141) YH-920              171) HD300             130) Lyre proto 1
- 142) YH-925                                     131) Mini2440
- 143) YP-S3
- 144) YP-Z5 ==ROCKCHIP==
-                          180) rk27xx generic    ==HiFiMAN==
- ==Application==                                 190) HM-60x
- 200) SDL                 ==HiFi E.T.==          191) HM-801
- 201) Android             210) MA9
- 202) Nokia N8xx          211) MA9C              ==Sony==
- 203) Nokia N900          212) MA8               220) NWZ-E370/E380 series
- 204) Pandora             213) MA8C              221) NWZ-E360 series
- 205) Samsung YP-R0
- 206) Android MIPS        ==IHIFI==              ==iBasso==
- 207) Android x86         230) 760               232) DX50
- 208) Samsung YP-R1       231) 960               233) DX90
+ ==iriver==                ==Apple iPod==        ==Cowon/iAudio==
+ 10) H120/H140             20) Color/Photo       30) X5/X5V/X5L
+ 11) H320/H340             21) Nano 1G           31) M5/M5L
+ 12) iHP-100/110/115       22) Video             32) D2
+ 13) H10 20Gb              23) 3G                33) M3/M3L
+ 14) H10 5/6Gb             24) 4G Grayscale
+ 16) E150                  25) Mini 1G           ==SanDisk==
+ ==Toshiba==               26) Mini 2G           50) Sansa e200
+ 40) Gigabeat F/X          27) 1G, 2G            51) Sansa e200R (bl only)
+ 41) Gigabeat S            28) Nano 2G           52) Sansa c200
+                           29) Classic/6G        55) Sansa Clip
+ ==Olympus=                80) Nano 3G (WIP)     56) Sansa e200v2
+ 70) M:Robe 500            81) Nano 4G (WIP)     57) Sansa m200v4
+ 71) M:Robe 100                                  58) Sansa Fuze
+                           ==Creative==          59) Sansa c200v2
+ ==Philips==               89) Zen X-Fi Style    60) Sansa Clipv2
+ 100) GoGear SA9200        90) Zen Vision:M 30GB 62) Sansa Clip+
+ 101) GoGear HDD1630/      91) Zen Vision:M 60GB 63) Sansa Fuze v2
+      HDD1830              92) Zen Vision        64) Sansa Fuze+
+ 102) GoGear HDD6330       93) Zen X-Fi2         65) Sansa Clip Zip
+                           94) Zen X-Fi3         66) Sansa Connect
+ ==Samsung==               95) Zen V
+ 140) YH-820               96) Zen X-Fi          ==Packard Bell==
+ 141) YH-920               97) Zen Mozaic        160) Vibe 500
+ 142) YH-925               98) Zen
+ 144) YP-R0                                      ==ROCKCHIP==
+ 145) YP-R1 (WIP)          ==Onda==              180) rk27xx generic
+ 146) YP-CP3               120) VX747
+                           122) VX747+           ==HiFi E.T.==
+ ==HiFiMAN==               121) VX767            210) MA9
+ 190) HM-60x               123) VX777            211) MA9C
+ 191) HM-801                                     212) MA8
+                           ==MPIO==              213) MA8C
+ ==Sony==                  170) HD200
+ 219) NWZ-E350 series      171) HD300            ==IHIFI==
+ 220) NWZ-E370/E380 series                       230) 760
+ 221) NWZ-E360 series      ==Application==       231) 770
+ 222) NWZ-E450 series      200) SDL (Generic)    232) 770C
+ 223) NWZ-E460 series      201) Android (ARM)    233) 800
+ 224) NWZ-E470 series      209) Anbernic RG Nano 234) 960
+ 225) NWZ-E580 series
+ 226) NWZ-A10 series       ==AGPTek==            ==AIGO==
+ 227) NW-A20 series        239) Rocker (native)  245) Eros Q / K (hosted)
+ 228) NWZ-A860 series      240) Rocker (hosted)  247) Eros Q / K (native)
+ 229) NWZ-S750 series
+ 303) PSP (WIP)            ==iBasso==
+                           250) DX50
+ ==FiiO==                  251) DX90
+ 246) M3K
 
+ ==QEMU==
+ 305) RBVP MIPS
+ 306) RBVP ARM
+ 307) RBVP ColdFire
+                           ==xDuoo==
+ ==Shanling==              241) X3               ==HiBy==
+ 260) Q1                   242) X3II             300) R3 Pro II
+                           243) X20              301) R1
+ ==Echo project==                                304) R1 baremetal (WIP)
+ 270) Echo R1 (WIP)        ==Surfans==           ==Hidizs==
+                           280) F28 (WIP)        302) AP80 Pro Max (WIP)
 
+                           ==Nintendo==
+                           290) 3DS (WIP)
 EOF
 
   buildfor=`input`;
@@ -1424,17 +1817,22 @@ fi
   toolset="rdf2binary convbdf codepages"
 
   # Toolsets for some target families:
-  archosbitmaptools="$toolset scramble descramble sh2d uclpack bmp2rb"
   iriverbitmaptools="$toolset scramble descramble mkboot bmp2rb"
   iaudiobitmaptools="$toolset scramble descramble mkboot bmp2rb"
   ipodbitmaptools="$toolset scramble bmp2rb"
   gigabeatbitmaptools="$toolset scramble descramble bmp2rb"
   tccbitmaptools="$toolset scramble bmp2rb"
-  # generic is used by IFP, Meizu and Onda
+  # generic is used by IFP and Onda
   genericbitmaptools="$toolset bmp2rb"
   # scramble is used by all other targets
   scramblebitmaptools="$genericbitmaptools scramble"
-
+  # used by X1000 targets
+  x1000tools="$genericbitmaptools scramble mkspl-x1000 uclpack"
+  # used by X1600 targets
+  x1600tools="$genericbitmaptools scramble mkspl-x1600 uclpack"
+  # default to not generating ELF files
+  USE_ELF="no"
+  PLUGIN_USE_ELF="no"
 
   #  ---- For each target ----
   #
@@ -1445,6 +1843,9 @@ fi
   # modelname: short model name used all over to identify this target
   # memory:    number of megabytes of RAM this target has. If the amount can
   #            be selected by the size prompt, let memory be unset here
+  #            Note for hosted/application builds, (memory-1) defines the
+  #            audiobuffer size; actual memory usage will likely be
+  #            larger and is found in rockbox-info.txt after compilation.
   # target:    -Ddefine passed to the build commands to make the correct
   #            config-*.h file get included etc
   # tool:      the tool that takes a plain binary and converts that into a
@@ -1454,16 +1855,12 @@ fi
   #            file for your target (or blank to use $tool)
   # bootoutput:the final output file name for the bootloader (or blank to use
   #            $output)
-  # appextra:  passed to the APPEXTRA variable in the Makefiles.
-  #            TODO: add proper explanation
-  # archosrom: used only for Archos targets that build a special flashable .ucl
-  #            image.
+  # appextra:  Extra directories under apps/ to be added to INCLUDES
   # flash:     name of output for flashing, for targets where there's a special
   #            file output for this.
   # plugins:   set to 'yes' to build the plugins. Early development builds can
   #            set this to no in the early stages to have an easier life for a
   #            while
-  # swcodec:   set 'yes' on swcodec targets
   # toolset:   lists what particular tools in the tools/ directory that this
   #            target needs to have built prior to building Rockbox
   #
@@ -1473,162 +1870,6 @@ fi
   #            overridden later in the script.
 
   case $buildfor in
-
-   0|archosplayer)
-    target_id=1
-    modelname="archosplayer"
-    target="ARCHOS_PLAYER"
-    shcc
-    tool="$rootdir/tools/scramble"
-    output="archos.mod"
-    appextra="player:gui"
-    #archosrom="$pwd/rombox.ucl"
-    flash="$pwd/rockbox.ucl"
-    plugins="yes"
-    swcodec=""
-
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset="$toolset scramble descramble sh2d player_unifont uclpack"
-
-    # Note: the convbdf is present in the toolset just because: 1) the
-    # firmware/Makefile assumes it is present always, and 2) we will need it when we
-    # build the player simulator
-
-    t_cpu="sh"
-    t_manufacturer="archos"
-    t_model="player"
-    ;;
-
-   1|archosrecorder)
-    target_id=2
-    modelname="archosrecorder"
-    target="ARCHOS_RECORDER"
-    shcc
-    tool="$rootdir/tools/scramble"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 0"
-    output="ajbrec.ajz"
-    appextra="recorder:gui:radio"
-    #archosrom="$pwd/rombox.ucl"
-    flash="$pwd/rockbox.ucl"
-    plugins="yes"
-    swcodec=""
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset=$archosbitmaptools
-    t_cpu="sh"
-    t_manufacturer="archos"
-    t_model="recorder"
-    ;;
-
-   2|archosfmrecorder)
-    target_id=3
-    modelname="archosfmrecorder"
-    target="ARCHOS_FMRECORDER"
-    shcc
-    tool="$rootdir/tools/scramble -fm"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 0"
-    output="ajbrec.ajz"
-    appextra="recorder:gui:radio"
-    #archosrom="$pwd/rombox.ucl"
-    flash="$pwd/rockbox.ucl"
-    plugins="yes"
-    swcodec=""
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset=$archosbitmaptools
-    t_cpu="sh"
-    t_manufacturer="archos"
-    t_model="fm_v2"
-    ;;
-
-   3|archosrecorderv2)
-    target_id=4
-    modelname="archosrecorderv2"
-    target="ARCHOS_RECORDERV2"
-    shcc
-    tool="$rootdir/tools/scramble -v2"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 0"
-    output="ajbrec.ajz"
-    appextra="recorder:gui:radio"
-    #archosrom="$pwd/rombox.ucl"
-    flash="$pwd/rockbox.ucl"
-    plugins="yes"
-    swcodec=""
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset=$archosbitmaptools
-    t_cpu="sh"
-    t_manufacturer="archos"
-    t_model="fm_v2"
-    ;;
-
-   4|archosondiosp)
-    target_id=7
-    modelname="archosondiosp"
-    target="ARCHOS_ONDIOSP"
-    shcc
-    tool="$rootdir/tools/scramble -osp"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 0"
-    output="ajbrec.ajz"
-    appextra="recorder:gui:radio"
-    #archosrom="$pwd/rombox.ucl"
-    flash="$pwd/rockbox.ucl"
-    plugins="yes"
-    swcodec=""
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset=$archosbitmaptools
-    t_cpu="sh"
-    t_manufacturer="archos"
-    t_model="ondio"
-    ;;
-
-   5|archosondiofm)
-    target_id=8
-    modelname="archosondiofm"
-    target="ARCHOS_ONDIOFM"
-    shcc
-    tool="$rootdir/tools/scramble -ofm"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 0"
-    output="ajbrec.ajz"
-    appextra="recorder:gui:radio"
-    #archosrom="$pwd/rombox.ucl"
-    flash="$pwd/rockbox.ucl"
-    plugins="yes"
-    swcodec=""
-    toolset=$archosbitmaptools
-    t_cpu="sh"
-    t_manufacturer="archos"
-    t_model="ondio"
-    ;;
-
-   6|archosav300)
-    target_id=38
-    modelname="archosav300"
-    target="ARCHOS_AV300"
-    memory=16 # always
-    arm7tdmicc
-    tool="$rootdir/tools/scramble -mm=C"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 6"
-    output="cjbm.ajz"
-    appextra="recorder:gui:radio"
-    plugins="yes"
-    swcodec=""
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset="$toolset scramble descramble bmp2rb"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="archos"
-    t_model="av300"
-    ;;
 
   10|iriverh120)
     target_id=9
@@ -1643,10 +1884,9 @@ fi
     bmp2rb_remotenative="$rootdir/tools/bmp2rb -f 0"
     output="rockbox.iriver"
     bootoutput="bootloader.iriver"
-    appextra="recorder:gui:radio"
+    appextra=""
     flash="$pwd/rombox.iriver"
     plugins="yes"
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset=$iriverbitmaptools
@@ -1667,9 +1907,10 @@ fi
     bmp2rb_remotemono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_remotenative="$rootdir/tools/bmp2rb -f 0"
     output="rockbox.iriver"
-    appextra="recorder:gui:radio"
+    bootoutput="bootloader.iriver"
+    appextra=""
+    flash="$pwd/rombox.iriver"
     plugins="yes"
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset=$iriverbitmaptools
@@ -1691,10 +1932,9 @@ fi
     bmp2rb_remotenative="$rootdir/tools/bmp2rb -f 0"
     output="rockbox.iriver"
     bootoutput="bootloader.iriver"
-    appextra="recorder:gui:radio"
+    appextra=""
     flash="$pwd/rombox.iriver"
     plugins="yes"
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset=$iriverbitmaptools
@@ -1703,28 +1943,7 @@ fi
     t_model="h100"
     ;;
 
-   13|iriverifp7xx)
-    target_id=19
-    modelname="iriverifp7xx"
-    target="IRIVER_IFP7XX"
-    memory=1
-    arm7tdmicc short
-    tool="cp"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 0"
-    output="rockbox.wma"
-    appextra="recorder:gui:radio"
-    plugins="yes"
-    swcodec="yes"
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset=$genericbitmaptools
-    t_cpu="arm"
-    t_manufacturer="pnx0101"
-    t_model="iriver-ifp7xx"
-    ;;
-
-   14|iriverh10)
+   13|iriverh10)
     target_id=22
     modelname="iriverh10"
     target="IRIVER_H10"
@@ -1734,9 +1953,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 5"
     output="rockbox.mi4"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     boottool="$rootdir/tools/scramble -mi4v3 -model=h10 -type=RBBL"
     bootoutput="H10_20GC.mi4"
     # toolset is the tools within the tools directory that we build for
@@ -1749,7 +1967,7 @@ fi
     t_model="h10"
     ;;
 
-   15|iriverh10_5gb)
+   14|iriverh10_5gb)
     target_id=24
     modelname="iriverh10_5gb"
     target="IRIVER_H10_5GB"
@@ -1759,9 +1977,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 5"
     output="rockbox.mi4"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     boottool="$rootdir/tools/scramble -mi4v2 -model=h105 -type=RBBL"
     bootoutput="H10.mi4"
     # toolset is the tools within the tools directory that we build for
@@ -1774,6 +1991,27 @@ fi
     t_model="h10"
     ;;
 
+   16|irivere150)
+   target_id=128
+   modelname="irivere150"
+   target="IRIVER_E150"
+   # 8MB chip, but only lower 4MB is addressable (upper half aliases)
+   memory=4
+   mipsr2elcc
+   tool="$rootdir/tools/scramble -add=e150"
+   bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+   bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+   output="rockbox.e150"
+   appextra="recorder:gui:radio"
+   plugins="yes"
+   swcodec="yes"
+   bootoutput="bootloader.e150"
+   # architecture, manufacturer and model for the target-tree build
+   t_cpu="mips"
+   t_manufacturer="atj213x"
+   t_model="iriver-e150"
+   ;;
+
    20|ipodcolor)
     target_id=13
     modelname="ipodcolor"
@@ -1784,9 +2022,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 5"
     output="rockbox.ipod"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     bootoutput="bootloader-$modelname.ipod"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
@@ -1808,9 +2045,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 5"
     output="rockbox.ipod"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     bootoutput="bootloader-$modelname.ipod"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
@@ -1832,9 +2068,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.ipod"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     bootoutput="bootloader-$modelname.ipod"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
@@ -1856,9 +2091,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 6"
     output="rockbox.ipod"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     bootoutput="bootloader-$modelname.ipod"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
@@ -1880,9 +2114,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 6"
     output="rockbox.ipod"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     bootoutput="bootloader-$modelname.ipod"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
@@ -1904,9 +2137,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 6"
     output="rockbox.ipod"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     bootoutput="bootloader-$modelname.ipod"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
@@ -1928,9 +2160,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 6"
     output="rockbox.ipod"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     bootoutput="bootloader-$modelname.ipod"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
@@ -1952,9 +2183,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 6"
     output="rockbox.ipod"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     bootoutput="bootloader-$modelname.ipod"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
@@ -1976,9 +2206,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.ipod"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     bootoutput="bootloader-$modelname.ipod"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
@@ -1999,9 +2228,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.ipod"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     bootoutput="bootloader-$modelname.ipod"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
@@ -2026,9 +2254,8 @@ fi
     bmp2rb_remotenative="$rootdir/tools/bmp2rb -f 7"
     output="rockbox.iaudio"
     bootoutput="x5_fw.bin"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$iaudiobitmaptools"
@@ -2052,9 +2279,8 @@ fi
     bmp2rb_remotenative="$rootdir/tools/bmp2rb -f 7"
     output="rockbox.iaudio"
     bootoutput="m5_fw.bin"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$iaudiobitmaptools"
@@ -2064,31 +2290,7 @@ fi
     t_model="m5"
     ;;
 
-   32|iaudio7)
-    target_id=32
-    modelname="iaudio7"
-    target="IAUDIO_7"
-    memory=16 # always
-    arm946cc
-    tool="$rootdir/tools/scramble -add=i7"
-    boottool="$rootdir/tools/scramble -tcc=crc"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="rockbox.iaudio"
-    appextra="recorder:gui:radio"
-    plugins="yes"
-    swcodec="yes"
-    bootoutput="I7_FW.BIN"
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset="$tccbitmaptools"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="tcc77x"
-    t_model="iaudio7"
-    ;;
-
-    33|cowond2)
+   32|cowond2)
     target_id=34
     modelname="cowond2"
     target="COWON_D2"
@@ -2100,17 +2302,16 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.d2"
     bootoutput="bootloader-cowond2.bin"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset="$tccbitmaptools"
     # architecture, manufacturer and model for the target-tree build
     t_cpu="arm"
     t_manufacturer="tcc780x"
     t_model="cowond2"
     ;;
-    
-   34|iaudiom3)
+
+   33|iaudiom3)
     target_id=37
     modelname="iaudiom3"
     target="IAUDIO_M3"
@@ -2122,9 +2323,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 7"
     output="rockbox.iaudio"
     bootoutput="cowon_m3.bin"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$iaudiobitmaptools"
@@ -2144,9 +2344,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.gigabeat"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$gigabeatbitmaptools
     boottool="$rootdir/tools/scramble -gigabeat"
     bootoutput="FWIMG01.DAT"
@@ -2156,7 +2355,7 @@ fi
     t_model="gigabeat-fx"
     ;;
 
-    41|gigabeats)
+   41|gigabeats)
     target_id=26
     modelname="gigabeats"
     target="GIGABEAT_S"
@@ -2166,9 +2365,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.gigabeat"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset="$gigabeatbitmaptools"
     boottool="$rootdir/tools/scramble -gigabeats"
     bootoutput="nk.bin"
@@ -2177,291 +2375,6 @@ fi
     t_manufacturer="imx31"
     t_model="gigabeat-s"
     ;;
-
-    70|mrobe500)
-    target_id=36
-    modelname="mrobe500"
-    target="MROBE_500"
-    memory=64 # always
-    arm926ejscc
-    tool="$rootdir/tools/scramble -add=m500"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 8"
-    bmp2rb_remotemono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_remotenative="$rootdir/tools/bmp2rb -f 0"
-    output="rockbox.mrobe500"
-    appextra="recorder:gui:radio"
-    plugins="yes"
-    swcodec="yes"
-    toolset=$gigabeatbitmaptools
-    boottool="cp "
-    bootoutput="rockbox.mrboot"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="tms320dm320"
-    t_model="mrobe-500"
-    ;;
-
-   71|mrobe100)
-    target_id=33
-    modelname="mrobe100"
-    target="MROBE_100"
-    memory=32 # always
-    arm7tdmicc
-    tool="$rootdir/tools/scramble -mi4v2 -model=m100 -type=RBOS"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_remotemono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_remotenative="$rootdir/tools/bmp2rb -f 0"
-    output="rockbox.mi4"
-    appextra="recorder:gui:radio"
-    plugins="yes"
-    swcodec="yes"
-    boottool="$rootdir/tools/scramble -mi4v2 -model=m100 -type=RBBL"
-    bootoutput="pp5020.mi4"
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset=$scramblebitmaptools
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_soc="pp"
-    t_manufacturer="olympus"
-    t_model="mrobe-100"
-    ;;
-
-   80|logikdax)
-    target_id=31
-    modelname="logikdax"
-    target="LOGIK_DAX"
-    memory=2 # always
-    arm946cc
-    tool="$rootdir/tools/scramble -add=ldax"
-    boottool="$rootdir/tools/scramble -tcc=crc"
-    bootoutput="player.rom"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 0"
-    output="rockbox.logik"
-    appextra="recorder:gui:radio"
-    plugins=""
-    swcodec="yes"
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset=$tccbitmaptools
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="tcc77x"
-    t_model="logikdax"
-    ;;
-	
-    89|creativezenxfistyle)
-    target_id=94
-    modelname="creativezenxfistyle"
-    target="CREATIVE_ZENXFISTYLE"
-    memory=64
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    tool="$rootdir/tools/scramble -add=zxfs"
-    output="rockbox.creative"
-    bootoutput="bootloader-zenxfistyle.creative"
-    appextra="gui:recorder:radio"
-    plugins="yes"
-    swcodec="yes"
-    toolset=$scramblebitmaptools
-    t_cpu="arm"
-    t_manufacturer="imx233"
-    t_model="creative-zen"
-    arm926ejscc
-    ;;
-
-    90|zenvisionm30gb)
-    target_id=35
-    modelname="zenvisionm30gb"
-    target="CREATIVE_ZVM"
-    memory=64
-    arm926ejscc
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    tool="$rootdir/tools/scramble -creative=zvm"
-    USE_ELF="yes"
-    output="rockbox.zvm"
-    appextra="recorder:gui:radio"
-    plugins="yes"
-    swcodec="yes"
-    toolset=$ipodbitmaptools
-    boottool="$rootdir/tools/scramble -creative=zvm -no-ciff"
-    bootoutput="rockbox.zvmboot"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="tms320dm320"
-    t_model="creative-zvm"
-    ;;
-    
-    91|zenvisionm60gb)
-    target_id=40
-    modelname="zenvisionm60gb"
-    target="CREATIVE_ZVM60GB"
-    memory=64
-    arm926ejscc
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    tool="$rootdir/tools/scramble -creative=zvm60 -no-ciff"
-    USE_ELF="yes"
-    output="rockbox.zvm60"
-    appextra="recorder:gui:radio"
-    plugins="yes"
-    swcodec="yes"
-    toolset=$ipodbitmaptools
-    boottool="$rootdir/tools/scramble -creative=zvm60"
-    bootoutput="rockbox.zvm60boot"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="tms320dm320"
-    t_model="creative-zvm"
-    ;;
-    
-    92|zenvision)
-    target_id=39
-    modelname="zenvision"
-    target="CREATIVE_ZV"
-    memory=64
-    arm926ejscc
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    tool="$rootdir/tools/scramble -creative=zenvision -no-ciff"
-    USE_ELF="yes"
-    output="rockbox.zv"
-    appextra="recorder:gui:radio"
-    plugins=""
-    swcodec="yes"
-    toolset=$ipodbitmaptools
-    boottool="$rootdir/tools/scramble -creative=zenvision"
-    bootoutput="rockbox.zvboot"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="tms320dm320"
-    t_model="creative-zvm"
-    ;;
-
-   93|creativezenxfi2)
-    target_id=80
-    modelname="creativezenxfi2"
-    target="CREATIVE_ZENXFI2"
-    memory=64
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    tool="$rootdir/tools/scramble -add=zxf2"
-    output="rockbox.creative"
-    bootoutput="bootloader-zenxfi2.creative"
-    appextra="gui:recorder:radio"
-    plugins=""
-    swcodec="yes"
-    toolset=$scramblebitmaptools
-    t_cpu="arm"
-    t_manufacturer="imx233"
-    t_model="creative-zenxfi2"
-    arm926ejscc
-    ;;
-
-   94|creativezenxfi3)
-    target_id=81
-    modelname="creativezenxfi3"
-    target="CREATIVE_ZENXFI3"
-    memory=64
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    tool="$rootdir/tools/scramble -add=zxf3"
-    output="rockbox.creative"
-    bootoutput="bootloader-zenxfi3.creative"
-    appextra="gui:recorder:radio"
-    plugins="yes"
-    swcodec="yes"
-    toolset=$scramblebitmaptools
-    t_cpu="arm"
-    t_manufacturer="imx233"
-    t_model="creative-zenxfi3"
-    arm926ejscc
-    ;;
-
-    95|creativezenv)
-    target_id=92
-    modelname="creativezenv"
-    target="CREATIVE_ZENV"
-    memory=32
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    tool="$rootdir/tools/scramble -add=zenv"
-    output="rockbox.creative"
-    bootoutput="bootloader-zenv.creative"
-    appextra="radio:gui:recorder"
-    plugins=""
-    swcodec="yes"
-    toolset=$scramblebitmaptools
-    t_cpu="arm"
-    t_manufacturer="imx233"
-    t_model="creative-zen"
-    arm926ejscc
-    ;;
-
-   96|creativezenxfi)
-    target_id=86
-    modelname="creativezenxfi"
-    target="CREATIVE_ZENXFI"
-    memory=64
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 9"
-    tool="$rootdir/tools/scramble -add=zxfi"
-    output="rockbox.creative"
-    bootoutput="bootloader-zenxfi.creative"
-    appextra="gui:recorder:radio"
-    plugins="yes"
-    swcodec="yes"
-    toolset=$scramblebitmaptools
-    t_cpu="arm"
-    t_manufacturer="imx233"
-    t_model="creative-zen"
-    arm926ejscc
-    ;;
-
-   97|creativezenmozaic)
-    target_id=87
-    modelname="creativezenmozaic"
-    target="CREATIVE_ZENMOZAIC"
-    memory=32
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    tool="$rootdir/tools/scramble -add=zmoz"
-    output="rockbox.creative"
-    bootoutput="bootloader-zenmozaic.creative"
-    appextra="gui:recorder:radio"
-    plugins="yes"
-    swcodec="yes"
-    toolset=$scramblebitmaptools
-    t_cpu="arm"
-    t_manufacturer="imx233"
-    t_model="creative-zen"
-    arm926ejscc
-    ;;
-
-  98|creativezen)
-    target_id=90
-    modelname="creativezen"
-    target="CREATIVE_ZEN"
-    memory=32
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 9"
-    tool="$rootdir/tools/scramble -add=zen"
-    output="rockbox.creative"
-    bootoutput="bootloader-zen.creative"
-    appextra="gui:recorder:radio"
-    plugins="yes"
-    swcodec="yes"
-    toolset=$scramblebitmaptools
-    t_cpu="arm"
-    t_manufacturer="imx233"
-    t_model="creative-zen"
-    arm926ejscc
-    ;;
-
 
    50|sansae200)
     target_id=23
@@ -2473,9 +2386,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.mi4"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     boottool="$rootdir/tools/scramble -mi4v3 -model=e200 -type=RBBL"
     bootoutput="PP5022.mi4"
     # toolset is the tools within the tools directory that we build for
@@ -2494,6 +2406,7 @@ fi
     # makes the bootloader output file name in all lower case.
     target_id=27
     modelname="sansae200r"
+    bootloader_only="1"
     target="SANSA_E200"
     memory=32 # supposedly
     arm7tdmicc
@@ -2501,9 +2414,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.mi4"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     boottool="$rootdir/tools/scramble -mi4r -model=e20r -type=RBBL"
     bootoutput="pp5022.mi4"
     # toolset is the tools within the tools directory that we build for
@@ -2526,9 +2438,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.mi4"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     boottool="$rootdir/tools/scramble -mi4v3 -model=c200 -type=RBBL"
     bootoutput="firmware.mi4"
     # toolset is the tools within the tools directory that we build for
@@ -2541,54 +2452,6 @@ fi
     t_model="sansa-c200"
     ;;
 
-   53|sansam200)
-    target_id=48
-    modelname="sansam200"
-    target="SANSA_M200"
-    memory=1 # always
-    arm946cc
-    tool="$rootdir/tools/scramble -add=m200"
-    boottool="$rootdir/tools/scramble -tcc=crc"
-    bootoutput="player.rom"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 0"
-    output="rockbox.m200"
-    appextra="recorder:gui:radio"
-    plugins=""
-    swcodec="yes"
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset=$tccbitmaptools
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="tcc77x"
-    t_model="m200"
-    ;;
-
-   54|sansac100)
-    target_id=42 
-    modelname="sansac100" 
-    target="SANSA_C100"     
-    memory=2
-    arm946cc
-    tool="$rootdir/tools/scramble -add=c100"
-    boottool="$rootdir/tools/scramble -tcc=crc"
-    bootoutput="player.rom"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="rockbox.c100"
-    appextra="recorder:gui:radio"
-    plugins=""
-    swcodec="yes"
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset=$tccbitmaptools
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="tcc77x"
-    t_model="c100"
-    ;;
-
    55|sansaclip)
     target_id=50
     modelname="sansaclip"
@@ -2599,18 +2462,16 @@ fi
     tool="$rootdir/tools/scramble -add=clip"
     output="rockbox.sansa"
     bootoutput="bootloader-clip.sansa"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$scramblebitmaptools
     t_cpu="arm"
     t_manufacturer="as3525"
     t_model="sansa-clip"
+    sysfont="08-Rockfont"
     if [ "$ARG_ARM_THUMB" != 0 ]; then ARG_ARM_THUMB=1; fi
     arm9tdmicc
-    GCCOPTS=`echo $GCCOPTS | sed 's/ -O / -Os /'`
     ;;
-
 
    56|sansae200v2)
     target_id=51
@@ -2622,16 +2483,15 @@ fi
     tool="$rootdir/tools/scramble -add=e2v2"
     output="rockbox.sansa"
     bootoutput="bootloader-e200v2.sansa"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$scramblebitmaptools
+    arm_thumb_boot=1
     t_cpu="arm"
     t_manufacturer="as3525"
     t_model="sansa-e200v2"
     arm9tdmicc
     ;;
-
 
    57|sansam200v4)
     target_id=52
@@ -2643,18 +2503,16 @@ fi
     tool="$rootdir/tools/scramble -add=m2v4"
     output="rockbox.sansa"
     bootoutput="bootloader-m200v4.sansa"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$scramblebitmaptools
     t_cpu="arm"
     t_manufacturer="as3525"
     t_model="sansa-m200v4"
+    sysfont="08-Rockfont"
     if [ "$ARG_ARM_THUMB" != 0 ]; then ARG_ARM_THUMB=1; fi
     arm9tdmicc
-    GCCOPTS=`echo $GCCOPTS | sed 's/ -O / -Os /'`
     ;;
-
 
    58|sansafuze)
     target_id=53
@@ -2666,16 +2524,14 @@ fi
     tool="$rootdir/tools/scramble -add=fuze"
     output="rockbox.sansa"
     bootoutput="bootloader-fuze.sansa"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$scramblebitmaptools
     t_cpu="arm"
     t_manufacturer="as3525"
     t_model="sansa-fuze"
     arm9tdmicc
     ;;
-
 
    59|sansac200v2)
     target_id=55
@@ -2687,9 +2543,8 @@ fi
     tool="$rootdir/tools/scramble -add=c2v2"
     output="rockbox.sansa"
     bootoutput="bootloader-c200v2.sansa"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset=$scramblebitmaptools
@@ -2699,7 +2554,6 @@ fi
     t_model="sansa-c200v2"
     if [ "$ARG_ARM_THUMB" != 0 ]; then ARG_ARM_THUMB=1; fi
     arm9tdmicc
-    GCCOPTS=`echo $GCCOPTS | sed 's/ -O / -Os /'`
     ;;
 
    60|sansaclipv2)
@@ -2712,37 +2566,14 @@ fi
     tool="$rootdir/tools/scramble -add=clv2"
     output="rockbox.sansa"
     bootoutput="bootloader-clipv2.sansa"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$scramblebitmaptools
     t_cpu="arm"
     t_manufacturer="as3525"
     t_model="sansa-clipv2"
+    sysfont="08-Rockfont"
     arm926ejscc
-    ;;
-
-   61|sansaview)
-    target_id=63
-    modelname="sansaview"
-    target="SANSA_VIEW"
-    memory=32
-    arm1176jzscc
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="rockbox.mi4"
-    appextra="gui"
-    plugins=""
-    swcodec="yes"
-    boottool="$rootdir/tools/scramble -mi4v3 -model=view -type=RBBL"
-    bootoutput="firmware.mi4"
-    # toolset is the tools within the tools directory that we build for
-    # this particular target.
-    toolset=$scramblebitmaptools
-    t_cpu="arm"
-    t_soc="pp"
-    t_manufacturer="sandisk"
-    t_model="sansa-view"
     ;;
 
    62|sansaclipplus)
@@ -2755,13 +2586,13 @@ fi
     tool="$rootdir/tools/scramble -add=cli+"
     output="rockbox.sansa"
     bootoutput="bootloader-clipplus.sansa"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$scramblebitmaptools
     t_cpu="arm"
     t_manufacturer="as3525"
     t_model="sansa-clipplus"
+    sysfont="08-Rockfont"
     arm926ejscc
     ;;
 
@@ -2775,9 +2606,8 @@ fi
     tool="$rootdir/tools/scramble -add=fuz2"
     output="rockbox.sansa"
     bootoutput="bootloader-fuzev2.sansa"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$scramblebitmaptools
     t_cpu="arm"
     t_manufacturer="as3525"
@@ -2786,7 +2616,7 @@ fi
     ;;
 
    64|sansafuzeplus)
-    target_id=80
+    target_id=72
     modelname="sansafuzeplus"
     target="SANSA_FUZEPLUS"
     memory=64
@@ -2795,9 +2625,8 @@ fi
     tool="$rootdir/tools/scramble -add=fuz+"
     output="rockbox.sansa"
     bootoutput="bootloader-fuzeplus.sansa"
-    appextra="gui:recorder:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$scramblebitmaptools
     t_cpu="arm"
     t_manufacturer="imx233"
@@ -2806,7 +2635,7 @@ fi
     ;;
 
    65|sansaclipzip)
-    target_id=68
+    target_id=76
     modelname="sansaclipzip"
     target="SANSA_CLIPZIP"
     memory=8 # not sure
@@ -2815,9 +2644,8 @@ fi
     tool="$rootdir/tools/scramble -add=clzp"
     output="rockbox.sansa"
     bootoutput="bootloader-clipzip.sansa"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$scramblebitmaptools
     t_cpu="arm"
     t_manufacturer="as3525"
@@ -2826,7 +2654,7 @@ fi
     ;;
 
    66|sansaconnect)
-    target_id=81
+    target_id=75
     modelname="sansaconnect"
     target="SANSA_CONNECT"
     memory=64
@@ -2835,9 +2663,8 @@ fi
     tool="$rootdir/tools/scramble -add=conn"
     output="rockbox.sansa"
     bootoutput="bootloader-connect.sansa"
-    appextra="recorder:gui"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$scramblebitmaptools
     t_cpu="arm"
     t_manufacturer="tms320dm320"
@@ -2845,20 +2672,44 @@ fi
     arm926ejscc
     ;;
 
-   150|tatungtpj1022)
-    target_id=25
-    modelname="tatungtpj1022"
-    target="TATUNG_TPJ1022"
+   70|mrobe500)
+    target_id=36
+    modelname="mrobe500"
+    target="MROBE_500"
+    memory=64 # always
+    arm926ejscc
+    tool="$rootdir/tools/scramble -add=m500"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 8"
+    bmp2rb_remotemono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_remotenative="$rootdir/tools/bmp2rb -f 0"
+    output="rockbox.mrobe500"
+    appextra=""
+    plugins="yes"
+    toolset=$gigabeatbitmaptools
+    boottool="cp "
+    bootoutput="rockbox.mrboot"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="arm"
+    t_manufacturer="tms320dm320"
+    t_model="mrobe-500"
+    ;;
+
+   71|mrobe100)
+    target_id=33
+    modelname="mrobe100"
+    target="MROBE_100"
     memory=32 # always
     arm7tdmicc
-    tool="$rootdir/tools/scramble -add tpj2"
+    tool="$rootdir/tools/scramble -mi4v2 -model=m100 -type=RBOS"
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 5"
-    output="rockbox.elio"
-    appextra="recorder:gui:radio"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_remotemono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_remotenative="$rootdir/tools/bmp2rb -f 0"
+    output="rockbox.mi4"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
-    boottool="$rootdir/tools/scramble -mi4v2"
+    boottool="$rootdir/tools/scramble -mi4v2 -model=m100 -type=RBBL"
     bootoutput="pp5020.mi4"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
@@ -2866,8 +2717,252 @@ fi
     # architecture, manufacturer and model for the target-tree build
     t_cpu="arm"
     t_soc="pp"
-    t_manufacturer="tatung"
-    t_model="tpj1022"
+    t_manufacturer="olympus"
+    t_model="mrobe-100"
+    ;;
+
+   80|ipodnano3g)
+    target_id=117
+    modelname="ipodnano3g"
+    target="IPOD_NANO3G"
+    memory=32 # always
+    arm926ejscc
+    tool="$rootdir/tools/scramble -add=nn3g"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    output="rockbox.ipod"
+    appextra=""
+    plugins="yes"
+    bootoutput="bootloader-$modelname.ipod"
+    # toolset is the tools within the tools directory that we build for
+    # this particular target.
+    toolset=$ipodbitmaptools
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="arm"
+    t_manufacturer="s5l8702"
+    t_model="ipodnano3g"
+    ;;
+
+   81|ipodnano4g)
+    target_id=118
+    modelname="ipodnano4g"
+    target="IPOD_NANO4G"
+    memory=32 # always
+    arm1176jzscc
+    tool="$rootdir/tools/scramble -add=nn4g"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    output="rockbox.ipod"
+    appextra=""
+    plugins="yes"
+    bootoutput="bootloader-$modelname.ipod"
+    arm_thumb_boot=1
+    # toolset is the tools within the tools directory that we build for
+    # this particular target.
+    toolset="$ipodbitmaptools fmssasm"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="arm"
+    t_manufacturer="s5l8702"
+    t_model="ipodnano4g"
+    ;;
+
+   89|creativezenxfistyle)
+    target_id=94
+    modelname="creativezenxfistyle"
+    target="CREATIVE_ZENXFISTYLE"
+    memory=64
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="$rootdir/tools/scramble -add=zxfs"
+    output="rockbox.creative"
+    bootoutput="bootloader-zenxfistyle.creative"
+    appextra=""
+    plugins="yes"
+    toolset=$scramblebitmaptools
+    t_cpu="arm"
+    t_manufacturer="imx233"
+    t_model="creative-zen"
+    arm926ejscc
+    ;;
+
+   90|zenvisionm30gb)
+    target_id=35
+    modelname="zenvisionm30gb"
+    target="CREATIVE_ZVM"
+    memory=64
+    arm926ejscc
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="$rootdir/tools/scramble -creative=zvm -rockbox"
+    USE_ELF="yes"
+    output="rockbox.zvm"
+    appextra="recorder:gui:radio"
+    plugins="yes"
+    toolset=$ipodbitmaptools
+    boottool="$rootdir/tools/scramble -creative=zvm -no-ciff"
+    bootoutput="bootloader.zenvisionm"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="arm"
+    t_manufacturer="tms320dm320"
+    t_model="creative-zvm"
+    ;;
+
+   91|zenvisionm60gb)
+    target_id=40
+    modelname="zenvisionm60gb"
+    target="CREATIVE_ZVM60GB"
+    memory=64
+    arm926ejscc
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="$rootdir/tools/scramble -creative=zvm60 -no-ciff"
+    USE_ELF="yes"
+    output="rockbox.zvm60"
+    appextra="recorder:gui:radio"
+    plugins="yes"
+    toolset=$ipodbitmaptools
+    boottool="$rootdir/tools/scramble -creative=zvm60"
+    bootoutput="bootloader.zenvisionm60"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="arm"
+    t_manufacturer="tms320dm320"
+    t_model="creative-zvm"
+    ;;
+
+   92|zenvision)
+    target_id=39
+    modelname="zenvision"
+    target="CREATIVE_ZV"
+    memory=64
+    arm926ejscc
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="$rootdir/tools/scramble -creative=zenvision -no-ciff"
+    USE_ELF="yes"
+    output="rockbox.zv"
+    appextra="recorder:gui:radio"
+    plugins=""
+    toolset=$ipodbitmaptools
+    boottool="$rootdir/tools/scramble -creative=zenvision"
+    bootoutput="bootloader.zenvision"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="arm"
+    t_manufacturer="tms320dm320"
+    t_model="creative-zvm"
+    ;;
+
+   93|creativezenxfi2)
+    target_id=80
+    modelname="creativezenxfi2"
+    target="CREATIVE_ZENXFI2"
+    memory=64
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="$rootdir/tools/scramble -add=zxf2"
+    output="rockbox.creative"
+    bootoutput="bootloader-zenxfi2.creative"
+    appextra=""
+    plugins="yes"
+    toolset=$scramblebitmaptools
+    t_cpu="arm"
+    t_manufacturer="imx233"
+    t_model="creative-zenxfi2"
+    arm926ejscc
+    ;;
+
+   94|creativezenxfi3)
+    target_id=81
+    modelname="creativezenxfi3"
+    target="CREATIVE_ZENXFI3"
+    memory=64
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="$rootdir/tools/scramble -add=zxf3"
+    output="rockbox.creative"
+    bootoutput="bootloader-zenxfi3.creative"
+    appextra=""
+    plugins="yes"
+    toolset=$scramblebitmaptools
+    t_cpu="arm"
+    t_manufacturer="imx233"
+    t_model="creative-zenxfi3"
+    arm926ejscc
+    ;;
+
+   95|creativezenv)
+    target_id=77
+    modelname="creativezenv"
+    target="CREATIVE_ZENV"
+    memory=32
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="$rootdir/tools/scramble -add=zenv"
+    output="rockbox.creative"
+    bootoutput="bootloader-zenv.creative"
+    appextra=""
+    plugins=""
+    toolset=$scramblebitmaptools
+    t_cpu="arm"
+    t_manufacturer="imx233"
+    t_model="creative-zen"
+    arm926ejscc
+    ;;
+
+   96|creativezenxfi)
+    target_id=86
+    modelname="creativezenxfi"
+    target="CREATIVE_ZENXFI"
+    memory=64
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 9"
+    tool="$rootdir/tools/scramble -add=zxfi"
+    output="rockbox.creative"
+    bootoutput="bootloader-zenxfi.creative"
+    appextra=""
+    plugins="yes"
+    toolset=$scramblebitmaptools
+    t_cpu="arm"
+    t_manufacturer="imx233"
+    t_model="creative-zen"
+    arm926ejscc
+    ;;
+
+   97|creativezenmozaic)
+    target_id=87
+    modelname="creativezenmozaic"
+    target="CREATIVE_ZENMOZAIC"
+    memory=32
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="$rootdir/tools/scramble -add=zmoz"
+    output="rockbox.creative"
+    bootoutput="bootloader-zenmozaic.creative"
+    appextra=""
+    plugins="yes"
+    toolset=$scramblebitmaptools
+    t_cpu="arm"
+    t_manufacturer="imx233"
+    t_model="creative-zen"
+    arm926ejscc
+    ;;
+
+  98|creativezen)
+    target_id=90
+    modelname="creativezen"
+    target="CREATIVE_ZEN"
+    memory=32
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 9"
+    tool="$rootdir/tools/scramble -add=zen"
+    output="rockbox.creative"
+    bootoutput="bootloader-zen.creative"
+    appextra=""
+    plugins="yes"
+    toolset=$scramblebitmaptools
+    t_cpu="arm"
+    t_manufacturer="imx233"
+    t_model="creative-zen"
+    arm926ejscc
     ;;
 
    100|gogearsa9200)
@@ -2880,9 +2975,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.mi4"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     boottool="$rootdir/tools/scramble -mi4v3 -model=9200 -type=RBBL"
     bootoutput="FWImage.ebn"
     # toolset is the tools within the tools directory that we build for
@@ -2905,9 +2999,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.mi4"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     boottool="$rootdir/tools/scramble -mi4v3 -model=1630 -type=RBBL"
     bootoutput="FWImage.ebn"
     # toolset is the tools within the tools directory that we build for
@@ -2930,9 +3023,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 5"
     output="rockbox.mi4"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     boottool="$rootdir/tools/scramble -mi4v3 -model=6330 -type=RBBL"
     bootoutput="FWImage.ebn"
     # toolset is the tools within the tools directory that we build for
@@ -2945,73 +3037,7 @@ fi
     t_model="hdd6330"
     ;;
 
-   110|meizum6sl)
-    target_id=49
-    modelname="meizum6sl"
-    target="MEIZU_M6SL"
-    memory=16 # always
-    arm940tbecc
-    tool="cp"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="rockbox.meizu"
-    appextra="recorder:gui:radio"
-    plugins="no" #FIXME
-    swcodec="yes"
-    toolset=$genericbitmaptools
-    boottool="cp"
-    bootoutput="rockboot.ebn"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="s5l8700"
-    t_model="meizu-m6sl"
-    ;;
-    
-   111|meizum6sp)
-    target_id=46
-    modelname="meizum6sp"
-    target="MEIZU_M6SP"
-    memory=16 # always
-    arm940tbecc
-    tool="cp"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="rockbox.meizu"
-    appextra="recorder:gui:radio"
-    plugins="no" #FIXME
-    swcodec="yes"
-    toolset=$genericbitmaptools
-    boottool="cp"
-    bootoutput="rockboot.ebn"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="s5l8700"
-    t_model="meizu-m6sp"
-    ;;
-    
-   112|meizum3)
-    target_id=47
-    modelname="meizum3"
-    target="MEIZU_M3"
-    memory=16 # always
-    arm940tbecc
-    tool="cp"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="rockbox.meizu"
-    appextra="recorder:gui:radio"
-    plugins="no" #FIXME
-    swcodec="yes"
-    toolset=$genericbitmaptools
-    boottool="cp"
-    bootoutput="rockboot.ebn"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="s5l8700"
-    t_model="meizu-m3"
-    ;;
-    
-    120|ondavx747)
+   120|ondavx747)
     target_id=45
     modelname="ondavx747"
     target="ONDA_VX747"
@@ -3021,9 +3047,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.vx747"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$genericbitmaptools
     boottool="$rootdir/tools/scramble -ccpmp"
     bootoutput="ccpmp.bin"
@@ -3032,8 +3057,8 @@ fi
     t_manufacturer="ingenic_jz47xx"
     t_model="onda_vx747"
     ;;
-    
-    121|ondavx767)
+
+   121|ondavx767)
     target_id=64
     modelname="ondavx767"
     target="ONDA_VX767"
@@ -3043,9 +3068,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.vx767"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="" #FIXME
-    swcodec="yes"
     toolset=$genericbitmaptools
     boottool="$rootdir/tools/scramble -ccpmp"
     bootoutput="ccpmp.bin"
@@ -3054,8 +3078,8 @@ fi
     t_manufacturer="ingenic_jz47xx"
     t_model="onda_vx767"
     ;;
-    
-    122|ondavx747p)
+
+   122|ondavx747p)
     target_id=54
     modelname="ondavx747p"
     target="ONDA_VX747P"
@@ -3065,9 +3089,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.vx747p"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$genericbitmaptools
     boottool="$rootdir/tools/scramble -ccpmp"
     bootoutput="ccpmp.bin"
@@ -3076,8 +3099,8 @@ fi
     t_manufacturer="ingenic_jz47xx"
     t_model="onda_vx747"
     ;;
-    
-    123|ondavx777)
+
+   123|ondavx777)
     target_id=61
     modelname="ondavx777"
     target="ONDA_VX777"
@@ -3087,9 +3110,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.vx777"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$genericbitmaptools
     boottool="$rootdir/tools/scramble -ccpmp"
     bootoutput="ccpmp.bin"
@@ -3097,50 +3119,6 @@ fi
     t_cpu="mips"
     t_manufacturer="ingenic_jz47xx"
     t_model="onda_vx747"
-    ;;
-    
-    130|lyreproto1)
-    target_id=56
-    modelname="lyreproto1"
-    target="LYRE_PROTO1"
-    memory=64
-    arm926ejscc
-    tool="cp"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="rockbox.lyre"
-    appextra="recorder:gui:radio"
-    plugins=""
-    swcodec="yes"
-    toolset=$scramblebitmaptools
-    boottool="cp"
-    bootoutput="bootloader-proto1.lyre"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="at91sam"
-    t_model="lyre_proto1"
-    ;;
-    
-   131|mini2440)
-    target_id=99
-    modelname="mini2440"
-    target="MINI2440"
-    memory=64
-    arm9tdmicc
-    tool="$rootdir/tools/scramble -add=m244"
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="rockbox.mini2440"
-    appextra="recorder:gui:radio"
-    plugins=""
-    swcodec="yes"
-    toolset=$scramblebitmaptools
-    boottool="cp"
-    bootoutput="bootloader-mini2440.lyre"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="arm"
-    t_manufacturer="s3c2440"
-    t_model="mini2440"
     ;;
 
    140|samsungyh820)
@@ -3153,9 +3131,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.mi4"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     boottool="$rootdir/tools/scramble -mi4v2 -model=y820 -type=RBBL"
     bootoutput="FW_YH820.mi4"
     # toolset is the tools within the tools directory that we build for
@@ -3178,9 +3155,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 2"
     output="rockbox.mi4"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     boottool="$rootdir/tools/scramble -mi4v2 -model=y920 -type=RBBL"
     bootoutput="PP5020.mi4"
     # toolset is the tools within the tools directory that we build for
@@ -3203,9 +3179,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.mi4"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     boottool="$rootdir/tools/scramble -mi4v2 -model=y925 -type=RBBL"
     bootoutput="FW_YH925.mi4"
     # toolset is the tools within the tools directory that we build for
@@ -3218,46 +3193,26 @@ fi
     t_model="yh925"
     ;;
 
-   143|samsungyps3)
-    target_id=72
-    modelname="samsungyps3"
-    target="SAMSUNG_YPS3"
+   146|samsungypcp3)
+    target_id=132
+    modelname="samsungypcp3"
+    target="SAMSUNG_YPCP3"
     memory=16 # always
-    arm940tbecc
-    tool="cp"
+    arm7ejscc
+    tool="$rootdir/tools/scramble -rkw -modelnum=132"
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="rockbox.yps3"
-    appextra="recorder:gui:radio"
-    plugins="no" #FIXME
-    swcodec="yes"
-    toolset=$genericbitmaptools
-    boottool="cp"
-    bootoutput="rockboot.ebn"
+    output="rockbox.rkw"
+    bootoutput="bootloader.rkw"
+    appextra=""
+    plugins="yes"
+    # toolset is the tools within the tools directory that we build for
+    # this particular target.
+    toolset="$genericbitmaptools"
     # architecture, manufacturer and model for the target-tree build
     t_cpu="arm"
-    t_manufacturer="s5l8700"
-    t_model="yps3"
-    ;;
-    
-  144|samsungypz5)
-    target_id=90
-    modelname="samsungypz5"
-    target="SAMSUNG_YPZ5"
-    memory=16
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    tool="$rootdir/tools/scramble -add=ypz5"
-    output="rockbox.samsung"
-    bootoutput="bootloader-ypz5.samsung"
-    appextra="gui:recorder:radio"
-    plugins=""
-    swcodec="yes"
-    toolset=$scramblebitmaptools
-    t_cpu="arm"
-    t_manufacturer="imx233"
-    t_model="samsung-ypz5"
-    arm926ejscc
+    t_manufacturer="rk27xx"
+    t_model="ypcp3"
     ;;
 
    160|vibe500)
@@ -3270,9 +3225,8 @@ fi
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 5"
     output="rockbox.mi4"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     boottool="$rootdir/tools/scramble -mi4v3 -model=v500 -type=RBBL"
     bootoutput="jukebox.mi4"
     # toolset is the tools within the tools directory that we build for
@@ -3296,9 +3250,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 7"
     output="rockbox.mpio"
     bootoutput="bootloader.mpio"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$genericbitmaptools"
@@ -3319,9 +3272,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 2"
     output="rockbox.mpio"
     bootoutput="bootloader.mpio"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$genericbitmaptools"
@@ -3332,7 +3284,7 @@ fi
     ;;
 
    180|rk27generic)
-    target_id=78
+    target_id=73
     modelname="rk27generic"
     target="RK27_GENERIC"
     memory=16 # always
@@ -3342,9 +3294,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.rkw"
     bootoutput="bootloader.rkw"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins=""
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$genericbitmaptools"
@@ -3365,9 +3316,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.rkw"
     bootoutput="bootloader.rkw"
-    appextra="recorder:gui"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$genericbitmaptools"
@@ -3388,9 +3338,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.rkw"
     bootoutput="bootloader.rkw"
-    appextra="recorder:gui"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$genericbitmaptools"
@@ -3402,7 +3351,7 @@ fi
 
    200|sdlapp)
     application="yes"
-    target_id=73
+    target_id=25
     modelname="sdlapp"
     target="SDLAPP"
     app_set_paths
@@ -3416,9 +3365,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 9"
     output="rockbox"
     bootoutput="rockbox"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     # architecture, manufacturer and model for the target-tree build
     t_cpu="hosted"
     t_manufacturer="sdl"
@@ -3437,109 +3385,27 @@ fi
     libdir="/data/data/org.rockbox/app_rockbox"
     memory=8
     uname=`uname`
-    androidcc armeabi
+    androidcc 19 armeabi "-march=armv7-a -mtune=cortex-a9 -mfloat-abi=softfp"
     tool="cp "
     boottool="cp "
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="librockbox.so"
     bootoutput="librockbox.so"
-    appextra="recorder:gui:radio:hosted/android"
+    appextra="hosted/android"
     plugins="yes"
-    swcodec="yes"
     # architecture, manufacturer and model for the target-tree build
     t_cpu="hosted"
     t_manufacturer="android"
     t_model="app"
     ;;
 
-   202|nokian8xx)
-    application="yes"
-    target_id=75
-    modelname="nokian8xx"
-    app_type="sdl-app"
-    target="NOKIAN8XX"
-    sharedir="/opt/rockbox/share/rockbox"
-    bindir="/opt/rockbox/bin"
-    libdir="/opt/rockbox/lib"
-    memory=8
-    uname=`uname`
-    maemocc 4
-    tool="cp "
-    boottool="cp "
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="rockbox"
-    bootoutput="rockbox"
-    appextra="recorder:gui:radio"
-    plugins="yes"
-    swcodec="yes"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="hosted"
-    t_manufacturer="maemo"
-    t_model="app"
-    ;;
-
-   203|nokian900)
-    application="yes"
-    target_id=76
-    modelname="nokian900"
-    app_type="sdl-app"
-    target="NOKIAN900"
-    sharedir="/opt/rockbox/share/rockbox"
-    bindir="/opt/rockbox/bin"
-    libdir="/opt/rockbox/lib"
-    memory=8
-    uname=`uname`
-    maemocc 5
-    tool="cp "
-    boottool="cp "
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="rockbox"
-    bootoutput="rockbox"
-    appextra="recorder:gui:radio"
-    plugins="yes"
-    swcodec="yes"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="hosted"
-    t_manufacturer="maemo"
-    t_model="app"
-    ;;
-
-   204|pandora)
-    application="yes"
-    target_id=77
-    modelname="pandora"
-    app_type="sdl-app"
-    target="PANDORA"
-    sharedir="rockbox/share/rockbox"
-    bindir="rockbox/bin"
-    libdir="rockbox/lib"
-    memory=8
-    uname=`uname`
-    pandoracc
-    tool="cp "
-    boottool="cp "
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="rockbox"
-    bootoutput="rockbox"
-    appextra="recorder:gui:radio"
-    plugins="yes"
-    swcodec="yes"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="hosted"
-    t_manufacturer="pandora"
-    t_model="app"
-    ;;
-
-   205|samsungypr0)
+   144|samsungypr0)
     application="yes"
     target_id=78
     modelname="samsungypr0"
     target="SAMSUNG_YPR0"
-    memory=32
+    memory=24
     uname=`uname`
     ypr0cc
     tool="cp "
@@ -3548,77 +3414,20 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 9"
     output="rockbox"
     bootoutput="rockbox"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     # architecture, manufacturer and model for the target-tree build
     t_cpu="hosted"
     t_manufacturer="samsungypr"
     t_model="ypr0"
     ;;
 
-   206|androidmips)
+   145|samsungypr1)
     application="yes"
-    target_id=74
-    modelname="androidmips"
-    target="ANDROID"
-    app_type="android"
-    app_set_lcd_size
-    sharedir="/data/data/org.rockbox/app_rockbox/rockbox"
-    bindir="/data/data/org.rockbox/lib"
-    libdir="/data/data/org.rockbox/app_rockbox"
-    memory=8
-    uname=`uname`
-    androidcc mips
-    tool="cp "
-    boottool="cp "
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="librockbox.so"
-    bootoutput="librockbox.so"
-    appextra="recorder:gui:radio:hosted/android"
-    plugins="yes"
-    swcodec="yes"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="hosted"
-    t_manufacturer="android"
-    t_model="app"
-    ;;
-
-   207|androidx86)
-    application="yes"
-    target_id=74
-    modelname="androidx86"
-    target="ANDROID"
-    app_type="android"
-    app_set_lcd_size
-    sharedir="/data/data/org.rockbox/app_rockbox/rockbox"
-    bindir="/data/data/org.rockbox/lib"
-    libdir="/data/data/org.rockbox/app_rockbox"
-    memory=8
-    uname=`uname`
-    androidcc x86
-    tool="cp "
-    boottool="cp "
-    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
-    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
-    output="librockbox.so"
-    bootoutput="librockbox.so"
-    appextra="recorder:gui:radio:hosted/android"
-    plugins="yes"
-    swcodec="yes"
-    # architecture, manufacturer and model for the target-tree build
-    t_cpu="hosted"
-    t_manufacturer="android"
-    t_model="app"
-    ;;
-
-   208|samsungypr1)
-    application="yes"
-    target_id=93
+    target_id=42
     modelname="samsungypr1"
     target="SAMSUNG_YPR1"
-    memory=32
+    memory=24
     uname=`uname`
     # Linux environment and CPU are the same as for R0, use the same gcc options
     ypr0cc
@@ -3628,13 +3437,34 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 9"
     output="rockbox"
     bootoutput="rockbox"
-    appextra="recorder:gui:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     # architecture, manufacturer and model for the target-tree build
     t_cpu="hosted"
     t_manufacturer="samsungypr"
     t_model="ypr1"
+    ;;
+
+   209|rgnano)
+    target_id=121
+    application="yes"
+    modelname="rgnano"
+    app_type="sdl-app-tgt"
+    target="RG_NANO"
+    memory=32
+    uname=`uname`
+    rgnanocc
+    tool="cp "
+    boottool="cp "
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    output="rockbox"
+    bootoutput="rockbox"
+    appextra=""
+    plugins="yes"
+    t_cpu="hosted"
+    t_manufacturer="anbernic"
+    t_model="rgnano"
     ;;
 
    210|hifietma9)
@@ -3648,9 +3478,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.rkw"
     bootoutput="bootloader.rkw"
-    appextra="recorder:gui"
-    plugins=""
-    swcodec="yes"
+    appextra=""
+    plugins="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$genericbitmaptools"
@@ -3671,9 +3500,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.rkw"
     bootoutput="bootloader.rkw"
-    appextra="recorder:gui"
-    plugins=""
-    swcodec="yes"
+    appextra=""
+    plugins="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$genericbitmaptools"
@@ -3694,9 +3522,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.rkw"
     bootoutput="bootloader.rkw"
-    appextra="recorder:gui"
-    plugins=""
-    swcodec="yes"
+    appextra=""
+    plugins="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$genericbitmaptools"
@@ -3717,9 +3544,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.rkw"
     bootoutput="bootloader.rkw"
-    appextra="recorder:gui"
-    plugins=""
-    swcodec="yes"
+    appextra=""
+    plugins="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$genericbitmaptools"
@@ -3727,6 +3553,28 @@ fi
     t_cpu="arm"
     t_manufacturer="rk27xx"
     t_model="ma"
+    ;;
+
+   219|sonynwze350)
+    application="yes"
+    target_id=105
+    modelname="sonynwze350"
+    target="SONY_NWZE350"
+    memory=16
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="cp"
+    output="rockbox.sony"
+    boottool="$rootdir/tools/scramble -add=e350"
+    bootoutput="bootloader-nwze350.sony"
+    appextra=""
+    plugins="yes"
+    toolset=$genericbitmaptools
+    t_cpu="hosted"
+    t_manufacturer="sonynwz"
+    t_model="nwze350"
+    uname=`uname`
+    sonynwzcc
     ;;
 
    220|sonynwze370)
@@ -3739,9 +3587,8 @@ fi
     tool="$rootdir/tools/scramble -add=e370"
     output="rockbox.sony"
     bootoutput="bootloader-nwze370.sony"
-    appextra="gui:recorder:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$scramblebitmaptools
     t_cpu="arm"
     t_manufacturer="imx233"
@@ -3759,14 +3606,189 @@ fi
     tool="$rootdir/tools/scramble -add=e360"
     output="rockbox.sony"
     bootoutput="bootloader-nwze360.sony"
-    appextra="gui:recorder:radio"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
     toolset=$scramblebitmaptools
     t_cpu="arm"
     t_manufacturer="imx233"
     t_model="sony-nwz"
     arm926ejscc
+    ;;
+
+   222|sonynwze450)
+    application="yes"
+    target_id=96
+    modelname="sonynwze450"
+    target="SONY_NWZE450"
+    memory=16
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="cp"
+    output="rockbox.sony"
+    boottool="$rootdir/tools/scramble -add=e450"
+    bootoutput="bootloader-nwze450.sony"
+    appextra=""
+    plugins="yes"
+    toolset=$genericbitmaptools
+    t_cpu="hosted"
+    t_manufacturer="sonynwz"
+    t_model="nwze450"
+    uname=`uname`
+    sonynwzcc
+    ;;
+
+   223|sonynwze460)
+    application="yes"
+    target_id=56
+    modelname="sonynwze460"
+    target="SONY_NWZE460"
+    memory=16
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="cp"
+    output="rockbox.sony"
+    boottool="$rootdir/tools/scramble -add=e460"
+    bootoutput="bootloader-nwze460.sony"
+    appextra=""
+    plugins="yes"
+    toolset=$genericbitmaptools
+    t_cpu="hosted"
+    t_manufacturer="sonynwz"
+    t_model="nwze460"
+    uname=`uname`
+    sonynwzcc
+    ;;
+
+   224|sonynwze470)
+    application="yes"
+    target_id=100
+    modelname="sonynwze470"
+    target="SONY_NWZE470"
+    memory=16
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="cp"
+    output="rockbox.sony"
+    boottool="$rootdir/tools/scramble -add=e470"
+    bootoutput="bootloader-nwze470.sony"
+    appextra=""
+    plugins="yes"
+    toolset=$genericbitmaptools
+    t_cpu="hosted"
+    t_manufacturer="sonynwz"
+    t_model="nwze470"
+    uname=`uname`
+    sonynwzcc
+    ;;
+
+   225|sonynwze580)
+    application="yes"
+    target_id=108
+    modelname="sonynwze580"
+    target="SONY_NWZE580"
+    memory=16
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="cp"
+    output="rockbox.sony"
+    boottool="$rootdir/tools/scramble -add=e580"
+    bootoutput="bootloader-nwze580.sony"
+    appextra=""
+    plugins="yes"
+    toolset=$genericbitmaptools
+    t_cpu="hosted"
+    t_manufacturer="sonynwz"
+    t_model="nwze580"
+    uname=`uname`
+    sonynwzcc
+    ;;
+
+   226|sonynwza10)
+    application="yes"
+    target_id=101
+    modelname="sonynwza10"
+    target="SONY_NWZA10"
+    memory=16
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="cp"
+    output="rockbox.sony"
+    boottool="$rootdir/tools/scramble -add=a10"
+    bootoutput="bootloader-nwza10.sony"
+    appextra=""
+    plugins="yes"
+    toolset=$genericbitmaptools
+    t_cpu="hosted"
+    t_manufacturer="sonynwz"
+    t_model="nwza10"
+    uname=`uname`
+    sonynwzcc
+    ;;
+
+   227|sonynwa20)
+    application="yes"
+    target_id=102
+    modelname="sonynwa20"
+    target="SONY_NWA20"
+    memory=16
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="cp"
+    output="rockbox.sony"
+    boottool="$rootdir/tools/scramble -add=a20"
+    bootoutput="bootloader-nwa20.sony"
+    appextra=""
+    plugins="yes"
+    toolset=$genericbitmaptools
+    t_cpu="hosted"
+    t_manufacturer="sonynwz"
+    t_model="nwa20"
+    uname=`uname`
+    sonynwzcc
+    ;;
+
+   228|sonynwza860)
+    application="yes"
+    target_id=103
+    modelname="sonynwza860"
+    target="SONY_NWZA860"
+    memory=16
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="cp"
+    output="rockbox.sony"
+    boottool="$rootdir/tools/scramble -add=a860"
+    bootoutput="bootloader-nwza860.sony"
+    appextra=""
+    plugins=""
+    toolset=$genericbitmaptools
+    t_cpu="hosted"
+    t_manufacturer="sonynwz"
+    t_model="nwza860"
+    uname=`uname`
+    sonynwzcc
+    ;;
+
+   229|sonynwzs750)
+    application="yes"
+    target_id=104
+    modelname="sonynwzs750"
+    target="SONY_NWZS750"
+    memory=16
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    tool="cp"
+    output="rockbox.sony"
+    boottool="$rootdir/tools/scramble -add=s750"
+    bootoutput="bootloader-nwzs750.sony"
+    appextra=""
+    plugins="yes"
+    toolset=$genericbitmaptools
+    t_cpu="hosted"
+    t_manufacturer="sonynwz"
+    t_model="nwzs750"
+    uname=`uname`
+    sonynwzcc
     ;;
 
    230|ihifi760)
@@ -3780,9 +3802,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.rkw"
     bootoutput="bootloader.rkw"
-    appextra="recorder:gui"
+    appextra=""
     plugins=""
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$genericbitmaptools"
@@ -3792,7 +3813,7 @@ fi
     t_model="ihifi"
     ;;
 
-   231|ihifi960)
+   234|ihifi960)
     target_id=93
     modelname="ihifi960"
     target="IHIFI960"
@@ -3803,9 +3824,8 @@ fi
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox.rkw"
     bootoutput="bootloader.rkw"
-    appextra="recorder:gui"
+    appextra=""
     plugins=""
-    swcodec="yes"
     # toolset is the tools within the tools directory that we build for
     # this particular target.
     toolset="$genericbitmaptools"
@@ -3815,56 +3835,597 @@ fi
     t_model="ihifi"
     ;;
 
-   232|ibassodx50)
+   250|ibassodx50)
     application="yes"
-    target_id=94
+    target_id=44
     modelname="ibassodx50"
     target="DX50"
     app_type="android_ndk"
     lcd_orientation="landscape"
     # Actually 408260kB
-    memory=256
+    memory=192
     uname=`uname`
-    androidndkcc armeabi
+    androidndkcc 16 armeabi "-mcpu=cortex-a9 -mfpu=neon-fp16 -mfloat-abi=softfp"
     tool="cp "
     boottool="cp "
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox"
     bootoutput="rockbox"
-    appextra="recorder:gui:hosted"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
+    tinyalsa="yes"
     # architecture, manufacturer and model for the target-tree build
     t_cpu="hosted"
     t_manufacturer="ibasso"
     t_model="dx50"
     ;;
 
-    233|ibassodx90)
+   251|ibassodx90)
     application="yes"
     target_id=95
     modelname="ibassodx90"
     target="DX90"
     app_type="android_ndk"
     lcd_orientation="landscape"
-    memory=256
+    memory=192
     uname=`uname`
-    androidndkcc armeabi
+    androidndkcc 16 armeabi "-mcpu=cortex-a9 -mfpu=neon-fp16 -mfloat-abi=softfp"
     tool="cp "
     boottool="cp "
     bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
     bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
     output="rockbox"
     bootoutput="rockbox"
-    appextra="recorder:gui:hosted"
+    appextra=""
     plugins="yes"
-    swcodec="yes"
+    tinyalsa="yes"
     # architecture, manufacturer and model for the target-tree build
     t_cpu="hosted"
     t_manufacturer="ibasso"
     t_model="dx90"
     ;;
+
+   239|agptekrockernative)
+    target_id=133
+    modelname="agptekrockernative"
+    target="AGPTEK_ROCKER_NATIVE"
+    memory=32
+    mipsr2elcc
+    appextra=""
+    plugins="yes"
+    tool="$rootdir/tools/scramble -add=rkrn "
+    boottool="$rootdir/tools/mkspl-x1000 -type=nand -ppb=2 -bpp=2 "
+    output="rockbox.rockern"
+    bootoutput="bootloader.rockern"
+    sysfont="08-Rockfont"
+    # toolset is the tools within the tools directory that we build for
+    # this particular target.
+    toolset="$x1000tools"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="mips"
+    t_manufacturer="ingenic_x1000"
+    t_soc="ingenic"
+    t_model="agptekrocker"
+    ;;
+
+   240|agptekrocker)
+    application="yes"
+    app_type="hibyos"
+    target_id=107
+    modelname="agptekrocker"
+    target="AGPTEK_ROCKER"
+    memory=8
+    tool="cp "
+    boottool="cp "
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 10"
+    output="rockbox.rocker"
+    bootoutput="bootloader.rocker"
+    appextra=""
+    plugins="yes"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="hosted"
+    t_manufacturer="agptek"
+    t_model="rocker"
+    mipsellinuxcc
+    ;;
+
+   241|xduoox3)
+    target_id=106
+    modelname="xduoox3"
+    target="XDUOO_X3"
+    memory=64
+    mipselcc
+    tool="$rootdir/tools/scramble -add=xdx3"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$bmp2rb_mono"
+    output="rockbox.x3"
+    appextra=""
+    plugins="yes"
+    toolset=$genericbitmaptools
+    boottool="cp"
+    bootoutput="bootloader-x3.bin"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="mips"
+    t_manufacturer="ingenic_jz47xx"
+    t_model="xduoo_x3"
+    sysfont="08-Rockfont"
+    ;;
+
+   242|xduoox3ii)
+    target_id=110
+    application=yes
+    app_type="hibyos"
+    modelname="xduoox3ii"
+    target="XDUOO_X3II"
+    memory=8
+    mipsellinuxcc
+    tool="cp "
+    boottool="cp "
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 10"
+    output="rockbox.x3ii"
+    bootoutput="bootloader.x3ii"
+    appextra=""
+    plugins="yes"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="hosted"
+    t_manufacturer="xduoo"
+    t_model="xduoo_x3ii"
+    sysfontbl="16-Terminus"
+    ;;
+
+   243|xduoox20)
+    target_id=111
+    application=yes
+    app_type="hibyos"
+    modelname="xduoox20"
+    target="XDUOO_X20"
+    memory=8
+    mipsellinuxcc
+    tool="cp "
+    boottool="cp "
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 10"
+    output="rockbox.x20"
+    bootoutput="bootloader.x20"
+    appextra=""
+    plugins="yes"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="hosted"
+    t_manufacturer="xduoo"
+    t_model="xduoo_x20"
+    sysfontbl="16-Terminus"
+    ;;
+
+   245|aigoerosq|erosq)
+    target_id=113
+    application=yes
+    app_type="hibyos"
+    modelname="aigoerosq"
+    target="EROS_Q"
+    memory=8
+    mipsellinuxcc
+    tool="cp "
+    boottool="cp "
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 10"
+    output="rockbox.erosq"
+    bootoutput="bootloader.erosq"
+    appextra=""
+    plugins="yes"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="hosted"
+    t_manufacturer="aigo"
+    t_model="erosq"
+    sysfontbl="16-Terminus"
+    ;;
+
+   246|fiiom3k)
+    target_id=114
+    modelname="fiiom3k"
+    target="FIIO_M3K"
+    memory=64
+    mipsr2elcc
+    appextra=""
+    plugins="yes"
+    tool="$rootdir/tools/scramble -add=fiiom3k "
+    boottool="$rootdir/tools/mkspl-x1000 -type=nand -ppb=2 -bpp=2 "
+    output="rockbox.m3k"
+    bootoutput="bootloader.m3k"
+    sysfontbl="16-Terminus"
+    # toolset is the tools within the tools directory that we build for
+    # this particular target.
+    toolset="$x1000tools"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="mips"
+    t_manufacturer="ingenic_x1000"
+    t_soc="ingenic"
+    t_model="fiiom3k"
+    ;;
+
+   247|erosqnative)
+    target_id=116
+    modelname="erosqnative"
+    target="EROS_QN"
+    memory=32
+    mipsr2elcc
+    appextra=""
+    plugins="yes"
+    tool="$rootdir/tools/scramble -add=erosqnative "
+    boottool="$rootdir/tools/mkspl-x1000 -type=nand -ppb=2 -bpp=2 "
+    output="rockbox.erosq"
+    bootoutput="bootloader.erosq"
+    sysfontbl="16-Terminus"
+    # toolset is the tools within the tools directory that we build for
+    # this particular target.
+    toolset="$x1000tools"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="mips"
+    t_manufacturer="ingenic_x1000"
+    t_soc="ingenic"
+    t_model="erosqnative"
+    ;;
+
+   232|ihifi770c)
+    target_id=97
+    modelname="ihifi770c"
+    target="IHIFI770C"
+    memory=16
+    arm7ejscc
+    tool="$rootdir/tools/scramble -rkw -modelnum=97"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    output="rockbox.rkw"
+    bootoutput="bootloader.rkw"
+    appextra=""
+    plugins="yes"
+    # toolset is the tools within the tools directory that we build for
+    # this particular target.
+    toolset="$genericbitmaptools"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="arm"
+    t_manufacturer="rk27xx"
+    t_model="ihifi2"
+    ;;
+
+   231|ihifi770)
+    target_id=98
+    modelname="ihifi770"
+    target="IHIFI770"
+    memory=16
+    arm7ejscc
+    tool="$rootdir/tools/scramble -rkw -modelnum=98"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    output="rockbox.rkw"
+    bootoutput="bootloader.rkw"
+    appextra=""
+    plugins="yes"
+    # toolset is the tools within the tools directory that we build for
+    # this particular target.
+    toolset="$genericbitmaptools"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="arm"
+    t_manufacturer="rk27xx"
+    t_model="ihifi2"
+    ;;
+
+   233|ihifi800)
+    target_id=99
+    modelname="ihifi800"
+    target="IHIFI800"
+    memory=16
+    arm7ejscc
+    tool="$rootdir/tools/scramble -rkw -modelnum=99"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    output="rockbox.rkw"
+    bootoutput="bootloader.rkw"
+    appextra=""
+    plugins="yes"
+    # toolset is the tools within the tools directory that we build for
+    # this particular target.
+    toolset="$genericbitmaptools"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="arm"
+    t_manufacturer="rk27xx"
+    t_model="ihifi2"
+    ;;
+
+   260|shanlingq1)
+    target_id=115
+    modelname="shanlingq1"
+    target="SHANLING_Q1"
+    memory=64
+    mipsr2elcc
+    appextra=""
+    plugins="yes"
+    tool="$rootdir/tools/scramble -add=shq1 "
+    boottool="$rootdir/tools/mkspl-x1000 -type=nand -ppb=2 -bpp=2 "
+    output="rockbox.q1"
+    bootoutput="bootloader.q1"
+    sysfontbl="16-Terminus"
+    # toolset is the tools within the tools directory that we build for
+    # this particular target.
+    toolset="$x1000tools"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="mips"
+    t_manufacturer="ingenic_x1000"
+    t_soc="ingenic"
+    t_model="shanlingq1"
+    ;;
+
+    270|echor1)
+    target_id=119
+    modelname="echor1"
+    target="ECHO_R1"
+    memory=32
+    armcortexm7cc
+    appextra=""
+    plugins="yes"
+    tool="cp "
+    boottool="cp "
+    output="rockbox.echo"
+    bootoutput="bootloader.echo"
+    sysfontbl="16-Terminus"
+    sysfont="14-Rockbox-Mix"
+    # toolset is the tools within the tools directory that we build for
+    # this particular target.
+    toolset="$genericbitmaptools scramble uclpack reggen"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="arm"
+    t_manufacturer="stm32"
+    t_model="echoplayer"
+    # generate debug symbols by default; these will be present in the
+    # initial '.elf' file but will be stripped from the target binary.
+    GCCOPTS="-g $GCCOPTS"
+    # set page size to 4k to guarantee reasonable on-disk alignment,
+    # which improves disk read speed; on ARM binutils defaults to 64k
+    # which adds quite a bit of unnecessary padding.
+    GCCOPTS="-Wl,-z,max-page-size=4096 $GCCOPTS"
+    USE_ELF="yes"
+    ;;
+
+    280|surfansf28)
+    target_id=120
+    application=yes
+    app_type="hibyos"
+    modelname="surfansf28"
+    target="SURFANS_F28"
+    memory=32 # 64 total!
+    mipsellinuxcc
+    tool="cp "
+    boottool="cp "
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 10"
+    output="rockbox.f28"
+    bootoutput="bootloader.f28"
+    appextra=""
+    plugins="no"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="hosted"
+    t_manufacturer="surfans"
+    t_model="f28"
+    sysfontbl="16-Terminus"
+    ;;
+
+    290|3ds)
+    target_id=122
+    application="yes"
+    modelname="3ds"
+    app_type="3ds-homebrew"
+    target="N3DS"
+    memory=16
+    uname=`uname`
+    devkitarmcc
+    tool="cp "
+    boottool="cp "
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    output="rockbox.elf"
+    bootoutput="rockbox"
+    appextra=""
+    plugins="yes"
+    t_cpu="hosted"
+    t_manufacturer="game_console"
+    t_model="3ds"
+    ;;
+
+    300|hibyr3proii)
+    target_id=123
+    application=yes
+    app_type="hibyos"
+    modelname="hibyr3proii"
+    target="HIBY_R3PROII"
+    memory=16 # The device has 64mb but let's make sure it still boots with things in the background
+    mipsellinuxcc
+    tool="cp "
+    boottool="cp "
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    output="rockbox.r3proii"
+    bootoutput="bootloader.r3proii"
+    appextra=""
+    plugins="yes"
+    # architecture, manufacturer and model for the target-tree build
+    # These align with
+    t_cpu="hosted"
+    t_manufacturer="hiby"
+    t_model="r3proii"
+    sysfontbl="24-Terminus"
+    sysfont="20-Terminus"
+    ;;
+
+    301|hibyr1)
+    target_id=124
+    application=yes
+    app_type="hibyos"
+    modelname="hibyr1"
+    target="HIBY_R1"
+    memory=16 # The device has 64mb but let's make sure it still boots with things in the background
+    mipsellinuxcc
+    tool="cp "
+    boottool="cp "
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    output="rockbox.r1"
+    bootoutput="bootloader.r1"
+    appextra=""
+    plugins="yes"
+    # architecture, manufacturer and model for the target-tree build
+    # These align with
+    t_cpu="hosted"
+    t_manufacturer="hiby"
+    t_model="r1"
+    sysfontbl="24-Terminus"
+    sysfont="20-Terminus"
+    ;;
+
+    302|hidizsap80max)
+    target_id=125
+    application=yes
+    app_type="hibyos"
+    modelname="hidizsap80max"
+    target="HIDIZS_AP80MAX"
+    memory=16 # The device has 64mb but let's make sure it still boots with things in the background
+    mipsellinuxcc
+    tool="cp "
+    boottool="cp "
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    output="rockbox.ap80max"
+    bootoutput="bootloader.ap80max"
+    appextra=""
+    plugins="yes"
+    # architecture, manufacturer and model for the target-tree build
+    # These align with
+    t_cpu="hosted"
+    t_manufacturer="hiby"
+    t_model="ap80max"
+    sysfontbl="24-Terminus"
+    sysfont="20-Terminus"
+    ;;
+
+    303|psp)
+    target_id=127
+    application="yes"
+    modelname="psp"
+    app_type="psp-homebrew"
+    target="SONY_PSP"
+    memory=8
+    uname=`uname`
+    pspsdkcc
+    tool="cp "
+    boottool="cp "
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 10"
+    output="rockbox"
+    bootoutput="EBOOT.PBP"
+    appextra="recorder:gui"
+    plugins="yes"
+    t_cpu="hosted"
+    t_manufacturer="game_console"
+    t_model="psp"
+    ;;
+
+    305|rbvpmips)
+    target_id=127
+    modelname="rbvpmips"
+    target="RBVP_MIPS"
+    memory=${ARG_RAM:-64}   # RBVP: RAM size chosen with --ram
+    mipsr2elcc
+    appextra=""
+    plugins="yes"
+    tool="cp"
+    output="rockbox.rbvp"
+    bootoutput="bootloader.rbvp"
+    sysfontbl="16-Terminus"
+    toolset="$genericbitmaptools"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    rbvp_lcd_options
+    t_cpu="mips"
+    t_manufacturer="rbvp"
+    t_model="rbvp"
+    ;;
+
+    306|rbvparm)
+    target_id=128
+    modelname="rbvparm"
+    target="RBVP_ARM"
+    memory=${ARG_RAM:-64}   # RBVP: RAM size chosen with --ram
+    arm926ejscc
+    appextra=""
+    plugins="yes"
+    tool="cp"
+    output="rockbox.rbvp"
+    bootoutput="bootloader.rbvp"
+    sysfontbl="16-Terminus"
+    toolset="$genericbitmaptools"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    rbvp_lcd_options
+    t_cpu="arm"
+    t_manufacturer="rbvp"
+    t_model="rbvp"
+    ;;
+
+    307|rbvpcf)
+    target_id=129
+    modelname="rbvpcf"
+    target="RBVP_COLDFIRE"
+    memory=${ARG_RAM:-64}   # RBVP: RAM size chosen with --ram
+    coldfirecc
+    appextra=""
+    plugins="yes"
+    tool="cp"
+    output="rockbox.rbvp"
+    bootoutput="bootloader.rbvp"
+    sysfontbl="16-Terminus"
+    toolset="$genericbitmaptools"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    rbvp_lcd_options
+    t_cpu="coldfire"
+    t_manufacturer="rbvp"
+    t_model="rbvp"
+    ;;
+
+    304|hibyr1native)
+    target_id=126
+    modelname="hibyr1native"
+    target="HIBY_R1_NATIVE"
+    memory=64
+    mipsr2elcc
+    appextra=""
+    plugins="yes"
+    tool="$rootdir/tools/scramble -add=hbr1 "
+    boottool="$rootdir/tools/mkspl-x1600 -type=nand -ppb=2 -bpp=2 "
+    output="rockbox.r1"
+    bootoutput="bootloader.r1"
+    sysfontbl="24-Terminus"
+    sysfont="20-Terminus"
+    # toolset is the tools within the tools directory that we build for
+    # this particular target.
+    toolset="$x1600tools"
+    bmp2rb_mono="$rootdir/tools/bmp2rb -f 0"
+    bmp2rb_native="$rootdir/tools/bmp2rb -f 4"
+    # architecture, manufacturer and model for the target-tree build
+    t_cpu="mips"
+    t_manufacturer="ingenic_x1600"
+    t_soc="ingenic"
+    t_model="hibyr1"
+    ;;
+
 
    *)
     echo "Please select a supported target platform!"
@@ -3926,12 +4487,7 @@ fi
 # Figure out build "type"
 #
 
-  # the ifp7x0 is the only platform that supports building a gdb stub like
-  # this
 case $modelname in
-  iriverifp7xx)
-     gdbstub=", (G)DB stub"
-     ;;
   sansae200r|sansae200)
      gdbstub=", (I)nstaller"
      ;;
@@ -3946,6 +4502,9 @@ case $modelname in
 esac
 if [ "$ARG_TYPE" ]; then
   btype=$ARG_TYPE
+elif [ "$bootloader_only" = "1" ]; then
+  echo "Build (B)ootloader$gdbstub: (Defaults to B)"
+  btype=`input`;
 else
   echo "Build (N)ormal, (A)dvanced, (S)imulator, (B)ootloader, (C)heckWPS, (D)atabase tool, (W)arble codec tool$gdbstub: (Defaults to N)"
   btype=`input`;
@@ -3967,35 +4526,17 @@ fi
       echo "sansa eraser build selected"
       ;;
     [Bb])
-      if test $t_manufacturer = "archos"; then
-          # Archos SH-based players do this somewhat differently for
-          # some reason
-          appsdir='$(ROOTDIR)/flash/bootbox'
-          apps="bootbox"
-      else
-          appsdir='$(ROOTDIR)/bootloader'
-          apps="bootloader"
-          flash=""
-          if test -n "$boottool"; then
-              tool="$boottool"
-          fi
-          if test -n "$bootoutput"; then
-              output=$bootoutput
-          fi
-      fi
-      extradefines="$extradefines -DBOOTLOADER -ffunction-sections -fdata-sections"
-      bootloader="1"
+      do_bootloader
       echo "Bootloader build selected"
       ;;
     [Ss])
-      if [ "$modelname" = "sansae200r" ]; then
-          echo "Do not use the e200R target for simulator builds.  Use e200 instead."
+      if [ "$modelname" = "sdlapp" ]; then
+          echo "Do not use sdlapp for simulator builds; it is already a native SDL application."
           exit 8
       fi
       debug="-DDEBUG"
       simulator="yes"
       extradefines="$extradefines -DSIMULATOR -DHAVE_TEST_PLUGINS"
-      archosrom=""
       flash=""
       echo "Simulator build selected"
       ;;
@@ -4003,30 +4544,15 @@ fi
       echo "Advanced build selected"
       whichadvanced $btype
       ;;
-    [Gg])
-      extradefines="$extradefines -DSTUB" # for target makefile symbol EXTRA_DEFINES
-      appsdir='$(ROOTDIR)/gdb'
-      apps="stub"
-      case $modelname in
-          iriverifp7xx)
-              output="stub.wma"
-              ;;
-          *)
-              ;;
-      esac
-      echo "GDB stub build selected"
-      ;;
     [Cc])
       uname=`uname`
       simcc "checkwps"
       toolset='';
-      t_cpu='';
-      GCCOPTS='';
-      rbdir='.'
+      GCCOPTS='-Wall -Wextra -Wundef -Og -g';
+      LDOPTS='';
       extradefines="$extradefines  -DDEBUG"
       appsdir='$(ROOTDIR)/tools/checkwps';
       output='checkwps.'${modelname};
-      archosrom='';
       echo "CheckWPS build selected"
       ;;
     [Dd])
@@ -4034,7 +4560,6 @@ fi
       simcc "database-sdl"
       toolset='';
       appsdir='$(ROOTDIR)/tools/database';
-      archosrom='';
 
       case $uname in
           CYGWIN*|MINGW*)
@@ -4056,27 +4581,25 @@ fi
       toolset='';
       t_cpu='';
       GCCOPTS='';
-      extradefines="$extradefines  -DDEBUG"
+      extradefines="$extradefines  -DDEBUG -DWARBLE"
       output='warble.'${modelname};
-      archosrom='';
       echo "Warble build selected"
       ;;
     *)
-      if [ "$modelname" = "sansae200r" ]; then
-          echo "Do not use the e200R target for regular builds.  Use e200 instead."
-          exit 8
-      fi
       debug=""
-      btype="N" # set it explicitly since RET only gets here as well
-      echo "Normal build selected"
+      if [ "$bootloader_only" = "1" ]; then
+        do_bootloader
+        btype="B" # set it explicitly since RET only gets here as well
+        echo "Bootloader build selected"
+      else
+        btype="N" # set it explicitly since RET only gets here as well
+        echo "Normal build selected"
+      fi
       ;;
 
   esac
   # to be able running "make manual" from non-manual configuration
   case $modelname in
-      archosrecorderv2)
-          manualdev="archosfmrecorder"
-          ;;
       iriverh1??)
           manualdev="iriverh100"
           ;;
@@ -4090,6 +4613,29 @@ fi
 
 if [ -z "$debug" ]; then
   GCCOPTS="$GCCOPTS $GCCOPTIMIZE"
+fi
+
+# The iriver E150 core reaches its small data relative to $gp (crt0.S sets
+# it, app.lds places _gp). Codecs, plugins and the libraries they share with
+# the core are linked on their own, outside the core's $gp window: they keep
+# -G0 through MODULE_CFLAGS. Its 4KEc gets its own tuning: GCC's default for
+# mips32r2 schedules for another core. Only with the target's compiler
+# (-G 0): not for tools such as checkwps, nor for the simulator, which gets
+# the host's compiler further down. Not for the bootloader either, which
+# BREC calls with its own $gp and which is left as it was tested.
+if [ "$modelname" = "irivere150" -a "$bootloader" != "1" -a "$simulator" != "yes" ]; then
+  case "$GCCOPTS" in
+    *"-G 0"*)
+      GCCOPTS=`echo "$GCCOPTS" | sed -e 's/-G 0/-G64/'`
+      GCCOPTS="$GCCOPTS -mtune=4kec"
+      MODULE_CFLAGS="-G0"
+      ;;
+  esac
+fi
+
+if [ "$bootloader_only" = "1" -a "$bootloader" != "1" ]; then
+    echo "Target can only be used for bootloader builds."
+    exit 9
 fi
 
 # if building a simulator for an hosted port, APPLICATION
@@ -4106,9 +4652,6 @@ if [ "yes" = "$application" ]; then
 fi
 
 echo "Using source code root directory: $rootdir"
-
-# this was once possible to change at build-time, but no more:
-language="english"
 
 uname=`uname`
 
@@ -4127,12 +4670,24 @@ fi
 # Now, figure out version number of the (gcc) compiler we are about to use
 gccver=`$CC -dumpversion`;
 
-# figure out the binutil version too and display it, mostly for the build
-# system etc to be able to see it easier
-if [ $uname = "Darwin" ]; then
- ldver=`$LD -v 2>&1 | sed -e 's/[^0-9.-]//g'`
+# figure out the binutil version too
+if [ $uname = "Darwin" ] && \
+   [ "$app_type" = "sdl-sim" -o \
+     "$app_type" = "sdl-app" -o \
+     "$app_type" = "checkwps" ]; then
+ ldnum=0
 else
- ldver=`$LD --version | head -n 1 | sed -e 's/\ /\n/g' | tail -n 1`
+ ldnum=`$LD --version | sed -n '1p' | sed -e 's/.* \([0-9]*\)\.\([0-9]*\).*/\1\2/'`
+fi
+
+if test "$ldnum" -ge "239"; then
+  GLOBAL_LDOPTS="$GLOBAL_LDOPTS -Wl,--no-warn-rwx-segments"
+fi
+
+if test "$ldnum" -ge "227"; then
+  have_nocrossrefs_to="#define HAVE_NOCROSSREFS_TO"
+else
+  have_nocrossrefs_to="#undef HAVE_NOCROSSREFS_TO"
 fi
 
 if [ -z "$gccver" ]; then
@@ -4141,17 +4696,20 @@ if [ -z "$gccver" ]; then
   echo "[WARNING] checks we want now."
 else
 
-  # gccver should now be "3.3.5", "3.4.3", "2.95.3-6" and similar, but don't
-  # DEPEND on it
-
- num1=`echo $gccver | cut -d . -f1`
- num2=`echo $gccver | cut -d . -f2`
+  # convert gcc version to a number (major*100 + minor).
+  # Newer compilers may only return the major number, so we neen to fetch the
+  # version using -dumpfullversion. MinGW compilers may return names like
+  # "7.3-win32", so me must strip off the last part.
+ gccver2=`$CC -dumpfullversion -dumpversion | cut -d "-" -f1`;
+ num1=`echo $gccver2 | cut -d . -f1`
+ num2=`echo $gccver2 | cut -d . -f2`
  gccnum=`(expr $num1 "*" 100 + $num2) 2>/dev/null`
 
  # This makes:
  # 3.3.X  => 303
  # 3.4.X  => 304
  # 2.95.3 => 295
+ # 7.3-win32 => 703
 
  echo "Using $CC $gccver ($gccnum)"
 
@@ -4167,6 +4725,21 @@ else
    # and later would throw it for several valid cases
    GCCOPTS="$GCCOPTS -Wno-override-init"
  fi
+
+ if test "$gccnum" -ge "700"; then
+   # gcc 7 spews a bunch of warnings by default
+   GCCOPTS="$GCCOPTS -Wimplicit-fallthrough=0"
+ fi
+
+ case "$GCCOPTS" in
+   *-mcpu=cortex-m7*)
+     # Cortex-M7 support wasn't added until GCC 5. Since we don't use any
+     # M7-specific features, we can compile as Cortex-M4 when on GCC 4.9.
+     if test "$gccnum" -lt "500"; then
+       GCCOPTS=$(echo "$GCCOPTS" | sed -e "s/-mcpu=cortex-m7/-mcpu=cortex-m4 -mthumb/")
+     fi
+     ;;
+ esac
 
  case $prefix in
    ""|"$CROSS_COMPILE")
@@ -4188,32 +4761,10 @@ else
 fi
 
 
-echo "Using $LD $ldver"
+echo "Using $LD"
 
-# check the compiler for SH platforms
-if test "$CC" = "sh-elf-gcc"; then
-  if test "$gccnum" -lt "400"; then
-    echo "WARNING: Consider upgrading your compiler to the 4.0.X series!"
-    echo "WARNING: http://www.rockbox.org/twiki/bin/view/Main/CrossCompiler"
-  else
-    # figure out patch status
-    gccpatch=`$CC --version`;
-
-    if { echo $gccpatch | grep "rockbox" >/dev/null 2>&1; } then
-      echo "gcc $gccver is rockbox patched"
-      # then convert -O to -Os to get smaller binaries!
-      GCCOPTS=`echo $GCCOPTS | sed 's/ -O / -Os /'`
-    else
-      echo "WARNING: You use an unpatched gcc compiler: $gccver"
-      echo "WARNING: http://www.rockbox.org/twiki/bin/view/Main/CrossCompiler"
-    fi
-  fi
-fi
-
-if test "$CC" = "m68k-elf-gcc"; then
-  # convert -O to -Os to get smaller binaries!
-  GCCOPTS=`echo $GCCOPTS | sed 's/ -O / -Os /'`
-fi
+makever=`make --version | head -1`
+echo "Detected make $makever"
 
 if [ "$ARG_CCACHE" = "1" ]; then
   echo "Enable ccache for building"
@@ -4223,6 +4774,8 @@ elif [ "$ARG_CCACHE" != "0" ]; then
   if test -n "$ccache"; then
     echo "Found and uses ccache ($ccache)"
   fi
+else
+  CCACHE_ARG="export CCACHE_DISABLE=true"
 fi
 
 # figure out the full path to the various commands if possible
@@ -4239,20 +4792,84 @@ DLLTOOL=`findtool ${DLLTOOL} --lit`
 DLLWRAP=`findtool ${DLLWRAP} --lit`
 RANLIB=`findtool ${RANLIB} --lit`
 
+# in pure cross-compiler environments without own native compiler this helps:
+HOSTCC=${HOSTCC:-${CC}}
+HOSTAR=${HOSTAR:-${AR}}
+
+# This disables all arch-specific code paths (eg inline asm)
+# for builds that target the host system
+if [ "$app_type" = "sdl-sim" -o "$app_type" = "sdl-app" -o "$app_type" = "checkwps" ]; then
+    arch="none"
+fi
 
 if [ -z "$arch" ]; then
     cpp_defines=$(echo "" | $CPP $GCCOPTS -dD)
-    if [ -n "$(echo $cpp_defines | grep -w __sh__)" ]; then
-        arch="sh"
-    elif [ -n "$(echo $cpp_defines | grep -w __m68k__)" ]; then
+    if [ -n "$(echo $cpp_defines | grep -w __m68k__)" ]; then
         arch="m68k"
     elif [ -n "$(echo $cpp_defines | grep -w __arm__)" ]; then
         arch="arm"
-        # cpp defines like "#define __ARM_ARCH_4TE__ 1" (where we want to extract the 4)
-        arch_version="$(echo $cpp_defines | tr ' ' '\012' | grep __ARM_ARCH | sed -e 's,.*\([0-9]\).*,\1,')"
+        # cpp defines like "#define __ARM_ARCH 4" (where we want to extract the 4)
+        arch_version="$(echo "$cpp_defines" | grep 'define __ARM_ARCH ' | sed -e 's,.* \([0-9]\).*,\1,')"
+        arch_profile="$(echo "$cpp_defines" | grep 'define __ARM_ARCH_PROFILE ' | sed -e 's/.* \([0-9]\{1,\}\)$/\1/')"
+	if test "$gccnum" -ge "800"; then
+	    # GCC8+ can natively emit unified asm syntax
+	    GCCOPTS="$GCCOPTS -masm-syntax-unified"
+	fi
+        case "$arch_profile" in
+            65) # Cortex-A
+                arch_profile=application
+                ;;
+            77) # Cortex-M
+                arch_profile=micro
+
+                # We have a lot of assembly written for ARM32, which won't
+                # successfully assemble on a Thumb-only core due to missing
+                # IT blocks. The recommended practice for portable assembly
+                # is to add explicit IT blocks nowadays.
+                #
+                # This option instructs the assembler to add IT blocks
+                # automatically as needed, which allows the old assembly to
+                # compile unchanged (although it might be sub-optimal).
+                GCCOPTS="$GCCOPTS -Wa,-mimplicit-it=thumb"
+
+                # Disable this option -- it only makes sense for cores that
+                # support both ARM and Thumb instruction sets.
+                if [ "$ARG_ARM_THUMB" = "1" ]; then
+                    echo "Warning: --thumb option has no effect on ARM M profile cores"
+                    ARG_ARM_THUMB=0
+                fi
+                ;;
+            *)
+                # On classic ARM we expect an empty string, so only warn if it's nonempty
+                if [ -z "$arch_profile" ]; then
+                    arch_profile=classic
+		else
+                    echo "Error: Unsupported target ARM profile ($arch_profile)"
+                    exit 1
+                fi
+                ;;
+        esac
+    elif [ -n "$(echo $cpp_defines | grep -w __aarch64__)" ]; then
+        arch="arm64"
+        # cpp defines like "#define __ARM_ARCH 8" (where we want to extract the 8)
+        arch_version="$(echo "$cpp_defines" | grep 'define __ARM_ARCH ' | sed -e 's,.* \([0-9]\).*,\1,')"
+        arch_profile="$(echo "$cpp_defines" | grep 'define __ARM_ARCH_PROFILE ' | sed -e 's/.* \([0-9]\{1,\}\)$/\1/')"
+        case "$arch_profile" in
+            65) # Cortex-A
+                arch_profile=application
+                ;;
+            *)
+                echo "Error: Unsupported target AARCH64 profile ($arch_profile)"
+                exit 1
+                ;;
+        esac
     elif [ -n "$(echo $cpp_defines | grep -w __mips__)" ]; then
         arch="mips"
-        arch_version="$(echo $cpp_defines | tr ' ' '\012' | grep _MIPS_ARCH_MIPS | sed -e 's,.*\([0-9][0-9]\).*,\1,')"
+        arch_version="$(echo "$cpp_defines" | grep 'define __mips ' | sed -e 's/.* \([0-9]\{1,\}\).*/\1/')"
+#	arch_revision="$(echo "$cpp_defines" | grep 'define __mips_isa_rev ' | sed -e 's/.* \([0-9]\{1,\}\).*/\1/')"
+#	if [ -n "$arch_revision" ] ; then
+#	    arch_version="${arch_version}r${arch_revision}"
+#	fi
     elif [ -n "$(echo $cpp_defines | grep -w __i386__)" ]; then
         arch="x86"
     elif [ -n "$(echo $cpp_defines | grep -w __x86_64__)" ]; then
@@ -4261,9 +4878,13 @@ if [ -z "$arch" ]; then
         arch="none"
         echo "Warning: Could not determine target arch"
     fi
-    if [ "$arch" != "none" ]; then        
+    if [ "$arch" != "none" ]; then
         if [ -n "$arch_version" ]; then
-            echo "Automatically selected arch: $arch (ver $arch_version)"
+            if [ -n "$arch_profile" ]; then
+                echo "Automatically selected arch: $arch (ver $arch_version, profile $arch_profile)"
+            else
+                echo "Automatically selected arch: $arch (ver $arch_version)"
+            fi
         else
             echo "Automatically selected arch: $arch"
         fi
@@ -4276,9 +4897,12 @@ else
     fi
 fi
 
-arch="arch_$arch"
+Darch="#define ARCH arch_$arch"
 if [ -n "$arch_version" ]; then
     Darch_version="#define ARCH_VERSION $arch_version"
+fi
+if [ -n "$arch_profile" ]; then
+    Darch_profile="#define ARCH_PROFILE $(echo ${arch}_PROFILE_${arch_profile} | tr [a-z] [A-Z])"
 fi
 
 if test -n "$ccache"; then
@@ -4287,7 +4911,8 @@ fi
 
 if test "$ARG_ARM_THUMB" = "1"; then
   extradefines="$extradefines -DUSE_THUMB"
-  CC="$toolsdir/thumb-cc.py $CC"
+  GCCOPTS="$GCCOPTS -mthumb-interwork"
+  CC="$toolsdir/thumb-cc.pl $CC"
 fi
 
 if test "X$endian" = "Xbig"; then
@@ -4301,11 +4926,37 @@ if [ "$ARG_RBDIR" != "" ]; then
         rbdir="/"$ARG_RBDIR
     else
         rbdir=$ARG_RBDIR
-    fi 
+    fi
   echo "Using alternate rockbox dir: ${rbdir}"
 fi
 
-cat > autoconf.h <<EOF
+if [ "$ARG_STACK_PROTECTOR" != "" ]; then
+    echo "Stack protector mode: $ARG_STACK_PROTECTOR"
+    extradefines="$extradefines -DUSE_STACK_PROTECTOR"
+
+    if [ "$ARG_STACK_PROTECTOR" = "default" ]; then
+        GCCOPTS="$GCCOPTS -fstack-protector"
+    else
+        GCCOPTS="$GCCOPTS -fstack-protector-${ARG_STACK_PROTECTOR}"
+    fi
+fi
+
+# We generally want utf8proc.  Exceptions are:
+#   Bootloaders, checkwps, warble, <=4MB RAM, targets that set
+#   no_utf8proc themselves
+#   and (temporarily) as3525 and the Sansa Fuze+
+if [ "$apps" = "bootloader" -o "$app_type" = "checkwps" -o "$app_type" = "warble" -o "$memory" -le "4" ]; then
+    no_utf8proc=1
+fi
+
+# AMS bootloaders older than 44e7c009ae and imx233 bootloaders older than
+# 6ee85ce61a only reserve 1MB for rockbox.sansa, and utf8proc's ~340K pushes
+# the e200v2/Fuze/Fuzev2/Fuze+ past it.  Drop this once utf8proc is compacted.
+if [ "$t_manufacturer" = "as3525" -o "$modelname" = "sansafuzeplus" ] && [ "$simulator" != "yes" ]; then
+    no_utf8proc=1
+fi
+
+cat > autoconf.h.new <<EOF
 /* This header was made by configure */
 #ifndef __BUILD_AUTOCONF_H
 #define __BUILD_AUTOCONF_H
@@ -4316,8 +4967,8 @@ cat > autoconf.h <<EOF
 #define arch_none 0
 #define ARCH_NONE 0
 
-#define arch_sh 1
-#define ARCH_SH 1
+#define arch_arm64 1
+#define ARCH_ARM64 1
 
 #define arch_m68k 2
 #define ARCH_M68K 2
@@ -4334,10 +4985,15 @@ cat > autoconf.h <<EOF
 #define arch_amd64 6
 #define ARCH_AMD64 6
 
+#define ARM_PROFILE_CLASSIC     0       /* Classic ARM cores (<= ARMv6) */
+#define ARM_PROFILE_MICRO       1       /* ARMv6/ARMv7+ M-profile cores */
+#define ARM_PROFILE_APPLICATION 2       /* ARMv7+ A-profile cores       */
+
 /* Define target machine architecture */
-#define ARCH ${arch}
-/* Optionally define architecture version */
+${Darch}
+/* Optionally define architecture version and/or profile */
 ${Darch_version}
+${Darch_profile}
 
 /* Define endianess for the target or simulator platform */
 #define ${defendian} 1
@@ -4354,14 +5010,11 @@ ${use_logf_serial}
 /* Define this to record a chart with timings for the stages of boot */
 ${use_bootchart}
 
-/* optional define for a backlight modded Ondio */
-${have_backlight}
-
 /* optional define for FM radio mod for iAudio M5 */
 ${have_fmradio_in}
 
-/* optional define for ATA poweroff on Player */
-${have_ata_poweroff}
+/* optional define for USB Serial */
+${use_usb_serial}
 
 /* optional defines for RTC mod for h1x0 */
 ${config_rtc}
@@ -4373,6 +5026,8 @@ ${have_rtc_alarm}
 /* lcd dimensions for application builds from configure */
 ${app_lcd_width}
 ${app_lcd_height}
+${rbvp_lcd_format}
+${rbvp_lcd_depth}
 
 /* root of Rockbox */
 #define ROCKBOX_DIR "${rbdir}"
@@ -4380,38 +5035,44 @@ ${app_lcd_height}
 #define ROCKBOX_BINARY_PATH "${bindir}"
 #define ROCKBOX_LIBRARY_PATH "${libdir}"
 
+/* linker feature test macro for validating cross-section references */
+${have_nocrossrefs_to}
+
 #endif /* __BUILD_AUTOCONF_H */
 EOF
+
+# Make sure the file is different.
+if ! diff -q autoconf.h.new autoconf.h > /dev/null 2>&1 ; then
+    mv autoconf.h.new autoconf.h
+    echo "Created autoconf.h"
+else
+    rm -f autoconf.h.new
+fi
 
 if test -n "$t_cpu"; then
   TARGET_INC="-I\$(FIRMDIR)/target/$t_cpu/$t_manufacturer/$t_model"
 
-  if [ "$application" = "yes" ] && [ "$t_manufacturer" = "maemo" ]; then
-    # Maemo needs the SDL port, too
-    TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/hosted/sdl/app"
-    TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/hosted/sdl"
-  elif [ "$application" = "yes" ] && [ "$t_manufacturer" = "pandora" ]; then
-    # Pandora needs the SDL port, too
-    TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/hosted/sdl/app"
-    TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/hosted/sdl"
-  elif [ "$simulator" = "yes" ]; then # a few more includes for the sim target tree
+  if [ "$simulator" = "yes" ]; then # a few more includes for the sim target tree
     TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/hosted/sdl"
     TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/hosted"
-  elif [ "$t_manufacturer" = "ibasso" ]; then
-    TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/hosted/ibasso/tinyalsa/include"
+  elif [ "$application" = "yes" ] && [ "$t_manufacturer" = "game_console" ]; then
+    TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/hosted/game_console/lib"
+    TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/hosted/game_console/lib/bfile"
+  fi
+
+  if [ "$tinyalsa" = "yes" ]; then
+      TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/hosted/tinyalsa/include"
+      extradefines="$extradefines -DUSE_TINYALSA"
   fi
 
   TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/$t_cpu/$t_manufacturer"
   test -n "$t_soc" && TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/$t_cpu/$t_soc"
+  test "$t_manufacturer" = "rbvp" && TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/drivers/rbvp"
   TARGET_INC="$TARGET_INC -I\$(FIRMDIR)/target/$t_cpu"
   GCCOPTS="$GCCOPTS"
 fi
 
-if test "$swcodec" = "yes"; then
-  voicetoolset="rbspeexenc voicefont wavtrim"
-else
-  voicetoolset="voicefont wavtrim"
-fi
+voicetoolset="rbspeexenc voicefont wavtrim"
 
 if test "$apps" = "apps"; then
   # only when we build "real" apps we build the .lng files
@@ -4430,13 +5091,41 @@ fi
 cmdline=`echo $cmdline | sed -e s,--target=[a-zA-Z_0-9]\*,,g \
                             -e s,--ram=[0-9]\*,,g \
                             -e s,--rbdir=[./a-zA-Z0-9]\*,,g \
-                            -e s,--type=[a-zA-Z]\*,,g`
+                            -e s,--voice=[-_./a-zA-Z0-9]\*,,g \
+                            -e s,--type=[a-zA-Z0-9]\*,,g`
 cmdline="$cmdline --target=\$(MODELNAME) --ram=\$(MEMORYSIZE) --rbdir=\$(RBDIR) --type=$btype$advopts"
+
+if [ -n "$ARG_PLUGINS" ]; then
+    echo "Selected plugins: $ARG_PLUGINS"
+    plugins="yes"
+
+    selected_src=""
+    selected_subdirs=""
+    chk_plugin_dir="${rootdir}/apps/plugins"
+
+    IFS=":"
+    for p in $ARG_PLUGINS; do
+        if [ -d "$chk_plugin_dir/$p" ]; then
+             selected_subdirs="$selected_subdirs \$(ROOTDIR)/apps/plugins/$p"
+        elif [ -f "$chk_plugin_dir/$p" ]; then
+             selected_src="$selected_src \$(ROOTDIR)/apps/plugins/$p"
+        else
+             echo "Warning: Plugin '$p' found neither as file nor directory in $chk_plugin_dir. Use ':' as the separator."
+        fi
+    done
+else
+    # Build the default set of plugins
+    selected_src="DEFAULT"
+    selected_subdirs="DEFAULT"
+fi
 
 ### end of cmdline
 
 cat > Makefile <<EOF
 ## Automatically generated. http://www.rockbox.org/
+
+export SELECTED_PLUGINS_SRC=${selected_src}
+export SELECTED_PLUGINS_SUBDIRS=${selected_subdirs}
 
 export ROOTDIR=${rootdir}
 export FIRMDIR=\$(ROOTDIR)/firmware
@@ -4446,30 +5135,33 @@ export DOCSDIR=${rootdir}/docs
 export MANUALDIR=${rootdir}/manual
 export DEBUG=${debug}
 export MODELNAME=${modelname}
-export ARCHOSROM=${archosrom}
 export FLASHFILE=${flash}
 export TARGET_ID=${target_id}
 export TARGET=-D${target}
-export ARCH=${arch}
+export SYSFONT=${sysfont}
+export ARCH=arch_${arch}
 export ARCH_VERSION=${arch_version}
+export ARCH_PROFILE=${arch_profile}
 export CPU=${t_cpu}
 export MANUFACTURER=${t_manufacturer}
 export OBJDIR=${pwd}
 export BUILDDIR=${pwd}
 export RBCODEC_BLD=${pwd}/lib/rbcodec
-export LANGUAGE=${language}
 export VOICELANGUAGE=${voicelanguage}
 export MEMORYSIZE=${memory}
+ifeq (\$(SOURCE_DATE_EPOCH),)
 export BUILDDATE:=\$(shell date -u +'-DYEAR=%Y -DMONTH=%m -DDAY=%d')
+else
+export BUILDDATE:=\$(shell date -d "@\$(SOURCE_DATE_EPOCH)" -u +'-DYEAR=%Y -DMONTH=%m -DDAY=%d')
+endif
 export MKFIRMWARE=${tool}
 export BMP2RB_MONO=${bmp2rb_mono}
 export BMP2RB_NATIVE=${bmp2rb_native}
 export BMP2RB_REMOTEMONO=${bmp2rb_remotemono}
 export BMP2RB_REMOTENATIVE=${bmp2rb_remotenative}
 export BINARY=${output}
-export APPEXTRA=${appextra}
+export APPEXTRA=gui:recorder:radio:${appextra}
 export ENABLEDPLUGINS=${plugins}
-export SOFTWARECODECS=${swcodec}
 export EXTRA_DEFINES=${extradefines}
 export HOSTCC=${HOSTCC}
 export HOSTAR=${HOSTAR}
@@ -4490,11 +5182,12 @@ export APPLICATION=${application}
 export SIMDIR=\$(ROOTDIR)/uisimulator/sdl
 export GCCOPTS=${GCCOPTS}
 export TARGET_INC=${TARGET_INC}
-export LOADADDRESS=${loadaddress}
-export SHARED_LDFLAG=${SHARED_LDFLAG}
+export SHARED_LDFLAGS=${SHARED_LDFLAGS}
 export SHARED_CFLAGS=${SHARED_CFLAGS}
+export MODULE_CFLAGS=${MODULE_CFLAGS}
 export LDOPTS=${LDOPTS}
 export GLOBAL_LDOPTS=${GLOBAL_LDOPTS}
+export LDMAP_OPT=${LDMAP_OPT}
 export GCCVER=${gccver}
 export GCCNUM=${gccnum}
 export UNAME=${uname}
@@ -4504,6 +5197,7 @@ export TTS_ENGINE=${TTS_ENGINE}
 export ENC_OPTS=${ENC_OPTS}
 export ENCODER=${ENCODER}
 export USE_ELF=${USE_ELF}
+export PLUGIN_USE_ELF=${PLUGIN_USE_ELF}
 export RBDIR=${rbdir}
 export ROCKBOX_SHARE_PATH=${sharedir}
 export ROCKBOX_BINARY_PATH=${bindir}
@@ -4513,6 +5207,13 @@ export LCDORIENTATION=${lcd_orientation}
 export ANDROID_ARCH=${ANDROID_ARCH}
 export ANDROID_NDK_PATH=${ANDROID_NDK_PATH}
 export ANDROID_SDK_PATH=${ANDROID_SDK_PATH}
+export FUNKEY_SDK_PATH=${FUNKEY_SDK_PATH}
+export ANDROID_PLATFORM_VERSION=${ANDROID_PLATFORM_VERSION}
+export TOOLSET=${toolset}
+export PIPER_MODEL_DIR=${PIPER_MODEL_DIR}
+export NO_UTF8PROC=${no_utf8proc}
+$CCACHE_ARG
+$LTO_ARG
 
 CONFIGURE_OPTIONS=${cmdline}
 

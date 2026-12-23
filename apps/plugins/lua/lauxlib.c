@@ -1,5 +1,4 @@
 /*
-** $Id: lauxlib.c,v 1.159.1.3 2008/01/21 13:20:51 roberto Exp $
 ** Auxiliary functions for building Lua libraries
 ** See Copyright Notice in lua.h
 */
@@ -11,10 +10,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
+#include "lstring.h" /* ROCKLUA ADDED */
 
 /* This file uses only the official API of Lua.
 ** Any function declared here could be written as an application function.
+** Note ** luaS_newlloc breaks this guarantee ROCKLUA ADDED
 */
 
 #define lauxlib_c
@@ -24,15 +24,17 @@
 
 #include "lauxlib.h"
 
+#include "rocklibc.h" /* ROCKLUA ADDED */
 
 #define FREELIST_REF	0	/* free list of references */
-
 
 /* convert a stack index to positive */
 #define abs_index(L, i)		((i) > 0 || (i) <= LUA_REGISTRYINDEX ? (i) : \
 					lua_gettop(L) + (i) + 1)
 
-
+#ifndef LUA_OOM
+  #define LUA_OOM(L) {}
+#endif
 /*
 ** {======================================================
 ** Error-report functions
@@ -199,7 +201,7 @@ LUALIB_API lua_Integer luaL_optinteger (lua_State *L, int narg,
   return luaL_opt(L, luaL_checkinteger, narg, def);
 }
 
-
+/* ROCKLUA ADDED */
 LUALIB_API int luaL_checkboolean (lua_State *L, int narg) {
   int b = lua_toboolean(L, narg);
   if( b == 0 && !lua_isboolean(L, narg))
@@ -207,7 +209,7 @@ LUALIB_API int luaL_checkboolean (lua_State *L, int narg) {
   return b;
 }
 
-
+/* ROCKLUA ADDED */
 LUALIB_API int luaL_optboolean (lua_State *L, int narg, int def) {
   return luaL_opt(L, luaL_checkboolean, narg, def);
 }
@@ -239,23 +241,175 @@ LUALIB_API int luaL_callmeta (lua_State *L, int obj, const char *event) {
 }
 
 
+ /* ROCKLUA ADDED */
+static int libsize_storenames (lua_State *L, const char* libname, const luaL_Reg *l) {
+  int size = 0;
+  if (libname)
+    luaS_newlloc(L, libname, TSTR_INBIN);
+  for (; l->name; l++) {
+    size++;
+    luaS_newlloc(L, l->name, TSTR_INBIN);
+  }
+  return size;
+}
+
+
+#if 0
 LUALIB_API void (luaL_register) (lua_State *L, const char *libname,
                                 const luaL_Reg *l) {
   luaI_openlib(L, libname, l, 0);
 }
+#else /* late bind cfunction tables to save ram */
+static int latebind_func_index(lua_State *L)
+{
+  const luaL_Reg *llib;
+  /* name @ top of stack 1(basetable;name)-1*/
+  const char *name = lua_tostring(L, -1);
+
+  lua_pushstring (L, "__latebind");/* basetable;name;__latebind;*/
+  if(lua_istable(L, -3))
+    lua_rawget (L, -3);/* basetable;name;__latebind(t);*/
+
+  luaL_argcheck(L, lua_istable(L, -3) && lua_istable(L, -1), 1,
+                "__latebind table expected");
+  /* (btable;name;__latebind(t)) */
+
+  /* lookup late bound func(s), lua_objlen allows check of multiple luaL_Reg */
+  for(int i = lua_objlen(L, -1); i > 0; i--) {
+    lua_rawgeti (L, -1, i);/* btable;name;__lb(t);llib*/
+    llib = (const luaL_Reg *) lua_touserdata (L, -1);
+    lua_pop(L, 1); /* (btable;name;__lb(t);llib) -> (btable;name;__lb(t)) */
+
+    if(!llib)
+      continue;
+
+    for (; llib->name; llib++) {
+      if(!name || strcmp(name, llib->name) == 0) {
+        /* don't overwrite existing keys within basetable */
+        lua_pushstring(L, llib->name); /* (btable;name;__lb(t);llib->name) */
+        lua_rawget(L, -4); /* (btable;name;__lb(t);btable[func]?) */
+
+        if(lua_isnil(L, -1)) {
+          /* if function is used it is added to the base table */
+          lua_pop(L, 1);
+          lua_pushcclosure(L, llib->func, 0); /* (btable;name;__lb(t);llib->func) */
+        }
+
+        if(!name) /* nil name binds all functions in table immediately */
+          lua_setfield(L, -4, llib->name); /* (btable;name;mtable) */
+        else {
+          lua_pushvalue(L, -1); /* dupe closure or existing func */
+          /* (btable;name;__lb(t);llib->func;llib->func) */
+          lua_setfield(L, -5, llib->name); /* (btable;name;__lb(t);llib->func) */
+          /* returns the closure */
+          return 1;
+        }
+      }
+    }
+  }
+
+  lua_pop(L, 2); /* (btable;name;__lb(t)) -> (btable) */
+  if(!name) {
+    lua_pushnil(L); /* remove metatable (btable;name;__lb(t);nil)*/
+    lua_setmetatable(L, -2);
+    lua_pushnil(L); /* remove __latebind table*/
+    lua_setfield (L, -2, "__latebind");
+  }
+
+  return 0;
+}
 
 
+static int latebind_func_pairs(lua_State *L)
+{
+  /* basetable @ top of stack 1(basetable)-1 */
+  luaL_argcheck(L, lua_istable(L, 1), 1, "table expected");
+
+#if 0
+  lua_getglobal(L, "next"); /* function to be called / returned (btable;next) */
+  lua_createtable(L, 0, 15); /* btable;next;newtable; */
+  lua_pushnil(L); /* nil name retrieves all unbound latebound functions */
+  lua_pushnil(L); /* first key */
+#else
+  /* this way is more RAM efficient in testing */
+  if(luaL_dostring(L, "return next, {}, nil, nil")!= 0)
+    lua_error(L);
+#endif
+  /* (btable;next;ntable;nil;nil) */
+  /* clone base table */
+  while(lua_next(L, 1) > 0) {
+    /* (btable;next;ntable;nil;k;v) */
+    lua_pushvalue(L, -2); /* dupe key Stk = (..;k;v -> ..k;v;k)*/
+    lua_insert(L, -2); /* Stk = (..k;k;v) */
+    lua_rawset(L, -5); /* btable;next;ntable;nil;k */
+  }
+  /* fill the new table with all the latebound functions */
+  /* nil name retrieves all unbound latebound functions */
+  latebind_func_index(L);/* (btable;next;ntable;nil) -> (btable;next;ntable) */
+  lua_pushnil(L); /*nil initial key for next*/
+  /* stack = (btable;next;ntable;nil) */
+  return 3; /*(next,ntable,nil)*/
+}
+
+
+LUALIB_API void (luaL_register) (lua_State *L, const char *libname,
+                                const luaL_Reg *l) {
+  if(!libname)
+  {
+    /* if there is no libname register normally */
+    luaI_openlib(L, libname, l, 0);
+    return;
+  }
+
+  /* store empty table instead of passed luaL_Reg table */
+  static const struct luaL_reg late_lib [] =
+  {
+    {NULL, NULL}
+  };
+
+  static const struct luaL_reg late_meta [] =
+  {
+    {"__index", latebind_func_index},
+    {"__pairs", latebind_func_pairs},
+    {"__call", latebind_func_index}, /* allows t("func") -- nil binds all */
+    {NULL, NULL}
+  };
+
+  libsize_storenames(L, libname, l); /* store func names */
+  luaI_openlib(L, libname, late_lib, 0); /* basetable; */
+
+  luaL_findtable(L, -1,"__latebind", 0); /* create table if doesn't exist */
+  /* basetable;__latebind(t); */
+  /* save pointer to real luaL_reg */
+  lua_pushlightuserdata (L, (void *) l); /*basetable;__lb(t);userdata;*/
+  lua_rawseti(L, -2, lua_objlen(L, -2) + 1); /*lb(t)[n] = userdata */
+
+  lua_pop(L, 1);/* (basetable;__latebind(t)) -> (basetable) */
+
+  if(luaL_newmetatable(L, "META_LATEBIND"))
+  {
+    luaI_openlib(L, NULL, late_meta, 0); /*basetable;metatable*/
+    lua_pushvalue(L, -1); /* dupe the metatable (basetable;mt;mt) */
+    lua_setfield (L, -2, "__metatable"); /* metatable[__metatable] = metatable */
+  }
+
+  lua_setmetatable(L, -2); /* (basetable;mt) -> (basetable+mtable) */
+  /* base table is top of stack (basetable) */
+}
+#endif
+
+#if 0
 static int libsize (const luaL_Reg *l) {
   int size = 0;
   for (; l->name; l++) size++;
   return size;
 }
-
+#endif
 
 LUALIB_API void luaI_openlib (lua_State *L, const char *libname,
                               const luaL_Reg *l, int nup) {
+  int size = libsize_storenames(L, libname, l);
   if (libname) {
-    int size = libsize(l);
     /* check whether lib already exists */
     luaL_findtable(L, LUA_REGISTRYINDEX, "_LOADED", 1);
     lua_getfield(L, -1, libname);  /* get _LOADED[libname] */
@@ -538,7 +692,7 @@ typedef struct LoadF {
   char buff[LUAL_BUFFERSIZE];
 } LoadF;
 
-static const char *getF(lua_State *L, void *ud, size_t *size) {
+static const char *getF (lua_State *L, void *ud, size_t *size) {
   LoadF *lf = (LoadF *)ud;
   (void)L;
   if (lf->extraline) {
@@ -546,8 +700,7 @@ static const char *getF(lua_State *L, void *ud, size_t *size) {
     *size = 1;
     return "\n";
   }
-  *size = rb->read(lf->f, lf->buff, LUAL_BUFFERSIZE);
-  if (*size <= 0) return NULL;
+  *size = read(lf->f, lf->buff, LUAL_BUFFERSIZE);
   return (*size > 0) ? lf->buff : NULL;
 }
 
@@ -565,11 +718,11 @@ LUALIB_API int luaL_loadfile (lua_State *L, const char *filename) {
   int status;
   int fnameindex = lua_gettop(L) + 1;  /* index of filename on the stack */
   lf.extraline = 0;
-  lf.f = rb->open(filename, O_RDONLY);
+  lf.f = open(filename, O_RDONLY);
   lua_pushfstring(L, "@%s", filename);
   if (lf.f < 0) return errfile(L, "open", fnameindex);
   status = lua_load(L, getF, &lf, lua_tostring(L, -1));
-  rb->close(lf.f);
+  close(lf.f);
   lua_remove(L, fnameindex);
   return status;
 }
@@ -610,21 +763,37 @@ LUALIB_API int (luaL_loadstring) (lua_State *L, const char *s) {
 
 
 static void *l_alloc (void *ud, void *ptr, size_t osize, size_t nsize) {
-  (void)ud;
-  (void)osize;
+  (void) osize;
+  lua_State *L = (lua_State *)ud;
+  void *nptr;
+
   if (nsize == 0) {
     free(ptr);
     return NULL;
   }
-  else
-    return realloc(ptr, nsize);
+
+  nptr = realloc(ptr, nsize);
+  if (nptr == NULL) {
+    if(L != NULL)
+    {
+      luaC_fullgc(L); /* emergency full collection. */
+      nptr = realloc(ptr, nsize); /* try allocation again */
+    }
+
+    if (nptr == NULL) {
+      LUA_OOM(L); /* if defined.. signal OOM condition */
+      nptr = realloc(ptr, nsize); /* try allocation again */
+    }
+  }
+
+  return nptr;
 }
 
 
 static int panic (lua_State *L) {
     DEBUGF("PANIC: unprotected error in call to Lua API (%s)\n",
         lua_tostring(L, -1));
-    rb->splashf(5 * HZ, "PANIC: unprotected error in call to Lua API (%s)",
+        splashf(5 * HZ, "PANIC: unprotected error in call to Lua API (%s)",
         lua_tostring(L, -1));
 
     return 0;
@@ -633,7 +802,10 @@ static int panic (lua_State *L) {
 
 LUALIB_API lua_State *luaL_newstate (void) {
   lua_State *L = lua_newstate(l_alloc, NULL);
-  if (L) lua_atpanic(L, &panic);
+  if (L){
+    lua_setallocf(L, l_alloc, L); /* allocator needs lua_State. */
+    lua_atpanic(L, &panic);
+  }
   return L;
 }
 

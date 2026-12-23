@@ -281,7 +281,7 @@ int open_soundfile(const char *dirname, const char *filename, int headersize,
 	    nchannels = 1;
 	    bytespersamp = 2;
 	    	/* copy the first chunk header to beginnning of buffer. */
-	    memcpy(buf, buf + headersize, sizeof(t_wavechunk));
+	    memmove(buf, buf + headersize, sizeof(t_wavechunk));
 	    /* post("chunk %c %c %c %c",
 		    ((t_wavechunk *)buf)->wc_id[0],
 		    ((t_wavechunk *)buf)->wc_id[1],
@@ -338,7 +338,7 @@ int open_soundfile(const char *dirname, const char *filename, int headersize,
 	    nchannels = 1;
 	    bytespersamp = 2;
 	    	/* copy the first chunk header to beginnning of buffer. */
-	    memcpy(buf, buf + headersize, sizeof(t_datachunk));
+	    memmove(buf, buf + headersize, sizeof(t_datachunk));
 	    	/* read chunks in loop until we get to the data chunk */
 	    while (strncmp(((t_datachunk *)buf)->dc_id, "SSND", 4))
 	    {
@@ -701,7 +701,15 @@ static int create_soundfile(t_canvas *canvas, const char *filename,
         memcpy(aiffhdr->a_samprate, AIFF_splrate, sizeof(AIFF_splrate));
         memcpy(aiffdc->dc_id, datachunk_ID, sizeof(datachunk_ID));
         longtmp = swap4(datasize, swap);
+#if __GNUC__ == 9 || __GNUC__ == 10 // False positive with GCC9 && GCC10
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wstringop-overflow"
+#pragma GCC diagnostic ignored "-Warray-bounds"
+#endif
         memcpy(&aiffdc->dc_size, &longtmp, 4);
+#if __GNUC__ == 9
+#pragma GCC diagnostic pop
+#endif
         headersize = AIFFPLUS;
     }
     else    /* WAVE format */
@@ -754,14 +762,14 @@ static void soundfile_finishwrite(void *obj, char *filename, int fd,
     	    long datasize = itemswritten * bytesperframe, mofo;
 	    
 	    if (lseek(fd,
-	    	((char *)(&((t_wave *)0)->w_chunksize)) - (char *)0,
+                offsetof(t_wave, w_chunksize),
 		    SEEK_SET) == 0)
 		    	goto baddonewrite;
 	    mofo = swap4(datasize + sizeof(t_wave) - 8, swap);
     	    if (write(fd, (char *)(&mofo), 4) < 4)
     	    	goto baddonewrite;
 	    if (lseek(fd,
-	    	((char *)(&((t_wave *)0)->w_datachunksize)) - (char *)0,
+                offsetof(t_wave, w_datachunksize),
 		    SEEK_SET) == 0)
 		    	goto baddonewrite;
     	    mofo = swap4(datasize, swap);
@@ -772,7 +780,7 @@ static void soundfile_finishwrite(void *obj, char *filename, int fd,
 	{
     	    long mofo;
     	    if (lseek(fd,
-	    	((char *)(&((t_aiff *)0)->a_nframeshi)) - (char *)0,
+                offsetof(t_aiff, a_nframeshi),
 		    SEEK_SET) == 0)
 		    	goto baddonewrite;
 	    mofo = swap4(nframes, swap);
@@ -2463,4 +2471,3 @@ void d_soundfile_setup(void)
     writesf_setup();
 #endif
 }
-

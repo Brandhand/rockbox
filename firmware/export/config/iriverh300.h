@@ -9,13 +9,13 @@
 #define MODEL_NUMBER 2
 
 /* define this if you use an ATA controller */
-#define CONFIG_STORAGE STORAGE_ATA
+#define CONFIG_STORAGE STORAGE(0, ATA)
 
 /*define this if the ATA controller and method of USB access support LBA48 */
 #define HAVE_LBA48
 
-/* define this if you have a bitmap LCD display */
-#define HAVE_LCD_BITMAP
+
+
 
 /* define this if you have a colour LCD */
 #define HAVE_LCD_COLOR
@@ -66,8 +66,8 @@
 /* Define this to enable morse code input */
 #define HAVE_MORSE_INPUT
 
-/* Define this if you do software codec */
-#define CONFIG_CODEC SWCODEC
+
+
 
 /* define this if you have a real-time clock */
 #define CONFIG_RTC RTC_PCF50606
@@ -75,6 +75,9 @@
 /* define this if you have a disk storage, i.e. something
    that needs spinups and can cause skips when shaked */
 #define HAVE_DISK_STORAGE
+
+/* Define if the device can wake from an RTC alarm */
+#define HAVE_RTC_ALARM
 
 /* Define this if you have an remote lcd */
 #define HAVE_REMOTE_LCD
@@ -94,7 +97,7 @@
 #define HAVE_SW_POWEROFF
 
 /* The number of bytes reserved for loadable codecs */
-#define CODEC_SIZE 0x100000
+#define CODEC_SIZE 0x80000
 
 /* The number of bytes reserved for loadable plugins */
 #define PLUGIN_BUFFER_SIZE 0x80000
@@ -127,7 +130,7 @@
 #define BATTERY_CAPACITY_MIN 1300 /* min. capacity selectable */
 #define BATTERY_CAPACITY_MAX 3200 /* max. capacity selectable */
 #define BATTERY_CAPACITY_INC 50   /* capacity increment */
-#define BATTERY_TYPES_COUNT  1    /* only one type */
+
 
 #define CONFIG_BATTERY_MEASURE VOLTAGE_MEASURE
 
@@ -165,12 +168,6 @@
 
 #define CONFIG_LCD LCD_H300
 
-/* Offset ( in the firmware file's header ) to the file CRC */
-#define FIRMWARE_OFFSET_FILE_CRC 0
-
-/* Offset ( in the firmware file's header ) to the real data */
-#define FIRMWARE_OFFSET_FILE_DATA 8
-
 /* USB On-the-go */
 #define CONFIG_USBOTG USBOTG_ISP1362
 
@@ -179,14 +176,18 @@
 
 #define BOOTFILE_EXT "iriver"
 #define BOOTFILE "rockbox." BOOTFILE_EXT
-#define BOOTDIR "/.rockbox"
 
-#define BOOTLOADER_ENTRYPOINT  0x001F0000
-#define FLASH_ENTRYPOINT       0x00001000
+#define FLASH_BASE             0x00000000
+#define BOOTLOADER_ENTRYPOINT  0x003F0000
+#define FLASH_RAMIMAGE_ENTRY   0x00001000
+#define FLASH_ROMIMAGE_ENTRY   0x00200000
 #define FLASH_MAGIC            0xfbfbfbf1
 
 /* Define this if there is an EEPROM chip */
 #define HAVE_EEPROM
+
+/* Define this if the EEPROM chip is used */
+#define HAVE_EEPROM_SETTINGS
 
 /* Define this for FM radio input available */
 #define HAVE_FMRADIO_IN

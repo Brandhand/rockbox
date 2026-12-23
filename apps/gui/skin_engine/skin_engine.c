@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Jonathan Gordon
  *
@@ -27,38 +26,51 @@
 #include "action.h"
 #include "crc32.h"
 #include "settings.h"
+#include "rbpaths.h"
 #include "wps.h"
 #include "file.h"
+#include "misc.h"
 #if CONFIG_TUNER
 #include "radio.h"
 #endif
+#include "gui/list.h"
 #include "skin_engine.h"
 #include "skin_buffer.h"
 #include "statusbar-skinned.h"
+#include "wps_internals.h"
 
 #define FAILSAFENAME "rockbox_failsafe"
 
 void skin_data_free_buflib_allocs(struct wps_data *wps_data);
+#ifdef HAVE_ALBUMART
+void playback_release_aa_slot(int slot);
+#endif
 char* wps_default_skin(enum screen_type screen);
 char* default_radio_skin(enum screen_type screen);
 static bool skins_initialised = false;
 
-static char* get_skin_filename(char *buf, size_t buf_size,
-                               enum skinnable_screens skin, enum screen_type screen);
-
-struct wps_state     wps_state               = { .id3 = NULL };
-static struct gui_skin_helper {
-    int (*preproccess)(enum screen_type screen, struct wps_data *data);
-    int (*postproccess)(enum screen_type screen, struct wps_data *data);
+struct gui_skin_helper {
+    void (*process)(enum screen_type screen, struct wps_data *data, bool preprocess);
     char* (*default_skin)(enum screen_type screen);
     bool load_on_boot;
-} skin_helpers[SKINNABLE_SCREENS_COUNT] = {
-#ifdef HAVE_LCD_BITMAP
-    [CUSTOM_STATUSBAR] = { sb_preproccess, sb_postproccess, sb_create_from_settings, true },
-#endif
-    [WPS] = { NULL, NULL, wps_default_skin, true },
+};
+
+void dummy_process(enum screen_type screen, struct wps_data *data, bool preprocess)
+{ (void)screen, (void)data, (void)preprocess; } /* dummy replaces conditionals */
+
+static const struct gui_skin_helper empty_skin_helper = {&dummy_process,NULL,false};
+static const struct gui_skin_helper * const skin_helpers[SKINNABLE_SCREENS_COUNT] =
+{
+#define SKH(proc, def, lob) &((struct gui_skin_helper){proc, def, lob})
+    &empty_skin_helper,
+    [CUSTOM_STATUSBAR] = SKH(sb_process, sb_create_from_settings, true),
+    [WPS] =  SKH(dummy_process, wps_default_skin, true),
 #if CONFIG_TUNER
-    [FM_SCREEN] = { NULL, NULL, default_radio_skin, false }
+    [FM_SCREEN] = SKH(dummy_process, default_radio_skin, false),
+#endif
+#ifdef HAVE_RECORDING
+    /* no default: without a skin file the recording screen draws itself */
+    [RECORDING_SCREEN] = SKH(dummy_process, NULL, false),
 #endif
 };
 
@@ -67,7 +79,6 @@ static struct gui_skin {
     struct wps_data     data;
     struct skin_stats   stats;
     bool                failsafe_loaded;
-
     bool                needs_full_update;
 } skins[SKINNABLE_SCREENS_COUNT][NB_SCREENS];
 
@@ -108,14 +119,13 @@ static void gui_skin_reset(struct gui_skin *skin)
     skin->data.tree = -1;
 #ifdef HAVE_TOUCHSCREEN
     skin->data.touchregions = -1;
+    gesture_reset(&skin->data.gesture);
 #endif
 #ifdef HAVE_SKIN_VARIABLES
     skin->data.skinvars = -1;
 #endif
-#ifdef HAVE_LCD_BITMAP
     skin->data.font_ids = -1;
     skin->data.images = -1;
-#endif
 #ifdef HAVE_ALBUMART
     skin->data.albumart = -1;
     skin->data.playback_aa_slot = -1;
@@ -143,20 +153,37 @@ void gui_sync_skin_init(void)
     }
 }
 
-void skin_unload_all(void)
+static void skin_reset_buffers(int item, int screen)
 {
-    gui_sync_skin_init();
+    skin_data_free_buflib_allocs(&skins[item][screen].data);
+#ifdef HAVE_ALBUMART
+    if (skins[item][screen].data.playback_aa_slot >= 0)
+        playback_release_aa_slot(skins[item][screen].data.playback_aa_slot);
+#endif
+#ifdef HAVE_BACKDROP_IMAGE
+    if (skins[item][screen].data.backdrop_id >= 0)
+        skin_backdrop_unload(skins[item][screen].data.backdrop_id);
+#endif
 }
 
 void settings_apply_skins(void)
 {
     int i;
-    char filename[MAX_PATH];
-    static bool first_run = true;
 
-#ifdef HAVE_LCD_BITMAP
-    skin_backdrop_init();
-#endif
+    if (audio_status() & AUDIO_STATUS_PLAY)
+        audio_stop();
+
+    bool first_run = skin_backdrop_init();
+
+    if (!first_run)
+    {
+        /* Make sure all skins unloaded */
+        for (i=0; i<SKINNABLE_SCREENS_COUNT; i++)
+        {
+            FOR_NB_SCREENS(j)
+                skin_reset_buffers(i, j);
+        }
+    }
     skins_initialised = true;
 
     /* Make sure each skin is loaded */
@@ -164,72 +191,56 @@ void settings_apply_skins(void)
     {
         FOR_NB_SCREENS(j)
         {
-            get_skin_filename(filename, MAX_PATH, i,j);
-
-            if (!first_run)
-            {
-                skin_data_free_buflib_allocs(&skins[i][j].data);
-#ifdef HAVE_BACKDROP_IMAGE
-                if (skins[i][j].data.backdrop_id >= 0)
-                    skin_backdrop_unload(skins[i][j].data.backdrop_id);
-#endif
-            }
             gui_skin_reset(&skins[i][j]);
             skins[i][j].gui_wps.display = &screens[j];
-            if (skin_helpers[i].load_on_boot)
+            if (skin_helpers[i]->load_on_boot)
                 skin_get_gwps(i, j);
         }
     }
-    first_run = false;
-#ifdef HAVE_BACKDROP_IMAGE
+
     /* any backdrop that was loaded with "-" has to be reloaded because
      * the setting may have changed */
     skin_backdrop_load_setting();
-#endif
     viewportmanager_theme_changed(THEME_STATUSBAR);
-#ifdef HAVE_BACKDROP_IMAGE
+
     FOR_NB_SCREENS(i)
         skin_backdrop_show(sb_get_backdrop(i));
-#endif
 }
 
-void skin_load(enum skinnable_screens skin, enum screen_type screen,
-               const char *buf, bool isfile)
+static void skin_load(enum skinnable_screens skin, enum screen_type screen,
+                      const char *filename)
 {
     bool loaded = false;
 
-    if (skin_helpers[skin].preproccess)
-        skin_helpers[skin].preproccess(screen, &skins[skin][screen].data);
+    skin_helpers[skin]->process(screen, &skins[skin][screen].data, true);
 
-    if (buf && *buf)
-        loaded = skin_data_load(screen, &skins[skin][screen].data, buf, isfile,
-                                &skins[skin][screen].stats);
+    if (filename && *filename)
+        loaded = skin_data_load(skin, screen, &skins[skin][screen].data,
+                                filename, true, &skins[skin][screen].stats);
 
-    if (!loaded && skin_helpers[skin].default_skin)
+    if (!loaded && skin_helpers[skin]->default_skin)
     {
-        loaded = skin_data_load(screen, &skins[skin][screen].data,
-                                skin_helpers[skin].default_skin(screen), false,
-                                &skins[skin][screen].stats);
+        loaded = skin_data_load(skin, screen, &skins[skin][screen].data,
+                                skin_helpers[skin]->default_skin(screen),
+                                false, &skins[skin][screen].stats);
         skins[skin][screen].failsafe_loaded = loaded;
     }
 
     skins[skin][screen].needs_full_update = true;
-    if (skin_helpers[skin].postproccess)
-        skin_helpers[skin].postproccess(screen, &skins[skin][screen].data);
+    skin_helpers[skin]->process(screen, &skins[skin][screen].data, false);
 #ifdef HAVE_BACKDROP_IMAGE
     if (loaded)
         skin_backdrops_preload();
 #endif
 }
 
-static char* get_skin_filename(char *buf, size_t buf_size,
-                                enum skinnable_screens skin, enum screen_type screen)
+static char* get_skin_filename(enum skinnable_screens skin, enum screen_type screen,
+                               char *buf, size_t buf_size)
 {
     (void)screen;
     char *setting = NULL, *ext = NULL;
     switch (skin)
     {
-#ifdef HAVE_LCD_BITMAP
         case CUSTOM_STATUSBAR:
 #if defined(HAVE_REMOTE_LCD) && NB_SCREENS > 1
             if (screen == SCREEN_REMOTE)
@@ -244,7 +255,6 @@ static char* get_skin_filename(char *buf, size_t buf_size,
                 ext = "sbs";
             }
             break;
-#endif
         case WPS:
 #if defined(HAVE_REMOTE_LCD) && NB_SCREENS > 1
             if (screen == SCREEN_REMOTE)
@@ -275,6 +285,22 @@ static char* get_skin_filename(char *buf, size_t buf_size,
             }
             break;
 #endif
+#ifdef HAVE_RECORDING
+        case RECORDING_SCREEN:
+#if defined(HAVE_REMOTE_LCD) && NB_SCREENS > 1
+            if (screen == SCREEN_REMOTE)
+            {
+                setting = global_settings.rwrs_file;
+                ext = "rwrs";
+            }
+            else
+#endif
+            {
+                setting = global_settings.wrs_file;
+                ext = "wrs";
+            }
+            break;
+#endif
         default:
             return NULL;
     }
@@ -289,25 +315,41 @@ static char* get_skin_filename(char *buf, size_t buf_size,
 
 struct gui_wps *skin_get_gwps(enum skinnable_screens skin, enum screen_type screen)
 {
-#ifdef HAVE_LCD_BITMAP
     if (skin == CUSTOM_STATUSBAR && !skins_initialised)
         return &skins[skin][screen].gui_wps;
-#endif
 
     if (skins[skin][screen].data.wps_loaded == false)
     {
-        char filename[MAX_PATH];
-        char *buf = get_skin_filename(filename, MAX_PATH, skin, screen);
+        char buf[MAX_PATH];
+        const char *filename = get_skin_filename(skin, screen, buf, sizeof buf);
         cpu_boost(true);
-        skin_load(skin, screen, buf, true);
+        skin_load(skin, screen, filename);
         cpu_boost(false);
     }
     return &skins[skin][screen].gui_wps;
 }
 
-struct wps_state *skin_get_global_state(void)
+bool skin_has_file(enum skinnable_screens skin, enum screen_type screen)
 {
-    return &wps_state;
+    struct gui_skin *s = &skins[skin][screen];
+
+    return s->data.wps_loaded && !s->failsafe_loaded;
+}
+
+struct viewport *skin_get_info_vp(enum skinnable_screens skin,
+                                  enum screen_type screen)
+{
+    struct wps_data *data = &skins[skin][screen].data;
+    struct skin_viewport *vp;
+
+    if (!data->wps_loaded)
+        return NULL;
+    vp = skin_find_item(VP_DEFAULT_LABEL_STRING, SKIN_FIND_UIVP, data);
+    if (!vp)
+        return NULL;
+    if (vp->parsed_fontid == 1)
+        vp->vp.font = screens[screen].getuifont();
+    return &vp->vp;
 }
 
 /* This is called to find out if we the screen needs a full update.
@@ -315,7 +357,12 @@ struct wps_state *skin_get_global_state(void)
 bool skin_do_full_update(enum skinnable_screens skin,
                             enum screen_type screen)
 {
-    bool ret = skins[skin][screen].needs_full_update;
+    struct viewport *vp = *(screens[screen].current_viewport);
+
+    bool vp_is_dirty = ((vp->flags & VP_FLAG_VP_SET_CLEAN) == VP_FLAG_VP_DIRTY) &&
+                       get_current_activity() == ACTIVITY_WPS;
+
+    bool ret = (skins[skin][screen].needs_full_update || vp_is_dirty);
     skins[skin][screen].needs_full_update = false;
     return ret;
 }
@@ -325,4 +372,75 @@ void skin_request_full_update(enum skinnable_screens skin)
 {
     FOR_NB_SCREENS(i)
         skins[skin][i].needs_full_update = true;
+}
+
+
+/* Request skin update for lock state change */
+void skin_request_update_locked(bool locked)
+{
+    if (get_current_activity() == ACTIVITY_WPS)
+        return;
+
+    sb_skin_force_next_update();
+
+    /* fix themes that draw on top of the UI viewport when locked */
+    if (!locked)
+        skin_request_full_update(CUSTOM_STATUSBAR);
+#ifdef HAS_BUTTON_HOLD
+    button_queue_post(BUTTON_NONE, 0);
+#endif
+}
+
+bool dbg_skin_engine(void)
+{
+    struct simplelist_info info;
+    int i, total = 0;
+#if defined(HAVE_BACKDROP_IMAGE)
+    int ref_count;
+    char *path;
+    size_t bytes;
+    int path_prefix_len = strlen(ROCKBOX_DIR "/wps/");
+#endif
+    simplelist_info_init(&info, "Skin engine usage", 0, NULL);
+    simplelist_reset_lines();
+    FOR_NB_SCREENS(j) {
+#if NB_SCREENS > 1
+        simplelist_addline("%s display:",
+                           j == 0 ? "Main" : "Remote");
+#endif
+        for (i = 0; i < skin_get_num_skins(); i++) {
+            struct skin_stats *stats = skin_get_stats(i, j);
+            if (stats->buflib_handles)
+            {
+                simplelist_addline("Skin ID: %d, %zd allocations",
+                        i, stats->buflib_handles);
+                simplelist_addline("\t%s: %zd bytes",
+                        "Skin", stats->tree_size);
+                simplelist_addline("\t%s: %zd bytes",
+                        "Images", stats->images_size);
+                simplelist_addline("\t%s: %zd bytes",
+                        "Total", stats->tree_size + stats->images_size);
+                simplelist_addline("Parse Depth: %d/%d", skins[i][j].data.max_depth, SKIN_MAX_DEPTH);
+                total += stats->tree_size + stats->images_size;
+            }
+        }
+    }
+    simplelist_addline("%s usage: %d bytes", "Skin total", total);
+#if defined(HAVE_BACKDROP_IMAGE)
+    simplelist_setline("Backdrop Images:");
+    i = 0;
+    while (skin_backdrop_get_debug(i++, &path, &ref_count, &bytes)) {
+        if (ref_count > 0) {
+
+            if (!strncasecmp(path, ROCKBOX_DIR "/wps/", path_prefix_len))
+                path += path_prefix_len;
+            simplelist_addline("%s", path);
+            simplelist_addline("\tref_count: %d", ref_count);
+            simplelist_addline("\tsize: %zd", bytes);
+            total += bytes;
+        }
+    }
+    simplelist_addline("%s usage: %d bytes", "Total", total);
+#endif
+    return simplelist_show_list(&info);
 }

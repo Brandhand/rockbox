@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Albert Veli
  *
@@ -66,10 +65,6 @@
 /* Original graphics is only 1bpp so it should be portable
  * to most targets. But for now, only support the simple ones.
  */
-#ifndef HAVE_LCD_BITMAP
-    #error INVADROX: Unsupported LCD
-#endif
-
 #if (LCD_DEPTH < 2)
     #error INVADROX: Unsupported LCD
 #endif
@@ -145,14 +140,6 @@
 #define RIGHT BUTTON_RIGHT
 #define FIRE BUTTON_SELECT
 
-#elif CONFIG_KEYPAD == TATUNG_TPJ1022_PAD
-
-/* TODO: Figure out which buttons to use for Tatung Elio TPJ-1022 */
-#define QUIT BUTTON_AB
-#define LEFT BUTTON_LEFT
-#define RIGHT BUTTON_RIGHT
-#define FIRE BUTTON_MENU
-
 #elif CONFIG_KEYPAD == GIGABEAT_S_PAD
 
 #define QUIT BUTTON_BACK
@@ -166,13 +153,6 @@
 #define LEFT BUTTON_MINUS
 #define RIGHT BUTTON_PLUS
 #define FIRE BUTTON_MENU
-
-#elif CONFIG_KEYPAD == IAUDIO67_PAD
-
-#define QUIT BUTTON_POWER
-#define LEFT BUTTON_LEFT
-#define RIGHT BUTTON_RIGHT
-#define FIRE BUTTON_PLAY
 
 #elif CONFIG_KEYPAD == CREATIVEZVM_PAD
 
@@ -209,12 +189,13 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define QUIT BUTTON_POWER
 
 #elif (CONFIG_KEYPAD == SAMSUNG_YH820_PAD) || \
-      (CONFIG_KEYPAD == SAMSUNG_YH920_PAD)
+      (CONFIG_KEYPAD == SAMSUNG_YH92X_PAD)
 
-#define QUIT  BUTTON_REC
+#define QUIT  BUTTON_REW
 #define LEFT  BUTTON_LEFT
 #define RIGHT BUTTON_RIGHT
 #define FIRE  BUTTON_PLAY
+#define FIRE2 BUTTON_UP
 
 #elif CONFIG_KEYPAD == PBELL_VIBE500_PAD
 
@@ -266,6 +247,91 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define RIGHT BUTTON_PLAY
 #define FIRE  BUTTON_RIGHT
 
+#elif CONFIG_KEYPAD == CREATIVE_ZENXFI2_PAD
+
+#define QUIT  BUTTON_POWER
+#define FIRE  BUTTON_MENU
+
+#elif CONFIG_KEYPAD == XDUOO_X3II_PAD || CONFIG_KEYPAD == XDUOO_X20_PAD
+
+#define QUIT  BUTTON_POWER
+#define LEFT  BUTTON_HOME
+#define RIGHT BUTTON_VOL_DOWN
+#define FIRE  BUTTON_VOL_UP
+
+#elif CONFIG_KEYPAD == IHIFI_770_PAD || CONFIG_KEYPAD == IHIFI_800_PAD
+
+#define QUIT  BUTTON_POWER
+#define LEFT  BUTTON_HOME
+#define RIGHT BUTTON_VOL_DOWN
+#define FIRE  BUTTON_VOL_UP
+
+#elif CONFIG_KEYPAD == EROSQ_PAD
+
+#define QUIT  BUTTON_POWER
+#define LEFT  BUTTON_SCROLL_BACK
+#define RIGHT BUTTON_SCROLL_FWD
+#define FIRE  BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == FIIO_M3K_PAD
+
+#define QUIT  BUTTON_POWER
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define FIRE  BUTTON_SELECT
+
+#elif CONFIG_KEYPAD == SHANLING_Q1_PAD || CONFIG_KEYPAD == HIBY_R3PROII_PAD || CONFIG_KEYPAD == HIDIZS_AP80MAX_PAD
+/* use touchscreen */
+
+#elif CONFIG_KEYPAD == MA_PAD
+
+#define QUIT  BUTTON_BACK
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define FIRE  BUTTON_PLAY
+
+#elif CONFIG_KEYPAD == RG_NANO_PAD
+
+#define QUIT  BUTTON_START
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define FIRE  BUTTON_A
+
+#elif CONFIG_KEYPAD == N3DS_PAD
+
+#define QUIT  BUTTON_POWER
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define FIRE  BUTTON_SELECT
+
+#elif CONFIG_KEYPAD == ECHO_R1_PAD
+
+#define QUIT  BUTTON_POWER
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define FIRE  BUTTON_A
+
+#elif CONFIG_KEYPAD == AGPTEK_ROCKER_PAD
+
+#define QUIT  BUTTON_POWER
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define FIRE  BUTTON_SELECT
+
+#elif CONFIG_KEYPAD == PSP_PAD
+
+#define QUIT  BUTTON_POWER
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define FIRE  BUTTON_SELECT
+
+#elif CONFIG_KEYPAD == IRIVER_E150_PAD
+
+#define QUIT  BUTTON_POWER
+#define LEFT  BUTTON_LEFT
+#define RIGHT BUTTON_RIGHT
+#define FIRE  BUTTON_SELECT
+
 #else
     #error INVADROX: Unsupported keypad
 #endif
@@ -304,7 +370,11 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define ACTION_QUIT  (QUIT | RC_QUIT)
 #define ACTION_LEFT  LEFT
 #define ACTION_RIGHT RIGHT
+#ifndef FIRE2
 #define ACTION_FIRE  FIRE
+#else
+#define ACTION_FIRE  (FIRE | FIRE2)
+#endif
 
 #endif
 
@@ -326,7 +396,7 @@ CONFIG_KEYPAD == MROBE500_PAD
 
 /* m:robe 500 defines */
 #if ((LCD_WIDTH == 640) && (LCD_HEIGHT == 480)) || \
-    ((LCD_WIDTH == 480) && (LCD_HEIGHT == 640))
+    ((LCD_WIDTH == 480) && (LCD_HEIGHT >= 640))
 
 /* Original arcade game size 224x240, 1bpp with
  * red overlay at top and green overlay at bottom.
@@ -346,8 +416,52 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define LIVES_X 10
 #define MAX_Y 18
 
-/* iPod Video defines */
-#elif (LCD_WIDTH == 320) && (LCD_HEIGHT == 240)
+/* Sony PSP defines */
+#elif (LCD_WIDTH == 480) && (LCD_HEIGHT == 272)
+
+/* Original arcade game size 224x240, 1bpp with
+ * red overlay at top and green overlay at bottom.
+ *
+ * Sony PSP: 480x272x16
+ * ======================
+ * X: 48p padding at left/right gives 224p playfield in middle.
+ *    10p "border" gives 204p actual playfield. UFO use full 224p.
+ * Y: Use full 240p.
+ *
+ * MAX_X = (204 - 12) / 2 - 1 = 95
+ *
+ * Y: Score text 7       0
+ *    Space      10      7
+ *    Score      7       17
+ *    Space      8       24
+ * 3  Ufo        7       32
+ * 2  Space      Aliens start at 32 + 3 * 8 = 56
+ * 0  aliens     9*8     56  -
+ *    space     ~7*8     128  | 18.75 aliens space between
+ *    shield     2*8     182  | first alien and ship.
+ *    space      8       198  | MAX_Y = 18
+ *    ship       8       206 -
+ *    space      2*8     214
+ *    hline      1       230 - PLAYFIELD_Y
+ *    bottom border 10   240
+ *    Lives and Level goes inside bottom border
+ */
+
+#define ARCADISH_GRAPHICS
+#define PLAYFIELD_X 96
+#define SHIP_Y (PLAYFIELD_Y - 3 * SHIP_HEIGHT)
+#undef SCORE_Y
+#define SCORE_Y 48
+#define ALIEN_START_Y (UFO_Y + (ALIEN_HEIGHT + 8))
+#define SCORENUM_X (PLAYFIELD_X + NUMBERS_WIDTH) + 10
+#define SCORENUM_Y SCORE_Y + (2 * (FONT_HEIGHT + 1) + 1)
+#define HISCORENUM_X (LCD_WIDTH - PLAYFIELD_X - 1 - 6 * NUMBERS_WIDTH - 8 * NUM_SPACING)
+#define SHIELD_Y (PLAYFIELD_Y - 6 * SHIP_HEIGHT)
+#define LIVES_X 10
+#define MAX_Y 18
+
+/* iPod Video defines - and Samsung YP-CP3, 400x240: the same, centred */
+#elif ((LCD_WIDTH == 320) || (LCD_WIDTH == 400)) && (LCD_HEIGHT == 240)
 
 /* Original arcade game size 224x240, 1bpp with
  * red overlay at top and green overlay at bottom.
@@ -378,12 +492,36 @@ CONFIG_KEYPAD == MROBE500_PAD
  */
 
 #define ARCADISH_GRAPHICS
-#define PLAYFIELD_X 48
+#define PLAYFIELD_X (48 + (LCD_WIDTH - 320) / 2)
 #define SHIP_Y (PLAYFIELD_Y - 3 * SHIP_HEIGHT)
 #define ALIEN_START_Y (UFO_Y + 3 * ALIEN_HEIGHT)
 #define SCORENUM_X (PLAYFIELD_X + NUMBERS_WIDTH)
-#define SCORENUM_Y SCORE_Y + (2 * (FONT_HEIGHT + 1) + 1)
+#define SCORENUM_Y (SCORE_Y + 2 * (FONT_HEIGHT + 1) + 1)
 #define HISCORENUM_X (LCD_WIDTH - PLAYFIELD_X - 1 - 6 * NUMBERS_WIDTH - 5 * NUM_SPACING)
+#define SHIELD_Y (PLAYFIELD_Y - 6 * SHIP_HEIGHT)
+#define LIVES_X 10
+#define MAX_Y 18
+
+/* Anbernic RG Nano defines */
+#elif (LCD_WIDTH == 240) && (LCD_HEIGHT == 240)
+
+/* Original arcade game size 224x240, 1bpp with
+ * red overlay at top and green overlay at bottom.
+ *
+ * Anbernic RG Nano: 240x240x16
+ * ======================
+ * X: 8p padding at left/right gives 224p playfield in middle.
+ *    10p "border" gives 204p actual playfield. UFO use full 224p.
+ * Y: Use full 240p.
+*/
+
+#define ARCADISH_GRAPHICS
+#define PLAYFIELD_X 8
+#define SHIP_Y (PLAYFIELD_Y - 3 * SHIP_HEIGHT)
+#define ALIEN_START_Y (UFO_Y + 3 * ALIEN_HEIGHT)
+#define SCORENUM_X (PLAYFIELD_X + NUMBERS_WIDTH) + 10
+#define SCORENUM_Y (SCORE_Y + 2 * (FONT_HEIGHT + 1) + 1)
+#define HISCORENUM_X (LCD_WIDTH - PLAYFIELD_X - 1 - 6 * NUMBERS_WIDTH - 8 * NUM_SPACING)
 #define SHIELD_Y (PLAYFIELD_Y - 6 * SHIP_HEIGHT)
 #define LIVES_X 10
 #define MAX_Y 18
@@ -572,7 +710,7 @@ CONFIG_KEYPAD == MROBE500_PAD
 #undef SCORE_Y
 #define SCORE_Y 80
 #define SCORENUM_X (PLAYFIELD_X + NUMBERS_WIDTH)
-#define SCORENUM_Y SCORE_Y + (2 * (FONT_HEIGHT + 1) + 1)
+#define SCORENUM_Y (SCORE_Y + 2 * (FONT_HEIGHT + 1) + 1)
 #define HISCORENUM_X (LCD_WIDTH - PLAYFIELD_X - 1 - 6 * NUMBERS_WIDTH - 5 * NUM_SPACING)
 #define SHIELD_Y (PLAYFIELD_Y - 6 * SHIP_HEIGHT)
 #define LIVES_X 10
@@ -580,7 +718,7 @@ CONFIG_KEYPAD == MROBE500_PAD
 
 #elif (LCD_WIDTH == 220) && (LCD_HEIGHT == 176)
 
-/* TPJ1022, H300, iPod Color: 220x176x16
+/* H300, iPod Color: 220x176x16
  * ============================
  * X: 0p padding at left/right gives 220p playfield in middle.
  *    8p "border" gives 204p actual playfield. UFO use full 220p.
@@ -614,6 +752,41 @@ CONFIG_KEYPAD == MROBE500_PAD
 #define LIVES_X 8
 #define MAX_Y 15
 
+#elif (LCD_WIDTH == 360) && (LCD_HEIGHT == 640)
+
+/* Hidizs AP80 Pro Max
+ */
+#define ARCADISH_GRAPHICS
+#define PLAYFIELD_X 32
+#define SHIP_Y (PLAYFIELD_Y - 3 * SHIP_HEIGHT)
+#define ALIEN_START_Y (UFO_Y + 3 * ALIEN_HEIGHT)
+/* Redefine SCORE_Y */
+#undef SCORE_Y
+#define SCORE_Y 80
+#define SCORENUM_X (PLAYFIELD_X + NUMBERS_WIDTH)
+#define SCORENUM_Y (SCORE_Y + 2 * (FONT_HEIGHT + 1) + 1)
+#define HISCORENUM_X (LCD_WIDTH - PLAYFIELD_X - 1 - 6 * NUMBERS_WIDTH - 5 * NUM_SPACING)
+#define SHIELD_Y (PLAYFIELD_Y - 6 * SHIP_HEIGHT)
+#define LIVES_X 10
+#define MAX_Y 30
+
+#elif (LCD_WIDTH == 360) && (LCD_HEIGHT == 400)
+
+/* Shanling Q1
+ */
+#define ARCADISH_GRAPHICS
+#define PLAYFIELD_X 32
+#define SHIP_Y (PLAYFIELD_Y - 3 * SHIP_HEIGHT)
+#define ALIEN_START_Y (UFO_Y + 3 * ALIEN_HEIGHT)
+/* Redefine SCORE_Y */
+#undef SCORE_Y
+#define SCORE_Y 80
+#define SCORENUM_X (PLAYFIELD_X + NUMBERS_WIDTH)
+#define SCORENUM_Y (SCORE_Y + 2 * (FONT_HEIGHT + 1) + 1)
+#define HISCORENUM_X (LCD_WIDTH - PLAYFIELD_X - 1 - 6 * NUMBERS_WIDTH - 5 * NUM_SPACING)
+#define SHIELD_Y (PLAYFIELD_Y - 6 * SHIP_HEIGHT)
+#define LIVES_X 10
+#define MAX_Y 18
 
 #else
     #error INVADROX: Unsupported LCD type
@@ -734,20 +907,20 @@ int curr_alien, aliens_paralyzed, gamespeed;
 int ufo_state, ufo_x;
 bool level_finished;
 bool aliens_down, aliens_right, hit_left_border, hit_right_border;
-
+static fb_data *lcd_fb;
 
 /* No standard get_pixel function yet, use this hack instead */
 #if (LCD_DEPTH >= 8)
 
-#if   defined(LCD_STRIDEFORMAT) && LCD_STRIDEFORMAT == VERTICAL_STRIDE
+#if LCD_STRIDEFORMAT == VERTICAL_STRIDE
 static inline fb_data get_pixel(int x, int y)
 {
-    return rb->lcd_framebuffer[x*LCD_HEIGHT+y];
+    return lcd_fb[x*LCD_HEIGHT+y];
 }
 #else
 static inline fb_data get_pixel(int x, int y)
 {
-    return rb->lcd_framebuffer[ytab[y] + x];
+    return lcd_fb[ytab[y] + x];
 }
 #endif
 
@@ -760,7 +933,7 @@ static const unsigned char shifts[4] = {
 /* Horizontal packing */
 static inline fb_data get_pixel(int x, int y)
 {
-    return (rb->lcd_framebuffer[ytab[y] + (x >> 2)] >> shifts[x & 3]) & 3;
+    return (lcd_fb[ytab[y] + (x >> 2)] >> shifts[x & 3]) & 3;
 }
 #else
 /* Vertical packing */
@@ -769,7 +942,7 @@ static const unsigned char shifts[4] = {
 };
 static inline fb_data get_pixel(int x, int y)
 {
-    return (rb->lcd_framebuffer[ytab[y] + x] >> shifts[y & 3]) & 3;
+    return (lcd_fb[ytab[y] + x] >> shifts[y & 3]) & 3;
 }
 #endif /* Horizontal/Vertical packing */
 
@@ -788,8 +961,8 @@ static void draw_number(int x, int y, int num, int digits)
         d = num % 10;
         num = num / 10;
         rb->lcd_bitmap_part(invadrox_numbers, d * NUMBERS_WIDTH, 0,
-                            STRIDE( SCREEN_MAIN, 
-                                    BMPWIDTH_invadrox_numbers, 
+                            STRIDE( SCREEN_MAIN,
+                                    BMPWIDTH_invadrox_numbers,
                                     BMPHEIGHT_invadrox_numbers),
                             x + i * (NUMBERS_WIDTH + NUM_SPACING), y,
                             NUMBERS_WIDTH, FONT_HEIGHT);
@@ -820,17 +993,17 @@ static void draw_lives(void)
     int i;
     /* Lives num */
     rb->lcd_bitmap_part(invadrox_numbers, lives * NUMBERS_WIDTH, 0,
-                        STRIDE( SCREEN_MAIN, 
-                                BMPWIDTH_invadrox_numbers, 
-                                BMPHEIGHT_invadrox_numbers), 
+                        STRIDE( SCREEN_MAIN,
+                                BMPWIDTH_invadrox_numbers,
+                                BMPHEIGHT_invadrox_numbers),
                         PLAYFIELD_X + LIVES_X, PLAYFIELD_Y + 2,
                         NUMBERS_WIDTH, FONT_HEIGHT);
 
     /* Ships */
     for (i = 0; i < (lives - 1); i++) {
-        rb->lcd_bitmap_part(invadrox_ships, 0, 0, 
-                            STRIDE( SCREEN_MAIN, 
-                                    BMPWIDTH_invadrox_ships, 
+        rb->lcd_bitmap_part(invadrox_ships, 0, 0,
+                            STRIDE( SCREEN_MAIN,
+                                    BMPWIDTH_invadrox_ships,
                                     BMPHEIGHT_invadrox_ships),
                             PLAYFIELD_X + LIVES_X + SHIP_WIDTH + i * (SHIP_WIDTH + NUM_SPACING),
                             PLAYFIELD_Y + 1, SHIP_WIDTH, SHIP_HEIGHT);
@@ -852,11 +1025,11 @@ static inline void draw_aliens(void)
     int i;
 
     for (i = 0; i < 5 * ALIENS; i++) {
-        rb->lcd_bitmap_part(invadrox_aliens, aliens[i].x & 1 ? ALIEN_WIDTH : 0, 
+        rb->lcd_bitmap_part(invadrox_aliens, aliens[i].x & 1 ? ALIEN_WIDTH : 0,
                             aliens[i].type * ALIEN_HEIGHT,
-                            STRIDE( SCREEN_MAIN, 
-                                    BMPWIDTH_invadrox_aliens, 
-                                    BMPHEIGHT_invadrox_aliens), 
+                            STRIDE( SCREEN_MAIN,
+                                    BMPWIDTH_invadrox_aliens,
+                                    BMPHEIGHT_invadrox_aliens),
                             PLAYFIELD_X + LIVES_X + aliens[i].x * ALIEN_SPEED,
                             ALIEN_START_Y + aliens[i].y * ALIEN_HEIGHT,
                             ALIEN_WIDTH, ALIEN_HEIGHT);
@@ -994,11 +1167,11 @@ static bool move_aliens(void)
     x = PLAYFIELD_X + LIVES_X + aliens[curr_alien].x * ALIEN_SPEED;
     y = ALIEN_START_Y + aliens[curr_alien].y * ALIEN_HEIGHT;
     rb->lcd_bitmap_part(invadrox_aliens,
-                        aliens[curr_alien].x & 1 ? ALIEN_WIDTH : 0, 
+                        aliens[curr_alien].x & 1 ? ALIEN_WIDTH : 0,
                         aliens[curr_alien].type * ALIEN_HEIGHT,
-                        STRIDE( SCREEN_MAIN, 
+                        STRIDE( SCREEN_MAIN,
                                 BMPWIDTH_invadrox_aliens,
-                                BMPHEIGHT_invadrox_aliens), 
+                                BMPHEIGHT_invadrox_aliens),
                         x, y, ALIEN_WIDTH, ALIEN_HEIGHT);
 
     if (!next_alien()) {
@@ -1027,9 +1200,9 @@ static inline void draw_ship(void)
 
     /* Draw ship */
     rb->lcd_bitmap_part(invadrox_ships, 0, ship_frame * SHIP_HEIGHT,
-                        STRIDE( SCREEN_MAIN, 
+                        STRIDE( SCREEN_MAIN,
                                 BMPWIDTH_invadrox_ships,
-                                BMPHEIGHT_invadrox_ships), 
+                                BMPHEIGHT_invadrox_ships),
                         ship_x, SHIP_Y, SHIP_WIDTH, SHIP_HEIGHT);
     if (ship_hit) {
         /* Alternate between frame 1 and 2 during hit */
@@ -1054,7 +1227,7 @@ static inline void fire_alpha(int xc, int yc, unsigned color)
 
     rb->lcd_set_foreground(color);
     rb->lcd_set_drawmode(DRMODE_FG);
-    
+
     rb->lcd_mono_bitmap(invadrox_fire, xc - (FIRE_WIDTH/2), yc, FIRE_WIDTH, FIRE_HEIGHT);
 
     rb->lcd_set_foreground(LCD_BLACK);
@@ -1270,9 +1443,9 @@ static inline void draw_bomb(int i)
 {
     rb->lcd_bitmap_part(invadrox_bombs, bombs[i].type * BOMB_WIDTH,
                         bombs[i].frame * BOMB_HEIGHT,
-                        STRIDE( SCREEN_MAIN, 
+                        STRIDE( SCREEN_MAIN,
                                 BMPWIDTH_invadrox_bombs,
-                                BMPHEIGHT_invadrox_bombs), 
+                                BMPHEIGHT_invadrox_bombs),
                         bombs[i].x, bombs[i].y,
                         BOMB_WIDTH, BOMB_HEIGHT);
     /* Advance frame */
@@ -1374,9 +1547,9 @@ static void move_bombs(void)
                         bombs[i].state = S_EXPLODE * 4;
                         bombs[i].target = TARGET_SHIP;
                         rb->lcd_bitmap_part(invadrox_ships, 0, 1 * SHIP_HEIGHT,
-                                            STRIDE( SCREEN_MAIN, 
+                                            STRIDE( SCREEN_MAIN,
                                                     BMPWIDTH_invadrox_ships,
-                                                    BMPHEIGHT_invadrox_ships), 
+                                                    BMPHEIGHT_invadrox_ships),
                                             ship_x, SHIP_Y,
                                             SHIP_WIDTH, SHIP_HEIGHT);
                         break;
@@ -1525,8 +1698,15 @@ static void move_ufo(void)
 
 static void draw_background(void)
 {
-
+#if BMPWIDTH_invadrox_background < LCD_WIDTH
+    /* a narrower background, centred like the playfield */
+    rb->lcd_clear_display();
+    rb->lcd_bitmap(invadrox_background,
+                   (LCD_WIDTH - BMPWIDTH_invadrox_background) / 2, 0,
+                   BMPWIDTH_invadrox_background, LCD_HEIGHT);
+#else
     rb->lcd_bitmap(invadrox_background, 0, 0, LCD_WIDTH, LCD_HEIGHT);
+#endif
     rb->lcd_update();
 }
 
@@ -1647,9 +1827,6 @@ static void new_level(void)
 static void init_invadrox(void)
 {
     int i;
-
-    /* Seed random number generator with a "random" number */
-    rb->srand(rb->get_time()->tm_sec + rb->get_time()->tm_min * 60);
 
     /* Precalculate start of each scanline */
     for (i = 0; i < LCD_HEIGHT; i++) {
@@ -1865,8 +2042,11 @@ enum plugin_status plugin_start(UNUSED const void* parameter)
 {
     rb->lcd_setfont(FONT_SYSFIXED);
     /* Turn off backlight timeout */
+#ifdef HAVE_BACKLIGHT
     backlight_ignore_timeout();
-
+#endif
+    struct viewport *vp_main = rb->lcd_set_viewport(NULL);
+    lcd_fb = vp_main->buffer->fb_ptr;
     /* now go ahead and have fun! */
     game_loop();
 
@@ -1882,8 +2062,9 @@ enum plugin_status plugin_start(UNUSED const void* parameter)
     /* Restore user's original backlight setting */
     rb->lcd_setfont(FONT_UI);
     /* Turn on backlight timeout (revert to settings) */
+#ifdef HAVE_BACKLIGHT
     backlight_use_settings();
-
+#endif
     return PLUGIN_OK;
 }
 

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Ulf Ralberg
  *
@@ -38,17 +37,33 @@ struct regs
   #include <errno.h>
   #ifdef HAVE_SIGALTSTACK_THREADS
     #include <signal.h>
-    /* MINSIGSTKSZ for the OS to deliver the signal + 0x3000 for us */
+    #ifdef _DYNAMIC_STACK_SIZE_SOURCE
+    /* glibc 2.34 made MINSIGSTKSZ non-constant. This is a problem for sim
+     * builds. Hosted targets are using ancient glibc where MINSIGSTKSZ is
+     * still a compile time constant. On platforms where this is a problem
+     * (mainly x86-64 and ARM64) the signal stack size can be big, so let's
+     * give a decent amount of space and hope for the best...
+     * FIXME: this isn't a great solution. */
+    #undef MINSIGSTKSZ
+    #endif
+    #ifndef MINSIGSTKSZ
+      #define MINSIGSTKSZ 16384
+    #endif
+    /* MINSIGSTKSZ for the OS to deliver the signal, plus more for us */
+#if defined(SIMULATOR) || defined(__aarch64__)
+    #define DEFAULT_STACK_SIZE (MINSIGSTKSZ+0x6000) /* Bytes */
+#else
     #define DEFAULT_STACK_SIZE (MINSIGSTKSZ+0x3000) /* Bytes */
+#endif
   #elif defined(HAVE_WIN32_FIBER_THREADS)
     #define DEFAULT_STACK_SIZE 0x1000 /* Bytes */
   #endif
-#elif defined(CPU_ARM)
-  #include "arm/thread.h"
+#elif defined(CPU_ARM_CLASSIC) || defined(CPU_ARM_APPLICATION)
+  #include "arm/thread-classic.h"
+#elif defined(CPU_ARM_MICRO)
+  #include "arm/thread-micro.h"
 #elif defined(CPU_COLDFIRE)
   #include "m68k/thread.h"
-#elif CONFIG_CPU == SH7034
-  #include "sh/thread.h"
 #elif defined(CPU_MIPS)
   #include "mips/thread.h"
 #endif

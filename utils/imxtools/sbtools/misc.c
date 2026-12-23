@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Amaury Pouly
  *
@@ -50,11 +49,15 @@ void generate_random_data(void *buf, size_t sz)
 void *xmalloc(size_t s)
 {
     void * r = malloc(s);
-    if(!r) bugp("malloc");
+    if(!r)
+    {
+        printf("Alloc failed\n");
+        abort();
+    }
     return r;
 }
 
-int convxdigit(char digit, byte *val)
+int convxdigit(char digit, uint8_t *val)
 {
     if(digit >= '0' && digit <= '9')
     {
@@ -118,13 +121,12 @@ bool parse_key(char **pstr, struct crypto_key_t *key)
     while(isspace(*str))
         str++;
     /* CRYPTO_KEY: 32 hex characters
-     * CRYPTO_USBOTP: usbotp(vid:pid) where vid and pid are hex numbers
      * CRYPTO_XOR_KEY: 256 hex characters */
     if(isxdigit(str[0]) && strlen(str) >= 256 && isxdigit(str[32]))
     {
         for(int j = 0; j < 128; j++)
         {
-            byte a, b;
+            uint8_t a, b;
             if(convxdigit(str[2 * j], &a) || convxdigit(str[2 * j + 1], &b))
                 return false;
             key->u.xor_key[j / 64].key[j % 64] = (a << 4) | b;
@@ -140,7 +142,7 @@ bool parse_key(char **pstr, struct crypto_key_t *key)
             return false;
         for(int j = 0; j < 16; j++)
         {
-            byte a, b;
+            uint8_t a, b;
             if(convxdigit(str[2 * j], &a) || convxdigit(str[2 * j + 1], &b))
                 return false;
             key->u.key[j] = (a << 4) | b;
@@ -151,30 +153,7 @@ bool parse_key(char **pstr, struct crypto_key_t *key)
         return true;
     }
     else
-    {
-        const char *prefix = "usbotp(";
-        if(strlen(str) < strlen(prefix))
-            return false;
-        if(strncmp(str, prefix, strlen(prefix)) != 0)
-            return false;
-        str += strlen(prefix);
-        /* vid */
-        long vid = strtol(str, &str, 16);
-        if(vid < 0 || vid > 0xffff)
-            return false;
-        if(*str++ != ':')
-            return false;
-        /* pid */
-        long pid = strtol(str, &str, 16);
-        if(pid < 0 || pid > 0xffff)
-            return false;
-        if(*str++ != ')')
-            return false;
-        *pstr = str;
-        key->method = CRYPTO_USBOTP;
-        key->u.vid_pid = vid << 16 | pid;
-        return true;
-    }
+        return false;
 }
 
 void add_keys(key_array_t ka, int kac)
@@ -205,7 +184,7 @@ void misc_std_printf(void *user, const char *fmt, ...)
 
 bool add_keys_from_file(const char *key_file)
 {
-    int size;
+    long size;
     FILE *fd = fopen(key_file, "r");
     if(fd == NULL)
     {
@@ -213,15 +192,21 @@ bool add_keys_from_file(const char *key_file)
             perror("cannot open key file");
         return false;
     }
-    fseek(fd, 0, SEEK_END);
-    size = ftell(fd);
-    fseek(fd, 0, SEEK_SET);
-    char *buf = xmalloc(size + 1);
+    if(fseek(fd, 0, SEEK_END) != 0 || (size = ftell(fd)) < 0 ||
+       fseek(fd, 0, SEEK_SET) != 0)
+    {
+        if(g_debug)
+            printf("Invalid key file size\n");
+        fclose(fd);
+        return false;
+    }
+    char *buf = xmalloc((size_t)size + 1);
     if(fread(buf, 1, size, fd) != (size_t)size)
     {
         if(g_debug)
             perror("Cannot read key file");
         fclose(fd);
+        free(buf);
         return false;
     }
     buf[size] = 0;
@@ -238,6 +223,7 @@ bool add_keys_from_file(const char *key_file)
         {
             if(g_debug)
                 printf("invalid key file\n");
+            free(buf);
             return false;
         }
         if(g_debug)
@@ -251,6 +237,7 @@ bool add_keys_from_file(const char *key_file)
         {
             if(g_debug)
                 printf("invalid key file\n");
+            free(buf);
             return false;
         }
         /* skip whitespace */
@@ -263,7 +250,7 @@ bool add_keys_from_file(const char *key_file)
     return true;
 }
 
-void print_hex(void *user, misc_printf_t printf, byte *data, int len, bool newline)
+void print_hex(void *user, misc_printf_t printf, uint8_t *data, int len, bool newline)
 {
     for(int i = 0; i < len; i++)
         printf(user, "%02X ", data[i]);
@@ -277,9 +264,6 @@ void print_key(void *user, misc_printf_t printf, struct crypto_key_t *key, bool 
     {
         case CRYPTO_KEY:
             print_hex(user, printf, key->u.key, 16, false);
-            break;
-        case CRYPTO_USBOTP:
-            printf(user, "USB-OTP(%04x:%04x)", key->u.vid_pid >> 16, key->u.vid_pid & 0xffff);
             break;
         case CRYPTO_NONE:
             printf(user, "none");

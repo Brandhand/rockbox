@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2008 by Maurus Cuelenaere
  *
@@ -51,6 +50,15 @@ static const struct button_mapping button_context_standard[]  = {
     { ACTION_STD_NEXT,          BUTTON_DOWN|BUTTON_REL,                BUTTON_NONE },
     { ACTION_STD_NEXTREPEAT,    BUTTON_DOWN|BUTTON_REPEAT,             BUTTON_NONE },
 
+#ifdef HAVE_SCROLLWHEEL
+    /* One-shot: the wheel sends no release, so these match on the bare button
+     * rather than on |BUTTON_REL like the d-pad entries above. */
+    { ACTION_STD_NEXT,          BUTTON_SCROLL_FWD,                     BUTTON_NONE },
+    { ACTION_STD_NEXTREPEAT,    BUTTON_SCROLL_FWD|BUTTON_REPEAT,       BUTTON_NONE },
+    { ACTION_STD_PREV,          BUTTON_SCROLL_BACK,                    BUTTON_NONE },
+    { ACTION_STD_PREVREPEAT,    BUTTON_SCROLL_BACK|BUTTON_REPEAT,      BUTTON_NONE },
+#endif
+
     { ACTION_STD_CANCEL,        BUTTON_LEFT,                           BUTTON_NONE },
     { ACTION_STD_CANCEL,        BUTTON_POWER,                          BUTTON_NONE },
 
@@ -86,6 +94,11 @@ static const struct button_mapping button_context_wps[]  = {
     { ACTION_WPS_VOLDOWN,       BUTTON_DOWN,                    BUTTON_NONE },
     { ACTION_WPS_VOLUP,         BUTTON_UP|BUTTON_REPEAT,        BUTTON_NONE },
     { ACTION_WPS_VOLUP,         BUTTON_UP,                      BUTTON_NONE },
+    /* slide on the touch strip changes volume on the playback screen */
+    { ACTION_WPS_VOLUP,         BUTTON_SCROLL_BACK,             BUTTON_NONE },
+    { ACTION_WPS_VOLUP,         BUTTON_SCROLL_BACK|BUTTON_REPEAT, BUTTON_NONE },
+    { ACTION_WPS_VOLDOWN,       BUTTON_SCROLL_FWD,              BUTTON_NONE },
+    { ACTION_WPS_VOLDOWN,       BUTTON_SCROLL_FWD|BUTTON_REPEAT, BUTTON_NONE },
 
     { ACTION_WPS_PITCHSCREEN,   BUTTON_BACK|BUTTON_REPEAT,      BUTTON_BACK },
 
@@ -113,6 +126,45 @@ static const struct button_mapping button_context_tree[]  = {
     LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_LIST)
 }; /* button_context_tree */
 
+#if CONFIG_TUNER
+/* Radio screen. Without this the FM screen fell through to the standard
+ * context (see the default in get_context_mapping below), which is navigable
+ * but offers no way to reach presets, mode or the FM menu.
+ *
+ * Layout follows the WPS context so the two feel the same: left/right tune
+ * (radio.c maps ACTION_STD_PREV/NEXT to frequency), up/down set volume, and
+ * play/menu/back keep their usual meanings. */
+static const struct button_mapping button_context_fm[]  = {
+    { ACTION_FM_PLAY,           BUTTON_PLAY|BUTTON_REL,         BUTTON_PLAY },
+    { ACTION_FM_STOP,           BUTTON_PLAY|BUTTON_REPEAT,      BUTTON_NONE },
+
+    { ACTION_STD_PREV,          BUTTON_LEFT,                    BUTTON_NONE },
+    { ACTION_STD_PREVREPEAT,    BUTTON_LEFT|BUTTON_REPEAT,      BUTTON_NONE },
+    { ACTION_STD_NEXT,          BUTTON_RIGHT,                   BUTTON_NONE },
+    { ACTION_STD_NEXTREPEAT,    BUTTON_RIGHT|BUTTON_REPEAT,     BUTTON_NONE },
+
+#ifdef HAVE_SCROLLWHEEL
+    /* Tune with the touchpad as well; one-shot, so no |BUTTON_REL */
+    { ACTION_STD_NEXT,          BUTTON_SCROLL_FWD,              BUTTON_NONE },
+    { ACTION_STD_NEXTREPEAT,    BUTTON_SCROLL_FWD|BUTTON_REPEAT, BUTTON_NONE },
+    { ACTION_STD_PREV,          BUTTON_SCROLL_BACK,             BUTTON_NONE },
+    { ACTION_STD_PREVREPEAT,    BUTTON_SCROLL_BACK|BUTTON_REPEAT, BUTTON_NONE },
+#endif
+
+    { ACTION_SETTINGS_INC,      BUTTON_UP,                      BUTTON_NONE },
+    { ACTION_SETTINGS_INCREPEAT,BUTTON_UP|BUTTON_REPEAT,        BUTTON_NONE },
+    { ACTION_SETTINGS_DEC,      BUTTON_DOWN,                    BUTTON_NONE },
+    { ACTION_SETTINGS_DECREPEAT,BUTTON_DOWN|BUTTON_REPEAT,      BUTTON_NONE },
+
+    { ACTION_FM_PRESET,         BUTTON_SELECT|BUTTON_REL,       BUTTON_SELECT },
+    { ACTION_FM_MODE,           BUTTON_SELECT|BUTTON_REPEAT,    BUTTON_SELECT },
+    { ACTION_FM_MENU,           BUTTON_MENU|BUTTON_REL,         BUTTON_MENU },
+    { ACTION_FM_EXIT,           BUTTON_BACK|BUTTON_REL,         BUTTON_NONE },
+
+    LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_STD)
+}; /* button_context_fm */
+#endif /* CONFIG_TUNER */
+
 static const struct button_mapping button_context_listtree_scroll_without_combo[]  = {
     { ACTION_NONE,              BUTTON_LEFT,                BUTTON_NONE },
     { ACTION_STD_CANCEL,        BUTTON_LEFT|BUTTON_REL,     BUTTON_LEFT },
@@ -125,6 +177,10 @@ static const struct button_mapping button_context_listtree_scroll_without_combo[
 };
 
 static const struct button_mapping button_context_settings[]  = {
+    /* a tap is a press and a release: without these two the release falls
+     * through to the standard table and moves the cursor as well */
+    { ACTION_NONE,                  BUTTON_UP|BUTTON_REL,           BUTTON_NONE },
+    { ACTION_NONE,                  BUTTON_DOWN|BUTTON_REL,         BUTTON_NONE },
     { ACTION_SETTINGS_INC,          BUTTON_UP,                      BUTTON_NONE },
     { ACTION_SETTINGS_INCREPEAT,    BUTTON_UP|BUTTON_REPEAT,        BUTTON_UP },
     { ACTION_SETTINGS_DEC,          BUTTON_DOWN,                    BUTTON_NONE },
@@ -133,11 +189,12 @@ static const struct button_mapping button_context_settings[]  = {
     { ACTION_STD_PREVREPEAT,        BUTTON_LEFT|BUTTON_REPEAT,      BUTTON_LEFT },
     { ACTION_STD_NEXT,              BUTTON_RIGHT,                   BUTTON_NONE },
     { ACTION_STD_NEXTREPEAT,        BUTTON_RIGHT|BUTTON_REPEAT,     BUTTON_RIGHT },
-    { ACTION_SETTINGS_RESET,        BUTTON_PLAY,                    BUTTON_NONE },
     LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_STD)
 }; /* button_context_settings */
 
 static const struct button_mapping button_context_settings_right_is_inc[]  = {
+    { ACTION_NONE,                  BUTTON_UP|BUTTON_REL,           BUTTON_NONE },
+    { ACTION_NONE,                  BUTTON_DOWN|BUTTON_REL,         BUTTON_NONE },
     { ACTION_SETTINGS_INC,          BUTTON_RIGHT,               BUTTON_NONE },
     { ACTION_SETTINGS_INCREPEAT,    BUTTON_RIGHT|BUTTON_REPEAT, BUTTON_NONE },
     { ACTION_SETTINGS_DEC,          BUTTON_LEFT,                BUTTON_NONE },
@@ -146,7 +203,6 @@ static const struct button_mapping button_context_settings_right_is_inc[]  = {
     { ACTION_STD_PREVREPEAT,        BUTTON_UP|BUTTON_REPEAT,    BUTTON_NONE },
     { ACTION_STD_NEXT,              BUTTON_DOWN,                BUTTON_NONE },
     { ACTION_STD_NEXTREPEAT,        BUTTON_DOWN|BUTTON_REPEAT,  BUTTON_NONE },
-    { ACTION_SETTINGS_RESET,        BUTTON_BACK,                BUTTON_NONE },
     LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_STD)
 }; /* button_context_settingsgraphical */
 
@@ -172,6 +228,21 @@ static const struct button_mapping button_context_bmark[]  = {
 }; /* button_context_bmark */
 
 static const struct button_mapping button_context_time[]  = {
+#ifdef HAVE_SCROLLWHEEL
+    /* slide up = value up, slide down = value down */
+    { ACTION_SETTINGS_INC,       BUTTON_SCROLL_BACK,                BUTTON_NONE },
+    { ACTION_SETTINGS_INCREPEAT, BUTTON_SCROLL_BACK|BUTTON_REPEAT,  BUTTON_NONE },
+    { ACTION_SETTINGS_DEC,       BUTTON_SCROLL_FWD,                 BUTTON_NONE },
+    { ACTION_SETTINGS_DECREPEAT, BUTTON_SCROLL_FWD|BUTTON_REPEAT,   BUTTON_NONE },
+#endif
+    { ACTION_STD_OK,             BUTTON_PLAY|BUTTON_REL,            BUTTON_PLAY },
+    { ACTION_STD_CANCEL,         BUTTON_BACK|BUTTON_REL,            BUTTON_BACK },
+    /* a tap anywhere on the strip = next field; PLAY (above) saves */
+    { ACTION_NONE,               BUTTON_UP,                         BUTTON_NONE },
+    { ACTION_STD_NEXT,           BUTTON_UP|BUTTON_REL,              BUTTON_UP },
+    { ACTION_NONE,               BUTTON_DOWN,                       BUTTON_NONE },
+    { ACTION_STD_NEXT,           BUTTON_DOWN|BUTTON_REL,            BUTTON_DOWN },
+    { ACTION_STD_NEXT,           BUTTON_SELECT|BUTTON_REL,          BUTTON_SELECT },
     LAST_ITEM_IN_LIST__NEXTLIST(CONTEXT_SETTINGS),
 }; /* button_context_time */
 
@@ -252,6 +323,10 @@ const struct button_mapping* get_context_mapping(int context)
         case CONTEXT_KEYBOARD:
         case CONTEXT_MORSE_INPUT:
             return button_context_keyboard;
+#if CONFIG_TUNER
+        case CONTEXT_FM:
+            return button_context_fm;
+#endif
     }
     return button_context_standard;
 }

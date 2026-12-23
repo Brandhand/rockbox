@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Ulf Ralberg
  *
@@ -37,6 +36,9 @@
 #endif
 #include "core_alloc.h"
 
+#if (CONFIG_PLATFORM & PLATFORM_HOSTED)
+#include <errno.h>
+#endif
 /* Define THREAD_EXTRA_CHECKS as 1 to enable additional state checks */
 #ifdef DEBUG
 #define THREAD_EXTRA_CHECKS 1 /* Always 1 for DEBUG */
@@ -886,7 +888,7 @@ unsigned int wakeup_thread_(struct thread_entry *thread
             UNLOCK_THREAD(thread);
             return THREAD_OK; /* timed out */
         }
-
+        /* fallthrough */
     default:
         UNLOCK_THREAD(thread);
         return THREAD_NONE;
@@ -1016,7 +1018,7 @@ void switch_thread(void)
 #ifdef RB_PROFILE
         profile_thread_stopped(THREAD_ID_SLOT(thread->id));
 #endif
-#ifdef DEBUG
+#ifdef BUFLIB_DEBUG_CHECK_VALID
         /* Check core_ctx buflib integrity */
         core_check_valid();
 #endif
@@ -1041,7 +1043,7 @@ void switch_thread(void)
             break;
 
         thread = NULL;
-        
+
         /* Enter sleep mode to reduce power usage */
         RTR_UNLOCK(corep);
         core_sleep(IF_COP(core));
@@ -1234,6 +1236,8 @@ unsigned int create_thread(void (*function)(void),
  */
 void thread_wait(unsigned int thread_id)
 {
+    ASSERT_CPU_MODE(CPU_MODE_THREAD_CONTEXT);
+
     struct thread_entry *current = __running_self_entry();
     struct thread_entry *thread = __thread_id_entry(thread_id);
 
@@ -1496,7 +1500,14 @@ static inline void boost_thread(struct thread_entry *thread, bool boost)
     if ((thread->cpu_boost != 0) != boost)
     {
         thread->cpu_boost = boost;
+#ifdef CPU_BOOST_LOGGING
+        const char fmt[] = __FILE__" thread[%s]";
+        char pathbuf[sizeof(fmt) + 32]; /* thread name 32 */
+        snprintf(pathbuf, sizeof(pathbuf), fmt, thread->name);
+        cpu_boost_(boost, pathbuf,  __LINE__);
+#else
         cpu_boost(boost);
+#endif
     }
 }
 

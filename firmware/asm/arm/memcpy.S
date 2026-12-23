@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2006 Free Software Foundation, Inc.
  * This file was originally part of the GNU C Library
@@ -34,6 +33,8 @@
 #define pull            lsl
 #define push            lsr
 #endif
+
+    .syntax     unified
 
 /* Prototype: void *memcpy(void *dest, const void *src, size_t n); */
 /* Prototype: void *mempcpy(void *dest, const void *src, size_t n); */
@@ -99,22 +100,22 @@ memcpy:
 7:      ldmfd   sp!, {r5 - r8}
 
 8:      movs    r2, r2, lsl #31
-        ldrneb  r3, [r1], #1
-        ldrcsb  r4, [r1], #1
-        ldrcsb  ip, [r1]
-        strneb  r3, [r0], #1
-        strcsb  r4, [r0], #1
-        strcsb  ip, [r0]
+        ldrbne  r3, [r1], #1
+        ldrbcs  r4, [r1], #1
+        ldrbcs  ip, [r1]
+        strbne  r3, [r0], #1
+        strbcs  r4, [r0], #1
+        strbcs  ip, [r0]
 
         ldmpc   regs="r0, r4"
 
 9:      rsb ip, ip, #4
         cmp ip, #2
-        ldrgtb  r3, [r1], #1
-        ldrgeb  r4, [r1], #1
+        ldrbgt  r3, [r1], #1
+        ldrbge  r4, [r1], #1
         ldrb    lr, [r1], #1
-        strgtb  r3, [r0], #1
-        strgeb  r4, [r0], #1
+        strbgt  r3, [r0], #1
+        strbge  r4, [r0], #1
         subs    r2, r2, ip
         strb    lr, [r0], #1
         blt 8b

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2010 Yoshihisa Uchida
  *
@@ -54,10 +53,8 @@
 static void read_id3_tags(int fd, struct mp3entry* id3)
 {
     id3->title    = NULL;
-    id3->filesize = filesize(fd);
+    id3->filesize = ffilesize(fd);
     id3->id3v2len = getid3v2len(fd);
-    id3->tracknum = 0;
-    id3->discnum  = 0;
     id3->vbr      = false;   /* All TTA files are CBR */
 
     /* first get id3v2 tags. if no id3v2 tags ware found, get id3v1 tags */
@@ -93,21 +90,21 @@ bool get_tta_metadata(int fd, struct mp3entry* id3)
 
     /* skip check CRC */
 
-    id3->channels  = (GET_HEADER(ttahdr, NUM_CHANNELS));
+    unsigned short channels  = (GET_HEADER(ttahdr, NUM_CHANNELS));
     id3->frequency = (GET_HEADER(ttahdr, SAMPLE_RATE));
     id3->length    = ((GET_HEADER(ttahdr, DATA_LENGTH)) / id3->frequency) * 1000LL;
     bps            = (GET_HEADER(ttahdr, BITS_PER_SAMPLE));
 
     datasize = id3->filesize - id3->first_frame_offset;
-    origsize = (GET_HEADER(ttahdr, DATA_LENGTH)) * ((bps + 7) / 8) * id3->channels;
+    origsize = (GET_HEADER(ttahdr, DATA_LENGTH)) * ((bps + 7) / 8) * channels;
 
-    id3->bitrate = (int) ((uint64_t) datasize * id3->frequency * id3->channels * bps
+    id3->bitrate = (int) ((uint64_t) datasize * id3->frequency * channels * bps
                                                / (origsize * 1000LL));
 
     /* output header info (for debug) */
     DEBUGF("TTA header info ----\n");
     DEBUGF("id:        %x\n",  (unsigned int)(GET_HEADER(ttahdr, ID)));
-    DEBUGF("channels:  %d\n",  id3->channels);
+    DEBUGF("channels:  %d\n",  channels);
     DEBUGF("frequency: %ld\n", id3->frequency);
     DEBUGF("length:    %ld\n", id3->length);
     DEBUGF("bitrate:   %d\n",  id3->bitrate);

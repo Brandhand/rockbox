@@ -1,3 +1,4 @@
+#define __ASSEMBLER__
 #include "config.h"
 #include "imx31l.h"
 
@@ -93,7 +94,7 @@ SECTIONS
          *(COMMON)
          . = ALIGN(0x4);
     } > DRAM
-    
+
     .ncbss . + NOCACHE_BASE (NOLOAD) :
     {
         . = ALIGN(CACHEALIGN_SIZE); /* >= Cache line boundary */

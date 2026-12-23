@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Ulf Ralberg
  *
@@ -66,15 +65,11 @@
 #define IO_PRIORITY_IMMEDIATE    0
 #define IO_PRIORITY_BACKGROUND   32
 
-#if CONFIG_CODEC == SWCODEC
 # ifdef HAVE_HARDWARE_CLICK
 #  define BASETHREADS  17
 # else
 #  define BASETHREADS  16
 # endif
-#else
-# define BASETHREADS   11
-#endif /* CONFIG_CODE == * */
 
 #ifndef TARGET_EXTRA_THREADS
 #define TARGET_EXTRA_THREADS 0
@@ -176,6 +171,10 @@ unsigned int switch_core(unsigned int new_core);
 /* Return the id of the calling thread. */
 unsigned int thread_self(void);
 
+/* Return the bytes of stack left to the calling thread ((size_t)-1 if not
+   known, as on hosted builds); stacks grow down on all native targets. */
+size_t thread_stack_left(void);
+
 /* Debugging info - only! */
 #if NUM_CORES > 1
 struct core_debug_info
@@ -200,6 +199,7 @@ struct thread_debug_info
     char         statusstr[4];
     char         name[32];
 #ifndef HAVE_SDL_THREADS
+    unsigned int stack_usage_cur;
     unsigned int stack_usage;
 #endif
 #if NUM_CORES > 1

@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Kevin Ferrare
  *
@@ -22,8 +21,6 @@
 #ifndef _GUI_SCROLLBAR_H_
 #define _GUI_SCROLLBAR_H_
 #include "screen_access.h"
-
-#ifdef HAVE_LCD_BITMAP
 
 enum orientation {
     VERTICAL          = 0x0000,   /* Vertical orientation     */
@@ -64,5 +61,4 @@ extern void gui_bitmap_scrollbar_draw(struct screen * screen, struct bitmap *bm,
                             unsigned flags);
 extern void show_busy_slider(struct screen *s, int x, int y,
                             int width, int height);
-#endif /* HAVE_LCD_BITMAP */
 #endif /* _GUI_SCROLLBAR_H_ */

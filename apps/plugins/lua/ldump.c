@@ -1,5 +1,4 @@
 /*
-** $Id: ldump.c,v 2.8.1.1 2007/12/27 13:02:25 roberto Exp $
 ** save precompiled Lua chunks
 ** See Copyright Notice in lua.h
 */
@@ -14,6 +13,8 @@
 #include "lobject.h"
 #include "lstate.h"
 #include "lundump.h"
+
+#ifndef LUA_DISABLE_BYTECODE
 
 typedef struct {
  lua_State* L;
@@ -111,8 +112,17 @@ static void DumpConstants(const Proto* f, DumpState* D)
 static void DumpDebug(const Proto* f, DumpState* D)
 {
  int i,n;
+#ifdef LUA_OPTIMIZE_DEBUG
+ n = (D->strip || f->packedlineinfo == NULL) ? 0: f->sizelineinfo;
+ DumpInt(n,D);
+ if (n)
+ {
+  DumpBlock(f->packedlineinfo, n, D);
+ }
+#else
  n= (D->strip) ? 0 : f->sizelineinfo;
  DumpVector(f->lineinfo,n,sizeof(int),D);
+#endif
  n= (D->strip) ? 0 : f->sizelocvars;
  DumpInt(n,D);
  for (i=0; i<n; i++)
@@ -162,3 +172,14 @@ int luaU_dump (lua_State* L, const Proto* f, lua_Writer w, void* data, int strip
  DumpFunction(f,NULL,&D);
  return D.status;
 }
+#else /* LUA_DISABLE_BYTECODE */
+#include "lauxlib.h"
+int luaU_dump (lua_State* L, const Proto* f, lua_Writer w, void* data, int strip)
+{
+ (void) f;
+ (void) w;
+ (void) data;
+ (void) strip;
+ return luaL_error(L, " bytecode not supported");
+}
+#endif

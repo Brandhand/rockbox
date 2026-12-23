@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 Miika Pekkarinen
  * Copyright (C) 2012 Michael Sevakis
@@ -26,6 +25,7 @@
 #include "fixedpoint.h"
 #include "dsp_proc_entry.h"
 #include "dsp_misc.h"
+#include "resample.h"
 #include <string.h>
 
 /**
@@ -96,7 +96,7 @@ static bool resample_new_delta(struct resample_data *data,
     return true;
 }
 
-#if !defined(CPU_COLDFIRE) && !defined(CPU_ARM)
+#if (!defined(CPU_COLDFIRE) && !defined(CPU_ARM)) || defined(CPU_ARM_MICRO)
 int resample_hermite(struct resample_data *data, struct dsp_buffer *src,
                      struct dsp_buffer *dst)
 {
@@ -262,8 +262,7 @@ static intptr_t resample_new_format(struct dsp_proc_entry *this,
     return PROC_NEW_FORMAT_DEACTIVATED;
 }
 
-static void INIT_ATTR resample_dsp_init(struct dsp_config *dsp,
-                                        enum dsp_ids dsp_id)
+void dsp_resample_init(struct dsp_config *dsp, unsigned int dsp_id)
 {
     int32_t *lbuf, *rbuf;
 
@@ -280,7 +279,7 @@ static void INIT_ATTR resample_dsp_init(struct dsp_config *dsp,
 
     default:
         /* huh? */
-        DEBUGF("DSP_PROC_RESAMPLE- unknown DSP %d\n", (int)dsp_id);
+        DEBUGF("DSP_PROC_RESAMPLE- unknown DSP %u\n", dsp_id);
         return;
     }
 
@@ -291,8 +290,8 @@ static void INIT_ATTR resample_dsp_init(struct dsp_config *dsp,
     resample_data[dsp_id].resample_out_p[1] = rbuf;
 }
 
-static void INIT_ATTR resample_proc_init(struct dsp_proc_entry *this,
-                                         struct dsp_config *dsp)
+static void resample_proc_init(struct dsp_proc_entry *this,
+                               struct dsp_config *dsp)
 {
     struct resample_data *data = &resample_data[dsp_get_id(dsp)];
     this->data = (intptr_t)data;
@@ -311,10 +310,6 @@ static intptr_t resample_configure(struct dsp_proc_entry *this,
 
     switch (setting)
     {
-    case DSP_INIT:
-        resample_dsp_init(dsp, (enum dsp_ids)value);
-        break;
-
     case DSP_FLUSH:
         resample_flush(this);
         break;

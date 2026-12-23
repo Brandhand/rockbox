@@ -5,11 +5,10 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * robotfindskitten: A Zen simulation
  *
- * Copyright (C) 1997,2000 Leonard Richardson 
+ * Copyright (C) 1997,2000 Leonard Richardson
  *                         leonardr@segfault.org
  *                         http://www.crummy.com/devel/
  *
@@ -39,8 +38,8 @@
 /*Be sure to change MESSAGES when you change the array, or bad things
   will happen.*/
 
-/*Also, take note that robotfindskitten.c and configure.in 
-  currently have the version number hardcoded into them, and they 
+/*Also, take note that robotfindskitten.c and configure.in
+  currently have the version number hardcoded into them, and they
   should reflect MESSAGES. */
 
 /* Watch out for fenceposts.*/
@@ -327,7 +326,7 @@ static char* messages[] =
   "A discredited cosmology, relic of a bygone era.",
   "A hollow voice says \"Plugh\".",
   "A knight who says \"Either I am an insane knave, or you will find kitten.\"",
-  "The secret meeting place of the Knights of the Lambda Calculus.",     
+  "The secret meeting place of the Knights of the Lambda Calculus.",
   "A neural net -- maybe it's trying to recognize kitten.",
   "A screwdriver.",
   "A statue of a girl holding a goose like the one in Gottingen, Germany.",
@@ -350,18 +349,18 @@ static char* messages[] =
   "Sutro Tower is visible at some distance through the fog.",
   "The Digital Millennium Copyright Act of 1998.",
   "The United States Court of Appeals for the Federal Circuit.",
-  "The non-kitten item like this but with \"false\" and \"true\" switched is true.", 
+  "The non-kitten item like this but with \"false\" and \"true\" switched is true.",
   "The non-kitten item like this but with \"true\" and \"false\" switched is false.",
-  "This is the chapter called \"A Map of the Cat?\" from Feynman's autobiography.",  
+  "This is the chapter called \"A Map of the Cat?\" from Feynman's autobiography.",
   "This is the forest primeval.",
   "Werner's \"Pocket Field Guide to Things That Are Not Kitten\".",
   "You found nettik, but that's backwards.",
-  "You have found some zinc, but you must not stop here, for you must find kitten.", 
+  "You have found some zinc, but you must not stop here, for you must find kitten.",
   "\"50 Years Among the Non-Kitten Items\", by Ann Droyd.",
   "\"Robot may not injure kitten, or, through inaction, ...\"",
   "\"Address Allocation for Private Internets\" by Yakov Rekhter et al.",
   "\"Mail Routing and the Domain System\" by Craig Partridge.",
-  "\"The Theory and Practice of Oligarchical Collectivism\" by Emmanuel Goldstein.", 
+  "\"The Theory and Practice of Oligarchical Collectivism\" by Emmanuel Goldstein.",
   "\"201 Kitten Verbs, Fully Conjugated\".  You look for \"find\".",
   "A card shark sits here, practicing his Faro shuffle.  He ignores you.",
   "A copy of DeCSS.  They're a dime a dozen these days.",
@@ -464,12 +463,18 @@ static char* messages[] =
   "Just a man selling an albatross.",
   "The intermission from a 1930s silent movie.",
   "It's an inverted billiard ball!",
-  "The spectre of Sherlock Holmes wills you onwards.",
+  "The spectre of Sherlock Holmes wills you onwards."
 };
 
 #define RFK_VERSION "v1.4142135.406"
 
+#if (CONFIG_KEYPAD == IPOD_1G2G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_3G_PAD) \
+    || (CONFIG_KEYPAD == IPOD_4G_PAD)
+#   define RFK_QUIT     PLA_SELECT_REPEAT
+#else
 #   define RFK_QUIT     PLA_CANCEL
+#endif
 #   define RFK_RIGHT    PLA_RIGHT
 #   define RFK_LEFT     PLA_LEFT
 #   define RFK_UP       PLA_UP
@@ -639,25 +644,27 @@ static void play_game()
     while (input != RFK_QUIT && exit_rfk == false)
     {
         process_input(input);
-      
+
         /*Redraw robot, where applicable. We're your station, robot.*/
         if (!(old_x == robot.x && old_y == robot.y))
         {
             /*Get rid of the old robot*/
             drawchar(old_x, old_y, ' ');
             screen[old_x][old_y] = EMPTY;
-      
+
             /*Meet the new robot, same as the old robot.*/
             draw(robot);
             refresh();
             screen[robot.x][robot.y] = ROBOT;
-      
+
             old_x = robot.x;
             old_y = robot.y;
         }
         input = pluginlib_getaction(TIMEOUT_BLOCK, plugin_contexts,
                 ARRAYLEN(plugin_contexts));
     }
+
+    message("                                                           ");
     message("Bye!");
     refresh();
 }
@@ -690,19 +697,13 @@ static void process_input(int input)
       check_x++;
       break;
     }
-  
+
   /*Check for going off the edge of the screen.*/
   if (check_y < Y_MIN || check_y > Y_MAX || check_x < X_MIN || check_x > X_MAX)
     {
       return; /*Do nothing.*/
     }
 
-  /*
-   * Clear textline
-   * disabled because it breaks the scrolling for some reason
-   */
-  /* rb->lcd_puts_scroll(0, ADV_ROW, " "); */
-  
   /*Check for collision*/
   if (screen[check_x][check_y] != EMPTY)
     {
@@ -718,6 +719,7 @@ static void process_input(int input)
           rfkpause();
           break;
         default: /*We hit a bogus object; print its message.*/
+          message("                                                           ");
           message(messages[bogus_messages[screen[check_x][check_y]-2]]);
           refresh();
           break;
@@ -769,6 +771,8 @@ static int validchar(char a)
 static void play_animation(int input)
 {
   int counter;
+  /* Clear the message line */
+  message("                                                           ");
   struct screen_object left;
   struct screen_object right;
   /*The grand cinema scene.*/
@@ -802,6 +806,7 @@ static void play_animation(int input)
     rb->sleep(HZ);
   }
 
+  message("                                                           ");
   message("You found kitten! Way to go, robot!");
   refresh();
   finish(0);
@@ -849,7 +854,7 @@ static void initialize_arrays()
 #endif
   empty.bold = false;
   empty.character = ' ';
-  
+
   for (counter = 0; counter <= X_MAX; counter++)
   {
     for (counter2 = 0; counter2 <= Y_MAX; counter2++)
@@ -857,7 +862,7 @@ static void initialize_arrays()
       screen[counter][counter2] = EMPTY;
     }
   }
-  
+
   /*Initialize the other arrays.*/
   for (counter = 0; counter < MESSAGES; counter++)
   {
@@ -891,7 +896,7 @@ static void initialize_kitten()
         kitten.x = randx();
         kitten.y = randy();
     } while (screen[kitten.x][kitten.y] != EMPTY);
-  
+
     /*Assign the kitten a character and a color.*/
     do {
         kitten.character = randchar();
@@ -911,12 +916,12 @@ static void initialize_bogus()
         /*Give it a color.*/
         bogus[counter].color = colors[randcolor()];
         bogus[counter].bold = randbold();
-      
+
         /*Give it a character.*/
         do {
             bogus[counter].character = randchar();
         } while (!(validchar(bogus[counter].character)));
-      
+
         /*Give it a position.*/
         do {
             bogus[counter].x = randx();
@@ -924,7 +929,7 @@ static void initialize_bogus()
         } while (screen[bogus[counter].x][bogus[counter].y] != EMPTY);
 
         screen[bogus[counter].x][bogus[counter].y] = counter+2;
-      
+
         /*Find a message for this object.*/
         do {
             index = rb->rand() % MESSAGES;
@@ -949,7 +954,7 @@ static void initialize_screen()
   rb->snprintf(buf, sizeof(buf), "robotfindskitten %s", RFK_VERSION);
   rb->lcd_puts_scroll(0, 0, buf);
   refresh();
-  
+
   /*Draw a line across the screen.*/
   for (counter = X_MIN; counter <= X_MAX + 1; counter++)
     {
@@ -978,7 +983,7 @@ enum plugin_status plugin_start(const void* parameter)
 
   exit_rfk = false;
 
-  rb->srand(*rb->current_tick);
+
 
   initialize_arrays();
 

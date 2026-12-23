@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2002 by Daniel Stenberg
  *
@@ -42,6 +41,13 @@
 #ifdef IPOD_NANO2G
 #include "pmu-target.h"
 #endif
+#if defined(IPOD_6G) || defined(IPOD_NANO3G) || defined(IPOD_NANO4G)
+#include "pmu-target.h"
+#include "clocking-s5l8702.h"
+#endif
+#ifdef HAVE_MIKEY_REMOTE
+#include "mikey-target.h"    /* inline earphone remote */
+#endif
 
 #define WHEEL_FAST_OFF_TIMEOUT   250000 /* timeout for acceleration = 250ms */
 #define WHEEL_REPEAT_TIMEOUT     250000 /* timeout for button repeat = 250ms */
@@ -49,7 +55,7 @@
 
 #ifdef CPU_PP
 #define CLICKWHEEL_DATA   (*(volatile unsigned long*)(0x7000c140))
-#elif CONFIG_CPU==S5L8701 || CONFIG_CPU==S5L8702
+#elif CONFIG_CPU==S5L8701 || CONFIG_CPU==S5L8702 || CONFIG_CPU==S5L8720
 #define CLICKWHEEL_DATA   WHEELRX
 #else
 #error CPU architecture not supported!
@@ -83,7 +89,7 @@ static int int_btn = BUTTON_NONE;
     static bool send_events = true;
 #endif
 
-#if CONFIG_CPU==S5L8701 || CONFIG_CPU==S5L8702
+#if CONFIG_CPU==S5L8701 || CONFIG_CPU==S5L8702 || CONFIG_CPU==S5L8720
 static struct semaphore button_init_wakeup;
 #endif
 
@@ -219,7 +225,7 @@ static inline int ipod_4g_button_read(void)
                         if (send_events) 
 #endif
                         /* The queue should have no other events when scrolling */
-                        if (queue_empty(&button_queue))
+                        if (button_queue_empty())
                         {
                             /* each WHEEL_SENSITIVITY clicks = scrolling 1 item */
                             accumulated_wheel_delta /= WHEEL_SENSITIVITY;
@@ -228,11 +234,11 @@ static inline int ipod_4g_button_read(void)
                             /* always use acceleration mode (1<<31) */
                             /* always set message post count to (1<<24) for iPod */
                             /* this way the scrolling is always calculated from wheel_velocity */
-                            queue_post(&button_queue, wheel_keycode | repeat, 
+                            button_queue_post(wheel_keycode | repeat, 
                                        (1<<31) | (1 << 24) | wheel_velocity);
                                        
 #else
-                            queue_post(&button_queue, wheel_keycode | repeat, 
+                            button_queue_post(wheel_keycode | repeat, 
                                        (accumulated_wheel_delta << 16) | new_wheel_value);
 #endif
                             accumulated_wheel_delta = 0;
@@ -255,7 +261,46 @@ static inline int ipod_4g_button_read(void)
             }
 
         }
-#if CONFIG_CPU==S5L8701 || CONFIG_CPU==S5L8702
+#ifdef IPOD_NANO4G
+        else if ((status & 0x800000ff) == 0x8000005a)
+        {
+            /* Two fingers on the wheel: buttons in bits 24..28, the finger
+             * positions in bits 8..15 and 16..23 (0x7f = no finger). Only
+             * the buttons are reported; scrolling restarts from the next
+             * single-finger packet without a jump. */
+            if (status & 0x01000000)
+                btn |= BUTTON_SELECT;
+            if (status & 0x02000000)
+                btn |= BUTTON_RIGHT;
+            if (status & 0x04000000)
+                btn |= BUTTON_LEFT;
+            if (status & 0x08000000)
+                btn |= BUTTON_PLAY;
+            if (status & 0x10000000)
+                btn |= BUTTON_MENU;
+            wheel_is_touched = ((status >> 8) & 0xff) != 0x7f ||
+                               ((status >> 16) & 0xff) != 0x7f;
+            if (wheel_is_touched)
+            {
+                backlight_on();
+                reset_poweroff_timer();
+            }
+            old_wheel_value = -1;
+        }
+#endif
+#ifdef CPU_PP
+        /* Recovery uses PortalPlayer registers; other targets drop
+         * unknown packets without accessing them. */
+        else if ((status & 0x800000ff) != 0x8000003a &&
+                 status != 0xFFFFFFFF)
+        {
+            udelay(2000);
+            outl(inl(0x7000c100) & ~0x60000000, 0x7000c100);
+            outl(inl(0x7000c104) | 0x04000000, 0x7000c104);
+            outl(inl(0x7000c100) | 0x60000000, 0x7000c100);
+        }
+#endif
+#if CONFIG_CPU==S5L8701 || CONFIG_CPU==S5L8702 || CONFIG_CPU==S5L8720
         else if ((status & 0x8000FFFF) == 0x8000023A)
         {
             if (status & 0x00010000)
@@ -315,7 +360,13 @@ void ipod_4g_button_int(void)
 void button_init_device(void)
 {
     opto_i2c_init();
-    
+
+    /* fixes first button press being ignored */
+#if defined(IPOD_4G) || defined(IPOD_COLOR)
+    outl(inl(0x7000c100) & ~0x60000000, 0x7000c100);
+    outl(inl(0x7000c104) | 0x04000000, 0x7000c104);
+    outl(inl(0x7000c100) | 0x60000000, 0x7000c100);
+#endif
     /* hold button - enable as input */
     GPIOA_ENABLE |= 0x20;
     GPIOA_OUTPUT_EN &= ~0x20; 
@@ -361,10 +412,10 @@ static void s5l_clickwheel_init(void)
     WHEELTX = 0x8000023A;
     WHEEL04 |= 1;
     PDAT10 &= ~2;
-#elif CONFIG_CPU==S5L8702
-    /* enable and init internal (s5l8702) wheel controller */
-    PWRCON(1) &= ~(1 << 1);
-    PCON(14) = (PCON(14) & ~0xffff0000) | 0x22220000;
+#elif CONFIG_CPU==S5L8702 || CONFIG_CPU==S5L8720
+    clockgate_enable(CLOCKGATE_CWHEEL, true);
+    PCON14 = (PCON14 & ~0x00ffff00) | 0x00222200;
+    WHEEL00 = 0; /* stop s5l8702 controller */
     WHEELINT = 7;
     WHEEL10 = 1;
     WHEEL00 = 0x380000;
@@ -374,17 +425,31 @@ static void s5l_clickwheel_init(void)
 #endif
 }
 
+#ifdef IPOD_NANO4G
+static volatile bool wheel_shutting_down;
+
+/* After power_off() a button press only turns the unit on again while the
+ * click wheel runs, so start it again if the hold switch stopped it */
+void button_restart_wheel(void)
+{
+    int oldlevel = disable_irq_save();
+    wheel_shutting_down = true;
+    s5l_clickwheel_init();
+    restore_irq(oldlevel);
+}
+#endif
+
 void button_init_device(void)
 {
     semaphore_init(&button_init_wakeup, 1, 0);
 #if CONFIG_CPU==S5L8701
     INTMSK |= (1<<26);
-#elif CONFIG_CPU==S5L8702
-    /* configure GPIO E2 as pull-up input */
-    PUNB(14) |= (1 << 2);
 #endif
     s5l_clickwheel_init();
     semaphore_wait(&button_init_wakeup, HZ / 10);
+#ifdef HAVE_MIKEY_REMOTE
+    mikey_init();    /* start inline earphone remote polling */
+#endif
 }
 
 bool button_hold(void)
@@ -395,8 +460,8 @@ bool button_hold(void)
         PCON15 = PCON15 & ~0xffff0000;
     else PCON15 = (PCON15 & ~0xffff0000) | 0x22220000;
     return value;
-#elif CONFIG_CPU==S5L8702
-    return ((PDATE & (1 << 2)) == 0);
+#elif CONFIG_CPU==S5L8702 || CONFIG_CPU==S5L8720
+    return pmu_holdswitch_locked();
 #endif
 }
 
@@ -404,8 +469,16 @@ bool headphones_inserted(void)
 {
 #if CONFIG_CPU==S5L8701
     return ((PDAT14 & (1 << 5)) != 0);
-#elif CONFIG_CPU==S5L8702
-    return ((PDATA & (1 << 6)) != 0);
+#elif CONFIG_CPU==S5L8702 || CONFIG_CPU==S5L8720
+#ifdef IPOD_NANO3G
+    /* GPIO 7.0, high with headphones in (measured) */
+    return (PDAT(7) & (1 << 0)) != 0;
+#elif defined(IPOD_NANO4G)
+    /* GPIO 5.0, an input after boot, high with headphones in */
+    return (PDAT(5) & (1 << 0)) != 0;
+#else
+    return ((PDAT10 & (1 << 6)) != 0);
+#endif
 #endif
 }
 #endif
@@ -415,6 +488,12 @@ bool headphones_inserted(void)
  */
 int button_read_device(void)
 {
+#ifdef IPOD_NANO4G
+    /* The tick must not stop the wake source after power_off() has
+     * prepared it, even if a Hold edge arrives during shutdown. */
+    if (wheel_shutting_down)
+        return 0;
+#endif
     static bool hold_button = false;
     bool hold_button_old;
 
@@ -434,18 +513,14 @@ int button_read_device(void)
             /* lock -> disable wheel sensor */
             DEV_EN &= ~DEV_OPTO;
 #elif CONFIG_CPU==S5L8701
-            pmu_ldo_power_off(1); /* disable clickwheel power supply */
+            /*pmu_ldo_power_off(1);*/ /* disable clickwheel power supply */
             WHEEL00 = 0;
             WHEEL10 = 0;
             PWRCONEXT |= 1;
-#elif CONFIG_CPU==S5L8702
-            /* disable external (CY8C21x34) wheel controller */
-            GPIOCMD = 0xe040e;
-
-            /* disable internal (s5l8702) wheel controller */
+#elif CONFIG_CPU==S5L8702 || CONFIG_CPU==S5L8720
             WHEEL00 = 0;
-            WHEEL10 = 0;
-            PWRCON(1) |= (1 << 1);
+            PCON14 = (PCON14 & ~0x00ffff00) | 0x000e0e00;
+            clockgate_enable(CLOCKGATE_CWHEEL, false);
 #endif
         }
         else
@@ -455,18 +530,23 @@ int button_read_device(void)
             DEV_EN |= DEV_OPTO;
             opto_i2c_init();
 #elif CONFIG_CPU==S5L8701
-            pmu_ldo_power_on(1); /* enable clickwheel power supply */
+            /*pmu_ldo_power_on(1);*/ /* enable clickwheel power supply */
             s5l_clickwheel_init();
-#elif CONFIG_CPU==S5L8702
+#elif CONFIG_CPU==S5L8702 || CONFIG_CPU==S5L8720
             s5l_clickwheel_init();
 #endif
         }
     }
 
     /* The int_btn variable is set in the button interrupt handler */
+    int btn = int_btn;
 #ifdef IPOD_ACCESSORY_PROTOCOL
-    return int_btn | remote_control_rx();
-#else
-    return int_btn;
+    btn |= remote_control_rx();
 #endif
+#ifdef HAVE_MIKEY_REMOTE
+    /* not gated by the hold switch, matching the OF: the inline remote
+     * keeps working while the device is locked */
+    btn |= mikey_button_read();
+#endif
+    return btn;
 }

@@ -2,7 +2,6 @@
 
 libdemac - A Monkey's Audio decoder
 
-$Id$
 
 Copyright (C) Dave Chapman 2007
 
@@ -44,11 +43,11 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA
 #define FILTER_BITS 32
 #endif
 
-#if !defined(CPU_PP) && !defined(CPU_S5L870X)
+#if !defined(CPU_PP) && !defined(CPU_S5L87XX)
 #define FILTER256_IRAM
 #endif
 
-#if CONFIG_CPU == PP5002 || defined(CPU_S5L870X)
+#if CONFIG_CPU == PP5002 || defined(CPU_S5L87XX)
 /* Code and data IRAM for speed (PP5002 has a broken cache), not enough IRAM
  * for the insane filter buffer. Reciprocal table for division in IRAM. */
 #define ICODE_SECTION_DEMAC_ARM   .icode
@@ -125,7 +124,7 @@ Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110, USA
 
 #ifndef __ASSEMBLER__
 
-#if defined(CPU_ARM) && (ARM_ARCH < 5 || defined(USE_IRAM))
+#if defined(CPU_ARM) && (ARM_ARCH < 5 || defined(USE_IRAM)) && !defined(ARM_HAVE_HW_DIV)
 /* optimised unsigned integer division for ARMv4, in IRAM */
 unsigned udiv32_arm(unsigned a, unsigned b);
 #define UDIV32(a, b) udiv32_arm(a, b)

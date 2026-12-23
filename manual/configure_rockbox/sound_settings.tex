@@ -1,7 +1,6 @@
-% $Id$ %
 \screenshot{configure_rockbox/images/ss-sound-settings}{The sound settings screen}{}
 
-The sound settings menu offers a selection of sound settings you may 
+The sound settings menu offers a selection of sound settings you may
 change to customise your listening experience.
 
 \section{\label{ref:volume}Volume}
@@ -10,50 +9,53 @@ change to customise your listening experience.
   where 0~dB is a reference that indicates the maximum volume that the \dap{}
   can produce without possible distortion (clipping). All values lower than
   this reference will be negative and yield a progressively softer volume.
-  \nopt{iriverh100,iriverh300,ondavx777}{%
+  \nopt{iriverh100,iriverh300,ondavx777,erosqnative,rgnano}{%
       Values higher than 0~dB are available and can be used to raise the
       volume more than would otherwise be possible. These volume levels will
       ordinarily lead to distorted sound, but might work nicely for music that has
       an otherwise low volume level.
   }
   The volume can be adjusted from a
-  \opt{player}{minimum of -78~dB to a maximum of +18~dB.}%
-  \opt{recorder,recorderv2fm,ondio}{minimum of -100~dB to a maximum of +12~dB.}%
-  \opt{iriverh100,iriverh300}{minimum of -84~dB to a maximum of 0~dB.}%
+  \opt{iriverh100,iriverh300}{minimum of $-84$~dB to a maximum of 0~dB.}%
   \opt{iaudiom3,iaudiom5,iaudiox5,ipod3g,ipod4g,gigabeatf,mrobe100,mpiohd200}{%
-      minimum of -73~dB to a maximum of +6~dB.}%
-  \opt{ipodnano}{minimum of -72~dB to a maximum of +6~dB.}%
-  \opt{ipodvideo,cowond2}{minimum of -89~dB to a maximum of +6~dB.}%
-  \opt{ipodnano2g,ipodcolor,ipod1g2g,iriverh10,iriverh10_5gb,sansa,sansaAMS}{minimum of 
-      -74~dB to a maximum of +6~dB.}%
-  \opt{gigabeats}{minimum of -90~dB to a maximum of +6~dB.}%
-  \opt{gigabeatf,vibe500}{minimum of -74~dB to a maximum of +6~dB.}%
-  \opt{fuzeplus}{minimum of -100~dB to a maximum of +6~dB.}
-  \opt{samsungyh}{minimum of -128~dB to a maximum of 0~dB.}
-  \opt{ipodvideo}{\\Remark: Lowering the volume below -57~dB will also affect the line-out 
-  and the recording gain.}
-  \opt{cowond2}{\\Remark: Lowering the volume below -57~dB will also affect the line-out.}
+      minimum of $-73$~dB to a maximum of +6~dB.}%
+  \opt{ipodnano}{minimum of $-72$~dB to a maximum of +6~dB.}%
+  \opt{ipodvideo,cowond2}{minimum of $-89$~dB to a maximum of +6~dB.}%
+  \opt{ipodnano2g,ipodcolor,ipod1g2g,iriverh10,iriverh10_5gb,sansa,sansaAMS}{minimum of
+      $-74$~dB to a maximum of +6~dB.}%
+  \opt{gigabeats}{minimum of $-90$~dB to a maximum of +6~dB.}%
+  \opt{gigabeatf,vibe500}{minimum of $-74$~dB to a maximum of +6~dB.}%
+  \opt{fuzeplus}{minimum of $-100$~dB to a maximum of +6~dB.}%
+  \opt{samsungyh}{minimum of $-128$~dB to a maximum of 0~dB.}%
+  \opt{erosqnative}{minimum of $-74$~dB (mute) to a maximum of $-2$~dB.}%
+  \opt{rgnano}{minimum of $-80$~dB (mute) to a maximum of 0~dB.}%
+  \opt{ipodvideo}{\\Remark: Lowering the volume below $-57$~dB will also affect the line-out
+  and the recording gain.}%
+  \opt{cowond2}{\\Remark: Lowering the volume below $-57$~dB will also affect the line-out.}%
+  \opt{erosqnative}{\note{When the Line Out is used without anything connected to the
+      Headphone port, the volume is fixed. The value is user-configurable; see \setting{Volume Limit}, \reference{ref:volume_limit}.
+      If the Headphone port is connected, the volume once again uses the normal \setting{Volume} setting,
+      regardless of whether the Line Out is in use.}}
 
-\nopt{gigabeats}{  
+\nopt{gigabeats}{
+\section{\label{ref:volume_limit}Volume Limit}
+  This setting adjusts the maximum volume of your music. The setting is by
+  default set to the maximum volume the \dap{} supports. To set a volume
+  limit, select a volume from the list and the maximum volume will be limited to
+  the selected value all over the system.
+  \opt{xduoox3}{This setting also applies to the Line Out of the \dap{}, as at full scale the \dap{} overdrives the signal.}
+
 \section{Bass}
   This setting emphasises
   \nopt{iriverh100,iriverh300}{or suppresses}
   the lower (bass) frequencies in the sound. A value of 0~dB means that bass
   sounds are unaltered (flat response).
-  \opt{masd}{The minimum setting is -15~dB and the maximum is 15~dB.}%
-  \opt{masf}{The minimum setting is -12~dB and the maximum is 12~dB.}%
   \opt{iriverh100,iriverh300}{The minimum setting is 0~dB and the maximum is 24~dB.}%
   \opt{ipodnano,ipodnano2g,ipodcolor,mpiohd200}{%
-      The minimum setting is -6~dB and the maximum is 9~dB.}%
-  \opt{ipodvideo}{The minimum setting is -12~dB and the maximum is 12~dB.}%
+      The minimum setting is $-6$~dB and the maximum is 9~dB.}%
+  \opt{ipodvideo}{The minimum setting is $-12$~dB and the maximum is 12~dB.}%
   \opt{iaudiom3,iaudiom5,iaudiox5,sansa,sansaAMS,iriverh10,iriverh10_5gb,vibe500,fuzeplus%
-      ,samsungyh}{The minimum setting is -24~dB and the maximum is 24~dB.}
-
-\section{\label{ref:volume_limit}Volume Limit}
-  This setting adjusts the maximum volume of your music. The setting is by
-  default set to the maximum volume which equals to no limit. To set a volume
-  limit, select a volume from the list and the maximum volume will be limited to
-  the selected value all over the system.
+      ,samsungyh}{The minimum setting is $-24$~dB and the maximum is 24~dB.}
 
 \opt{ipodvideo}{
 \section{Bass Cutoff}
@@ -68,14 +70,12 @@ change to customise your listening experience.
   \nopt{iriverh100,iriverh300}{or suppresses}
   the higher (treble) frequencies in the sound. A value of 0~dB means that
   treble sounds are unaltered (flat response).
-  \opt{masd}{The minimum setting is -15~dB and the maximum is 15~dB.}%
-  \opt{masf}{The minimum setting is -12~dB and the maximum is 12~dB.}%
   \opt{iriverh100,iriverh300}{The minimum setting is 0~dB and the maximum is 6~dB.}%
   \opt{ipodnano,ipodnano2g,ipodcolor,mpiohd200}{%
-      The minimum setting is -6~dB and the maximum is 9~dB.}%
-  \opt{ipodvideo}{The minimum setting is -12~dB and the maximum is 12~dB.}%
+      The minimum setting is $-6$~dB and the maximum is 9~dB.}%
+  \opt{ipodvideo}{The minimum setting is $-12$~dB and the maximum is 12~dB.}%
   \opt{iaudiom3,iaudiom5,iaudiox5,sansa,sansaAMS,iriverh10,iriverh10_5gb,vibe500,fuzeplus%
-      ,samsungyh}{The minimum setting is -24~dB and the maximum is 24~dB.}
+      ,samsungyh}{The minimum setting is $-24$~dB and the maximum is 24~dB.}
 
 \opt{ipodvideo}{
 \section{Treble Cutoff}
@@ -93,7 +93,7 @@ change to customise your listening experience.
   implemented in hardware, and therefore does not tax the processor when in use.
   Rockbox also features a more advanced five-band equalizer (see
   \reference{ref:EQ}) that is implemented in software and allows more fine
-  grained control, but also requires more processor time. 
+  grained control, but also requires more processor time.
 
   \begin{description}
   \item[Band 1 Gain.]
@@ -116,14 +116,14 @@ change to customise your listening experience.
   \item[Advanced Tone Control Settings.]
         This submenu allows you to change advanced parameters for each band.
   \end{description}
-  
+
   As a general guide, EQ band 1 should be used for low frequencies, EQ bands 2
   to 4 should be used for mids, and EQ band 5 should be used for highs.\\*
 
   \subsection{Advanced Tone Control Settings}
     As in the previous menu, the ``gain'' setting controls how much the
     loudness of the band is adjusted.  In addition the following parameters
-    can be adjusted:  
+    can be adjusted:
 
   \begin{description}
     \item[Band 1 Frequency.]
@@ -174,9 +174,12 @@ change to customise your listening experience.
       \item[Karaoke.]
           Removes all sound that is common to both channels. Since most
           music is recorded with vocals being equally present in both channels
-          to make the singer sound centrally placed, this often (but not 
-          always) has the effect of removing the voice track from a song. This 
+          to make the singer sound centrally placed, this often (but not
+          always) has the effect of removing the voice track from a song. This
           setting also very often has other undesirable effects on the sound.
+      \item[Swap Left \& Right.]
+          Plays the left channel in the right stereo channel, and the right
+          channel in the left stereo channel.
   \end{description}
 
 \section{Stereo Width}
@@ -189,94 +192,73 @@ change to customise your listening experience.
   the effect of widening the stereo field. A value of 100\% will leave the
   stereo field unaltered.
 
-\opt{masf}{
-  \section{Loudness}
-  When listening at low volumes, the ear will tend to make bass and treble
-  frequencies sound quieter than they really are. To compensate for this, 
-  \setting{Loudness} is an effect which emphasises bass and treble in a fashion
-  suited to the human ear. Frequencies in the vocal range are unaffected, since
-  the human ear picks these up very easily at any sound level.
-  It is of course also possible to use this effect at higher volumes for 
-  enhanced bass and treble.
-}
-  
-\opt{masf}{
-\section{Auto Volume}
-  Auto volume is a feature that automatically lowers the volume on loud parts,
-  and then slowly restores the volume to the previous level over a time
-  interval. This setting allows this time interval to be configured. Short
-  values like 20~ms are useful for ensuring a constant volume for in-car use and
-  other applications where background noise makes a constant loudness desirable.
-  A longer timeout means that the change in volume back to the previous level
-  will be smoother, so there will be fewer sharp changes in volume level.
-}
-
-\opt{masf}{
-\section{Super Bass}
-  This setting changes the threshold at which bass frequencies are affected by
-  the \setting{Loudness} setting, making the sound of drums and bass guitar
-  louder in comparison to the rest of the sound.  This setting only has an
-  effect if \setting{Loudness} is set to a value larger than 0~dB.
-}
-
-\opt{masf}{
-\section{MDB {}-- Micronas Dynamic Bass}
-  The rest of the parameters in this menu relate to the Micronas Dynamic
-  Bass (MDB) function. MDB is designed to enable the user to hear bass
-  notes that the headphones and/or speakers are not capable of reproducing.
-  Every tone has a fundamental frequency (the ``main tone'') and also several
-  harmonics, which are related to that tone. The human brain has a mechanism
-  whereby it can actually infer the presence of bass notes from the higher
-  harmonics that they would generate.
-
-  The practical upshot of this is that MDB produces a more authentic sounding
-  bass by tricking the brain into believing it is hearing tones that the 
-  headphones or speakers are not capable of reproducing.
-
-  The MDB parameters are as follows:
-  %
+\opt{erosqnative}{
+  \section{Output Select}
+  The \dap{} has two output ports: Headphones and Line Out. This setting selects
+  either automatic detection, or forces the player to use Headphone output or
+  Line output.
+  \note{The headphone jack will only detect a pair of headphones or similar devices with low impedance.
+  An amplifier or other high-impedance device will not be detected. The lineout jack
+  will detect a high-impedance device.}
+  \note{Line output volume is fixed to Volume Limit value. Please see \setting{Volume} section.}
   \begin{description}
-  \item[MDB enable.]
-    This turns the MDB feature on or off. For many users this will be the
-    only setting they need, since Rockbox picks sensible defaults for the
-    other parameters. MDB is turned off by default.
-  \item[MDB strength.]
-    How loud the harmonics generated by MDB will be.
-  \item[MDB Harmonics.]
-    The percentage of the low notes that is converted into harmonics.
-    If low notes are causing speaker distortion, this can be set to 100\%
-    to eliminate the fundamental completely and only produce harmonics in the
-    signal. If set to 0\% this is the same as turning the MDB feature off.
-  \item[MDB Centre Frequency.]
-    The cutoff frequency of your headphones or speakers. This is usually
-    given in the specification for the headphones/speakers.
-  \item[MDB shape.]
-    It is recommended that this parameter be set to 1.5 times the centre frequency.
-
-    This is the frequency up to which harmonics are generated. Some of the
-    lower fundamentals near the cut{}-off range will have their lower
-    harmonics cut, since they will be below the range of the speakers.
-    Fundamentals between the cut{}-off frequency and the lower frequency
-    will have their harmonics proportionally boosted to compensate and restore
-    the `loudness' of these notes.
-
-    For most users, the defaults should provide an improvement in sound
-    quality and can be safely left as they are. For reference, the defaults
-    Rockbox uses are:
-    %
-    \begin{table}[h!]
-       \begin{rbtabular}{0.5\textwidth}{Xc}{Setting & Value}{}{}
-          MDB Strength & 50~dB \\
-          MDB Harmonics & 48\% \\
-          MDB Centre Frequency & 60~Hz \\
-          MDB Shape & 90~Hz \\
-       \end{rbtabular}
-    \end{table}
-      
+    \item[Automatic.]
+      Automatically detect which output to use. If both outputs are plugged in,
+      headphones will take precedence. Jack detection is enabled.
+    \item[Headphone.]
+      Force the headphone output to be active. Jack detection is disabled. Automatic
+      play/pause jack detection will not work.
+    \item[Lineout.]
+      Force the line output to be active. Jack detection is disabled. Automatic
+      play/pause jack detection will not work.
   \end{description}
+
+  \section{DAC filter roll-off}
+  Later versions of the Eros Q and related devices contain a DAC with user-selectable
+  filter roll-off modes. This allows switching between the following modes:
+  \begin{itemize}
+    \item "Sharp"
+    \item "Slow"
+    \item "Short"
+    \item "Bypass"
+  \end{itemize}
 }
 
-\opt{swcodec}{
+\opt{dac_power_mode}{
+  \opt{fiiom3k}{
+  \section{DAC Power Mode}
+  The power mode setting lets you choose between the high performance and
+  battery-saving modes of the DAC. Although battery saver mode is intended
+  to maximize your battery life, potentially at the expense of quality, in
+  some cases it may produce better quality audio than high performance mode.
+  If you want to get the best audio quality, you should experiment with both
+  settings to see which one is actually better.
+  }
+  \opt{shanlingq1}{
+  \section{DAC Output Level}
+  The output level setting selects between the DAC's high and low gain modes.
+  High gain consumes more power, but allows for increased volume and allows
+  the DAC to drive higher impedance headphones.
+
+  High gain corresponds to a 2.0V RMS (root-mean-square) output level, and
+  low gain to a 1.0V RMS level.
+  }
+}
+
+\opt{depth_3d}{
+  \section{3D Enhancement}
+  3D Enhancement increases the perceived separation between the left and right
+  channels.
+  \opt{IMX233}{%
+    It works by subtracting a portion of the opposite channel's content for each
+    channel. This setting controls the amount of opposite channel content that
+    is subtracted. A value of 0dB leaves the audio signal unmodified.}%
+  \opt{HAVE_WM8750,HAVE_WM8978}{%
+    This settings controls the degree of stereo expansion. A value of 0\%
+    leaves the audio signal unmodified.
+  }%
+}
+
 \section{Crossfeed}
   Crossfeed attempts to make the experience of listening to music on
   headphones more similar to listening to music with stereo speakers. When you
@@ -292,7 +274,7 @@ change to customise your listening experience.
   the right ear hears only the right channel. The result is that sound from
   headphones does not provide the same spatial cues to your ear and brain as
   speakers, and might for that reason sound unnatural to some listeners.\\
-    
+
   The crossfeed function uses an algorithm to feed a delayed and filtered
   portion of the signal from the right channel into the left channel and vice
   versa in order to simulate the spatial cues that the ear and brain receive
@@ -318,7 +300,7 @@ change to customise your listening experience.
     of both this setting and the \setting{Cross Gain} setting.
   \item[High-Frequency Cutoff.]
     Decides at which frequency the cross path audio will start to be cut
-    by the amount described by the \setting{High-Frequency Attenuation} 
+    by the amount described by the \setting{High-Frequency Attenuation}
     setting.
   \end{description}
 
@@ -326,41 +308,48 @@ change to customise your listening experience.
   for the more adventurous user the settings can be fine-tuned to provide a
   virtual speaker placement suited to ones preference.
   % TODO: adapt the guidelines for crossfeed settings found here?
-  % http://www.ohl.to/interests-in-audio/crossfeed-and-eq-for-headphones/ 
+  % http://www.ohl.to/interests-in-audio/crossfeed-and-eq-for-headphones/
   Beware that the crossfeed function is capable of making the audio distort
   if you choose settings which result in a too high output level.
-}
-  
-\opt{swcodec}{
+
 \section{\label{ref:EQ}Equalizer}
   \screenshot{configure_rockbox/images/ss-equalizer}{The graphical equalizer}{}
   Rockbox features a parametric equalizer (EQ). In contrast to non-parametric
-  equalizers, a parametric EQ enables adjusting the center frequency, gain, and
+  equalizers, a parametric EQ enables adjusting the type, center frequency, gain, and
   width of EQ bands separately.  The ability to adjust the frequency and width
-  of bands enables more precise control of the EQ frequency response while 
-  avoiding the use of a large number of bands (often 12+) needed in a 
+  of bands enables more precise control of the EQ frequency response while
+  avoiding the use of a large number of bands (often 12+) needed in a
   non-parametric EQ.
-  
+
   The graphic below illustrates how the width of 10kHz band can be adjusted to
   cover a wider (lower Q) or narrower (higher Q) range of frequencies.
-  
-  \includegraphics[width=14cm]{configure_rockbox/images/Q_factor.png}
-  
+
+  \Ifpdfoutput{\includegraphics[width=14cm]{configure_rockbox/images/Q_factor.png}}
+  {\includegraphics{configure_rockbox/images/Q_factor.png}}
+
   \nopt{gigabeats}{In some ways the EQ is similar to the
   \setting{Bass} and \setting{Treble} settings described earlier, but the EQ
   allows you to control the sound much more carefully.  Note that the parameteric
-  EQ bands will be applied in addition to any bass or treble tone controls. 
-  } \opt{gigabeats}{The EQ  is similar to the \setting{Tone Controls} described 
+  EQ bands will be applied in addition to any bass or treble tone controls.
+  } \opt{gigabeats}{The EQ  is similar to the \setting{Tone Controls} described
   above, but allows more delicate control.}\\
-  
+
   \note{A maximum of 10 EQ bands are possible on most devices, but using more
         than are required will waste battery and introduce additional rounding
-        noise.  For best results, use the fewest number of bands required.}
+        noise.  For best results, use the fewest number of bands required.
+        The \setting{EQ Optimizer} plugin, which can be started from this
+        menu or from \setting{Plugins $\rightarrow$ Applications}, can be
+        used to reduce
+        the CPU usage of complex EQ settings.  It finds settings with fewer
+        bands that closely match the frequency response of the current EQ,
+        plots the original and new curves, and can apply the new settings.
+        See \reference{ref:eq_optimizer}.}
 
-  Rockbox's parametric EQ is composed of up to ten different bands:
+  Rockbox's parametric EQ is composed of up to ten EQ bands consisting of any combination of three different filter types:
+
   \begin{description}
-  \item[Band 0: Low shelf filter.]
-        The low shelf filter boosts or lowers all frequencies below a certain
+  \item[Low shelf filter.]
+        Low shelf filters boost or lower all frequencies below a certain
         frequency limit, much as the ``bass'' control found on ordinary
         stereo systems does.
         Adjust the ``cutoff'' frequency parameter to decide where the shelving
@@ -373,12 +362,12 @@ change to customise your listening experience.
         The ``Q'' parameter should always be set to 0.7 for the shelving
         filters. Higher values will add a small boost around the cutoff
         frequency that is almost always undesirable.
-  \item[Bands 1-8: Peaking filters.]
+  \item[Peaking filters.]
         Peaking EQ filters boost or lower a frequency range centered at the
         centre frequency chosen.
         Graphic equalizers in home stereos are usually peaking
         filters. The peaking filters in Rockbox's EQ lets you adjust three
-        different parameters for EQ bands 1 through 8. The ``centre'' parameter
+        different parameters. The ``centre'' parameter
         controls the centre frequency of the frequency range that is affected
         as described above.
         The ``gain'' parameter controls how much each band is adjusted, and
@@ -387,11 +376,11 @@ change to customise your listening experience.
         frequency range is. Higher Q values will affect a narrower band of
         frequencies, while lower Q values will affect a wider band of
         frequencies.
-  \item[Band 9: High shelf filter.]
+  \item[High shelf filter.]
         A high shelf filter boosts or lowers all frequencies above a certain
         frequency limit, much as the ``treble'' control found on ordinary
         stereo systems does.
-        The high shelf filter is adjusted the same way as the low shelf filter,
+        A high shelf filter is adjusted the same way as A low shelf filter,
         except that it works on the high end of the frequency spectrum rather
         than the low end.
   \end{description}
@@ -404,18 +393,18 @@ change to customise your listening experience.
 
   \item[Graphical EQ.]
   This option brings up a graphic EQ screen, which allows adjustment of each of
-  the three parameters described above (gain, centre frequency, and Q) for each
+  the four parameters described above (gain, centre frequency, Q, and type) for each
   of the five EQ bands.
-  
+
     \begin{btnmap}
       \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,IAUDIO_X5_PAD,GIGABEAT_PAD%
           ,GIGABEAT_S_PAD,SANSA_C200_PAD,IAUDIO_M3_PAD,MROBE100_PAD%
           ,SANSA_CLIP_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH92X_PAD%
-          ,SAMSUNG_YH820_PAD}{\ButtonRight}
-      \opt{SANSA_E200_PAD,SANSA_FUZE_PAD,IPOD_4G_PAD,IPOD_3G_PAD}{\ButtonScrollFwd}
+          ,SAMSUNG_YH820_PAD,RG_NANO_PAD}{\ButtonRight}
+      \opt{SANSA_E200_PAD,SANSA_FUZE_PAD,IPOD_4G_PAD,IPOD_3G_PAD,AIGO_EROSQ_PAD}{\ButtonScrollFwd}
       \opt{IRIVER_H10_PAD}{\ButtonScrollUp}
       \opt{PBELL_VIBE500_PAD}{\ButtonUp}
-      \opt{MPIO_HD200_PAD}{\ButtonVolUp}
+      \opt{MPIO_HD200_PAD,XDUOO_X3_PAD}{\ButtonVolUp}
       \opt{MPIO_HD300_PAD}{\ButtonScrollUp}
       \opt{touchscreen}{\TouchMidRight}
           &
@@ -429,11 +418,11 @@ change to customise your listening experience.
       \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,IAUDIO_X5_PAD,GIGABEAT_PAD%
           ,GIGABEAT_S_PAD,SANSA_C200_PAD,IAUDIO_M3_PAD,MROBE100_PAD%
           ,SANSA_CLIP_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH92X_PAD%
-          ,SAMSUNG_YH820_PAD}{\ButtonLeft}
-      \opt{SANSA_E200_PAD,SANSA_FUZE_PAD,IPOD_4G_PAD,IPOD_3G_PAD}{\ButtonScrollBack}
+          ,SAMSUNG_YH820_PAD,RG_NANO_PAD}{\ButtonLeft}
+      \opt{SANSA_E200_PAD,SANSA_FUZE_PAD,IPOD_4G_PAD,IPOD_3G_PAD,AIGO_EROSQ_PAD}{\ButtonScrollBack}
       \opt{IRIVER_H10_PAD}{\ButtonScrollDown}
       \opt{PBELL_VIBE500_PAD}{\ButtonDown}
-      \opt{MPIO_HD200_PAD}{\ButtonVolDown}
+      \opt{MPIO_HD200_PAD,XDUOO_X3_PAD}{\ButtonVolDown}
       \opt{MPIO_HD300_PAD}{\ButtonScrollDown}
       \opt{touchscreen}{\TouchMidLeft}
           &
@@ -447,8 +436,10 @@ change to customise your listening experience.
       \opt{IPOD_4G_PAD,IPOD_3G_PAD,PBELL_VIBE500_PAD}{\ButtonLeft}
       \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,IAUDIO_X5_PAD,SANSA_E200_PAD,SANSA_C200_PAD%
           ,SANSA_FUZE_PAD,GIGABEAT_PAD,GIGABEAT_S_PAD,IAUDIO_M3_PAD,MROBE100_PAD%
-          ,SANSA_CLIP_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonUp}
+          ,SANSA_CLIP_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD%
+          ,AIGO_EROSQ_PAD,RG_NANO_PAD}{\ButtonUp}
       \opt{IRIVER_H10_PAD,MPIO_HD200_PAD,MPIO_HD300_PAD}{\ButtonRew}
+      \opt{XDUOO_X3_PAD}{\ButtonPrev}
       \opt{touchscreen}{\ActionStdPrev}
           &
       \opt{HAVEREMOTEKEYMAP}{
@@ -462,8 +453,10 @@ change to customise your listening experience.
       \opt{IPOD_4G_PAD,IPOD_3G_PAD,PBELL_VIBE500_PAD}{\ButtonRight}
       \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,IAUDIO_X5_PAD,SANSA_E200_PAD,SANSA_C200_PAD%
           ,SANSA_FUZE_PAD,GIGABEAT_PAD,GIGABEAT_S_PAD,IAUDIO_M3_PAD,MROBE100_PAD%
-          ,SANSA_CLIP_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonDown}
+          ,SANSA_CLIP_PAD,SANSA_FUZEPLUS_PAD,SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD%
+          ,AIGO_EROSQ_PAD,RG_NANO_PAD}{\ButtonDown}
       \opt{IRIVER_H10_PAD,MPIO_HD200_PAD,MPIO_HD300_PAD}{\ButtonFF}
+      \opt{XDUOO_X3_PAD}{\ButtonNext}
       \opt{touchscreen}{\ActionStdNext}
           &
       \opt{HAVEREMOTEKEYMAP}{
@@ -476,22 +469,23 @@ change to customise your listening experience.
       %
       \opt{IRIVER_H100_PAD,IRIVER_H300_PAD,GIGABEAT_PAD,GIGABEAT_S_PAD,IAUDIO_X5_PAD%
           ,SANSA_C200_PAD,IPOD_4G_PAD,IPOD_3G_PAD,IPOD_VIDEO_PAD,SANSA_E200_PAD%
-          ,SANSA_FUZE_PAD,MROBE100_PAD,SANSA_CLIP_PAD,SANSA_FUZEPLUS_PAD}{\ButtonSelect}
+          ,SANSA_FUZE_PAD,MROBE100_PAD,SANSA_CLIP_PAD,SANSA_FUZEPLUS_PAD,AIGO_EROSQ_PAD}{\ButtonSelect}
       \opt{MPIO_HD200_PAD}{\ButtonFunc}
       \opt{MPIO_HD300_PAD}{\ButtonEnter}
       \opt{PBELL_VIBE500_PAD}{\ButtonOK}
       \opt{IRIVER_H10_PAD}{\ButtonRight}
       \opt{IAUDIO_M3_PAD}{\ButtonPlay}
       \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonFF}
+      \opt{RG_NANO_PAD}{\ButtonA}
       \opt{touchscreen}{\TouchCenter
           \opt{COWON_D2_PAD}{/ \ButtonMenu}}
           &
-      \opt{HAVEREMOTEKEYMAP}{     
+      \opt{HAVEREMOTEKEYMAP}{
           \opt{IRIVER_RC_H100_PAD}{\ButtonRCSelect}
           \opt{GIGABEAT_RC_PAD,IAUDIO_RC_PAD}{\ButtonRCPlay}
           &}
-      Toggles the cursor among the three parameters (gain, centre frequency,
-      Q) for the selected EQ band
+      Toggles the cursor among the four parameters (type, gain, centre
+      frequency, Q) for the selected EQ band
           \\
       %
       \opt{IRIVER_H100_PAD,IRIVER_H300_PAD}{\ButtonMode}
@@ -501,12 +495,14 @@ change to customise your listening experience.
       \opt{SANSA_E200_PAD,SANSA_FUZE_PAD,IRIVER_H10_PAD}{\ButtonLeft}
       \opt{GIGABEAT_PAD,GIGABEAT_S_PAD,SANSA_C200_PAD,MROBE100_PAD,SANSA_CLIP_PAD}{\ButtonPower}
       \opt{PBELL_VIBE500_PAD}{\ButtonCancel}
-      \opt{SANSA_FUZEPLUS_PAD}{\ButtonBack}
-      \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonRew}
+      \opt{SANSA_FUZEPLUS_PAD,AIGO_EROSQ_PAD}{\ButtonBack}
+      \opt{SAMSUNG_YH92X_PAD,SAMSUNG_YH820_PAD}{\ButtonPlay}
+      \opt{RG_NANO_PAD}{\ButtonB}
+      \opt{XDUOO_X3_PAD}{\ButtonHome}
       \opt{touchscreen}{\TouchTopLeft
           \opt{COWON_D2_PAD}{/ \ButtonPower}}
           &
-      \opt{HAVEREMOTEKEYMAP}{ 
+      \opt{HAVEREMOTEKEYMAP}{
           \opt{IRIVER_RC_H100_PAD}{\ButtonRCStop}
           \opt{GIGABEAT_RC_PAD}{\ButtonRCDsp}
           \opt{IAUDIO_RC_PAD}{\ButtonRCRec}
@@ -516,16 +512,16 @@ change to customise your listening experience.
     \end{btnmap}
 
   \item[Pre-cut.]
-  If too much positive gain is added through the graphical EQ, your music may 
+  If too much positive gain is added through the graphical EQ, your music may
   distort.  The \setting{Precut} setting allows you to apply a global negative
   gain to decoded audio, cancelling out positive gain from the EQ.  This will
-  prevent distortion when boosting certain frequency ranges, at the expense of 
+  prevent distortion when boosting certain frequency ranges, at the expense of
   making audio quieter.
-  
+
   Alternatively, precut can be used with a flat EQ curve to implement a volume
   cap.  For example, on a player that allows overdriving the headphone output
   to +6dB, maximum volume can be capped to +0dB by applying 6dB of precut. Note
-  that precut is not applied if EQ is disabled.  
+  that precut is not applied if EQ is disabled.
 
 \item[Simple EQ.]
 This option provides an easier alternative for those who are daunted by all of
@@ -547,10 +543,12 @@ operation of a parametric EQ may wish to use the presets instead of trying to
 configure the EQ, or use the presets for designing their own custom EQ
 settings.
 
-\end{description}
-}
+\item[EQ Optimizer.]
+Starts the \setting{EQ Optimizer} plugin, which finds EQ settings with fewer
+bands that closely match the current ones.  See \reference{ref:eq_optimizer}.
 
-\opt{swcodec}{
+\end{description}
+
 \section{Dithering}
 This setting controls the dithering and noise shaping functionality of Rockbox.
 
@@ -567,7 +565,11 @@ time-varying noise heard when not performing dithering.
 
 After dithering, noise shaping is performed. This basically just pushes the
 dithering noise to the parts of the frequency spectrum humans cannot hear so
-easily. In Rockbox' case, some of the noise is pushed up to above 10~kHz.
+easily. In Rockbox' case, some of the noise is pushed up to above 10~kHz,
+and the audible noise is about 5~dB lower than when simply discarding the
+surplus bits. \opt{play_frequency}{When the playback \setting{Frequency} is
+88.2~kHz or higher, most of the noise is instead pushed above 20~kHz, where it
+cannot be heard, and the audible noise is about 12~dB lower.}
 
 This setting will be put to its best use when listening to dynamic music with
 frequently occuring quiet parts, classical music being a typical example. It is
@@ -575,10 +577,9 @@ worth noting that the effects of dithering and noise shaping are very subtle,
 and not easily noticable.
 
 Rockbox uses highpass triangular distribution noise as the dithering noise
-source, and a third order noise shaper.
-}
+source, and a second order noise shaper\opt{play_frequency}{, or a fourth
+order one at 88.2~kHz and above}.
 
-\opt{swcodec}{%
 \opt{pitchscreen}{%
 \section{Timestretch}
 Enabling \setting{Timestretch} allows you to change the playback speed without
@@ -588,39 +589,31 @@ intended for speech playback and may significantly dilute your listening
 experience with more complex audio. See \reference{sec:pitchscreen} for more
 details about how to use the feature.
 }
-}
 
-\opt{swcodec}{
 \section{Haas Surround}
-This setting implements the Haas effect with adjustable delay time to enhance 
+This setting implements the Haas effect with adjustable delay time to enhance
 the stereo effect of the sound. A full range Haas effect creates the impression
-that sound  starts from one channel and ends in the other.  Therefore, four additional 
+that sound  starts from one channel and ends in the other.  Therefore, four additional
 functions are provided to move the stage back to the center:
-\setting{Balance} to change the left-right channel output ratio.  
-A bypass band for frequencies that mostly contain vocals, using \setting{f(x1)}, 
-and \setting{f(x2)} to set frequencies which are not affected. The \setting{SIDE ONLY} 
-setting uses mid-side processing to determine and apply effect to the side channel only. 
-Finally, the \setting{Dry/Wet Mix} setting adjusts the proportion mixed from the 
+\setting{Balance} to change the left-right channel output ratio.
+A bypass band for frequencies that mostly contain vocals, using \setting{f(x1)},
+and \setting{f(x2)} to set frequencies which are not affected. The \setting{SIDE ONLY}
+setting uses mid-side processing to determine and apply effect to the side channel only.
+Finally, the \setting{Dry/Wet Mix} setting adjusts the proportion mixed from the
 original (dry) and 'effected' (wet) signals.
-}
 
-\opt{swcodec}{
 \section{Perceptual Bass Enhancement}
 This setting implements a group delay correction and an additional biophonic EQ to
 emphasize to boost bass perception. The \setting{precut} setting provides
 negative overall gain to prevent possible audio distortion due to the EQ
-gain.  The defult precut value is set to -2.5 dB and can be adjust from 0 dB to -4.5 dB.
-Note that this effect will stack with any other EQ applied.  
-}
+gain.  The defult precut value is set to $-2.5$~dB and can be adjust from 0 dB to $-4.5$~dB.
+Note that this effect will stack with any other EQ applied.
 
-\opt{swcodec}{
 \section{Auditory Fatigue Reduction}
-Human hearing is more senstive to some frequency bands. This setting applies additional 
+Human hearing is more senstive to some frequency bands. This setting applies additional
 equalization and bi-shelf filtering to reduce signals in these bands to minimize
 the chance that temporary threshold shift (auditory fatigue) occurs.
-}
 
-\opt{swcodec}{
 \section{Compressor}
 The \setting{Compressor} reduces, or compresses, the dynamic range of the audio
 signal.  This makes the quieter and louder sections closer to the same volume
@@ -634,7 +627,7 @@ There are several settings associated with the compressor.  The first, and most
 important, is the \setting{Threshold}.  The threshold is the audio input level
 at which the compressor begins to act.  Any level louder than the threshold
 will be compressed to some extent.  The maximum amount of compression, or the
-quietest level at which the compressor will operate, is -24~dB.  The default of
+quietest level at which the compressor will operate, is $-24$~dB.  The default of
 Off disables the compressor.
 
 The \setting{Makeup Gain} setting has two options: Off and Auto.  Off means
@@ -668,4 +661,3 @@ the input signal is reduced appropriately, but the gain isn't allowed to
 immediately return to normal levels.  This is necessary to reduce artifacts
 such as ``pumping.''  Instead, the gain is allowed to return to normal at the
 chosen rate.  Release Time is the time for the gain to recover by 10~dB.
-}

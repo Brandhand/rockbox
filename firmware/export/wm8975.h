@@ -5,7 +5,6 @@
  *   Jukebox    |    |   (  <_> )  \___|    < | \_\ (  <_> > <  <
  *   Firmware   |____|_  /\____/ \___  >__|_ \|___  /\____/__/\_ \
  *                     \/            \/     \/    \/            \/
- * $Id$
  *
  * Copyright (C) 2005 by Dave Chapman
  *
@@ -29,8 +28,13 @@ AUDIOHW_SETTING(VOLUME,     "dB", 0, 1, -74,  6, -25)
 AUDIOHW_SETTING(BASS,       "dB", 0, 1,  -6,  9,   0)
 AUDIOHW_SETTING(TREBLE,     "dB", 0, 1,  -6,  9,   0)
 #ifdef HAVE_RECORDING
+/* The input PGAs have a gain range from -17.25dB .. 30dB in steps of 0.75dB
+ * Values: 0, 1, ..., 63
+ *      => -17.25, -16.5dB, ..., 30.0dB */
 AUDIOHW_SETTING(LEFT_GAIN,  "dB", 1, 1,   0, 63,  23, ((val - 23) * 15) / 2)
 AUDIOHW_SETTING(RIGHT_GAIN, "dB", 1, 1,   0, 63,  23, ((val - 23) * 15) / 2)
+/* The microphone has an extra 20dB boost before the input PGA so 0 .. 63
+ * corresponds to 2.75dB .. 50dB */
 AUDIOHW_SETTING(MIC_GAIN,   "dB", 1, 1,   0, 63,   0, ((val - 23) * 15) / 2 + 200)
 #endif /* HAVE_RECORDING */
 
@@ -308,5 +312,8 @@ void audiohw_enable_lineout(bool enable);
 #define WM8975_48000HZ     0x41
 #define WM8975_88200HZ     0x7f
 #define WM8975_96000HZ     0x5d
+
+/* The WM1870 (HAVE_WM1870) answers these registers and a few above them */
+#define WM1870_R67         0x43
 
 #endif /* _WM8975_H */
