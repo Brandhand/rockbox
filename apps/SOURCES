@@ -167,6 +167,7 @@ audio_thread.c
 pcmbuf.c
 codec_thread.c
 playback.c
+scrobbler.c
 codecs.c
 #ifndef HAVE_HARDWARE_BEEP
 beep.c

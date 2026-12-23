@@ -93,6 +93,7 @@
 #include "wps.h"
 #include "playback.h"
 #include "voice_thread.h"
+#include "scrobbler.h"
 
 #ifdef BOOTFILE
 #if !defined(USB_NONE) && !defined(USB_HANDLED_BY_OF) \
@@ -441,6 +442,7 @@ static bool clean_shutdown(enum shutdown_type sd_type,
 #if defined(HAVE_RECORDING)
             audio_close_recording();
 #endif
+            scrobbler_shutdown(true);
 
 #ifdef IPOD_ACCESSORY_PROTOCOL
             /* the settings saved above are only written by system_flush() */

@@ -26,6 +26,7 @@
 #include "action.h"
 #include "splash.h"
 #include "settings.h"
+#include "scrobbler.h"
 #include "menu.h"
 #include "sound_menu.h"
 #include "kernel.h"
@@ -165,6 +166,34 @@ MENUITEM_SETTING(album_art, &global_settings.album_art, NULL);
 
 MENUITEM_SETTING(playback_log, &global_settings.playback_log, NULL);
 
+static int audioscrobbler_callback(int action,
+                                   const struct menu_item_ex *this_item,
+                                   struct gui_synclist *this_list)
+{
+    (void)this_item;
+    (void)this_list;
+
+    if (action == ACTION_EXIT_MENUITEM)
+    {
+        if (!scrobbler_is_enabled() && global_settings.audioscrobbler)
+        {
+            if (scrobbler_init() < 0)
+            {
+                global_settings.audioscrobbler = false;
+                splash(HZ, ID2P(LANG_FAILED));
+            }
+        }
+        else if (scrobbler_is_enabled() && !global_settings.audioscrobbler)
+        {
+            scrobbler_shutdown(false);
+        }
+    }
+    return action;
+}
+
+MENUITEM_SETTING(audioscrobbler, &global_settings.audioscrobbler,
+                 audioscrobbler_callback);
+
 MAKE_MENU(playback_settings,ID2P(LANG_PLAYBACK),0,
           Icon_Playback_menu,
           &shuffle_item, &repeat_mode, &play_selected,
@@ -183,7 +212,7 @@ MAKE_MENU(playback_settings,ID2P(LANG_PLAYBACK),0,
 #ifdef HAVE_SPDIF_POWER
           &spdif_enable,
 #endif
-          &next_folder, &constrain_next_folder
+          &next_folder, &constrain_next_folder, &audioscrobbler
 #ifdef HAVE_HEADPHONE_DETECTION
          ,&unplug_menu
 #endif

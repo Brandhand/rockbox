@@ -939,6 +939,7 @@ struct user_settings
 #if defined(HAVE_EROS_QN_CODEC)
     int hp_lo_select; /* indicates automatic, headphone-only, or lineout-only operation */
 #endif
+    bool audioscrobbler; /* log tracks in Last.fm scrobbler format */
     bool playback_log; /* ROCKBOX_DIR/playback.log for tracks played */
 #if defined(HAVE_GENERAL_PURPOSE_LED)
     bool use_led_indicators;
