@@ -4950,6 +4950,11 @@ static void tagcache_thread(void)
                 logf("USB: TagCache");
                 usb_acknowledge(SYS_USB_CONNECTED_ACK);
                 usb_wait_for_disconnect(&tagcache_queue);
+                if (global_settings.tagcache_autoupdate)
+                {
+                    logf("USB: updating tagcache");
+                    tagcache_update();
+                }
                 break ;
         }
     }
