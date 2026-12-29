@@ -44,6 +44,7 @@
 #include "storage.h"
 #include "misc.h"
 #include "settings.h"
+#include "bookmark.h"
 #include "audiohw.h"
 
 #ifdef HAVE_TAGCACHE
@@ -1556,15 +1557,18 @@ static bool audio_start_codec(bool auto_skip)
     }
 
 #ifdef HAVE_TAGCACHE
+    bool bookmark_resume = false;
     bool autoresume_enable = global_settings.autoresume_enable;
 
     if (autoresume_enable && !(cur_id3->elapsed || cur_id3->offset))
     {
-        /* Resume all manually selected tracks */
-        bool resume = !auto_skip;
-
-        /* Send the "buffer" event to obtain the resume position for the codec */
+        /* Send the buffer event before checking the bookmark so that the
+         * bookmark position takes precedence over tagcache autoresume. */
         send_track_event(PLAYBACK_EVENT_TRACK_BUFFER, 0, cur_id3);
+        bookmark_resume = bookmark_resume_track(cur_id3);
+
+        /* Resume all manually selected tracks */
+        bool resume = !auto_skip || bookmark_resume;
 
         if (!resume)
         {
@@ -1596,6 +1600,13 @@ static bool audio_start_codec(bool auto_skip)
         logf("%s: Set resume for %s to %lu %lX", __func__,
              cur_id3->title, cur_id3->elapsed, cur_id3->offset);
     }
+    else if (!(cur_id3->elapsed || cur_id3->offset))
+    {
+        bookmark_resume = bookmark_resume_track(cur_id3);
+    }
+#else
+    if (!(cur_id3->elapsed || cur_id3->offset))
+        bookmark_resume_track(cur_id3);
 #endif /* HAVE_TAGCACHE */
 
     /* Rewind the required amount - if an autoresume was done, this also rewinds

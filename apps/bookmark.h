@@ -23,6 +23,8 @@
 
 #include <stdbool.h>
 
+struct mp3entry;
+
 enum {
     BOOKMARK_FAIL = -1,
     BOOKMARK_SUCCESS = 0,
@@ -34,6 +36,7 @@ bool bookmark_autobookmark(bool prompt_ok);
 bool bookmark_create_menu(void);
 bool bookmark_mrb_load(void);
 bool bookmark_autoload(const char* file);
+bool bookmark_resume_track(struct mp3entry *id3);
 bool bookmark_load(const char* file, bool autoload);
 bool bookmark_exists(void);
 bool bookmark_is_bookmarkable_state(void);

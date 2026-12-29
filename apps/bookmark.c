@@ -494,6 +494,57 @@ bool bookmark_autoload(const char* file)
     }
 }
 
+/* Resume and consume a bookmark when its track is reached in the current
+ * playlist. This runs before codec startup, so it only handles automatic
+ * autoload; the Ask option is handled by bookmark_autoload() at playlist start.
+ */
+bool bookmark_resume_track(struct mp3entry *id3)
+{
+    if (global_settings.autoloadbookmark != BOOKMARK_YES)
+        return false;
+
+    char playlist_name[MAX_PATH];
+    if (!playlist_get_name(NULL, playlist_name, sizeof(playlist_name)) ||
+        !generate_bookmark_file_name(playlist_name))
+        return false;
+
+    int fd = open(global_bookmark_file_name, O_RDONLY);
+    if (fd < 0)
+        return false;
+
+    const char *track_name = strrchr(id3->path, '/');
+    track_name = track_name ? track_name + 1 : id3->path;
+    int bookmark_id = 0;
+    bool found = false;
+    unsigned long elapsed = 0;
+    unsigned long offset = 0;
+
+    while (read_line(fd, global_read_buffer, sizeof(global_read_buffer)) > 0)
+    {
+        if (parse_bookmark(global_read_buffer, true, false) &&
+            !strcmp(global_temp_buffer, playlist_name) &&
+            (!strcmp(global_filename, id3->path) ||
+             !strcmp(global_filename, track_name)))
+        {
+            elapsed = bm.resume_time;
+            offset = bm.resume_offset;
+            found = true;
+            break;
+        }
+        bookmark_id++;
+    }
+
+    close(fd);
+
+    if (!found)
+        return false;
+
+    id3->elapsed = elapsed;
+    id3->offset = offset;
+    consume_bookmark(global_bookmark_file_name, bookmark_id);
+    return true;
+}
+
 /* ----------------------------------------------------------------------- */
 /* This function loads the bookmark information into the resume memory.    */
 /* This is an interface function.                                          */
@@ -899,6 +950,13 @@ static int select_bookmark(const char* bookmark_file_name, bool show_dont_resume
 
 static bool consume_bookmark(const char* bookmark_file_name, int bookmark_id)
 {
+    int original_count = get_bookmark_count(bookmark_file_name);
+    if (original_count <= bookmark_id)
+    {
+        logf("BOOKMARK: invalid bookmark index in %s", bookmark_file_name);
+        return false;
+    }
+
     if (!delete_bookmark(bookmark_file_name, bookmark_id))
     {
         logf("BOOKMARK: failed to consume %s", bookmark_file_name);
@@ -906,14 +964,15 @@ static bool consume_bookmark(const char* bookmark_file_name, int bookmark_id)
     }
 
     int count = get_bookmark_count(bookmark_file_name);
+    if (count != original_count - 1)
+    {
+        logf("BOOKMARK: failed to verify removal from %s", bookmark_file_name);
+        return false;
+    }
+
     if (count == 0 && remove(bookmark_file_name) < 0)
     {
         logf("BOOKMARK: failed to remove empty %s", bookmark_file_name);
-        return false;
-    }
-    if (count < 0)
-    {
-        logf("BOOKMARK: failed to verify %s", bookmark_file_name);
         return false;
     }
 
@@ -930,6 +989,7 @@ static bool delete_bookmark(const char* bookmark_file_name, int bookmark_id)
     int temp_bookmark_file = 0;
     int bookmark_file = 0;
     int bookmark_count = 0;
+    bool success = true;
 
     /* Opening up a temp bookmark file */
     snprintf(global_temp_buffer, sizeof(global_temp_buffer),
@@ -942,25 +1002,49 @@ static bool delete_bookmark(const char* bookmark_file_name, int bookmark_id)
 
     /* Reading in the previous bookmarks and writing them to the temp file */
     bookmark_file = open(bookmark_file_name, O_RDONLY);
-    if (bookmark_file >= 0)
+    if (bookmark_file < 0)
     {
-        while (read_line(bookmark_file, global_read_buffer,
-                         sizeof(global_read_buffer)) > 0)
-        {
-            if (bookmark_id != bookmark_count)
-            {
-                write(temp_bookmark_file, global_read_buffer,
-                      strlen(global_read_buffer));
-                write(temp_bookmark_file, "\n", 1);
-            }
-            bookmark_count++;
-        }
-        close(bookmark_file);
+        close(temp_bookmark_file);
+        remove(global_temp_buffer);
+        return false;
     }
+
+    int line_len;
+    while ((line_len = read_line(bookmark_file, global_read_buffer,
+                                 sizeof(global_read_buffer))) > 0)
+    {
+        if (bookmark_id != bookmark_count)
+        {
+            size_t len = strlen(global_read_buffer);
+            if (write(temp_bookmark_file, global_read_buffer, len) != (ssize_t)len ||
+                write(temp_bookmark_file, "\n", 1) != 1)
+            {
+                success = false;
+                break;
+            }
+        }
+        bookmark_count++;
+    }
+    if (line_len < 0)
+        success = false;
+
+    close(bookmark_file);
     close(temp_bookmark_file);
 
-    remove(bookmark_file_name);
-    rename(global_temp_buffer, bookmark_file_name);
+    if (!success)
+    {
+        remove(global_temp_buffer);
+        return false;
+    }
+
+    if (remove(bookmark_file_name) < 0)
+    {
+        remove(global_temp_buffer);
+        return false;
+    }
+
+    if (rename(global_temp_buffer, bookmark_file_name) < 0)
+        return false;
 
     return true;
 }
