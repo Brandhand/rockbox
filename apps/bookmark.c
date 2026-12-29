@@ -41,6 +41,7 @@
 #include "list.h"
 #include "plugin.h"
 #include "file.h"
+#include "logf.h"
 #include "pathfuncs.h"
 
 #define MAX_BOOKMARKS 10
@@ -92,9 +93,12 @@ static const char* get_bookmark_info(int list_index,
                                      void* data,
                                      char *buffer,
                                      size_t buffer_len);
-static int   select_bookmark(const char* bookmark_file_name, bool show_dont_resume, char** selected_bookmark);
+static int   select_bookmark(const char* bookmark_file_name,
+                             bool show_dont_resume, char** selected_bookmark,
+                             int* selected_id);
 static bool  write_bookmark(bool create_bookmark_file, const char *bookmark);
 static int   get_bookmark_count(const char* bookmark_file_name);
+static bool  consume_bookmark(const char* bookmark_file_name, int bookmark_id);
 
 #define TEMP_BUF_SIZE (MAX_PATH + 1)
 static char global_temp_buffer[TEMP_BUF_SIZE];
@@ -135,7 +139,8 @@ int bookmark_load_menu(void)
                                        sizeof(global_temp_buffer));
     if (generate_bookmark_file_name(name))
     {
-        ret = select_bookmark(global_bookmark_file_name, false, &bookmark);
+        ret = select_bookmark(global_bookmark_file_name, false, &bookmark,
+                              NULL);
         if (bookmark != NULL)
         {
             ret = play_bookmark(bookmark) ? BOOKMARK_SUCCESS : BOOKMARK_FAIL;
@@ -157,7 +162,7 @@ bool bookmark_mrb_load()
     bool ret = false;
 
     push_current_activity(ACTIVITY_BOOKMARKSLIST);
-    select_bookmark(RECENT_BOOKMARK_FILE, false, &bookmark);
+    select_bookmark(RECENT_BOOKMARK_FILE, false, &bookmark, NULL);
     if (bookmark != NULL)
     {
         ret = play_bookmark(bookmark);
@@ -465,11 +470,15 @@ bool bookmark_autoload(const char* file)
     }
     else
     {
-        int ret = select_bookmark(global_bookmark_file_name, true, &bookmark);
+        int bookmark_id;
+        int ret = select_bookmark(global_bookmark_file_name, true, &bookmark,
+                                  &bookmark_id);
 
         if (bookmark != NULL)
         {
-            if (!play_bookmark(bookmark))
+            if (play_bookmark(bookmark))
+                consume_bookmark(global_bookmark_file_name, bookmark_id);
+            else
             {
                 /* Selected bookmark not found. */
                 splash(HZ*2, ID2P(LANG_NOTHING_TO_RESUME));
@@ -508,7 +517,7 @@ bool bookmark_load(const char* file, bool autoload)
     else
     {
         /* This is not an auto-load, so list the bookmarks */
-        select_bookmark(file, false, &bookmark);
+        select_bookmark(file, false, &bookmark, NULL);
     }
 
     if (bookmark != NULL)
@@ -522,6 +531,10 @@ bool bookmark_load(const char* file, bool autoload)
             }
 
             return false;
+        }
+        else if (autoload)
+        {
+            consume_bookmark(file, 0);
         }
     }
 
@@ -730,7 +743,8 @@ static int bookmark_list_voice_cb(int list_index, void* data)
 /* if no selection was made and BOOKMARK_USB_CONNECTED if the selection    */
 /* menu is forced to exit due to a USB connection.                         */
 /* ------------------------------------------------------------------------*/
-static int select_bookmark(const char* bookmark_file_name, bool show_dont_resume, char** selected_bookmark)
+static int select_bookmark(const char* bookmark_file_name, bool show_dont_resume,
+                           char** selected_bookmark, int* selected_id)
 {
     struct bookmark_list* bookmarks;
     struct gui_synclist list;
@@ -740,6 +754,9 @@ static int select_bookmark(const char* bookmark_file_name, bool show_dont_resume
     bool exit = false;
     bool refresh = true;
     int ret = BOOKMARK_FAIL;
+
+    if (selected_id)
+        *selected_id = -1;
 
     bookmarks = plugin_get_buffer(&size);
     bookmarks->buffer_size = size;
@@ -829,6 +846,8 @@ static int select_bookmark(const char* bookmark_file_name, bool show_dont_resume
             {
                 talk_shutup();
                 *selected_bookmark = bookmarks->items[item - bookmarks->start];
+                if (selected_id)
+                    *selected_id = item;
                 return BOOKMARK_SUCCESS;
             }
             exit = true;
@@ -876,6 +895,29 @@ static int select_bookmark(const char* bookmark_file_name, bool show_dont_resume
     talk_shutup();
     *selected_bookmark = NULL;
     return ret;
+}
+
+static bool consume_bookmark(const char* bookmark_file_name, int bookmark_id)
+{
+    if (!delete_bookmark(bookmark_file_name, bookmark_id))
+    {
+        logf("BOOKMARK: failed to consume %s", bookmark_file_name);
+        return false;
+    }
+
+    int count = get_bookmark_count(bookmark_file_name);
+    if (count == 0 && remove(bookmark_file_name) < 0)
+    {
+        logf("BOOKMARK: failed to remove empty %s", bookmark_file_name);
+        return false;
+    }
+    if (count < 0)
+    {
+        logf("BOOKMARK: failed to verify %s", bookmark_file_name);
+        return false;
+    }
+
+    return true;
 }
 
 /* ----------------------------------------------------------------------- */
