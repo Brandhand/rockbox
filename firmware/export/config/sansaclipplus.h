@@ -48,6 +48,7 @@
 
 /* define this if you would like tagcache to build on this target */
 #define HAVE_TAGCACHE
+#undef HAVE_TAGCACHE
 
 /* LCD dimensions */
 #define LCD_WIDTH  128
